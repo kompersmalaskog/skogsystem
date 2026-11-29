@@ -14,7 +14,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DELDAG_VAL, FRANVARO_VAL, FRANVARO_ANMALS, DELDAG_UNDERRAD, FRANVARO_UNDERRAD } from "@/lib/franvaro";
 
 const FORARE = { id: "m-1", namn: "Test Förare", epost: "test@example.com", roll: "forare", maskin_id: "PONS20SDJAA270231", user_id: "u-1", hemadress: "" };
-const IDAG = new Date().toISOString().slice(0, 10);
+// Fast vardag (onsdag): testet får aldrig bero på riktig dag — på en söndag eller röd dag räknas dagen som helg och hemskickad-valet uteblir.
+const IDAG = "2026-11-25";
 const DB: Record<string, any[]> = {};
 const SKRIVET: { tabell: string; rad: any }[] = [];
 
