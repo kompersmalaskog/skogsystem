@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { UppfoljningObjekt } from './transform';
 import { skogKort, skogDokument, vaderRad, svarText, tidRader, vaderPerPeriod, helaCykeln, cykelRad, type Tidslinje } from './iSkogenSida';
 
@@ -12,6 +12,10 @@ const obj = (over: Partial<UppfoljningObjekt>): UppfoljningObjekt => ({
 
 const NU = Date.parse('2026-11-21T17:00:00Z');
 const IDAG = '2026-11-21';
+
+// skogKort läser också riktig tid (svenskIdag) för vissa dagräkningar — lås klockan till NU så testet inte förfaller.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NU); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('skogKort', () => {
   const data = [
