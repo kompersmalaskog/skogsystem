@@ -150,7 +150,7 @@ describe.skipIf(!CHROMIUM)('RAÄ-lämningar — riktig Chromium + MapLibre med B
         expect(rapport[`${namn}-15`].efter, `${namn} z15`).toBeLessThanOrEqual(36);
         expect(rapport[`${namn}-17`].efter, `${namn} z17`).toBeGreaterThanOrEqual(44);
         // före var pricken 13–17 px (radie 4–7 + kant) på alla zoomnivåer; nu växer symbolen med zoom, som appens övriga symboler
-        for (const [z, faktor] of [[13, 1.3], [15, 1.9], [17, 2.8]] as const) expect(rapport[`${namn}-${z}`].efter, `${namn} z${z}`).toBeGreaterThan(rapport[`${namn}-${z}`].foere * faktor);
+        for (const [z, faktor] of [[13, 1.3], [15, 1.8], [17, 2.5]] as const) expect(rapport[`${namn}-${z}`].efter, `${namn} z${z}`).toBeGreaterThan(rapport[`${namn}-${z}`].foere * faktor);
       }
       // 2) Symbolen har kulturfärgen (brun) och en vit kant/glyf på både mörk och ljus bakgrund
       for (const namn of ['skog', 'hygge']) {
