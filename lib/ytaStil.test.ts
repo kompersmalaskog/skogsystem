@@ -63,7 +63,9 @@ describe('planeringens kartlager', () => {
     expect(nb).not.toContain('line-dasharray');
   });
   it('lagren följer synlighetsknapparna', () => {
-    for (const id of ['trakt-hansyn-hatch', 'trakt-nb-hatch', 'trakt-nb-label', 'trakt-raa-hatch', 'trakt-raa-label']) expect(page, id).toContain(`set('${id}'`);
+    for (const id of ['trakt-hansyn-hatch', 'trakt-nb-hatch', 'trakt-nb-label']) expect(page, id).toContain(`set('${id}'`);
+    // RAÄ-lämningarna följer INGEN knapp: de är alltid tända (lib/raaStil RAA_LAGER_ALLTID, Martin 2026-11-29)
+    expect(page).toContain('for (const id of RAA_LAGER_ALLTID) set(id, true);');
     expect(page).toContain('ZONE_LAGER().forEach(id => safeSetVisibility(id, zoneVis))');
   });
   it('symbolernas träffyta är 44 px (egenkontrollens TRAFF_RADIE_PX) och pricken 10 px med mörk kant', () => {

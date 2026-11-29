@@ -95,7 +95,6 @@ export const DEFAULT_MAP_LAYERS: MapLayers = {
   // PR A: Vida/SKS/RAÄ-referensgeometri (envz-vektor, ej WMS). Default PÅ (datadrivna knappar).
   // Traktdelar (L_TRAKTDEL) är ALLTID tända och har ingen toggle. I körvyn tänds alla via whitelist.
   traktNyckelbiotop: true,
-  traktLamning: true,
   // Fastighetsgräns (rågång, nedtoning utanför trakten, beteckningar) — EN knapp: Vidas SV_FASTIGHET där den finns, annars Lantmäteriets gräns i samma stil.
   // Default AV, som alla andra lager (Martin 2026-10-22: gränserna syntes fast han inte tänt lagret). Första versionen hade true här, och eftersom hooken skriver in standardvärdena
   // i localStorage vid första körningen blev "tänt" ett sparat val hos alla — se `fastighetsgransVal` nedan.

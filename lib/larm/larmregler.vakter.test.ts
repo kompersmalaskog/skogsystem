@@ -62,7 +62,7 @@ describe('Övrigt (Vidas TYP 71) är inte hänsyn', () => {
     for (const l of ['trakt-ovrigt-fill', 'trakt-ovrigt-line', 'trakt-ovrigt-label']) expect(sida).toContain(`set('${l}', !!overlays.hansyn);`);
     expect(ALLA_KLICK_LAGER).toContain('trakt-ovrigt-fill');
     expect(SYMBOL_LAGER).toContain('trakt-ovrigt-label');
-    expect(sida).toContain("'trakt-raa-line', 'trakt-hansyn-fill', 'trakt-ovrigt-fill',");
+    expect(sida).toContain("'trakt-raa-line', 'trakt-raa-line-hit', 'trakt-hansyn-fill', 'trakt-ovrigt-fill',");
   });
   it('hänsynsräkningarna i sidan är hänsyn (arHansynsyta / kategori hansyn), numreringen räknar Vidas löpnummer även för Övrigt', () => {
     expect(sida).toContain('if (arHansynsyta(p) && aK) { hansynA');

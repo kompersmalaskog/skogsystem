@@ -23,7 +23,6 @@ export const RASTER_STANDARD: Record<string, number> = {
 export const VEKTOR_PREFIX: Record<string, readonly string[]> = {
   hansyn: ['trakt-hansyn-'],
   traktNyckelbiotop: ['trakt-nb-'],
-  traktLamning: ['trakt-raa-'],
   fastighetsgrans: ['trakt-ragang-', 'wms-layer-fastighetsgranser'],
 };
 

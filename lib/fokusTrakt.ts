@@ -10,6 +10,7 @@
 //  • FARA OCH VÄGAR BLIR ALDRIG SVAGA (Martin 2026-10-22): Vidas kraftledning (Röd, lib/larm/grupper) och Vidas vägar (basväg m.fl. linjer) ritas i full styrka överallt, oavsett avstånd —
 //    skotaren kör utanför trakten till avlägget och korsar ledningar där. De får ingen `_fokus` alls. Egna markeringar (el-ledning, varning, jakttorn, markkabel, brant, ej framkomlig,
 //    egna vägar, avlägg …) ligger i andra källor och rörs inte.
+//  • RAÄ-PUNKT OCH -LINJE blir aldrig svaga heller (Martin 2026-11-29): lagskyddade lämningar syns alltid (lib/raaStil). RAÄ-ytan behåller sin fokus.
 //  • Larm och fällningscirkel rörs inte (de läser geometrin, aldrig utseendet). Egna markeringar och skördarspår är andra källor och rörs inte.
 //  • Att trycka på en svag yta öppnar kortet som vanligt (lagren finns kvar och träffas; bara opaciteten och etiketterna ändras).
 //
@@ -20,6 +21,7 @@ import { VIDA } from './larm/grupper';
 import { vidaSlag } from './larm/objekt';
 import { klassaTraktFeature } from './traktGeometri';
 import { NARA_TRAKT_M, avstandTillTrakt, traktModell } from './traktNara';
+import { RAA_LAGER_LINE, RAA_LAGER_POINT } from './raaStil';
 
 export const FOKUS_NARA_M = NARA_TRAKT_M;
 /** Styrkan på det som ligger utanför trakten: en tredjedel av den vanliga. */
@@ -39,6 +41,7 @@ export const arVag = (props: Record<string, any> | null | undefined, geometry: a
 function arRitad(props: Record<string, any> | null | undefined, geometry: any): boolean {
   if (!props || props._lager === 'L_TRAKTDEL') return false;
   if (arFara(props, geometry) || arVag(props, geometry)) return false;
+  if (props._lager === RAA_LAGER_POINT || props._lager === RAA_LAGER_LINE) return false;   // RAÄ-punkt och -linje blir aldrig svaga (lib/raaStil, Martin 2026-11-29): en lagskyddad lämning syns alltid. Ytan behåller sin fokus.
   return klassaTraktFeature(props).kategori !== 'ignorera';
 }
 

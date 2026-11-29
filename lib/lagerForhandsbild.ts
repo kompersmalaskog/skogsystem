@@ -20,7 +20,6 @@ const OVERLAY_FARG: Readonly<Record<string, string>> = {
   vidaKartbild: '#d8c79a',
   hansyn: GRUPPER.natur.farg,
   traktNyckelbiotop: GRUPPER.natur.farg,
-  traktLamning: GRUPPER.kultur.farg,
   fastighetsgrans: '#ffffff',
   korFara: GRUPPER.fara.farg,
   wetlands: GRUPPER.blott.farg,

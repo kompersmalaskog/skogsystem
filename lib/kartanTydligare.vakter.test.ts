@@ -12,7 +12,7 @@ describe('reglagen är inkopplade i planeringssidan (planering OCH körvy/maskin
     expect(sida).toMatch(/for \(const l of \['satellite', 'lantmateriet', 'terrain', 'osm'\] as const\) \{[\s\S]{0,200}KARTLAGER_LAGER_ID\[l\][\s\S]{0,260}kartBasPaint\(l, styrkaFor\(kartReglage\.styrkor, l\)\)/);
   });
   it('överläggens värden läggs på kartan av tillampaLagerOpacitet, och effekten ligger EFTER trakt-effekten (så ritade lager har sitt eget värde först)', () => {
-    const trakt = sida.indexOf('overlays.traktLamning, mapLibreReady, geoTyper]);');
+    const trakt = sida.indexOf('overlays.traktNyckelbiotop, mapLibreReady, geoTyper]);');
     const eff = sida.indexOf('tillampaLagerOpacitet(map, kartReglage.lagerOp, skalaMinneRef.current);');
     expect(trakt).toBeGreaterThan(0); expect(eff).toBeGreaterThan(trakt);
   });

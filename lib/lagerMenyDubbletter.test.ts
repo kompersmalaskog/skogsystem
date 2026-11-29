@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { LAGER_UTAN_RAD, lagerUtanDubbletter, wmsLayerGroups } from './mapLayers'
 
 // Lager-menyn (Martin 2026-11-12, Oskars maskin): "det var flera lager som var samma".
-const OVERLAY = ['vidaKartbild', 'hansyn', 'traktNyckelbiotop', 'traktLamning', 'korFara', 'sks_markfuktighet', 'fastighetsgrans', 'hydrografi']
+const OVERLAY = ['vidaKartbild', 'hansyn', 'traktNyckelbiotop', 'korFara', 'sks_markfuktighet', 'fastighetsgrans', 'hydrografi']
 
 describe('Lager-menyn: varje lager står en gång', () => {
   const rader = wmsLayerGroups.flatMap((g) => lagerUtanDubbletter(g.layers, OVERLAY))

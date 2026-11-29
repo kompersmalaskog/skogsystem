@@ -73,11 +73,17 @@ describe('FARA OCH VÄGAR BLIR ALDRIG SVAGA (Martin 2026-10-22: skotaren kör ut
     const fc = medFokus({ features: [TRAKT, linje('Kraftledning', [120, 140]), linje('Basväg', [120, 140])] });
     for (const f of fc.features.slice(1)) expect(f.properties).not.toHaveProperty(FOKUS_EGENSKAP);
   });
-  it('en yta, en punkt eller en RAÄ-lämning långt bort blir däremot svag (undantagen är fara och vägar, inget annat)', () => {
-    const rest = [nb(900, 1000), { type: 'Feature', properties: { _lager: 'L_RAA_POINT_101' }, geometry: { type: 'Point', coordinates: p(900, 900) } }];
+  it('en yta eller en RAÄ-yta långt bort blir däremot svag (undantagen är fara, vägar och RAÄ-punkt/-linje — lib/raaStil)', () => {
+    const rest = [nb(900, 1000), { type: 'Feature', properties: { _lager: 'L_RAA_POLY_101' }, geometry: { type: 'Polygon', coordinates: [[p(900, 900), p(910, 900), p(910, 910), p(900, 910), p(900, 900)]] } }];
     const fc = medFokus({ features: [TRAKT, ...rest] });
     expect(fokusAv(fc, 1)).toBe('ute');
     expect(fokusAv(fc, 2)).toBe('ute');
+  });
+  it('RAÄ-punkt och RAÄ-linje blir ALDRIG svaga — en lagskyddad lämning syns alltid, hur långt bort den än ligger (Martin 2026-11-29)', () => {
+    const punkt = { type: 'Feature', properties: { _lager: 'L_RAA_POINT_101' }, geometry: { type: 'Point', coordinates: p(900, 900) } };
+    const lin = { type: 'Feature', properties: { _lager: 'L_RAA_LINE_101' }, geometry: { type: 'LineString', coordinates: [p(900, 900), p(950, 900)] } };
+    const fc = medFokus({ features: [TRAKT, punkt, lin] });
+    for (const f of fc.features.slice(1)) expect(f.properties).not.toHaveProperty(FOKUS_EGENSKAP);
   });
   it('arFara och arVag skiljer rätt: en yta med ordet kraftledning i namnet är varken fara eller väg', () => {
     const yta = { _lager: 'L_TILLAGGSYTOR', _typ: 'hänsynsyta', TYP: '24', FLBESKR: 'Kraftledning O' };
@@ -96,16 +102,16 @@ describe('Hålabäck au 2025 (Vidas leverans ur prod) — Martins fall', () => {
   const per = (lager: string) => fc.features.filter((f: any) => f.properties._lager === lager).map((f: any) => f.properties[FOKUS_EGENSKAP]);
   const rad = (lager: string, nyckel: string, v: string) => fc.features.find((f: any) => f.properties._lager === lager && f.properties[nyckel] === v);
 
-  it('tre av fyra nyckelbiotoper och sex av sju fornlämningspunkter/-ytor ligger utanför trakten → svaga', () => {
+  it('tre av fyra nyckelbiotoper och alla fornlämningsytor ligger utanför trakten → svaga; RAÄ-punkter och -linje är aldrig svaga (lib/raaStil)', () => {
     expect(per('SV_SKS_NYCKELBIOTOP_101').filter((x: string) => x === 'ute')).toHaveLength(3);
     expect(per('SV_SKS_NYCKELBIOTOP_101').filter((x: string) => x === 'inne')).toHaveLength(1);
-    expect(per('L_RAA_POINT_101').filter((x: string) => x === 'ute')).toHaveLength(6);
+    expect(per('L_RAA_POINT_101').every((x: string) => x === undefined)).toBe(true);
     expect(per('L_RAA_POLY_101').every((x: string) => x === 'ute')).toBe(true);
-    expect(per('L_RAA_LINE_101')).toEqual(['ute']);
+    expect(per('L_RAA_LINE_101')).toEqual([undefined]);
   });
-  it('nyckelbiotopen intill trakten (3 m) och fornlämningen 7 m från den är kvar i full styrka', () => {
+  it('nyckelbiotopen intill trakten (3 m) är kvar i full styrka; fornlämningspunkten 7 m från den har ingen fokusegenskap alls (full styrka överallt)', () => {
     expect(rad('SV_SKS_NYCKELBIOTOP_101', 'Beteckn', 'N 2515-2003').properties[FOKUS_EGENSKAP]).toBe('inne');
-    expect(rad('L_RAA_POINT_101', 'lamningsnu', 'L1979:9503').properties[FOKUS_EGENSKAP]).toBe('inne');
+    expect(rad('L_RAA_POINT_101', 'lamningsnu', 'L1979:9503').properties).not.toHaveProperty(FOKUS_EGENSKAP);
   });
   it('hänsynsytorna 1–3 och Övrigt 4 inne i/vid trakten är i full styrka; Övrigt 5 (157 m bort) är svag', () => {
     const yta = (nr: number) => fc.features.find((f: any) => f.properties._lager === 'L_TILLAGGSYTOR' && Number(f.properties.LOPNR) === nr).properties[FOKUS_EGENSKAP];
