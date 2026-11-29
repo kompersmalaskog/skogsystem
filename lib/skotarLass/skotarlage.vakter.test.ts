@@ -195,7 +195,8 @@ describe('skotarläget i planeringsvyn', () => {
     // Kortet är KartKort (lib/kartKort.vakter.test.ts): typ · källa går som `kalla`, skotat-sektionen är det första i kortets innehåll och Vidas rader ligger kvar under den.
     expect(page).toMatch(/<KartKort\s+key=\{nyckel \|\| traktInfo\.rubrik\}[\s\S]{0,1800}kalla=\{\[typKalla, \.\.\.kontext\]/);
     expect(page).toMatch(/onStang=\{stangTraktKort\}\s*>\s*(?:\{\/\*[^*]*\*\/\}\s*)?\{skotarLassAktiv && traktInfo\.kategori === 'punkt' && traktInfo\.nr && valtObjekt/);
-    expect(page).toContain('{traktInfo.rader.map((r, i) => (');
+    // Vidas rader ritas av KortRader (RAÄ-kortets "Visa mer" och länk) — fortfarande ur traktInfo.rader
+    expect(page).toContain('<KortRader rader={traktInfo.rader}');
   });
 });
 
