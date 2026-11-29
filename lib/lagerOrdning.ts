@@ -62,7 +62,7 @@ const REGLER: Regel[] = [
   // ── Symboler ──────────────────────────────────────────────────────────────────────────────────────────────────────────
   // Röd fara överst bland symbolerna: markers-layer sorterar sina egna symboler (symbol-sort-key, se symbolSortKey); larm-pin ovan.
   [/^(markers-|arrows-|eternitytree)/, RANG.symboler + 10 * D],
-  [/^(trakt-punkt-circle|trakt-raa-point|skotar-avlagg-|yta-nr-hit|skotar-hogar-|hogar-|grot-)/, RANG.symboler],
+  [/^(trakt-punkt-circle|trakt-raa-point|trakt-raa-line-r$|skotar-avlagg-|yta-nr-hit|skotar-hogar-|hogar-|grot-)/, RANG.symboler],
   [/^line-fall-trad$/, RANG.symboler + 5 * D],
 
   // ── Linjer: stenmur, dike, el-ledning, naturvård, stig — och Vidas ledning ────────────────────────────────────────────

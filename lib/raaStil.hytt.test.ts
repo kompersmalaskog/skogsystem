@@ -18,7 +18,7 @@ const SKRIV = process.env.RAA_SKRIV;
 async function bunta(): Promise<string> {
   const r = await build({
     stdin: {
-      contents: `import * as R from './lib/raaStil'; import * as MI from './lib/marker-icons'; import * as TG from './lib/traktGeometri'; import * as KP from './lib/klickPrioritet'; window.RAA = { R, MI, TG, KP };`,
+      contents: `import * as R from './lib/raaStil'; import * as RI from './lib/raaIkon'; import * as MI from './lib/marker-icons'; import * as TG from './lib/traktGeometri'; import * as KP from './lib/klickPrioritet'; window.RAA = { RI, R, MI, TG, KP };`,
       resolveDir: process.cwd(), loader: 'ts',
     },
     bundle: true, write: false, format: 'iife', platform: 'browser', logLevel: 'silent',
@@ -35,16 +35,18 @@ async function nyKarta(pg: any, lib: string) {
 }
 
 /** Bygger kartan (riktig bild, riktiga lager) och mäter. `foere` = de gamla lagren (circle 4–7 px, linje 2,5 px). */
-async function mat(pg: any, arg: { foere: boolean; zoom: number; bg: string; centrum: [number, number]; flid?: number }) {
+async function mat(pg: any, arg: { foere: boolean; zoom: number; bg: string; centrum: [number, number]; flid?: number; fornlamning?: boolean }) {
   return pg.evaluate(async (a: any) => {
-    const W = window as any; const { R, MI, TG, KP } = W.RAA;
-    const fix = a.fix;
+    const W = window as any; const { RI, R, MI, TG, KP } = W.RAA;
+    const fix = JSON.parse(JSON.stringify(a.fix));
+    if (a.fornlamning) for (const f of fix.features) if (f.properties.FLID === a.flid) f.properties.antikva_11 = 'Fornlämning';
     document.getElementById('m')!.innerHTML = '';
     const map = new W.maplibregl.Map({ container: 'm', center: a.centrum, zoom: a.zoom, fadeDuration: 0, preserveDrawingBuffer: true, attributionControl: false, interactive: false,
       style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': a.bg } }] } });
     await new Promise((r) => map.on('load', r));
-    const img = await MI.loadMarkerImageForMaplibre('culturemonument');
-    map.addImage(R.RAA_PUNKT_BILD, img, { pixelRatio: 1 });
+    const bas = await MI.loadMarkerCanvas('culturemonument');
+    if (a.foere) map.addImage('marker-culturemonument', MI.canvasToMapLibreImage(bas), { pixelRatio: 1 });
+    else for (const [id, variant] of RI.RAA_BILDER) map.addImage(id, MI.canvasToMapLibreImage(RI.ritaRaaIkon(variant, bas)), { pixelRatio: 1 });
     map.addSource('trakt-geo-source', { type: 'geojson', data: { type: 'FeatureCollection', features: fix.features } });
     if (a.foere) {
       map.addLayer({ id: 'trakt-raa-line', type: 'line', source: 'trakt-geo-source', filter: ['in', ['get', '_lager'], ['literal', ['L_RAA_POLY_101', 'L_RAA_LINE_101']]], paint: { 'line-color': '#b5651d', 'line-width': 2.5 } });
@@ -69,7 +71,8 @@ async function mat(pg: any, arg: { foere: boolean; zoom: number; bg: string; cen
     const punkter = fix.features.filter((f: any) => f.geometry.type === 'Point').map((f: any) => {
       const p = map.project(f.geometry.coordinates); const cx = p.x * dpr, cy = p.y * dpr;
       let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0, brun = 0, vit = 0;
-      const mitt = dist(at(cx, cy), bgc) > 24;
+      // ritad = något i en liten ruta runt mitten avviker från bakgrunden (glyfens ljusa pixel i mitten kan ligga nära ljus bakgrund)
+      let mitt = false; for (let dy = -3; dy <= 3 && !mitt; dy++) for (let dx = -3; dx <= 3; dx++) if (dist(at(cx + dx, cy + dy), bgc) > 24) { mitt = true; break; }
       // Bredden mäts bara runt punkten man mäter (6 ligger 1,4 km från övriga): inga grannar i rutan. Övriga får bara frågan om mitten är ritad.
       const R0 = f.properties.FLID === a.flid ? Math.round(40 * dpr) : 0;
       for (let y = Math.round(cy) - R0; y <= Math.round(cy) + R0; y++) for (let x = Math.round(cx) - R0; x <= Math.round(cx) + R0; x++) {
@@ -80,6 +83,13 @@ async function mat(pg: any, arg: { foere: boolean; zoom: number; bg: string; cen
       }
       return { flid: f.properties.FLID, mitt, bredd: n ? (maxx - minx + 1) / dpr : 0, hojd: n ? (maxy - miny + 1) / dpr : 0, n, brun, vit, x: p.x, y: p.y };
     });
+    // Radiell profil (bildpixlar, 1:1 vid zoom 19) från punktens mitt åt vänster-ned (bort från R-märket i övre högra hörnet): B = brun, V = vit, . = övrigt
+    const pf = punkter.find((q: any) => q.flid === a.flid);
+    let profil = '';
+    if (pf) for (let r = 0; r <= 33; r += 1) {
+      const ang = (200 * Math.PI) / 180; const c = at((pf.x + Math.cos(ang) * r) * dpr, (pf.y - Math.sin(ang) * r) * dpr);
+      profil += (Math.abs(c[0] - 181) < 40 && Math.abs(c[1] - 101) < 40 && Math.abs(c[2] - 29) < 45) ? 'B' : (c[0] > 225 && c[1] > 225 && c[2] > 225 ? 'V' : '.');
+    }
     // Linjens tvärsnitt: gå vinkelrätt mot linjens riktning från mitten och logga färgerna
     const lin = fix.features.find((f: any) => f.geometry.type === 'LineString');
     const a0 = map.project(lin.geometry.coordinates[0]), a1 = map.project(lin.geometry.coordinates[1]);
@@ -103,7 +113,7 @@ async function mat(pg: any, arg: { foere: boolean; zoom: number; bg: string; cen
     const punktKort = (() => { const f = traff(p4.x + 15, p4.y)[0]; if (!f) return null; const k = TG.byggTraktKort(f.properties); return { rubrik: k.rubrik, nr: k.nr }; })();
     const synlighet = Object.fromEntries(R.RAA_LAGER_ALLTID.filter(lagerId).map((id: string) => [id, map.getLayoutProperty(id, 'visibility')]));
     const png = cv.toDataURL('image/png');
-    return { dpr, punkter, linjeBredd, centrum, vitaKanter, punktTraff, linjeTraff, kort, punktKort, synlighet, png };
+    return { dpr, profil, punkter, linjeBredd, centrum, vitaKanter, punktTraff, linjeTraff, kort, punktKort, synlighet, png };
   }, { ...arg, fix: FIX });
 }
 
@@ -190,6 +200,37 @@ describe.skipIf(!CHROMIUM)('RAÄ-lämningar — riktig Chromium + MapLibre med B
       console.log('Träffyta före (punkt 4, avstånd px → träffar):', JSON.stringify(f), ' efter:', JSON.stringify(e.punktTraff.map((t: any) => [t.d, t.n])));
       expect(l.kort).toEqual({ rubrik: 'Kvarn', nr: 'Jämshög 1125', lank: 'https://pub.raa.se/visa/objekt/lamning/75a382f6-8278-48b3-9550-20ab0017a243', etiketter: ['Beskrivning', 'Orientering', 'Terräng', 'Skadestatus', 'Antikvarisk bedömning'], kat: 'lamning' });
       expect(e.punktKort).toEqual({ rubrik: 'Husgrund, historisk tid', nr: 'Jämshög 1146' });
+    } finally { await b.close(); }
+  }, 180000);
+
+  it('R-märke på alla RAÄ-punkter; fornlämningen sitter dessutom i en tjock kulturfärgad ring (bild + radiell profil)', async () => {
+    const lib = await bunta();
+    const b = await CHROMIUM!.launch({});
+    try {
+      const pg = await (await b.newContext({ viewport: { width: BREDD, height: HOJD }, deviceScaleFactor: 2 })).newPage();
+      await nyKarta(pg, lib);
+      const ovrig = await mat(pg, { foere: false, zoom: 19, bg: SKOG, centrum: PUNKT6, flid: 6 });
+      const fornl = await mat(pg, { foere: false, zoom: 19, bg: SKOG, centrum: PUNKT6, flid: 6, fornlamning: true });
+      const fornl15 = await mat(pg, { foere: false, zoom: 16, bg: HYGGE, centrum: PUNKT6, flid: 6, fornlamning: true });
+      const ovrig15 = await mat(pg, { foere: false, zoom: 16, bg: HYGGE, centrum: PUNKT6, flid: 6 });
+      if (SKRIV) {
+        fs.mkdirSync(SKRIV, { recursive: true });
+        for (const [k, v] of Object.entries({ ovrig19: ovrig, fornl19: fornl, ovrig16: ovrig15, fornl16: fornl15 })) fs.writeFileSync(path.join(SKRIV, `raa-r-${k}.png`), Buffer.from((v.png as string).split(',')[1], 'base64'));
+      }
+      console.log('Profil övrig   :', ovrig.profil);
+      console.log('Profil fornlämn:', fornl.profil);
+      // Övrig RAÄ-lämning: brun skiva ända ut (bara glyfens vita inuti); fornlämning: brun mitt → vit mellanring → tjock brun ring → vit kant
+      // en vit mellanring (minst 3 vita pixlar) mellan två bruna partier finns bara på fornlämningen (glyfens vita linjer är smalare)
+      const mellanring = /B[.]?V{3,}[.]?B/;
+      expect(ovrig.profil, 'övrig: ingen ring').not.toMatch(mellanring);
+      expect(fornl.profil, 'fornlämning: skiva, vit mellanring, tjock ring').toMatch(mellanring);
+      const ring = fornl.profil.slice(22, 31);
+      expect((ring.match(/B/g) || []).length, 'ringen är tjock').toBeGreaterThanOrEqual(4);
+      // R-märket: vit bricka med kulturfärgad kant i övre högra hörnet — på båda
+      for (const [namn, v] of [['övrig', ovrig], ['fornlämning', fornl]] as const) {
+        const p = v.punkter.find((q: any) => q.flid === 6);
+        expect(p.vit, `${namn}: vit bricka + kant`).toBeGreaterThan(150);
+      }
     } finally { await b.close(); }
   }, 180000);
 });

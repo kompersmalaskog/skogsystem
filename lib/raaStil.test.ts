@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import fixtur from './__fixtures__/brokamala_raa_2026-11-29.json';
 import {
-  RAA_LAGER_ALLTID, RAA_LINJE, RAA_PUNKT_BILD, RAA_TRAFF_PX, RAA_PUNKT_STORLEK, delaText, raaKort, raaLank, raaLinjeLager, raaPunktLager,
+  RAA_LAGER_ALLTID, RAA_LINJE, RAA_LINJE_R_LAGER, RAA_FORNLAMNING_MENING, RAA_OVRIG_MENING, RAA_PUNKT_BILD, RAA_TRAFF_PX, RAA_PUNKT_STORLEK, delaText, raaKort, raaLank, raaLinjeLager, raaPunktLager,
 } from './raaStil';
 import { byggTraktKort, klassaTraktFeature } from './traktGeometri';
 import { medFokus } from './fokusTrakt';
@@ -63,7 +63,7 @@ describe('kortet ur Brokamålas riktiga RAÄ-egenskaper (kvarnrännan och de åt
     expect(kort.rader.map((r) => r.etikett)[0]).toBe('Beskrivning');
   });
   it('saknade egenskaper: rubriken "Lämning", ingen länk, inga rader', () => {
-    expect(raaKort({})).toEqual({ rubrik: 'Lämning', nr: '', rader: [], lank: null });
+    expect(raaKort({})).toEqual({ rubrik: 'Lämning', nr: '', rader: [], lank: null, fornlamning: false });
     expect(raaKort(null).lank).toBeNull();
   });
 });
@@ -96,7 +96,8 @@ describe('lagren: tydliga, alltid synliga, aldrig tonade', () => {
   it('punkten är appens kultursymbol i samma storlekstrappa som övriga symboler, med en 44 px träffyta', () => {
     const sym = punkt.find((l) => l.type === 'symbol')!;
     expect(sym.layout['icon-image']).toBe(RAA_PUNKT_BILD);
-    expect(RAA_PUNKT_BILD).toBe('marker-culturemonument');
+    // bilden väljs per punkt: fornlämning (antikva_11 = "Fornlämning") i ring, övriga RAÄ-lämningar med R-märke (lib/raaIkon)
+    expect(RAA_PUNKT_BILD).toEqual(['case', ['==', ['get', 'antikva_11'], 'Fornlämning'], 'raa-fornlamning', 'raa-lamning']);
     expect(sym.layout['icon-allow-overlap']).toBe(true);
     expect(sym.layout['icon-size']).toEqual(['interpolate', ['linear'], ['zoom'], ...RAA_PUNKT_STORLEK.flatMap(([z, s]) => [z, s])]);
     // samma trappa som Vidas avlägg och egna symboler (markers-layer): 0,3 vid zoom 13, 0,5 vid 15, 0,75 vid 17
@@ -178,5 +179,26 @@ describe('aldrig dämpad eller släckt', () => {
     expect(las('lib/symbolZoom.ts')).toMatch(/SYMBOL_UNDANTAG[^\n]*'trakt-raa-point'/);   // symbolen klipps aldrig på zoom
     expect(sida).toMatch(/'trakt-raa-point', 'trakt-raa-point-hit'/);
     expect(sida).toMatch(/'trakt-raa-line', 'trakt-raa-line-hit'/);
+  });
+});
+
+describe('R-märket och fornlämningsringen (Martin 2026-11-29)', () => {
+  it('bara antikva_11 = exakt "Fornlämning" är en fornlämning; Övrig kulturhistorisk lämning och Möjlig fornlämning är det inte', () => {
+    expect(raaKort({ antikva_11: 'Fornlämning' }).fornlamning).toBe(true);
+    expect(raaKort({ antikva_11: ' Fornlämning ' }).fornlamning).toBe(true);
+    expect(raaKort({ antikva_11: 'Övrig kulturhistorisk lämning' }).fornlamning).toBe(false);
+    expect(raaKort({ antikva_11: 'Möjlig fornlämning' }).fornlamning).toBe(false);
+    expect(raaKort({}).fornlamning).toBe(false);
+    expect(RAA_FORNLAMNING_MENING).toBe('Fornlämning – skyddad enligt lag');
+    expect(RAA_OVRIG_MENING).not.toMatch(/skyddad enligt lag|lagskydd/i);
+  });
+  it('linjen har ett R-märke mitt på linjen, alltid synligt', () => {
+    const l = raaLinjeLager('trakt-geo-source', 0.5).find((x) => x.id === RAA_LINJE_R_LAGER)!;
+    expect(l.type).toBe('symbol');
+    expect(l.layout['symbol-placement']).toBe('line-center');
+    expect(l.layout['icon-image']).toBe('raa-r');
+    expect(l.layout.visibility).toBe('visible');
+    expect(l.filter).toEqual(['==', ['get', '_lager'], 'L_RAA_LINE_101']);
+    expect(RAA_LAGER_ALLTID as readonly string[]).toContain(RAA_LINJE_R_LAGER);
   });
 });

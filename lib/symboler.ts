@@ -9,6 +9,7 @@
 //
 // Vilka symboler som larmar avgörs av gruppen (lib/larm) — här finns bara utseendet och förklaringen.
 
+import { RAA_FORNLAMNING_MENING, RAA_OVRIG_MENING } from './raaStil';
 import { GRUPPER, LINJE_GRUPP, LINJE_NAMN, SYMBOL_GRUPP, SYMBOL_NAMN, YTA, VIDA, type FargGrupp, type SymbolForm, type VidaSlag } from './larm/grupper';
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -263,13 +264,17 @@ export function vidaForklaring(slag: VidaSlag): { grupp: FargGrupp; namn: string
  * Avlägg. Traktdelen är bara traktens yta: Info, ingen mening.
  */
 export interface TraktKortBetydelse { grupp: FargGrupp; forklaring: string | null; forbjuden: boolean; ikon: { kalla: 'symbol' | 'linje' | 'yta'; typ: string } }
-export function traktKortBetydelse(k: { kategori: string; grupp?: FargGrupp; forklaring?: string }): TraktKortBetydelse {
+export function traktKortBetydelse(k: { kategori: string; grupp?: FargGrupp; forklaring?: string; raaFornlamning?: boolean }): TraktKortBetydelse {
   const vida = (slag: VidaSlag, typ: string): TraktKortBetydelse => { const v = vidaForklaring(slag); return { grupp: v.grupp, forklaring: v.forklaring, forbjuden: v.forbjuden, ikon: { kalla: 'yta', typ } }; };
   switch (k.kategori) {
     case 'linje': return { grupp: k.grupp ?? 'info', forklaring: k.forklaring || null, forbjuden: false, ikon: { kalla: 'linje', typ: k.grupp === 'fara' ? 'kraftledning' : 'mainRoad' } };
     case 'hansyn': return vida('hansynsyta', 'hansynsyta');
     case 'nyckelbiotop': return vida('nyckelbiotop', 'nyckelbiotop');
-    case 'lamning': return vida('raa_yta', 'raa_yta');
+    case 'lamning': {
+      // En RAÄ-lämning är en fornlämning bara när antikvarisk bedömning säger det; övriga påstår inget om lagskydd (larmet och ikonen är oförändrade).
+      const v = vida('raa_yta', 'raa_yta');
+      return { ...v, forklaring: k.raaFornlamning === false ? RAA_OVRIG_MENING : RAA_FORNLAMNING_MENING };
+    }
     case 'fastighetsgrans': return { grupp: 'info', forklaring: k.forklaring || null, forbjuden: false, ikon: { kalla: 'linje', typ: 'fastighetsgrans' } };
     case 'punkt': { const d = symbolDef('landing'); return { grupp: d.grupp, forklaring: d.forklaring || null, forbjuden: false, ikon: { kalla: 'symbol', typ: 'landing' } }; }
     default: return { grupp: 'info', forklaring: null, forbjuden: false, ikon: { kalla: 'yta', typ: 'default' } };

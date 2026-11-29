@@ -14,11 +14,12 @@
 // Ren logik här (lager-id:n, stil, kortets rader); page.tsx lägger lagren och ritar kortet.
 
 import { FARG_KULTUR } from './larm/grupper';
+import { RAA_BILD_R, raaPunktBildUttryck } from './raaIkon';
 
 /** Lagren som aldrig får släckas eller tonas: allt RAÄ ritar i trakt-geo-source. */
 export const RAA_LAGER_ALLTID = [
   'trakt-raa-fill', 'trakt-raa-hatch', 'trakt-raa-label',
-  'trakt-raa-line-kant', 'trakt-raa-line', 'trakt-raa-line-hit',
+  'trakt-raa-line-kant', 'trakt-raa-line', 'trakt-raa-line-hit', 'trakt-raa-line-r',
   'trakt-raa-point', 'trakt-raa-point-hit',
 ] as const;
 
@@ -28,13 +29,15 @@ export const RAA_PUNKT_TRAFF_LAGER = 'trakt-raa-point-hit';
 export const RAA_LINJE_KANT_LAGER = 'trakt-raa-line-kant';
 export const RAA_LINJE_LAGER = 'trakt-raa-line';
 export const RAA_LINJE_TRAFF_LAGER = 'trakt-raa-line-hit';
+/** R-märket mitt på linjen (symbol-placement line-center): RAÄ-registrerad, skild från våra egna linjer. */
+export const RAA_LINJE_R_LAGER = 'trakt-raa-line-r';
 
 export const RAA_LAGER_POINT = 'L_RAA_POINT_101';
 export const RAA_LAGER_LINE = 'L_RAA_LINE_101';
 export const RAA_LAGER_POLY = 'L_RAA_POLY_101';
 
-/** Bilden (laddas med markeringsikonerna): appens kulturlämningssymbol. */
-export const RAA_PUNKT_BILD = 'marker-culturemonument';
+/** Punktens bild (lib/raaIkon): appens kulturlämningssymbol med ett R-märke i hörnet; en fornlämning (antikva_11 = "Fornlämning") sitter dessutom i en tjock kulturfärgad ring. */
+export const RAA_PUNKT_BILD = raaPunktBildUttryck();
 
 /** Samma zoomtrappa som appens övriga symboler (markers-layer, Vidas avlägg): bilden är 64 px, 0,3 vid zoom 13 = 19 px, 0,5 vid 15 = 32 px, 1,0 vid 19 = 64 px. */
 export const RAA_PUNKT_STORLEK: (number)[][] = [[10, 0.15], [12, 0.2], [13, 0.3], [14, 0.4], [15, 0.5], [16, 0.6], [17, 0.75], [19, 1.0]];
@@ -72,6 +75,9 @@ export function raaLinjeLager(kalla: string, opacitet: any): any[] {
     { id: RAA_LINJE_LAGER, type: 'line', source: kalla, filter, layout: lag, paint: { 'line-color': RAA_LINJE.farg, 'line-width': RAA_LINJE.bredd, 'line-opacity': linjeOp } },
     { id: RAA_LINJE_TRAFF_LAGER, type: 'line', source: kalla, filter: ['==', ['get', '_lager'], RAA_LAGER_LINE],
       layout: { visibility: 'visible' }, paint: { 'line-color': 'rgba(0,0,0,0)', 'line-width': RAA_TRAFF_PX } },
+    { id: RAA_LINJE_R_LAGER, type: 'symbol', source: kalla, filter: ['==', ['get', '_lager'], RAA_LAGER_LINE],
+      layout: { 'symbol-placement': 'line-center', 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'icon-image': RAA_BILD_R, 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 15, 0.7, 18, 0.95], 'icon-allow-overlap': true, 'icon-ignore-placement': true, visibility: 'visible' },
+      paint: { 'icon-opacity': 1 } },
   ];
 }
 
@@ -108,7 +114,13 @@ export function raaLank(url: any): string | null {
 }
 
 export interface RaaRad { etikett?: string; text: string; mer?: string }
-export interface RaaKort { rubrik: string; nr: string; rader: RaaRad[]; lank: string | null }
+export interface RaaKort { rubrik: string; nr: string; rader: RaaRad[]; lank: string | null; fornlamning: boolean }
+
+/** Antikvarisk bedömning som är en lagskyddad fornlämning (exakt så Vidas/RAÄ:s fält är skrivet). "Möjlig fornlämning" och "Övrig kulturhistorisk lämning" är inte det. */
+export const RAA_FORNLAMNING = 'Fornlämning';
+/** Kortets mening för en fornlämning. Övriga RAÄ-lämningar påstår inget om lagskydd — deras antikvariska bedömning står som en rad på kortet. */
+export const RAA_FORNLAMNING_MENING = 'Fornlämning – skyddad enligt lag';
+export const RAA_OVRIG_MENING = 'Registrerad hos RAÄ. Antikvarisk bedömning står nedan.';
 
 /** Kortets innehåll ur Vidas RAÄ-egenskaper (lamningsty, beskrivnin, orienterin, terrang, skadestatu, antikva_11, raa_nummer, url). Ett tomt fält ger ingen rad — aldrig "saknas". */
 export function raaKort(props: Record<string, any> | null | undefined): RaaKort {
@@ -120,5 +132,5 @@ export function raaKort(props: Record<string, any> | null | undefined): RaaKort 
   if (txt(p.terrang)) rader.push({ etikett: 'Terräng', text: txt(p.terrang) });
   if (txt(p.skadestatu)) rader.push({ etikett: 'Skadestatus', text: txt(p.skadestatu) });
   if (txt(p.antikva_11)) rader.push({ etikett: 'Antikvarisk bedömning', text: txt(p.antikva_11) });
-  return { rubrik: txt(p.lamningsty) || 'Lämning', nr: txt(p.raa_nummer) || txt(p.lamningsnu), rader, lank: raaLank(p.url) };
+  return { rubrik: txt(p.lamningsty) || 'Lämning', nr: txt(p.raa_nummer) || txt(p.lamningsnu), rader, lank: raaLank(p.url), fornlamning: txt(p.antikva_11) === RAA_FORNLAMNING };
 }

@@ -297,7 +297,8 @@ import { FartMatare } from '@/components/planering/FartMatare'
 import { SnitselPanel } from '@/components/planering/SnitselPanel'
 import { SNITSEL_FOLJ_PAUS_MS, SNITSEL_ZOOM } from '@/lib/snitselPanel'
 import { byggBand, kantAvstand, mittAvstand, STICKVAG_BREDD_M, type Band } from '@/lib/snitselBand'
-import { markerIconDefs, getIconDef, loadMarkerImageForMaplibre, canvasToMapLibreImage } from '@/lib/marker-icons'
+import { markerIconDefs, getIconDef, loadMarkerImageForMaplibre, loadMarkerCanvas, canvasToMapLibreImage } from '@/lib/marker-icons'
+import { RAA_BILDER, ritaRaaIkon } from '../../lib/raaIkon'
 import { ZONE_COLORS } from '@/lib/zone-colors'
 import { draAvUttagFranHogar, draAvSparatSortiment } from '@/lib/skotat'
 import { harFoto, komprimeraMarkeringFoto } from '@/lib/markeringFoto'
@@ -2319,6 +2320,15 @@ export default function PlannerPage() {
         map.addImage(`marker-${def.id}`, mapImg);
       }
     });
+
+    // RAÄ-lämningarnas bilder (lib/raaIkon): kultursymbolen med R-märke, fornlämningen i tjock ring, och R-brickan ensam för linjerna. Ritas ur appens egen kulturlämningsbild.
+    loadMarkerCanvas('culturemonument').then((bas) => {
+      for (const [id, variant] of RAA_BILDER) {
+        if (map.hasImage(id)) continue;
+        const img = canvasToMapLibreImage(ritaRaaIkon(variant, bas));
+        if (img) map.addImage(id, img);
+      }
+    }).catch(() => {});
 
     Promise.all(loadIconPromises).then(() => {
       console.log('[MapLibre] All marker icons loaded');
@@ -16818,7 +16828,9 @@ export default function PlannerPage() {
           // Numrerade ytor (hänsyn/traktdel/område): rubriken bär redan typ+nummer → undertexten = bara källan
           // (t.ex. "Vida", "Traktdel 0526", "Kompersmåla Skog"). Övriga: "<Typ> · <källa>" som förr.
           const arNumrerad = traktInfo.kategori === 'hansyn' || traktInfo.kategori === 'ovrigt' || traktInfo.kategori === 'traktdel' || traktInfo.kategori === 'omrade' || traktInfo.kategori === 'fastighetsgrans';
-          const typKalla = arNumrerad ? (traktInfo.kalla || typNamn) : (traktInfo.kalla ? `${typNamn} · ${traktInfo.kalla}` : typNamn);
+          // RAÄ-lämning som INTE är en fornlämning (Övrig kulturhistorisk lämning, Möjlig fornlämning) kallas inte fornlämning — bara "RAÄ-lämning".
+          const raaOvrig = traktInfo.kategori === 'lamning' && traktInfo.raaFornlamning === false;
+          const typKalla = raaOvrig ? 'RAÄ-lämning' : arNumrerad ? (traktInfo.kalla || typNamn) : (traktInfo.kalla ? `${typNamn} · ${traktInfo.kalla}` : typNamn);
           // Egen boundary-markör: titeln räknas LIVE ur numreringen → följer med när numret ändras och
           // visar rätt siffra även direkt efter "Justera gräns" (kopian numreras vid nästa render). Ensam
           // yta (visaGransNummer=false) → ingen siffra ("Traktgräns").

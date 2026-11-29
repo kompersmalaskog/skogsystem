@@ -67,6 +67,8 @@ export interface TraktKort {
   rader: { etikett?: string; text: string; mer?: string }[];
   /** Länk till källans egen sida (RAÄ-lämningen på pub.raa.se). Bara https mot raa.se (lib/raaStil raaLank). */
   lank?: string;
+  /** RAÄ-lämning (kategori 'lamning'): true bara när antikvarisk bedömning är exakt "Fornlämning" — då säger kortet "skyddad enligt lag"; annars påstår det inget om lagskydd. */
+  raaFornlamning?: boolean;
   /** Vidas tilläggsytor (hänsyn, Övrigt): kartans etikett som bricka ("Hänsyn 1"), typen ("Kant mot vatten", utan Vidas " O") och brickans färggrupp — samma namn på kartan och i listan (lib/ytaNamn). */
   bricka?: string;
   brickaTyp?: string;
@@ -81,6 +83,7 @@ export function byggTraktKort(props: Record<string, any>): TraktKort {
   let rubrik = ''; let nr = ''; let vidaKommentar = '';
   let bricka = ''; let brickaTyp = ''; let brickaGrupp: BrickaGrupp | undefined;
   let raaLankUrl: string | null = null;
+  let raaFornlamning = false;
 
   if (kategori === 'traktdel') {
     nr = txt(props.TRDEL_NR_K);
@@ -105,12 +108,12 @@ export function byggTraktKort(props: Record<string, any>): TraktKort {
   } else if (kategori === 'lamning') {
     // RAÄ-kortet (lib/raaStil): lämningstyp som rubrik, beskrivning (kort + Visa mer), orientering, terräng, skadestatus, antikvarisk bedömning, länk till RAÄ:s sida.
     const k = raaKort(props);
-    rubrik = k.rubrik; nr = k.nr; raaLankUrl = k.lank;
+    rubrik = k.rubrik; nr = k.nr; raaLankUrl = k.lank; raaFornlamning = k.fornlamning;
     for (const r of k.rader) rader.push(r);
   } else {
     rubrik = 'Trakt-objekt';
   }
-  return { kategori, kalla, rubrik, nr, arealHa, rader, ...(raaLankUrl ? { lank: raaLankUrl } : {}), ...(vidaKommentar ? { vidaKommentar } : {}), ...(bricka ? { bricka, brickaTyp, brickaGrupp } : {}) };
+  return { kategori, kalla, rubrik, nr, arealHa, rader, ...(raaLankUrl ? { lank: raaLankUrl } : {}), ...(kategori === 'lamning' ? { raaFornlamning } : {}), ...(vidaKommentar ? { vidaKommentar } : {}), ...(bricka ? { bricka, brickaTyp, brickaGrupp } : {}) };
 }
 
 /** Stabil yta-nyckel för per-yta-anteckning (tabell objekt_yta_anteckning). Måste ÖVERLEVA omimport,
