@@ -1,0 +1,231 @@
+{
+ "_kalla": "Brokamåla 1:5 V-H -26 (objekt 7469112c-9247-4250-bf32-73d63a76e284), prod 2026-11-29, bara SELECT: L_RAA_POINT_101 (8) + L_RAA_LINE_101 (1) ur objekt_geometri; bara de egenskaper kortet läser",
+ "origo": {
+  "lat": 56.2997109557228,
+  "lng": 14.4732266805158
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      14.462928155982102,
+      56.30058454121891
+     ],
+     [
+      14.46329670549598,
+      56.300212718422515
+     ]
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_LINE_101",
+    "_typ": "fornlämning",
+    "FLID": 1,
+    "lamningsty": "Kvarn",
+    "beskrivnin": "Kvarnlämning bestående av kvarngrund samt kvarnränna.\nKvarngrund, 9x7 m (ÖNÖ-VSV), kallmur av tuktad sten, 0,6-0,9 m br och 2,7 m h. Ingrävd i NV. I ÖNÖ är uttag för axel.\nÖNÖ om grunden är:\nKvarnränna, 40 m l (NNV-SSÖ), 2 m br och 0,5-0,8",
+    "orienterin": "Grunden ligger 3 m Ö om ett jordfast block, 5-6 m h. En skogsväg (NNV-SSÖ) går genom kvarngrunden.",
+    "terrang": "Blockrik S-sluttning, moränmark. Skogsmark.",
+    "skadestatu": "Åverkan",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1125",
+    "lamningsnu": "L1978:1029",
+    "url": "https://pub.raa.se/visa/objekt/lamning/75a382f6-8278-48b3-9550-20ab0017a243"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.468429719652041,
+     56.30009572630118
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 1,
+    "lamningsty": "Textilindustri",
+    "beskrivnin": "Lintork, rektangulär, 5x1,4 m (NÖ-SV). I NÖ, NV och SV begränsad av kallmur, 0,4-1 m h. I SÖ begränsad av jordfast block, 6 m l (NÖ-SV) och 1,8 m h.",
+    "orienterin": null,
+    "terrang": "Blockrik NV-sluttning, moränmark. Skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1149",
+    "lamningsnu": "L1978:618",
+    "url": "https://pub.raa.se/visa/objekt/lamning/4f940028-4855-4dc5-b4c4-de0643a090c1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.469494356284414,
+     56.29917019038884
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 2,
+    "lamningsty": "Husgrund, historisk tid",
+    "beskrivnin": "Källargrund, 7x4 m (Ö-V) och 1,4-2 m h, kallmur, i Ö bevarat gavelröst. Ingrävd i moränslänt i Ö. Öppning med ingång i V.",
+    "orienterin": null,
+    "terrang": "Ö-slänt av höjdrygg, moränmark. Skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1140",
+    "lamningsnu": "L1978:708",
+    "url": "https://pub.raa.se/visa/objekt/lamning/2b3bf56f-19ef-4f33-b5a7-4da49b81e222"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.465398810316039,
+     56.296339538364705
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 3,
+    "lamningsty": "Textilindustri",
+    "beskrivnin": "Linbasta, 9x9 m st, kallmur, 0,8 m br och 0,3-1,4 m h. Ingrävd i VSV. I V är \"galt\", 2x1 m st och 0,4-0,7 m h. Öppning i NNÖ.\n8 m Ö om linbastan är:\nGrop, närmats oval, 5x3 m st, rötgrop?\nI anslutning till linbastan är fossil åkermark med ett 1",
+    "orienterin": "10 m VSV om skogsväg.",
+    "terrang": "Blockrik NV-slänt, moränmark. Skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1143",
+    "lamningsnu": "L1978:711",
+    "url": "https://pub.raa.se/visa/objekt/lamning/89877842-586b-48d0-8216-f8dca917048d"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.468017846202075,
+     56.29966052032291
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 4,
+    "lamningsty": "Husgrund, historisk tid",
+    "beskrivnin": "Källargrund, 5x3 m (Ö-V) och 1,6 m dj, kallmurad, ingrävd i moränkulle. Öppning i Ö.",
+    "orienterin": null,
+    "terrang": "Mindre moränkulle i höjdrygg. Skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1146",
+    "lamningsnu": "L1978:714",
+    "url": "https://pub.raa.se/visa/objekt/lamning/6026b8aa-845e-4ab5-b7d5-0647b12bd586"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.469182452189761,
+     56.299924274819375
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 5,
+    "lamningsty": "Lägenhetsbebyggelse",
+    "beskrivnin": "Torplämning bestående av 2 husgrunder.\nHusgrund (1), 13x7 m (NNÖ-SSV) och 0,6 m h, kallmur av tuktad sten, 0,9-1 m br. I NNÖ är spismursröse, 0,9 m h. I SSV är källare, 8x7 m (NNÖ-SSV) och 2,2 m dj, öppning i SSV.\n8 m V om grund (1) är:\nHusgru",
+    "orienterin": null,
+    "terrang": null,
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Möjlig fornlämning",
+    "raa_nummer": "Jämshög 1121",
+    "lamningsnu": "L1978:1025",
+    "url": "https://pub.raa.se/visa/objekt/lamning/d3870459-3e19-4d78-a81a-ce22abdcfcd4"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.491472654412854,
+     56.302217782547885
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 6,
+    "lamningsty": "Förvaringsanläggning",
+    "beskrivnin": "Förvaringsgrop, 4 m diam och 0,8 m dj.",
+    "orienterin": null,
+    "terrang": "Moränhöjd, skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1197",
+    "lamningsnu": "L1978:1234",
+    "url": "https://pub.raa.se/visa/objekt/lamning/34f6a00d-92d7-4d1e-b854-3e1e7c5b1f40"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.477377880943807,
+     56.301081802276414
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 7,
+    "lamningsty": "Kolningsanläggning",
+    "beskrivnin": "Kolbotten efter resmila, rund, 13 m diam och 0,2-0,4 m h. Begränsad av gropar/diken, 1-2 m br och 0,4-0,7 m dj.",
+    "orienterin": null,
+    "terrang": "Blockrik moränterrass mellan höjdryggar, skogmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1200",
+    "lamningsnu": "L1978:1303",
+    "url": "https://pub.raa.se/visa/objekt/lamning/3399a518-22df-4827-9634-51fbd035bb86"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.466081088558806,
+     56.30004069235368
+    ]
+   },
+   "properties": {
+    "_lager": "L_RAA_POINT_101",
+    "_typ": "fornlämning",
+    "FLID": 8,
+    "lamningsty": "Husgrund, historisk tid",
+    "beskrivnin": "Husgrund, 6x5 m (NNV-SSÖ) och 0,4-0,9 m h, kallmur, 0,7 m br. Ingrävd i NNV. I NNV är gavelröste, 0,6 m h. Öppning i SSÖ.",
+    "orienterin": null,
+    "terrang": "SÖ-sluttning, moränmark. Skogsmark.",
+    "skadestatu": "Ej skadad",
+    "antikva_11": "Övrig kulturhistorisk lämning",
+    "raa_nummer": "Jämshög 1119",
+    "lamningsnu": "L1978:1539",
+    "url": "https://pub.raa.se/visa/objekt/lamning/1c087fec-f89e-4f74-8a6b-a7d257c9ca51"
+   }
+  }
+ ]
+}

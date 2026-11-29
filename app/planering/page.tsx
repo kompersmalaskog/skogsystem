@@ -157,6 +157,8 @@ import { MASKIN_PIL_BILD, MASKIN_PIL_BILD_GRA, MASKIN_PIL_BILD_ORANGE, maskinPil
 import { TOM_KURS, foljTid, kartRiktning, stegaKurs, type KursLage } from '../../lib/korvyKurs'
 import { kompletteraNamn } from '../../lib/medarbetarNamn'
 import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/enhetMaskin'
+import KortRader from '../../components/planering/KortRader'
+import { RAA_LAGER_ALLTID, raaLinjeLager, raaPunktLager } from '../../lib/raaStil'
 import { KORVY_SKYDDSLAGER, skyddslagerSynligt, tillampaSkyddslager } from '../../lib/korvySkyddslager'
 import { KORVY_BASE_ZOOM, narhetsZoom, ZOOM_KVITTO_MS } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
@@ -295,7 +297,8 @@ import { FartMatare } from '@/components/planering/FartMatare'
 import { SnitselPanel } from '@/components/planering/SnitselPanel'
 import { SNITSEL_FOLJ_PAUS_MS, SNITSEL_ZOOM } from '@/lib/snitselPanel'
 import { byggBand, kantAvstand, mittAvstand, STICKVAG_BREDD_M, type Band } from '@/lib/snitselBand'
-import { markerIconDefs, getIconDef, loadMarkerImageForMaplibre, canvasToMapLibreImage } from '@/lib/marker-icons'
+import { markerIconDefs, getIconDef, loadMarkerImageForMaplibre, loadMarkerCanvas, canvasToMapLibreImage } from '@/lib/marker-icons'
+import { RAA_BILDER, ritaRaaIkon } from '../../lib/raaIkon'
 import { ZONE_COLORS } from '@/lib/zone-colors'
 import { draAvUttagFranHogar, draAvSparatSortiment } from '@/lib/skotat'
 import { harFoto, komprimeraMarkeringFoto } from '@/lib/markeringFoto'
@@ -2190,14 +2193,13 @@ export default function PlannerPage() {
     // === RAÄ-lämningar (L_RAA_POLY/LINE/POINT_101, Riksantikvarieämbetet) — brun kontur/symbol (Kultur) ===
     // Poly: svag fyllning + kontur. Line: brunt streck. Point: liten brun prick med mörk kant.
     // Samma brun som fornlämning och kulturminne (lib/larm/grupper). Tappbara → gemensamt kort.
-    map.addLayer({ id: 'trakt-raa-fill', type: 'fill', source: 'trakt-geo-source', filter: ['==', ['get', '_lager'], 'L_RAA_POLY_101'], paint: { 'fill-color': FARG_KULTUR, 'fill-opacity': fokusOpacitet(0.14) as any }, layout: { visibility: 'none' } });
-    map.addLayer({ id: 'trakt-raa-hatch', type: 'fill', source: 'trakt-geo-source', filter: ['==', ['get', '_lager'], 'L_RAA_POLY_101'], paint: { 'fill-pattern': snedstreckId('kultur'), 'fill-opacity': FOKUS_HATCH_OPACITET as any }, layout: { visibility: 'none' } });
-    map.addLayer({ id: 'trakt-raa-label', type: 'symbol', source: 'trakt-etikett-source', filter: fokusEtikettFilter(['==', ['get', '_lager'], 'L_RAA_POLY_101']) as any, layout: { 'text-field': VIDA_ETIKETT.raa_yta, 'text-size': YTA_ETIKETT_STORLEK as any, 'text-font': ['Open Sans Semibold', 'Open Sans Regular', 'Arial Unicode MS Regular'], 'text-allow-overlap': true, visibility: 'none' }, paint: { 'text-color': YTA_ETIKETT_STIL.text, 'text-halo-color': YTA_ETIKETT_STIL.kant, 'text-halo-width': YTA_ETIKETT_STIL.kantBredd } });
-    map.addLayer({ id: 'trakt-raa-line', type: 'line', source: 'trakt-geo-source', filter: ['in', ['get', '_lager'], ['literal', ['L_RAA_POLY_101', 'L_RAA_LINE_101']]], paint: { 'line-color': FARG_KULTUR, 'line-width': 2.5, 'line-opacity': fokusOpacitet(1) as any }, layout: { visibility: 'none' } });
-    map.addLayer({ id: 'trakt-raa-point', type: 'circle', source: 'trakt-geo-source', filter: ['==', ['get', '_lager'], 'L_RAA_POINT_101'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 7], 'circle-color': FARG_KULTUR, 'circle-stroke-color': '#1a1a1a', 'circle-stroke-width': 1.5 }, layout: { visibility: 'none' } });
-    // Fokus på trakten: fornlämningspunkten (raden ovan lämnas orörd) blir svag utanför trakten som övriga Vida-ytor (lib/fokusTrakt). Basvägen och kraftledningen blir ALDRIG svaga (de får ingen _fokus).
-    map.setPaintProperty('trakt-raa-point', 'circle-opacity', fokusOpacitet(1) as any);
-    map.setPaintProperty('trakt-raa-point', 'circle-stroke-opacity', fokusOpacitet(1) as any);
+    map.addLayer({ id: 'trakt-raa-fill', type: 'fill', source: 'trakt-geo-source', filter: ['==', ['get', '_lager'], 'L_RAA_POLY_101'], paint: { 'fill-color': FARG_KULTUR, 'fill-opacity': fokusOpacitet(0.14) as any }, layout: { visibility: 'visible' } });
+    map.addLayer({ id: 'trakt-raa-hatch', type: 'fill', source: 'trakt-geo-source', filter: ['==', ['get', '_lager'], 'L_RAA_POLY_101'], paint: { 'fill-pattern': snedstreckId('kultur'), 'fill-opacity': FOKUS_HATCH_OPACITET as any }, layout: { visibility: 'visible' } });
+    map.addLayer({ id: 'trakt-raa-label', type: 'symbol', source: 'trakt-etikett-source', filter: fokusEtikettFilter(['==', ['get', '_lager'], 'L_RAA_POLY_101']) as any, layout: { 'text-field': VIDA_ETIKETT.raa_yta, 'text-size': YTA_ETIKETT_STORLEK as any, 'text-font': ['Open Sans Semibold', 'Open Sans Regular', 'Arial Unicode MS Regular'], 'text-allow-overlap': true, visibility: 'visible' }, paint: { 'text-color': YTA_ETIKETT_STIL.text, 'text-halo-color': YTA_ETIKETT_STIL.kant, 'text-halo-width': YTA_ETIKETT_STIL.kantBredd } });
+    // RAÄ-linje och -punkt (lib/raaStil, Martin 2026-11-29): linjen i kulturfärgen med VIT kant, punkten som appens kultursymbol (marker-culturemonument), båda med 44 px träffyta, ALLTID synliga och aldrig tonade
+    // (varken av lagerknapp, reglage, skyddslager-av, Klar eller fokus på trakten: bara ytans konturlinje följer fokus). Bilden laddas med markeringsikonerna.
+    for (const l of raaLinjeLager('trakt-geo-source', fokusOpacitet(1))) map.addLayer(l as any);
+    for (const l of raaPunktLager('trakt-geo-source')) map.addLayer(l as any);
 
     // Traktdelsnummer (TRDEL_NR_K) i mitten av varje traktdel — läggs SIST så det ligger överst.
     // (bit-numret ritas via yta-nr-source — en punkt per del, aldrig dubblerat vid inzoomning)
@@ -2318,6 +2320,15 @@ export default function PlannerPage() {
         map.addImage(`marker-${def.id}`, mapImg);
       }
     });
+
+    // RAÄ-lämningarnas bilder (lib/raaIkon): kultursymbolen med R-märke, fornlämningen i tjock ring, och R-brickan ensam för linjerna. Ritas ur appens egen kulturlämningsbild.
+    loadMarkerCanvas('culturemonument').then((bas) => {
+      for (const [id, variant] of RAA_BILDER) {
+        if (map.hasImage(id)) continue;
+        const img = canvasToMapLibreImage(ritaRaaIkon(variant, bas));
+        if (img) map.addImage(id, img);
+      }
+    }).catch(() => {});
 
     Promise.all(loadIconPromises).then(() => {
       console.log('[MapLibre] All marker icons loaded');
@@ -5452,18 +5463,15 @@ export default function PlannerPage() {
     set('trakt-nb-line', !!overlays.traktNyckelbiotop);
     set('trakt-nb-hatch', !!overlays.traktNyckelbiotop);
     set('trakt-nb-label', !!overlays.traktNyckelbiotop);
-    set('trakt-raa-fill', !!overlays.traktLamning);
-    set('trakt-raa-line', !!overlays.traktLamning);
-    set('trakt-raa-hatch', !!overlays.traktLamning);
-    set('trakt-raa-label', !!overlays.traktLamning);
-    set('trakt-raa-point', !!overlays.traktLamning);
+    // RAÄ-lämningar är lagskyddade: ALLTID tända (lib/raaStil RAA_LAGER_ALLTID) — ingen lagerknapp, inget reglage, inget skyddslager-av.
+    for (const id of RAA_LAGER_ALLTID) set(id, true);
     // Kör & fara: basväg + kraftledning + punkter (avlägg/larm) i samma lager.
     set('trakt-basvag-line', !!overlays.korFara);
     for (const l of ['casing', 'line', 'stolpar', 'symbol']) set(`trakt-kraftledning-${l}`, !!overlays.korFara);
     set('trakt-linje-hit', !!overlays.korFara);
     set('trakt-punkt-circle', !!overlays.korFara);
     set('trakt-punkt-label', !!overlays.korFara);
-  }, [overlays.hansyn, overlays.korFara, overlays.traktNyckelbiotop, overlays.traktLamning, mapLibreReady, geoTyper]);
+  }, [overlays.hansyn, overlays.korFara, overlays.traktNyckelbiotop, mapLibreReady, geoTyper]);
 
   // === Reglagen: bakgrundens styrka och överläggens opacitet (Kartan tydligare) ===
   // Bakgrunden: styrkan ger paint ur lib/kartBas (EN källa). Alla fyra baslager får sitt värde så ett byte av bakgrund visar rätt direkt.
@@ -6709,8 +6717,8 @@ export default function PlannerPage() {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     const LAGER = [
-      'trakt-punkt-circle', 'trakt-raa-point',   // Vidas LINJER (kraftledning, basväg) trycks via linje-trycket (nedan, närmaste linje vinner), inte här
-      'trakt-raa-line', 'trakt-hansyn-fill', 'trakt-ovrigt-fill', 'trakt-nb-fill', 'trakt-raa-fill', 'trakt-gr-fill',
+      'trakt-punkt-circle', 'trakt-raa-point', 'trakt-raa-point-hit',   // Vidas LINJER (kraftledning, basväg) trycks via linje-trycket (nedan, närmaste linje vinner), inte här
+      'trakt-raa-line', 'trakt-raa-line-hit', 'trakt-hansyn-fill', 'trakt-ovrigt-fill', 'trakt-nb-fill', 'trakt-raa-fill', 'trakt-gr-fill',
     ];
     // Öppna trakt-kortet (bottom sheet) + ladda ev. sparad anteckning (via ref → aldrig stale).
     // Gäller Vida/SKS/RAÄ-features. Egna områden/traktgränser är boundary-markörer → eget markörkort (line-hitbox).
@@ -13118,7 +13126,6 @@ export default function PlannerPage() {
     // Traktdelar har ingen knapp — de är alltid tända (kontexten för allt annat).
     ...(geoTyper.has('hänsynsyta') ? [{ id: 'hansyn', name: 'Hänsynsytor – Vida', desc: 'Hänsynsytor att spara', enabled: true }] : []),
     ...(geoKategorier.has('nyckelbiotop') ? [{ id: 'traktNyckelbiotop', name: 'Nyckelbiotoper på trakten', desc: 'Ytorna som följde med trakten', enabled: true }] : []),
-    ...(geoKategorier.has('lamning') ? [{ id: 'traktLamning', name: 'Fornlämningar på trakten', desc: 'Lämningarna som följde med trakten', enabled: true }] : []),
     ...((geoTyper.has('linje') || geoTyper.has('punkt')) ? [{ id: 'korFara', name: 'Kör & fara', desc: 'Basväg, avlägg, larm & kraftledning', enabled: true }] : []),
     { id: 'sks_markfuktighet', name: 'Markfuktighet', desc: 'SLU via Skogsstyrelsen', enabled: true },
     // EN rad som styr ALLT fastighetsgräns: Vidas rågång (vektor) när Vida levererat fastighetsytor, annars Lantmäteriets gräns i samma vita stil. Släckt = vanlig karta.
@@ -16821,7 +16828,9 @@ export default function PlannerPage() {
           // Numrerade ytor (hänsyn/traktdel/område): rubriken bär redan typ+nummer → undertexten = bara källan
           // (t.ex. "Vida", "Traktdel 0526", "Kompersmåla Skog"). Övriga: "<Typ> · <källa>" som förr.
           const arNumrerad = traktInfo.kategori === 'hansyn' || traktInfo.kategori === 'ovrigt' || traktInfo.kategori === 'traktdel' || traktInfo.kategori === 'omrade' || traktInfo.kategori === 'fastighetsgrans';
-          const typKalla = arNumrerad ? (traktInfo.kalla || typNamn) : (traktInfo.kalla ? `${typNamn} · ${traktInfo.kalla}` : typNamn);
+          // RAÄ-lämning som INTE är en fornlämning (Övrig kulturhistorisk lämning, Möjlig fornlämning) kallas inte fornlämning — bara "RAÄ-lämning".
+          const raaOvrig = traktInfo.kategori === 'lamning' && traktInfo.raaFornlamning === false;
+          const typKalla = raaOvrig ? 'RAÄ-lämning' : arNumrerad ? (traktInfo.kalla || typNamn) : (traktInfo.kalla ? `${typNamn} · ${traktInfo.kalla}` : typNamn);
           // Egen boundary-markör: titeln räknas LIVE ur numreringen → följer med när numret ändras och
           // visar rätt siffra även direkt efter "Justera gräns" (kopian numreras vid nästa render). Ensam
           // yta (visaGransNummer=false) → ingen siffra ("Traktgräns").
@@ -16907,16 +16916,7 @@ export default function PlannerPage() {
                 </button>
               ) : null}
                   {/* Källans egen text (Vida/SKS/RAÄ) */}
-                  {traktInfo.rader.length > 0 && (
-                    <div style={{ marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {traktInfo.rader.map((r, i) => (
-                        <div key={i}>
-                          {r.etikett && (<div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'rgba(255,255,255,0.3)', marginBottom: '3px' }}>{r.etikett}</div>)}
-                          <div style={{ fontSize: '15px', lineHeight: 1.5, color: '#fff', whiteSpace: 'pre-wrap' }}>{r.text}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <KortRader rader={traktInfo.rader} lank={traktInfo.lank} onLank={openExternal} />
                   {/* Vidas traktdel = traktgräns: traktanalys på EN rad + vägkontroll. Planeringsknapparna (volym, justera gräns, hörn, radera) finns bara i planeringsläget — aldrig i maskinen. */}
                   {vida && (() => {
                     const vA = tractAnalysis[vida.synthId];

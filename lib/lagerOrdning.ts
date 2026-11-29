@@ -62,12 +62,12 @@ const REGLER: Regel[] = [
   // ── Symboler ──────────────────────────────────────────────────────────────────────────────────────────────────────────
   // Röd fara överst bland symbolerna: markers-layer sorterar sina egna symboler (symbol-sort-key, se symbolSortKey); larm-pin ovan.
   [/^(markers-|arrows-|eternitytree)/, RANG.symboler + 10 * D],
-  [/^(trakt-punkt-circle|trakt-raa-point|skotar-avlagg-|yta-nr-hit|skotar-hogar-|hogar-|grot-)/, RANG.symboler],
+  [/^(trakt-punkt-circle|trakt-raa-point|trakt-raa-line-r$|skotar-avlagg-|yta-nr-hit|skotar-hogar-|hogar-|grot-)/, RANG.symboler],
   [/^line-fall-trad$/, RANG.symboler + 5 * D],
 
   // ── Linjer: stenmur, dike, el-ledning, naturvård, stig — och Vidas ledning ────────────────────────────────────────────
   // (Backväg-strecken och körordningen hör till vägen de ligger på: se Vägar.)
-  [/^(line-(stonewall|ditch|powerline|nature|trail)(-|$)|trail-footprints$|trakt-kraftledning-|trakt-raa-line$|trakt-linje-hit$|line-hitbox$)/, RANG.linjer],
+  [/^(line-(stonewall|ditch|powerline|nature|trail)(-|$)|trail-footprints$|trakt-kraftledning-|trakt-raa-line(-kant|-hit)?$|trakt-linje-hit$|line-hitbox$)/, RANG.linjer],
 
   // ── Vägar: basvägar och stickvägar. Nu-vägen (körordningen) ligger överst bland dem: skenet UNDER, pilarna och siffran över ──
   [/^(lines-korvy-emphasis|lines-korvy-mainroad-glow)$/, RANG.vagar - 20 * D],

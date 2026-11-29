@@ -48,7 +48,7 @@ describe('startvärden = lagrens eget värde (page.tsx skapar dem; tabellen får
       if (l.id === 'brandrisk') continue;   // SMHI:s API, inget kartlager
       expect(harReglage(l.id), `${g.group}/${l.id}`).toBe(true);
     }
-    for (const id of ['sks_markfuktighet', 'nyckelbiotoper', 'fornlamningar', 'fastighetsgrans', 'hansyn', 'traktNyckelbiotop', 'traktLamning', 'wetlands', 'hydrografi', 'korbarhet', 'vidaKartbild']) expect(harReglage(id), id).toBe(true);
+    for (const id of ['sks_markfuktighet', 'nyckelbiotoper', 'fornlamningar', 'fastighetsgrans', 'hansyn', 'traktNyckelbiotop', 'wetlands', 'hydrografi', 'korbarhet', 'vidaKartbild']) expect(harReglage(id), id).toBe(true);
   });
 });
 
@@ -60,12 +60,14 @@ describe('vad som aldrig får ett reglage: produktionshögar, GROT, spår, marke
       expect(opacitetsMal(id, ALLA), id).toBeNull();
     }
   });
-  it('de vektorlager som skalas är Vidas hänsyn, nyckelbiotop, fornlämning och rågång — aldrig kraftledning, basväg eller träffytor', () => {
-    expect(Object.keys(VEKTOR_PREFIX).sort()).toEqual(['fastighetsgrans', 'hansyn', 'traktLamning', 'traktNyckelbiotop']);
+  it('de vektorlager som skalas är Vidas hänsyn, nyckelbiotop och rågång (fornlämningar skalas aldrig) — aldrig kraftledning, basväg eller träffytor', () => {
+    expect(Object.keys(VEKTOR_PREFIX).sort()).toEqual(['fastighetsgrans', 'hansyn', 'traktNyckelbiotop']);
     const alla = ['trakt-hansyn-fill', 'trakt-hansyn-line', 'trakt-nb-fill', 'trakt-raa-point', 'trakt-ragang-hit', 'trakt-ragang-linje-kant', 'wms-layer-fastighetsgranser', 'wms-layer-fastighetsgranser-kant', 'trakt-kraftledning-line', 'trakt-basvag-line', 'hogar-circle'];
     expect(opacitetsMal('hansyn', alla)?.lager).toEqual(['trakt-hansyn-fill', 'trakt-hansyn-line']);
     expect(opacitetsMal('traktNyckelbiotop', alla)?.lager).toEqual(['trakt-nb-fill']);
-    expect(opacitetsMal('traktLamning', alla)?.lager).toEqual(['trakt-raa-point']);
+    // RAÄ-lämningar (lib/raaStil) har inget reglage och kan aldrig tonas bort: lagerknappen finns inte längre.
+    expect(harReglage('traktLamning')).toBe(false);
+    expect(opacitetsMal('traktLamning', alla)).toBeNull();
     expect(opacitetsMal('fastighetsgrans', alla)?.lager).toEqual(['trakt-ragang-linje-kant', 'wms-layer-fastighetsgranser', 'wms-layer-fastighetsgranser-kant']);   // aldrig -hit
   });
   it('källvakt: de nya filerna nämner varken högar, GROT, spår eller larm', () => {

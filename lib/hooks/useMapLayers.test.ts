@@ -66,6 +66,6 @@ describe('fastighetsgrans: standard och sparade lägen', () => {
   it('övriga lager rörs inte: sparade val består, nya nycklar får sitt standardvärde', () => {
     const l = lasSparadeLager('{"hansyn":false,"mittSpar":false,"fastighetsgransVal":true}');
     expect(l.hansyn).toBe(false); expect(l.mittSpar).toBe(false);
-    expect(l.korFara).toBe(DEFAULT_MAP_LAYERS.korFara); expect(l.traktLamning).toBe(DEFAULT_MAP_LAYERS.traktLamning);
+    expect(l.korFara).toBe(DEFAULT_MAP_LAYERS.korFara);
   });
 });

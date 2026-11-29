@@ -25,6 +25,13 @@ describe('traktKortBetydelse — vad ett Vida-objekt betyder på kortet', () => 
       expect(larmRegelText({ grupp: b.grupp, forbjuden: b.forbjuden }), kategori).toBe('Larmar alltid');
     }
   });
+  it('RAÄ-lämningens mening: "skyddad enligt lag" bara för en fornlämning — övriga påstår inget om lagskydd', () => {
+    expect(traktKortBetydelse({ kategori: 'lamning', raaFornlamning: true }).forklaring).toBe('Fornlämning – skyddad enligt lag');
+    const ovrig = traktKortBetydelse({ kategori: 'lamning', raaFornlamning: false });
+    expect(ovrig.forklaring).toBeTruthy();
+    expect(ovrig.forklaring).not.toMatch(/skyddad enligt lag|lagskydd/i);
+    expect(ovrig.forbjuden).toBe(true);   // larmet är oförändrat
+  });
   it('avlägg är Info, traktdelen har ingen mening — ingen påhittad grupp', () => {
     expect(traktKortBetydelse({ kategori: 'punkt' }).grupp).toBe('info');
     expect(traktKortBetydelse({ kategori: 'traktdel' })).toMatchObject({ grupp: 'info', forklaring: null, forbjuden: false });

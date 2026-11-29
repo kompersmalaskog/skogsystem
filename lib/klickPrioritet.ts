@@ -37,11 +37,11 @@ export const KLICK_LAGER: { kategori: KlickKategori; lager: string[] }[] = [
   { kategori: 'yta-nr', lager: ['yta-nr-hit'] },
   {
     kategori: 'punkt',
-    lager: ['hogar-hit', 'hogar-cluster', 'grot-circle', 'trakt-punkt-circle', 'trakt-raa-point'],
+    lager: ['hogar-hit', 'hogar-cluster', 'grot-circle', 'trakt-punkt-circle', 'trakt-raa-point', 'trakt-raa-point-hit'],   // RAÄ-punkten: symbolen + 44 px träffyta (lib/raaStil)
   },
   {
     kategori: 'linje',
-    lager: ['line-hitbox', 'trakt-linje-hit', 'trakt-raa-line'],   // träffytor (44 px) för egna och Vidas linjer; RAÄ-linjer som förut
+    lager: ['line-hitbox', 'trakt-linje-hit', 'trakt-raa-line', 'trakt-raa-line-hit'],   // träffytor (44 px) för egna och Vidas linjer och RAÄ-linjer (lib/raaStil)
   },
   { kategori: 'fastighet', lager: ['trakt-ragang-hit'] },
   { kategori: 'yta',      lager: ['zone-fill', 'trakt-hansyn-fill', 'trakt-ovrigt-fill', 'trakt-nb-fill', 'trakt-raa-fill'] },

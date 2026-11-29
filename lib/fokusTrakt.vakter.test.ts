@@ -11,8 +11,6 @@ const idAv = (r: string) => /id: '([^']+)'/.exec(r)?.[1] ?? '';
 
 /** Osynliga träffytor (tryck på ytan/linjen): ritas inte, så de ska inte vara svaga — och trycket ska träffa även en svag yta. */
 const TRAFFYTOR = ['trakt-ovrigt-fill', 'trakt-linje-hit'];
-/** Lager vars rader lämnats orörda (de bär färgvärden som design-lint annars räknar som nya); styrkan sätts med setPaintProperty efter lagren. */
-const EFTERAT = ['trakt-raa-point'];
 /** Fara och vägar (Vidas kraftledning och basväg) blir ALDRIG svaga: inget fokusuttryck i deras lager. */
 const ALDRIG_SVAGA = ['trakt-basvag-line', 'trakt-linje-hit'];
 
@@ -20,13 +18,17 @@ describe('varje ritat Vida-lager läser fokus', () => {
   it('lagerraderna hittas (vakten tittar på något)', () => {
     expect(lagerRader.length).toBeGreaterThanOrEqual(18);
   });
-  it('alla utom träffytorna har fokusuttryck i paint eller filter (basvägen och fornlämningspunkten sätts efteråt, se nästa test)', () => {
-    const utan = lagerRader.filter((r) => !TRAFFYTOR.includes(idAv(r)) && !ALDRIG_SVAGA.includes(idAv(r)) && !EFTERAT.includes(idAv(r)) && !/fokus|FOKUS/.test(r)).map(idAv);
+  it('alla utom träffytorna har fokusuttryck i paint eller filter (basvägen sätts utan; RAÄ-punkt och -linje läggs av lib/raaStil, se nästa test)', () => {
+    const utan = lagerRader.filter((r) => !TRAFFYTOR.includes(idAv(r)) && !ALDRIG_SVAGA.includes(idAv(r)) && !/fokus|FOKUS/.test(r)).map(idAv);
     expect(utan).toEqual([]);
   });
-  it('fornlämningspunkten får sin styrka i en egen setPaintProperty direkt efter lagren', () => {
-    expect(kalla).toContain("map.setPaintProperty('trakt-raa-point', 'circle-opacity', fokusOpacitet(1) as any);");
-    expect(kalla).toContain("map.setPaintProperty('trakt-raa-point', 'circle-stroke-opacity', fokusOpacitet(1) as any);");
+  it('RAÄ-punkt och -linje läggs av lib/raaStil och blir ALDRIG svaga (bara ytans kontur följer fokus)', () => {
+    expect(kalla).toContain("raaLinjeLager('trakt-geo-source', fokusOpacitet(1))");
+    expect(kalla).toContain("raaPunktLager('trakt-geo-source')");
+    expect(kalla).not.toMatch(/setPaintProperty\('trakt-raa-point'/);
+    const raa = readFileSync(join(__dirname, 'raaStil.ts'), 'utf8');
+    const punkt = raa.slice(raa.indexOf('export function raaPunktLager'), raa.indexOf('/** Lagren för LINJEN'));
+    expect(/fokus|FOKUS/i.test(punkt)).toBe(false);
   });
   it('FARA OCH VÄGAR: basvägen och träffytan för Vidas linjer har inget fokus, och sidan sätter ingen fokusstyrka på basvägen', () => {
     for (const id of ALDRIG_SVAGA) {
