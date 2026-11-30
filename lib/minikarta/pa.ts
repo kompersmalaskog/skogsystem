@@ -1,10 +1,12 @@
 // MINIKARTA (steg 2): vilka maskiner som har den, förarens inställningar och det enheten minns. Ren logik utan React — lagringen får aldrig kasta.
 //
 // BRYTAREN: bara H8E -26 (R64428) tills Martin säger annat. Lägg en maskin till här (en rad) för att slå på minikartan för den; ingen databas, ingen migration.
-// Testläget (/maskin?som=<id>) följer samma lista, så admin provar som H8E-26 med /maskin?som=R64428.
+// Testläget (/maskin?som=<id>, bara admin) är undantaget: där går minikartan att prova som VILKEN maskin som helst (t.ex. Giant: /maskin?som=PONS20SDJAA270231), så Martin kan testa på en trakt där H8E-26 inte kör.
 
 export const MINIKARTA_MASKINER: readonly string[] = ['R64428'];
 export const arMinikartaMaskin = (maskinId: string | null | undefined): boolean => !!maskinId && MINIKARTA_MASKINER.includes(maskinId);
+/** Är minikartan möjlig för den här maskinen? Listan gäller på riktigt; testläget (admin som maskin) får prova vilken maskin som helst. */
+export const arMiniMojlig = (maskinId: string | null | undefined, testlage: boolean): boolean => !!maskinId && (arMinikartaMaskin(maskinId) || testlage);
 
 /** "Alltid uppe": fönstret ligger kvar. "Följer maskinen": kartan visas när maskinen rör sig och går undan när den stått still en stund. */
 export type MiniLage = 'alltid' | 'foljer';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { arMinikartaMaskin, MINIKARTA_MASKINER, lasMiniLage, sparaMiniLage, klamStorlek, lasPipStorlek, sparaPipStorlek, markeraVarOppen, varOppen, stodjerMinikarta, PIP_STANDARD, PIP_MIN, PIP_MAX } from './pa';
+import { arMiniMojlig, arMinikartaMaskin, MINIKARTA_MASKINER, lasMiniLage, sparaMiniLage, klamStorlek, lasPipStorlek, sparaPipStorlek, markeraVarOppen, varOppen, stodjerMinikarta, PIP_STANDARD, PIP_MIN, PIP_MAX } from './pa';
 
 const minne = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
 
@@ -60,5 +60,18 @@ describe('webbläsarstöd', () => {
     expect(stodjerMinikarta({ documentPictureInPicture: {} } as any)).toBe(true);
     expect(stodjerMinikarta({} as any)).toBe(false);
     expect(stodjerMinikarta(undefined)).toBe(false);
+  });
+});
+
+describe('arMiniMojlig (testläget får prova vilken maskin som helst)', () => {
+  it('riktig drift: bara maskiner i listan', () => {
+    expect(arMiniMojlig('R64428', false)).toBe(true);
+    expect(arMiniMojlig('PONS20SDJAA270231', false)).toBe(false);
+  });
+  it('testläget: Giant och andra går, men aldrig utan maskin', () => {
+    expect(arMiniMojlig('PONS20SDJAA270231', true)).toBe(true);
+    expect(arMiniMojlig('A030353', true)).toBe(true);
+    expect(arMiniMojlig(null, true)).toBe(false);
+    expect(arMiniMojlig('', true)).toBe(false);
   });
 });

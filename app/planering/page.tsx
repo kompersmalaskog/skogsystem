@@ -10183,6 +10183,7 @@ export default function PlannerPage() {
   };
   const mini = useMinikarta({
     tillatet: !!(maskinlage || maskinSomParam),
+    testlage: !!testlage,   // admin som maskin (/maskin?som=): minikartan går att prova som valfri maskin
     maskinId: miniMaskinId,
     karta: () => mapInstanceRef.current,
     mapLibreReady,

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Logg, LOGG_NYCKEL } from '../minikarta/logg';
 import { MiniFonster, type PipHandtag, type StangOrsak } from '../minikarta/pipKarta';
-import { arMinikartaMaskin, lasMiniLage, sparaMiniLage, stodjerMinikarta, varOppen, type MiniLage } from '../minikarta/pa';
+import { arMiniMojlig, lasMiniLage, sparaMiniLage, stodjerMinikarta, varOppen, type MiniLage } from '../minikarta/pa';
 import { stegaVarning, type VarnKalla, type VarnHandelse, type VarnState } from '../minikarta/varning';
 import { arInnePolygon, avstandPunktM, avstandTillLinjeM, avstandTillYtaM, type LatLon } from '../larm/geo';
 import type { LarmObjekt } from '../larm/larm';
@@ -77,6 +77,8 @@ export function viktigtKallor(pos: LatLon, nu: LarmNu | null, viktigt: ReadonlyM
 export interface UseMinikartaIn {
   /** Maskinläge eller testläget, och webbläsaren kan. */
   tillatet: boolean;
+  /** Testläget (/maskin?som=<id>, bara admin): minikartan går att prova som VILKEN maskin som helst, inte bara de som står i MINIKARTA_MASKINER. */
+  testlage?: boolean;
   maskinId: string | null;
   karta: () => any | null;
   mapLibreReady: boolean;
@@ -122,7 +124,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const sistaFixRef = useRef<{ lat: number; lon: number; t: number } | null>(null);
 
   const stod = typeof window !== 'undefined' && stodjerMinikarta();
-  const mojlig = inp.tillatet && stod && arMinikartaMaskin(inp.maskinId);
+  const mojlig = inp.tillatet && stod && arMiniMojlig(inp.maskinId, !!inp.testlage);
 
   // Lagret är förarens val per maskin.
   useEffect(() => { if (inp.maskinId) setLageState(lasMiniLage(inp.maskinId)); }, [inp.maskinId]);
