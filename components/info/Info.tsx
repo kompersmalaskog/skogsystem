@@ -11,6 +11,8 @@ import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, FONT, IKON, KNAPP, KOLUMN_CSS, RAD, RADIE, ROT_MIN_HOJD, TRAFFYTA, TYP, VIKT, designCss, kolumnRot } from '@/lib/design/tokens';
 import { byggInfoVy, type InfoRad, type Person, type RadVy, type Ton } from '@/lib/info/vy';
 import SkrivArk from './SkrivArk';
+import { UtskickDetaljArk, UtskickSkrivArk } from './Utskick';
+import { utskickVy, type Grupp, type Utskick, type UtskickVy } from '@/lib/info/utskick';
 
 type Data = { jagId: string; idag: string; personer: Person[]; rader: InfoRad[] };
 type State = { lage: 'laddar' } | { lage: 'fel'; natfel: boolean } | { lage: 'klar'; data: Data };
@@ -54,6 +56,18 @@ export default function Info() {
   const [fraga, setFraga] = useState(false);
   // Det som var nytt när vyn öppnades förblir "Ny" tills man lämnar vyn — även om servern redan kvitterat det.
   const nya = useRef<Set<string>>(new Set());
+  // Till förarna läses för sig: går den inte att läsa står resten av Info kvar.
+  const [utskick, setUtskick] = useState<{ lista: Utskick[]; antal: Record<Grupp, number> } | null>(null);
+  const [skrivAlla, setSkrivAlla] = useState(false);
+  const [oppetUtskick, setOppetUtskick] = useState<string | null>(null);
+
+  const hamtaUtskick = useCallback(async () => {
+    try {
+      const r = await fetch('/api/info/utskick', { cache: 'no-store' });
+      const b = await r.json();
+      if (r.ok && b.ok && Array.isArray(b.utskick) && b.antal) setUtskick({ lista: b.utskick, antal: b.antal });
+    } catch { /* behåll det som visas */ }
+  }, []);
 
   const hamta = useCallback(async () => {
     try {
@@ -69,17 +83,24 @@ export default function Info() {
 
   useEffect(() => {
     hamta();
+    hamtaUtskick();
     // Tillbaka till appen (t.ex. från en notis) → läs om, så det nya syns direkt.
-    const vid = () => { if (document.visibilityState === 'visible') hamta(); };
+    const vid = () => { if (document.visibilityState === 'visible') { hamta(); hamtaUtskick(); } };
     document.addEventListener('visibilitychange', vid);
     return () => document.removeEventListener('visibilitychange', vid);
-  }, [hamta]);
+  }, [hamta, hamtaUtskick]);
 
   const data = state.lage === 'klar' ? state.data : null;
   const vy = useMemo(
     () => (data ? byggInfoVy({ rader: data.rader, jagId: data.jagId, personer: data.personer, idag: data.idag, nya: nya.current }) : null),
     [data],
   );
+  const utskickRader: UtskickVy[] = useMemo(() => {
+    if (!utskick || !data) return [];
+    const namnPa = (id: string) => data.personer.find(p => p.id === id)?.namn ?? 'Okänd';
+    return utskick.lista.map(u => utskickVy(u, data.jagId, namnPa, data.idag));
+  }, [utskick, data]);
+  const oppetU = utskickRader.find(u => u.id === oppetUtskick) ?? null;
 
   async function bocka(r: RadVy) {
     if (!data) return;
@@ -121,6 +142,27 @@ export default function Info() {
             <Ikon namn="edit" storlek={IKON.rad} farg={FARG.bg} />
             Skriv till {vy.andra}
           </button>
+          <button type="button" onClick={() => setSkrivAlla(true)} disabled={!utskick} data-testid="utskick-oppna"
+            style={{ ...KNAPP.sekundar, marginTop: -AVSTAND.l, marginBottom: AVSTAND.xl, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s, opacity: utskick ? 1 : 0.4 }}>
+            <Ikon namn="campaign" storlek={IKON.rad} farg={FARG.text} />
+            Skicka till förarna
+          </button>
+
+          {utskickRader.length > 0 && (
+            <Sektion rubrik="Till förarna">
+              {utskickRader.map((u, i) => (
+                <button key={u.id} type="button" onClick={() => setOppetUtskick(u.id)} data-utskick-rad={u.id}
+                  style={{ ...RAD, width: '100%', alignItems: 'flex-start', gap: AVSTAND.s, padding: `${AVSTAND.m}px 0`, background: 'none', border: 'none', borderBottom: i === utskickRader.length - 1 ? 'none' : RAD.borderBottom, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: FARG.text, minHeight: TRAFFYTA.min }}>
+                  <Ikon namn="campaign" storlek={IKON.rad} farg={FARG.text2} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', ...TYP.listtitel, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{u.titel}</span>
+                    <span style={{ display: 'block', ...TYP.meta, color: TON_FARG[u.ton], marginTop: AVSTAND.xs }}>{u.under}</span>
+                  </span>
+                  <Ikon namn="chevron_right" storlek={IKON.text} farg={FARG.text3} />
+                </button>
+              ))}
+            </Sektion>
+          )}
 
           {vy.grupper.map(g => (
             <Sektion key={g.nyckel} rubrik={g.rubrik}>
@@ -136,6 +178,11 @@ export default function Info() {
         <SkrivArk jagId={data.jagId} personer={data.personer} idag={data.idag} andra={vy.andra}
           onStang={() => setSkriv(false)} onSkickad={() => { setSkriv(false); hamta(); }} />
       )}
+
+      {skrivAlla && utskick && (
+        <UtskickSkrivArk antal={utskick.antal} onStang={() => setSkrivAlla(false)} onSkickad={() => { setSkrivAlla(false); hamtaUtskick(); }} />
+      )}
+      {oppetU && <UtskickDetaljArk u={oppetU} onStang={() => setOppetUtskick(null)} onAndrad={hamtaUtskick} />}
 
       {oppen && (
         <Ark rubrik={oppen.typ === 'info' ? 'Info' : 'Att göra'} stang="Klar" onStang={() => { setOppen(null); setFraga(false); }}>
