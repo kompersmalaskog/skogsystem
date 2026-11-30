@@ -37,6 +37,8 @@ export interface MiniBehov {
   dubbeltryck(): void;
   /** Padding/pitch för minikartan (maskinen i mitten, platt) — sidans följ-effekter läser det. */
   flaggor(oppen: boolean): void;
+  /** Maskinen började köra efter att ha stått still: sidan stänger kortet i minifönstret så det inte skymmer kartan. */
+  borjadeKora?(): void;
   nu?: () => number;
   api?: () => PipApi | null;
 }
@@ -61,6 +63,26 @@ export function kopieraStilar(fran: Document, till: Document): number {
     }
   }
   return n;
+}
+
+/** Se kommentaren ovan: medan en musknapp är nere som började på kartytan skickas fönstrets mousemove/mouseup vidare till huvuddokumentet. Ger en städfunktion. */
+export function kopplaMusTillHuvuddokument(w: Window, yta: HTMLElement, tillDok: Document = document): () => void {
+  let nere = false;
+  const skicka = (e: MouseEvent) => {
+    try {
+      tillDok.dispatchEvent(new MouseEvent(e.type, {
+        bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY,
+        button: e.button, buttons: e.buttons, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, detail: e.detail, view: tillDok === document ? window : undefined,
+      }));
+    } catch { /* */ }
+  };
+  const ned = () => { nere = true; };
+  const flytt = (e: MouseEvent) => { if (nere) skicka(e); };
+  const upp = (e: MouseEvent) => { if (nere) { nere = false; skicka(e); } };
+  yta.addEventListener('mousedown', ned, true);
+  w.document.addEventListener('mousemove', flytt, true);
+  w.document.addEventListener('mouseup', upp, true);
+  return () => { yta.removeEventListener('mousedown', ned, true); w.document.removeEventListener('mousemove', flytt, true); w.document.removeEventListener('mouseup', upp, true); };
 }
 
 export class MiniFonster {
@@ -126,7 +148,12 @@ export class MiniFonster {
     doc.title = 'Minikarta';
     kopieraStilar(document, doc);
     doc.documentElement.style.cssText = 'height:100%;background:#000';
-    stil(doc.body, 'margin:0;background:#000;color:#fff;height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:none;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif');
+    // Kortet (kommentar, foto) ligger direkt på body och ska gå att rulla och skriva i: `touch-action: none` på body spärrade fingerrullning i kortet (Spara hamnade under kanten i det låga fönstret),
+    // och `user-select: none` ska inte gälla fälten man skriver i. Kartytan sköter sina egna gester (MapLibre sätter touch-action på sin behållare).
+    const fait = doc.createElement('style');
+    fait.textContent = 'input,textarea{user-select:text;-webkit-user-select:text}';
+    doc.head.appendChild(fait);
+    stil(doc.body, 'margin:0;background:#000;color:#fff;height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif');
     const rad = stil(doc.createElement('div'), 'flex:none;position:relative;z-index:3');
     const kartYta = stil(doc.createElement('div'), 'flex:1;min-height:0;position:relative;overflow:hidden;background:#000');
     const over = stil(doc.createElement('div'), 'position:absolute;inset:0;z-index:2;pointer-events:none');
@@ -165,6 +192,7 @@ export class MiniFonster {
     this.mataLangaUppgifter();
     this.startaMinutlogg(w);
     this.dubbeltryckLyssnare(w, kartYta);
+    this.musTillHuvuddokument(w, kartYta);
 
     this.handtag = { win: w, doc, rad, over };
     this.b.paOppnad(this.handtag);
@@ -222,6 +250,15 @@ export class MiniFonster {
     void w;
   }
 
+  // ── Musen: dra och släpp. MapLibre lyssnar på mousemove/mouseup på dokumentet som ägde kartan NÄR DEN SKAPADES (huvuddokumentet), inte på det dokument
+  //    behållaren ligger i nu. Med en mus i minifönstret kom därför dragets mousemove/mouseup aldrig fram (finger och scrollhjul går på behållaren själv
+  //    och fungerade). Medan en musknapp är nere som började på kartytan skickar vi därför fönstrets mousemove/mouseup vidare till huvuddokumentet — samma
+  //    koordinater, så kartans egen räkning (mot behållaren) stämmer. Bara mus; pekarhändelser och touch rörs inte. ──
+  private musTillHuvuddokument(w: Window, yta: HTMLElement): void { this.sonder.push(kopplaMusTillHuvuddokument(w, yta)); }
+
+  /** "Ta tillbaka kartan": samma som dubbeltryck (stäng fönstret, ta fram stora kartan). */
+  taTillbaka(): void { if (this.pip) this.dubbeltryckNu(); }
+
   private dubbeltryckNu(): void {
     this.loggaRad('Dubbeltryck → stora kartan');
     this.fart('dubbeltryck', 0);
@@ -246,6 +283,7 @@ export class MiniFonster {
     this.rorelse = stegaRorelse(this.rorelse, fartKmh, this.nu());
     if (this.rorelse.lage === fore) return;
     this.loggaRad(`Maskinen ${this.rorelse.lage === 'kor' ? 'kör' : 'står still'}${this.lage === 'foljer' ? '' : ' (läget Alltid uppe — inget görs)'}`);
+    if (this.rorelse.lage === 'kor') { try { this.b.borjadeKora?.(); } catch { /* */ } }
     if (this.lage !== 'foljer') return;
     if (this.rorelse.lage === 'still') this.doljKarta(); else this.visaKarta('kor');
   }

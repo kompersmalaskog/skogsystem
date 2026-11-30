@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { MiniRad, MiniVarning, MiniViktigt } from './MiniDelar';
+import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition } from './MiniDelar';
 import { VARN_FARG } from '@/lib/minikarta/varning';
 
 let rot: ReturnType<typeof createRoot> | null = null;
@@ -78,5 +78,28 @@ describe('MiniViktigt', () => {
     act(() => { rot?.unmount(); }); rot = null;
     await montera(<MiniViktigt text={null} nyckel={2} />);
     expect(q('mini-viktigt')).toBeNull();
+  });
+});
+
+describe('MiniStorVy — stora vyn medan kartan ligger i minifönstret', () => {
+  it('lugnt besked och EN knapp som tar tillbaka kartan; träffytan minst 44 px', async () => {
+    let n = 0;
+    await montera(<MiniStorVy onTillbaka={() => { n++; }} />);
+    expect(q('mini-stor-vy')!.textContent).toContain('Kartan visas i minifönstret');
+    const knapp = q('mini-ta-tillbaka')!;
+    expect(knapp.textContent).toBe('Ta tillbaka kartan');
+    expect(q('mini-stor-vy')!.querySelectorAll('button')).toHaveLength(1);
+    expect(parseInt(knapp.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    await act(async () => { knapp.click(); });
+    expect(n).toBe(1);
+  });
+});
+
+describe('MiniIngenPosition', () => {
+  it('diskret rad, ingen knapp, tar inga tryck', async () => {
+    await montera(<MiniIngenPosition />);
+    expect(q('mini-ingen-position')!.textContent).toBe('Ingen position');
+    expect(q('mini-ingen-position')!.style.pointerEvents).toBe('none');
+    expect(q('mini-ingen-position')!.querySelectorAll('button')).toHaveLength(0);
   });
 });

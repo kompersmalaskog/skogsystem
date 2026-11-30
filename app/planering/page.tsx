@@ -316,7 +316,7 @@ import MarkeringFoto from './MarkeringFoto'
 import MaskinMeny from '@/components/startsida/MaskinMeny'
 import { createPortal } from 'react-dom'
 import { useMinikarta } from '../../lib/hooks/useMinikarta'
-import { MiniRad, MiniVarning, MiniViktigt } from '../../components/minikarta/MiniDelar'
+import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition } from '../../components/minikarta/MiniDelar'
 import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
@@ -4430,7 +4430,11 @@ export default function PlannerPage() {
   const korvyPrevCameraRef = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
   const korvyZoomRef = useRef<number>(KORVY_BASE_ZOOM);  // utjämnad närhets-zoom (lerp → ingen studs)
   // Förarens egen grundzoom (Centrera: håll in → Spara den här zoomen), per maskin. Allt som förut satte KORVY_BASE_ZOOM startar nu från den.
-  const { grundzoomRef: korvyGrundzoomRef, spara: sparaKorvyGrundzoom } = useKorvyGrundzoom(enhetMaskinId ?? maskinSomParam ?? null);
+  // MINIKARTAN har en EGEN sparad zoom (fönstret är mindre än stora kartan): medan minifönstret är öppet är det den som gäller och den som Centrera › håll in sparar.
+  const stor = useKorvyGrundzoom(enhetMaskinId ?? maskinSomParam ?? null);
+  const miniZ = useKorvyGrundzoom(`${enhetMaskinId ?? maskinSomParam ?? 'ingen'}:mini`);
+  const korvyGrundzoomRef = useMemo(() => ({ get current(): number { return miniOppenRef.current ? miniZ.grundzoomRef.current : stor.grundzoomRef.current; } }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sparaKorvyGrundzoom = (zoom: number): number | null => (miniOppenRef.current ? miniZ.spara(zoom) : stor.spara(zoom));
   // GPS-heading (pos.coords.heading) — sätts när användaren rör sig (speed >= ~1 m/s).
   // Föredras framför deviceHeading i Körvy eftersom det är faktisk färdriktning, inte enhetens orientering.
   const [gpsHeading, setGpsHeading] = useState<number | null>(null);
@@ -10193,9 +10197,9 @@ export default function PlannerPage() {
     granser: miniGranser,
     viktigt: viktigtNu,
     vidaFeatures: traktGeo?.features,
-    followPaused: korvyFollowPaused,
     aterFolj: aterFoljKarta,
     tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },
+    borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
     flagga: miniOppenRef,
   });
   // Kort (tryck på en symbol eller yta) ritas i det fönster föraren tittar på: minifönstret när det är öppet, annars som vanligt.
@@ -14260,6 +14264,7 @@ export default function PlannerPage() {
       {mini.handtag && createPortal(
         <>
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
+          {!korvyEffectivePos && <MiniIngenPosition />}
           <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} />
         </>, mini.handtag.over)}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
@@ -16173,6 +16178,9 @@ export default function PlannerPage() {
         />
       )}
 
+      {/* Kartan ligger i minifönstret: stora vyn säger det och har vägen tillbaka (samma som dubbeltryck i minifönstret). */}
+      {mini.handtag && <MiniStorVy onTillbaka={mini.taTillbaka} />}
+
       {/* === WMS OVERLAY-LAGER renderas nu som MapLibre raster sources === */}
       {false && showMap && screenSize.width > 0 && (
         <div
@@ -17248,11 +17256,18 @@ export default function PlannerPage() {
       {/* === CENTRERA-KNAPP — EN komponent, samma beteende och utseende i körvyn och planeringsvyn (lib/centrera). Körvyn: dold så
              länge kartan följer maskinen; drar föraren i kartan pausas följningen och knappen syns; tryck → följning igen.
              Planeringen: dold när kartan står på positionen; dras kartan bort syns den; tryck → centrera EN gång (ingen följning). */}
-      {valtObjekt && !(volymLoading || volymResultat) && (
+      {valtObjekt && !(volymLoading || volymResultat) && !mini.handtag && (
         <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={korvyActive ? () => setZoomValOppen(true) : undefined} />
       )}
-      {korvyActive && zoomValOppen && centreraSynlig && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
-      {korvyActive && zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
+      {korvyActive && zoomValOppen && centreraSynlig && !mini.handtag && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
+      {korvyActive && zoomKvitto && !mini.handtag && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
+      {/* MINIKARTAN: samma Centrera-knapp, samma håll-in-val och samma kvitto — ritade i minifönstret (ingen automatisk återgång; knappen kommer när kartan flyttats eller zoomats). */}
+      {mini.handtag && valtObjekt && createPortal(
+        <>
+          <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m}px`} />
+          {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + 44 + AVSTAND.s}px`} /></div>}
+          {zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal />}
+        </>, mini.handtag.over)}
 
       {/* === FLYTTA-INDIKATOR === */}
       {draggingMarker && hasMoved && (

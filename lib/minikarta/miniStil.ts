@@ -8,13 +8,15 @@
 
 export const MINI_IKON_FAKTOR = 0.8;
 
+const lika = (a: any, b: any): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /** Orange Viktigt är den enda pratbubblan som finns kvar (lib/kommentarTecken: slagen `viktigt` och `viktigtfoto`). */
 export const VIKTIGT_SLAG = ['viktigt', 'viktigtfoto'] as const;
 const BARA_VIKTIGT = ['in', ['get', 'kommentar'], ['literal', [...VIKTIGT_SLAG]]];
 
 /** Körspår: tunna linjer (ett par pixlar), inte band. Bredden i pixlar, växer lite med zoomen. */
-export const MINI_SPAR_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 0.7, 16, 1.2, 18, 1.8];
-export const MINI_SPAR_MITT_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.7, 18, 1];
+export const MINI_SPAR_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 1.4, 16, 2.2, 18, 3.2];
+export const MINI_SPAR_MITT_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 0.9, 18, 1.4];
 
 /**
  * Skalar ett tal-uttryck med en faktor, med bevarad zoom-struktur: `zoom` får bara stå som indata i ett interpolate/step högst upp, så faktorn läggs i
@@ -56,8 +58,34 @@ export function skalaUttryck(e: any, f: number): any {
   return e;
 }
 
+/** Skalar en bredd eller opacitet: tal rakt av, zoom-uttryck stopp för stopp (skalaUttryck), annat uttryck som `['*', f, uttryck]`. Ett uttryck som inte går att skala lämnas orört. */
+export function skalaTal(o: any, f: number): any {
+  if (o == null) return Math.round(f * 1000) / 1000;
+  if (typeof o === 'number') return Math.round(o * f * 1000) / 1000;
+  const r = skalaUttryck(o, f);
+  if (!lika(r, o)) return r;
+  if (JSON.stringify(o).includes('"zoom"')) return o;   // 'zoom' får bara stå i ett interpolate/step högst upp
+  return ['*', f, o];
+}
+
 export type Slag = 'layout' | 'paint' | 'filter';
 export interface Regel { slag: Slag; prop: string; mini: (orig: any) => any }
+
+/** Hur mycket renare minikartan är (Martin 2026-11-30, Brokamåla): vägar och linjer tunnare, hänsynsytor med svag fyllning och kant — så faror, kultur/RAÄ och maskinens pil syns. */
+export const MINI_LINJE_FAKTOR = 0.5;
+export const MINI_HANSYN_FYLLNING = 0.4;
+export const MINI_HANSYN_STRECK = 0.35;
+export const MINI_HANSYN_KANT = 0.6;
+/** Traktgränsens snitsel (kant, röd bas, gult streck): tunnare men tydlig — den är trakten, inte en fara. */
+export const MINI_GRANS_FAKTOR = 0.6;
+const GRANS_LINJE = /^trakt-gr-(casing|line|stripe)$/;
+/** Vägar och andra linjer som tonas (tunnare): planeringens `line-*`-lager, körvyns och Vidas basvägar, stickvägar, diken, naturvård. */
+const TONA_LINJE = /^(line-|lines-korvy-|trakt-basvag|zone-outline|trakt-hansyn-line|trakt-nb-line|trakt-ovrigt-line)/;
+/** … utom det som ska sticka ut eller inte är en synlig linje: ledningar, kultur (stenmur), körordning/backväg, träffytor, verktyg, spår (har egen regel). */
+const BEHALL_LINJE = /(powerline|kraftledning|stonewall|korupp|^line-kor-|backvag|hitbox|traff|fall|measure|drawing|hornedit|linjered|larm|hyttspar|planspar|casing$)/;
+/** Hänsynsytor: svag fyllning (planeringens egna och Vidas hänsyn/nyckelbiotop), snedstrecket ännu svagare. Fornlämning/kultur (`raa`) och fara tonas inte. */
+const HANSYN_FYLL = /^(zone-fill|trakt-hansyn-fill|trakt-nb-fill)$/;
+const HANSYN_STRECK = /^(zone-hatch|trakt-hansyn-hatch|trakt-nb-hatch)/;
 
 /** Lager som aldrig rörs: maskinens egen position och larmets pulser (det är dem föraren ska se). */
 const OROERDA = /^(gps-|larm-|maskin-|fall-|figur-|measure-)/;
@@ -82,6 +110,15 @@ export function reglerFor(id: string, typ: string, harText: boolean, harIkon: bo
     if (harIkon) r.push({ slag: 'layout', prop: 'icon-size', mini: (o) => skalaUttryck(o ?? 1, MINI_IKON_FAKTOR) });
   } else if (typ === 'circle' && BUBBEL_TRAFF.test(id)) {
     r.push({ slag: 'filter', prop: 'filter', mini: (o) => och(o, BARA_VIKTIGT) });
+  } else if (typ === 'fill' && HANSYN_FYLL.test(id)) {
+    r.push({ slag: 'paint', prop: 'fill-opacity', mini: (o) => skalaTal(o, MINI_HANSYN_FYLLNING) });
+  } else if (typ === 'fill' && HANSYN_STRECK.test(id)) {
+    r.push({ slag: 'paint', prop: 'fill-opacity', mini: (o) => skalaTal(o, MINI_HANSYN_STRECK) });
+  } else if (typ === 'line' && !SPAR.test(id) && TONA_LINJE.test(id) && !BEHALL_LINJE.test(id)) {
+    r.push({ slag: 'paint', prop: 'line-width', mini: (o) => skalaTal(o ?? 1, MINI_LINJE_FAKTOR) });
+    if (/^(zone-outline|trakt-hansyn-line|trakt-nb-line)/.test(id)) r.push({ slag: 'paint', prop: 'line-opacity', mini: (o) => skalaTal(o ?? 1, MINI_HANSYN_KANT) });
+  } else if (typ === 'line' && GRANS_LINJE.test(id)) {
+    r.push({ slag: 'paint', prop: 'line-width', mini: (o) => skalaTal(o ?? 1, MINI_GRANS_FAKTOR) });
   } else if (typ === 'line' && SPAR.test(id)) {
     // Körspår som tunna linjer: den mjuka ytterkanten och kantlinjen göms, bandet blir en tunn linje, mittlinjen en tunnare.
     if (/-(kant|casing)$/.test(id)) r.push({ slag: 'layout', prop: 'visibility', mini: () => 'none' });
@@ -97,8 +134,6 @@ export interface KartaLas {
   las(id: string, slag: Slag, prop: string): any;
   satt(id: string, slag: Slag, prop: string, v: any): void;
 }
-
-const lika = (a: any, b: any): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export class MiniStil {
   /** lager|slag|prop → vad sidan hade (orig) och vad vi satte (mitt). */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { MiniStil, skalaUttryck, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, type KartaLas, type Slag } from './miniStil';
+import { MiniStil, skalaUttryck, skalaTal, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, MINI_HANSYN_STRECK, type KartaLas, type Slag } from './miniStil';
 
 /** En låtsaskarta: lager med layout/paint/filter, och samma regler som MapLibre i det som spelar roll (värden går att läsa och sätta). */
 function falskKarta(lager: { id: string; type: string; layout?: any; paint?: any; filter?: any }[]) {
@@ -54,9 +54,31 @@ describe('reglerFor', () => {
     expect(reglerFor('hyttspar-egen-line', 'line', false, false)[0].mini(1)).toBe(MINI_SPAR_BREDD);
     expect(reglerFor('planspar-skordare-mitt', 'line', false, false)[0].mini(1)).not.toBe(MINI_SPAR_BREDD);
   });
-  it('andra linjer (väg, gräns, ledning) rörs inte', () => {
-    expect(reglerFor('line-mainroad-base', 'line', false, false)).toEqual([]);
-    expect(reglerFor('trakt-gr-line', 'line', false, false)).toEqual([]);
+  it('vägar och linjer blir tunnare, men traktgräns, ledning och kultur rörs inte', () => {
+    expect(reglerFor('line-mainroad-base', 'line', false, false)[0]).toMatchObject({ slag: 'paint', prop: 'line-width' });
+    expect(reglerFor('line-mainroad-base', 'line', false, false)[0].mini(6)).toBe(3);
+    expect(reglerFor('line-sideroad-base', 'line', false, false)).toHaveLength(1);
+    expect(reglerFor('trakt-gr-line', 'line', false, false)[0].mini(5)).toBe(3);
+    expect(reglerFor('trakt-gr-fill', 'fill', false, false)).toEqual([]);
+    for (const id of ['trakt-kraftledning-line', 'line-powerline-line', 'line-stonewall-base', 'line-kor-sken', 'line-hitbox', 'trakt-linje-hit', 'line-mainroad-base-casing']) {
+      expect(reglerFor(id, 'line', false, false), id).toEqual([]);
+    }
+  });
+  it('hänsynsytor: svag fyllning, svagare streck, tunnare kant — fornlämning och fara tonas inte', () => {
+    expect(reglerFor('trakt-hansyn-fill', 'fill', false, false)[0].mini(0.3)).toBeCloseTo(0.12, 5);
+    expect(reglerFor('trakt-hansyn-hatch', 'fill', false, false)[0].mini(1)).toBeCloseTo(MINI_HANSYN_STRECK, 5);
+    const kant = reglerFor('trakt-hansyn-line', 'line', false, false);
+    expect(kant.map((r) => r.prop).sort()).toEqual(['line-opacity', 'line-width']);
+    expect(reglerFor('trakt-raa-fill', 'fill', false, false)).toEqual([]);
+    expect(reglerFor('trakt-raa-hatch', 'fill', false, false)).toEqual([]);
+    expect(reglerFor('trakt-raa-line', 'line', false, false)).toEqual([]);
+  });
+  it('skalaTal: tal, zoom-uttryck stopp för stopp, annat uttryck med faktor, zoom inuti ett okänt uttryck lämnas', () => {
+    expect(skalaTal(4, 0.5)).toBe(2);
+    expect(skalaTal(['interpolate', ['linear'], ['zoom'], 13, 2, 18, 8], 0.5)).toEqual(['interpolate', ['linear'], ['zoom'], 13, 1, 18, 4]);
+    expect(skalaTal(['get', 'b'], 0.5)).toEqual(['*', 0.5, ['get', 'b']]);
+    const farlig = ['*', 2, ['interpolate', ['linear'], ['zoom'], 1, 1, 2, 2]];
+    expect(skalaTal(farlig, 0.5)).toEqual(farlig);
   });
 });
 

@@ -76,7 +76,7 @@ export function CentreraKnapp({ synlig, onTryck, onHall, bottom = 'calc(env(safe
 // håll-kortet i plusraden: genomskinlig bakgrund som fångar trycket, kortet ovanpå). Ligger rakt ovanför Centrera-knappen, mörkt kort som övriga val.
 const VAL_OVER_PX = 76 + 44 + AVSTAND.s;   // Centrera-knappens underkant (76) + dess höjd (44) + luft
 
-export function CentreraZoomVal({ onSpara, onStang }: { onSpara: () => void; onStang: () => void }) {
+export function CentreraZoomVal({ onSpara, onStang, bottom }: { onSpara: () => void; onStang: () => void; /** Avstånd från nederkanten (Centrera-knappens ovankant + luft). Standard: ovanför Centrera på sin vanliga plats. Minifönstret lägger den lägre. */ bottom?: string }) {
   // Valet öppnas medan fingret ligger kvar på Centrera. När fingret lyfts skapar webbläsaren ett klick på det som nu ligger överst — bakgrunden — och det
   // får inte stänga valet (uppmätt i Chromium med riktig touch). Bakgrunden stänger därför bara på ett tryck som BÖRJADE på den (pekare ned → klick).
   const tryckBorjade = useRef(false);
@@ -94,7 +94,7 @@ export function CentreraZoomVal({ onSpara, onStang }: { onSpara: () => void; onS
         data-testid="centrera-zoomval"
         style={{
           position: 'fixed', right: AVSTAND.l, zIndex: 660, boxSizing: 'border-box', padding: AVSTAND.s, borderRadius: RADIE.sheet,
-          bottom: `calc(${VAL_OVER_PX}px + env(safe-area-inset-bottom, 0px))`, background: FARG.upphojt, border: `1px solid ${FARG.linje}`,
+          bottom: bottom ?? `calc(${VAL_OVER_PX}px + env(safe-area-inset-bottom, 0px))`, background: FARG.upphojt, border: `1px solid ${FARG.linje}`,
         }}
       >
         <button

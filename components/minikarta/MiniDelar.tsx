@@ -7,7 +7,7 @@
 // All text och alla färger kommer ur tokens; inget objektnamn, ingen titelrad, inga lagerknappar (det görs i stora kartan).
 
 import React from 'react';
-import { AVSTAND, FARG, RADIE, TNUM, TYP } from '@/lib/design/tokens';
+import { AVSTAND, FARG, KNAPP, RADIE, TNUM, TYP } from '@/lib/design/tokens';
 import type { RaknareVy } from '@/components/planering/KorvyObjektPill';
 import type { VarnHandelse } from '@/lib/minikarta/varning';
 
@@ -94,5 +94,29 @@ export function MiniViktigt({ text, nyckel }: { text: string | null; nyckel: num
         {text}
       </div>
     </>
+  );
+}
+
+/** Stora vyn medan kartan ligger i minifönstret: ett lugnt besked i stället för en svart yta, och ett tryck tar tillbaka kartan (samma som dubbeltryck i minifönstret). */
+export function MiniStorVy({ onTillbaka }: { onTillbaka: () => void }) {
+  return (
+    <div data-testid="mini-stor-vy" role="status"
+      style={{ position: 'absolute', inset: 0, zIndex: 2, background: FARG.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.l, padding: AVSTAND.xl, textAlign: 'center' }}>
+      <div style={{ color: FARG.text, ...TYP.rubrik }}>Kartan visas i minifönstret</div>
+      <button type="button" data-testid="mini-ta-tillbaka" onClick={onTillbaka} className="press-dim"
+        style={{ ...KNAPP.primar, width: 'auto', minWidth: 220, padding: `0 ${AVSTAND.xl}px`, cursor: 'pointer', fontFamily: 'inherit' }}>
+        Ta tillbaka kartan
+      </button>
+    </div>
+  );
+}
+
+/** Saknas position syns inte maskinens pil: en diskret rad säger det i stället för att kartan bara tiger. */
+export function MiniIngenPosition() {
+  return (
+    <div data-testid="mini-ingen-position" role="status"
+      style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', padding: `${AVSTAND.xs}px ${AVSTAND.m}px`, borderRadius: RADIE.rad, background: 'rgba(0,0,0,0.55)', color: FARG.text2, ...TYP.meta, pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+      Ingen position
+    </div>
   );
 }
