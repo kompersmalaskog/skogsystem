@@ -13,7 +13,7 @@ import { byggInfoVy, type InfoRad, type Person, type RadVy, type Ton } from '@/l
 import SkrivArk from './SkrivArk';
 
 type Data = { jagId: string; idag: string; personer: Person[]; rader: InfoRad[] };
-type State = { lage: 'laddar' } | { lage: 'fel'; fel: string } | { lage: 'klar'; data: Data };
+type State = { lage: 'laddar' } | { lage: 'fel'; natfel: boolean } | { lage: 'klar'; data: Data };
 
 const TON_FARG: Record<Exclude<Ton, null>, string> = { orange: FARG.orange, gron: FARG.gron };
 
@@ -59,11 +59,11 @@ export default function Info() {
     try {
       const r = await fetch('/api/info', { cache: 'no-store' });
       const b = await r.json();
-      if (!r.ok || !b.ok) { setState(s => (s.lage === 'klar' ? s : { lage: 'fel', fel: b.error || `HTTP ${r.status}` })); return; }
+      if (!r.ok || !b.ok) { setState(s => (s.lage === 'klar' ? s : { lage: 'fel', natfel: false })); return; }
       for (const id of b.nya as string[]) nya.current.add(id);
       setState({ lage: 'klar', data: { jagId: b.jagId, idag: b.idag, personer: b.personer, rader: b.rader } });
-    } catch (e: unknown) {
-      setState(s => (s.lage === 'klar' ? s : { lage: 'fel', fel: e instanceof Error ? e.message : String(e) }));
+    } catch {
+      setState(s => (s.lage === 'klar' ? s : { lage: 'fel', natfel: true }));
     }
   }, []);
 
@@ -105,7 +105,7 @@ export default function Info() {
       {state.lage === 'fel' && (
         <div style={{ margin: `${AVSTAND.xl}px 0` }}>
           <p role="alert" style={{ ...TYP.text, margin: 0 }}>Kunde inte läsa Info.</p>
-          <p style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 ${AVSTAND.l}px` }}>Kontrollera täckningen och försök igen. ({state.fel})</p>
+          <p style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 ${AVSTAND.l}px` }}>{state.natfel ? 'Ingen kontakt. Kontrollera täckningen och försök igen.' : 'Något gick fel hos oss. Försök igen om en stund.'}</p>
           <button type="button" onClick={hamta} style={KNAPP.sekundar}>Försök igen</button>
         </div>
       )}

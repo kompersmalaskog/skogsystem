@@ -1328,7 +1328,7 @@ Raderna är iOS-rader (hela raden = en knapp, `›` till höger, `Rad` med `onCl
 
 **Företagsledare (`medarbetare.foretagsledare = true`) får inga lönerader alls** — varken i exporten eller förhandsvisningen. De står kvar i listorna med "Företagsledare – lön utanför appen", skickas aldrig, loggas aldrig och hindrar ingen sändning; löntalen är 0 men arbetsdagar och kontrollinformation finns kvar. Flaggan läses i `loneunderlag.ts` (ett läsfel stoppar underlaget, en tyst `false` skulle ge dem rader).
 
-## Info — besked och att göra mellan Martin och Joacim, med sett-kvitto (2026-11-30; `lib/info/vy.ts` ren, `lib/info/server.ts`, `app/api/info/route.ts` + `[id]/route.ts`, `components/info/{Info,SkrivArk}.tsx`, migration `20261130190000_info_rad.sql` — **EJ körd i prod**)
+## Info — besked och att göra mellan Martin och Joacim, med sett-kvitto (2026-11-30; `lib/info/vy.ts` ren, `lib/info/server.ts`, `app/api/info/route.ts` + `[id]/route.ts`, `components/info/{Info,SkrivArk}.tsx`, migration `20261130190918_info_rad.sql` — **körd i prod 2026-11-30**)
 
 Problemet (Martin): det som sägs i telefon glöms ("Stefan slutar tidigare", "du ska göra detta") och det blir tjafs om vem som sa vad. Regeln mellan dem: **den som ger infon skriver den.** Vyn gör det lätt och visar att det gått fram.
 
