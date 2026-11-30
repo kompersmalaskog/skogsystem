@@ -28,6 +28,7 @@ import { kommentarPunkter } from '@/lib/kommentarPunkter';
 import { oversiktPanelBredd } from '@/lib/plusArk';
 import { KommentarPunkter, KommentarRuta, KommentarVisning, ViktigtRad } from './KommentarRuta';
 import { VIKTIGT_MAX } from '@/lib/kartkommentar';
+import { vyBredd } from '../../lib/minikarta/fonster';
 
 /** Svepet nedåt (px) som stänger kortet. */
 const SVEP_STANG_PX = 100;
@@ -180,7 +181,7 @@ export function KartKort(p: KartKortProps) {
   // Kortet ligger där listan satt (till höger på bred skärm, kartan syns), ingen mening som upprepar kommentaren, litet foto,
   // bara "Kommentar" kvar av åtgärderna, inget "Ta bort", och vägen tillbaka till listan är en tydlig knapp.
   const las = !!p.tillbaka;
-  const lasBred = las && typeof window !== 'undefined' && window.innerWidth >= 900;
+  const lasBred = las && typeof window !== 'undefined' && vyBredd() >= 900;   // fönstret kortet ritas i (minikartans lilla fönster är alltid ett blad nerifrån)
   return (
     <div
       data-testid={p.testid ?? 'kartkort'}
@@ -193,7 +194,7 @@ export function KartKort(p: KartKortProps) {
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: lasBred ? oversiktPanelBredd(window.innerWidth) : 560, maxHeight: lasBred ? undefined : '82vh', display: 'flex', flexDirection: 'column', background: FARG.kort, border: `1px solid ${FARG.linje}`, borderBottom: lasBred ? undefined : 'none',
+          width: '100%', maxWidth: lasBred ? oversiktPanelBredd(vyBredd()) : 560, maxHeight: lasBred ? undefined : '82vh', display: 'flex', flexDirection: 'column', background: FARG.kort, border: `1px solid ${FARG.linje}`, borderBottom: lasBred ? undefined : 'none',
           borderRadius: lasBred ? RADIE.sheet : undefined,
           borderTopLeftRadius: RADIE.sheet, borderTopRightRadius: RADIE.sheet, paddingBottom: 'env(safe-area-inset-bottom, 0px)', transform: `translateY(${svepY}px)`,
           transition: svepStart.current == null ? 'transform 0.25s cubic-bezier(0.32,0.72,0,1)' : 'none',

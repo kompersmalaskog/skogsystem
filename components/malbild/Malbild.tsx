@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { GRUPPER } from '@/lib/larm/grupper';
 import { malbildInnehall, malbildKalla, MALBILDER, MALBILD_ORDNING, type Maskinroll, type Regelsida } from '@/lib/malbilder';
 import { AVSTAND, FARG, KNAPP, RADIE, TRAFFYTA, TYP, designCss } from '@/lib/design/tokens';
+import { miniFonster } from '../../lib/minikarta/fonster';
 
 /** Bilden skalas till bredden och behåller sitt format. SVG-strängarna ligger i lib/malbilder.ts och är skrivna av oss, aldrig användardata. */
 const MALBILD_CSS = '.malbild-svg svg{display:block;width:100%;height:auto}';
@@ -115,7 +116,7 @@ function Overlag({ onStang, z, children, testid, heltHog }: { onStang: () => voi
         {children}
       </div>
     </div>,
-    document.body,
+    (miniFonster()?.document.body ?? document.body),   // i minikartans fönster ritas bladet i det fönstret
   );
 }
 

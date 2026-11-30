@@ -59,6 +59,8 @@ export interface KorvyLarmUt {
   ringar: RingMedGeometri[];
   /** Maskinen står på en planerad väg inne i en förbjuden yta: den lilla raden "Passage genom Hänsyn 6" (inget kort, inget ljud). Se lib/larm/passage. */
   passage: LarmPassage | null;
+  /** Larmets senaste objektlista (avstånd, "inne", geometri) — minikartans varningar läser SAMMA lista som larmet. Ingen omrendering: läs vid behov. */
+  larmNu: () => { objekt: ReadonlyMap<string, LarmObjekt>; geom: ReadonlyMap<string, Geometri> };
   kvittera: () => void;
 }
 
@@ -82,7 +84,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   const risaInneRef = useRef<Set<string>>(new Set());
   // På planerad väg (basväg/stickväg), med hysteres: på vid 7 m, av vid 11 m (lib/larm/passage).
   const paVagRef = useRef(false);
-  const senastRef = useRef<{ objekt: Map<string, LarmObjekt> }>({ objekt: new Map() });
+  const senastRef = useRef<{ objekt: Map<string, LarmObjekt>; geom: Map<string, Geometri> }>({ objekt: new Map(), geom: new Map() });
   // Stenmursbitar som hänger ihop är EN mur (lib/larm/sammaMur): ett Sett gäller hela kedjan.
   const kedjorRef = useRef<Map<string, string[]>>(new Map());
   const visatKortRef = useRef<string | null>(null);
@@ -176,7 +178,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       if (g) geom.set(o.id, g);
     }
 
-    senastRef.current = { objekt: new Map(objekt.map((o) => [o.id, o])) };
+    senastRef.current = { objekt: new Map(objekt.map((o) => [o.id, o])), geom };
     kedjorRef.current = murar.length > 1 ? sammaMur(murar) : new Map();
     paVagRef.current = stegaPaVag(paVagRef.current, avstandTillPlaneradVagM(pos, vagar));
     // Kort som stått uppe i VISAT_EFTER_MS, eller som maskinen kört ifrån, är varnade — FÖRE stegningen, så att de inte larmar en gång till i samma steg.
@@ -244,6 +246,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     }
   }, [ut.settRad, markeraVisat]);
 
-  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, kvittera };
+  const larmNu = useCallback(() => senastRef.current, []);
+  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, kvittera, larmNu };
 }
 
