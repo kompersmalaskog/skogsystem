@@ -84,7 +84,7 @@ export default function SkrivArk({ jagId, personer, idag, andra, onStang, onSkic
           {typ === 'info' ? 'Vad ska den andra veta?' : 'Vad ska göras?'}
         </label>
         <textarea id={textId} value={text} onChange={e => setText(e.target.value)} autoFocus rows={3} maxLength={500}
-          placeholder={typ === 'info' ? 'Stefan slutar 14 idag' : 'Ring Vida om Santhe'} data-testid="info-text"
+          data-testid="info-text"
           style={{ width: '100%', boxSizing: 'border-box', background: FARG.fyllning, border: 'none', outline: 'none', borderRadius: RADIE.rad, color: FARG.text, ...TYP.text, fontFamily: 'inherit', padding: `${AVSTAND.m}px ${AVSTAND.l}px`, resize: 'none', colorScheme: 'dark' }} />
       </div>
 
