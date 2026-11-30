@@ -111,6 +111,8 @@ export const VYER: Vy[] = [
   { id: 'avtal', namn: 'Avtal', href: '/avtal', ikon: 'receipt_long', grupp: 'ekonomi', sokord: ['abonnemang'], maskinDold: true },
 
   // Admin — bara för admin
+  // Info: det delade blocket mellan admin (Martin och Joacim) — besked och att göra med sett-kvitto (2026-11-30).
+  { id: 'info', namn: 'Info', href: '/info', ikon: 'forum', grupp: 'admin', bara: 'admin', maskinDold: true, sokord: ['att göra', 'meddelande', 'besked', 'kalender', 'ledig', 'joacim', 'martin'] },
   { id: 'ekonomi', namn: 'Ekonomi', href: '/ekonomi', ikon: 'payments', grupp: 'admin', bara: 'admin', sokord: ['faktura', 'resultat'] },
   { id: 'objektoversikt', namn: 'Objektöversikt', href: '/admin/objektoversikt', ikon: 'timer', grupp: 'admin', bara: 'admin', sokord: ['tid', 'objekt', 'prognos'] },
   { id: 'markagarrapport', namn: 'Markägarrapport', href: '/admin/markagarrapport', ikon: 'summarize', grupp: 'admin', bara: 'admin' },

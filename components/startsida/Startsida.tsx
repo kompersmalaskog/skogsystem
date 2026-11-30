@@ -11,6 +11,7 @@
 // Admin och förare ser den (HomeClient visar den alltid; okänd roll får förarens vyer — den gamla sidan är borttagen). Inget tas bort. Favoriterna är rollens förinställda tills man
 // väljer själv under "Ändra" — de sparas per användare (lib/startsidaFavoriter.ts) och följer med mellan enheter.
 
+import MinaUtskick from '@/components/info/MinaUtskick'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Ikon from '@/components/design/Ikon'
@@ -477,6 +478,7 @@ export default function Startsida({ roll, skyddsombud = false, marken, egnaUppgi
           </button>
         </header>
         {huvud?.under}
+        <MinaUtskick />
 
         <label style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s, height: TRAFFYTA.min, padding: `0 ${AVSTAND.m}px`, background: FARG.kort, borderRadius: RADIE.rad, marginBottom: AVSTAND.xl }}>
           <Ikon namn="search" storlek={IKON.text} />
