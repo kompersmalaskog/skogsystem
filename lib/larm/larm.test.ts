@@ -477,3 +477,36 @@ describe('Info ("i", typ note): visas en gång, tyst (Martin 2026-11-10)', () =>
     expect(steg([sym('info', 30, { typ: 'note', kalla: 'linje' })]).kort).toBeNull();
   });
 });
+
+describe('KOMMENTAREN visas i larmet (Martin 2026-11-30: bara målbilden kom, inte kommentaren)', () => {
+  it('en YTA med kommentar: kortet bär kommentaren (förut föll den bort, bara "Du är inne i ytan" stod kvar)', () => {
+    const o = yta('natur', true, true, { kommentar: 'Martin: Kör inte i hänsynsytan', kommentarLista: ['Martin: Kör inte i hänsynsytan'] });
+    const k = steg([o]).kort!;
+    expect(k.kommentar).toBe('Martin: Kör inte i hänsynsytan');
+    expect(k.kommentarer).toEqual(['Martin: Kör inte i hänsynsytan']);
+    expect(k.text).toBe('Du är inne i ytan, kör inte här');   // ytans egen text står kvar bredvid
+  });
+  it('flera kommentarer: den senaste först, hela listan i kommentarer', () => {
+    const o = sym('fara', 20, { kommentar: 'Ny', kommentarLista: ['Ny', 'Äldre', 'Äldst'] });
+    const k = steg([o]).kort!;
+    expect(k.kommentar).toBe('Ny');
+    expect(k.kommentarer).toEqual(['Ny', 'Äldre', 'Äldst']);
+  });
+  it('utan kommentar: tom lista, kommentar null', () => {
+    const k = steg([sym('fara', 20)]).kort!;
+    expect(k.kommentar).toBeNull();
+    expect(k.kommentarer).toEqual([]);
+  });
+  it('markeringens äldre kommentarfält (utan lista) blir en lista med en rad', () => {
+    const k = steg([sym('fara', 20, { kommentar: 'Gammal text' })]).kort!;
+    expect(k.kommentarer).toEqual(['Gammal text']);
+  });
+  it('raden för nästa larm bär kommentaren, också för en yta', () => {
+    const a = sym('fara', 10, { id: 'a' });
+    const b = yta('natur', true, true, { id: 'b', kommentar: 'Kant mot vatten' });
+    const u = steg([a, b]);
+    const nasta = u.fler.find((x) => x.id === 'b')!;
+    expect(nasta.kommentar).toBe('Kant mot vatten');
+    expect(nasta.text).toBe('inne i ytan');
+  });
+});

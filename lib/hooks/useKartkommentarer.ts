@@ -7,7 +7,7 @@ import { kompletteraNamn } from '@/lib/medarbetarNamn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
-  arViktigtKolumnSaknas, harInnehall, kanRaderaKommentar, laggKoOvanpa, rensaViktigt, senasteLarmKommentarer, sorteraKommentarer,
+  arViktigtKolumnSaknas, harInnehall, kanRaderaKommentar, laggKoOvanpa, rensaViktigt, larmKommentarLista, senasteLarmKommentarer, sorteraKommentarer,
   type KommentarRad, type KommentarVy,
 } from '@/lib/kartkommentar';
 import { LIVE_RESERV_MASKIN_MIN } from '@/lib/markeringLive';
@@ -47,6 +47,8 @@ export interface KartkommentarerUt {
   radera: (id: string) => void;
   /** Larmkortets rad per nyckel: den senaste kommentaren med namn ("Daniel: Stolpe lutar"). */
   larmKommentarer: Record<string, string>;
+  /** Alla kommentarer per nyckel, den senaste först (larmkortets "fler kommentarer"). */
+  larmKommentarListor: Record<string, string[]>;
 }
 
 export function useKartkommentarer(i: KartkommentarerIn): KartkommentarerUt {
@@ -128,6 +130,7 @@ export function useKartkommentarer(i: KartkommentarerIn): KartkommentarerUt {
   }, [server, koVersion, idNyckel]);
 
   const larmKommentarer = useMemo(() => senasteLarmKommentarer(rader), [rader]);
+  const larmKommentarListor = useMemo(() => larmKommentarLista(rader), [rader]);
 
   const lagg = useCallback((nyckel: string, text: string, viktigt?: string | null) => {
     const t = text.trim();
@@ -156,5 +159,5 @@ export function useKartkommentarer(i: KartkommentarerIn): KartkommentarerUt {
     setKoVersion((v) => v + 1);
   }, [rader, i.minId, i.arAdmin]);
 
-  return { rader, laddad, lasFel, viktigtStod, lagg, andra, radera, larmKommentarer };
+  return { rader, laddad, lasFel, viktigtStod, lagg, andra, radera, larmKommentarer, larmKommentarListor };
 }

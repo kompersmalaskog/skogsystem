@@ -162,6 +162,26 @@ describe('useKorvyLarm — kommentarer på egna markeringar', () => {
   });
 });
 
+describe('useKorvyLarm — kommentaren i larmet (Martin 2026-11-30)', () => {
+  const typNamn = (t?: string) => (t === 'warning' ? 'Varning' : 'Markering');
+  it('en EGEN YTA med kommentar: kortet bär kommentaren (förut föll den bort på ytor)', async () => {
+    const ring = { id: 9, isZone: true, zoneType: 'protected', path: [{ x: norr(-30), y: POS.lon - 30 * M * 2 }, { x: norr(-30), y: POS.lon + 30 * M * 2 }, { x: norr(30), y: POS.lon + 30 * M * 2 }, { x: norr(30), y: POS.lon - 30 * M * 2 }] };
+    mount(bas({ markers: [ring], kommentarer: { 'marker:9': 'Martin: Kör inte i hänsynsytan' }, kommentarLista: { 'marker:9': ['Martin: Kör inte i hänsynsytan', 'Joacim: Äldre'] } })); await tom();
+    expect(ut.kort).toMatchObject({ kalla: 'yta', kommentar: 'Martin: Kör inte i hänsynsytan', kommentarer: ['Martin: Kör inte i hänsynsytan', 'Joacim: Äldre'] });
+  });
+  it('alla kommentarer på en symbol följer med (den senaste först)', async () => {
+    mount(bas({ markers: [sym(7, 'warning', 12)], typNamn, kommentarer: { 'marker:7': 'Ny' }, kommentarLista: { 'marker:7': ['Ny', 'Äldre'] } })); await tom();
+    expect(ut.kort).toMatchObject({ kommentar: 'Ny', kommentarer: ['Ny', 'Äldre'] });
+  });
+  it('Vidas Kraftledning: kommentarlistan hittas via Vidas nyckel', async () => {
+    const cc = (nord: number, ost: number): [number, number] => [POS.lon + ost * (M / Math.cos(POS.lat * Math.PI / 180)), POS.lat + nord * M];
+    const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { _typ: 'linje', _lager: 'L_TILLAGGSLINJER', FLBESKR: 'Kraftledning' }, geometry: { type: 'LineString', coordinates: [cc(20, -200), cc(20, 200)] } }] };
+    const nyckel = vidaNycklar(fc.features)[0]!;
+    mount(bas({ vida: fc as any, kommentarer: { [nyckel]: 'Hänger lågt' }, kommentarLista: { [nyckel]: ['Hänger lågt', 'Före'] } })); await tom();
+    expect(ut.kort).toMatchObject({ namn: 'Kraftledning', kommentar: 'Hänger lågt', kommentarer: ['Hänger lågt', 'Före'] });
+  });
+});
+
 describe('useKorvyLarm — kopplingen till sidan', () => {
   it('Brun (Kulturminne) 30 m bort: kort med namn och meter, ETT ljud, "Sett"-rad; Sett tystar och sparar under förarens id', async () => {
     const { ctx, toner } = ljudCtx(); const db = fakeDb([]);

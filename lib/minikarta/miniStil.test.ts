@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { MiniStil, skalaUttryck, skalaTal, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, MINI_HANSYN_STRECK, type KartaLas, type Slag } from './miniStil';
+import { MiniStil, skalaUttryck, skalaTal, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, MINI_HANSYN_STRECK, MINI_VAG_FAKTOR, MINI_LINJE_FAKTOR, type KartaLas, type Slag } from './miniStil';
 
 /** En låtsaskarta: lager med layout/paint/filter, och samma regler som MapLibre i det som spelar roll (värden går att läsa och sätta). */
 function falskKarta(lager: { id: string; type: string; layout?: any; paint?: any; filter?: any }[]) {
@@ -38,6 +38,23 @@ describe('skalaUttryck — faktorn ligger i stoppen, zoom blir aldrig inbäddad'
   });
 });
 
+describe('vägar: bredden i uttryck skalas, kanten med', () => {
+  const vag: any = ['interpolate', ['linear'], ['zoom'], 15, ['*', 6, ['case', ['in', ['get', 'kor'], ['literal', ['nu']]], 1.5, 1]], 17, ['*', 7, ['case', ['in', ['get', 'kor'], ['literal', ['nu']]], 1.5, 1]]];
+  it('basvägens bas och kant (uttryck med ["*", n, case]) skalas med vägfaktorn — nu-vägens ×1,5 behålls', () => {
+    for (const id of ['line-mainRoad-base', 'line-mainRoad-casing', 'line-mainRoad-stripe', 'line-sideRoadRed-casing', 'line-trail-base']) {
+      const r = reglerFor(id, 'line', false, false)[0];
+      expect(r).toMatchObject({ slag: 'paint', prop: 'line-width' });
+      const ut: any = r.mini(vag);
+      expect(ut[4][1]).toBeCloseTo(6 * MINI_VAG_FAKTOR, 3);
+      expect(ut[6][1]).toBeCloseTo(7 * MINI_VAG_FAKTOR, 3);
+      expect(ut[4][2]).toEqual(vag[4][2]);   // 1,5-faktorn för nu-vägen rörs inte
+    }
+  });
+  it('vägarna är tunnare än övriga linjer (faktor 0,3 mot 0,5)', () => {
+    expect(MINI_VAG_FAKTOR).toBeLessThan(MINI_LINJE_FAKTOR);
+  });
+});
+
 describe('reglerFor', () => {
   it('rör aldrig maskinens position, larmet eller fällningscirkeln', () => {
     for (const id of ['gps-dot', 'larm-pin', 'larm-puls-fyll', 'maskin-andra-ring', 'fall-linje']) expect(reglerFor(id, 'symbol', true, true)).toEqual([]);
@@ -60,7 +77,7 @@ describe('reglerFor', () => {
     expect(reglerFor('line-sideroad-base', 'line', false, false)).toHaveLength(1);
     expect(reglerFor('trakt-gr-line', 'line', false, false)[0].mini(5)).toBe(3);
     expect(reglerFor('trakt-gr-fill', 'fill', false, false)).toEqual([]);
-    for (const id of ['trakt-kraftledning-line', 'line-powerline-line', 'line-stonewall-base', 'line-kor-sken', 'line-hitbox', 'trakt-linje-hit', 'line-mainroad-base-casing']) {
+    for (const id of ['trakt-kraftledning-line', 'line-powerline-line', 'line-stonewall-base', 'line-kor-sken', 'line-hitbox', 'trakt-linje-hit']) {
       expect(reglerFor(id, 'line', false, false), id).toEqual([]);
     }
   });

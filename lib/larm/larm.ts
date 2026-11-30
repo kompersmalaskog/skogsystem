@@ -52,6 +52,8 @@ export interface LarmObjekt {
   inne?: boolean;
   bearing?: number | null;
   kommentar?: string | null;
+  /** ALLA kommentarer på objektet, den senaste först (kommentar = första). Visas i larmkortet: den senaste, och "fler kommentarer" kan tryckas fram. */
+  kommentarLista?: readonly string[];
   typ?: string;
   /** Förarens egna prickar (pillräknaren) och symboler han själv just satt: larmar aldrig. */
   undantagen?: boolean;
@@ -79,6 +81,10 @@ export interface LarmKort {
   namn: string;
   /** Underrad: ytans "Du är inne i ytan …" eller markeringens kommentar. */
   text: string | null;
+  /** Den senaste kommentaren (alltid, också på ytor — `text` på en yta är "Du är inne i ytan"). Visas överst i kortet, före målbilden. */
+  kommentar: string | null;
+  /** Alla kommentarer, den senaste först (index 0 = `kommentar`). Fler än en: "fler kommentarer" kan tryckas fram. */
+  kommentarer: readonly string[];
   /** Meter som räknas ner live. Null för ytor. */
   avstandM: number | null;
   bearing: number | null;
@@ -99,6 +105,8 @@ export interface LarmNasta {
   namn: string;
   /** Markeringens kommentar (symbol/linje) eller "inne i ytan" (yta). */
   text: string | null;
+  /** Den senaste kommentaren, också på ytor. */
+  kommentar: string | null;
   /** Meter. Null för ytor. */
   avstandM: number | null;
 }
@@ -280,6 +288,8 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     kort = {
       id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, namn: o.namn,
       text: kortText(o),
+      kommentar: o.kommentar || null,
+      kommentarer: o.kommentarLista?.length ? o.kommentarLista : (o.kommentar ? [o.kommentar] : []),
       avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
       bearing: o.bearing ?? null,
       pulserar: vinnare.steg === 'mycket_nara',
@@ -293,6 +303,7 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   const fler: LarmNasta[] = ovriga.map(({ o }) => ({
     id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, namn: o.namn,
     text: o.kalla === 'yta' ? 'inne i ytan' : (o.kommentar || null),
+    kommentar: o.kommentar || null,
     avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
   }));
   // Ringarnas roll: det stora kortets objekt pulserar; objektet i "+"-raden (bara när raden är en enda, namngiven) lyser utan puls; övriga som förut.

@@ -54,6 +54,12 @@ export function skalaUttryck(e: any, f: number): any {
     ut[ut.length - 1] = skalaUttryck(ut[ut.length - 1], f);
     return ut;
   }
+  if (op === '*') {
+    // ['*', 7, ['case', …]]: vägarnas bredd (nu-vägen ×1,5) — skala den första konstanten, uttrycket rörs inte.
+    const i = JSON.stringify(e).includes('"zoom"') ? -1 : e.findIndex((x: any, k: number) => k > 0 && typeof x === 'number');
+    if (i > 0) { const ut = [...e]; ut[i] = Math.round(ut[i] * f * 1000) / 1000; return ut; }
+    return e;
+  }
   if (op === 'literal' && typeof rest[0] === 'number') return ['literal', skalaUttryck(rest[0], f)];
   return e;
 }
@@ -73,6 +79,9 @@ export interface Regel { slag: Slag; prop: string; mini: (orig: any) => any }
 
 /** Hur mycket renare minikartan är (Martin 2026-11-30, Brokamåla): vägar och linjer tunnare, hänsynsytor med svag fyllning och kant — så faror, kultur/RAÄ och maskinens pil syns. */
 export const MINI_LINJE_FAKTOR = 0.5;
+/** Vägar (basväg, stickväg, stig) — kant, bas och streck — är det som dominerade Brokamåla: ännu tunnare, så faror, kultur/RAÄ och maskinens pil sticker ut. */
+export const MINI_VAG_FAKTOR = 0.3;
+const VAG_LAGER = /^line-(mainRoad|sideRoad[A-Za-z]*|trail)-/;
 export const MINI_HANSYN_FYLLNING = 0.4;
 export const MINI_HANSYN_STRECK = 0.35;
 export const MINI_HANSYN_KANT = 0.6;
@@ -82,7 +91,7 @@ const GRANS_LINJE = /^trakt-gr-(casing|line|stripe)$/;
 /** Vägar och andra linjer som tonas (tunnare): planeringens `line-*`-lager, körvyns och Vidas basvägar, stickvägar, diken, naturvård. */
 const TONA_LINJE = /^(line-|lines-korvy-|trakt-basvag|zone-outline|trakt-hansyn-line|trakt-nb-line|trakt-ovrigt-line)/;
 /** … utom det som ska sticka ut eller inte är en synlig linje: ledningar, kultur (stenmur), körordning/backväg, träffytor, verktyg, spår (har egen regel). */
-const BEHALL_LINJE = /(powerline|kraftledning|stonewall|korupp|^line-kor-|backvag|hitbox|traff|fall|measure|drawing|hornedit|linjered|larm|hyttspar|planspar|casing$)/;
+const BEHALL_LINJE = /(powerline|kraftledning|stonewall|korupp|^line-kor-|backvag|hitbox|traff|fall|measure|drawing|hornedit|linjered|larm|hyttspar|planspar)/;
 /** Hänsynsytor: svag fyllning (planeringens egna och Vidas hänsyn/nyckelbiotop), snedstrecket ännu svagare. Fornlämning/kultur (`raa`) och fara tonas inte. */
 const HANSYN_FYLL = /^(zone-fill|trakt-hansyn-fill|trakt-nb-fill)$/;
 const HANSYN_STRECK = /^(zone-hatch|trakt-hansyn-hatch|trakt-nb-hatch)/;
@@ -115,7 +124,7 @@ export function reglerFor(id: string, typ: string, harText: boolean, harIkon: bo
   } else if (typ === 'fill' && HANSYN_STRECK.test(id)) {
     r.push({ slag: 'paint', prop: 'fill-opacity', mini: (o) => skalaTal(o, MINI_HANSYN_STRECK) });
   } else if (typ === 'line' && !SPAR.test(id) && TONA_LINJE.test(id) && !BEHALL_LINJE.test(id)) {
-    r.push({ slag: 'paint', prop: 'line-width', mini: (o) => skalaTal(o ?? 1, MINI_LINJE_FAKTOR) });
+    r.push({ slag: 'paint', prop: 'line-width', mini: (o) => skalaTal(o ?? 1, VAG_LAGER.test(id) ? MINI_VAG_FAKTOR : MINI_LINJE_FAKTOR) });
     if (/^(zone-outline|trakt-hansyn-line|trakt-nb-line)/.test(id)) r.push({ slag: 'paint', prop: 'line-opacity', mini: (o) => skalaTal(o ?? 1, MINI_HANSYN_KANT) });
   } else if (typ === 'line' && GRANS_LINJE.test(id)) {
     r.push({ slag: 'paint', prop: 'line-width', mini: (o) => skalaTal(o ?? 1, MINI_GRANS_FAKTOR) });

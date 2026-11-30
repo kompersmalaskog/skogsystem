@@ -102,6 +102,19 @@ export function senasteLarmKommentarer(rader: readonly KommentarVy[]): Record<st
   return ut;
 }
 
+/** ALLA kommentarer per nyckel, med namn, den senaste först (äldre kommentarer utan författare sist). Larmkortet visar den första och låter föraren trycka fram resten. */
+export function larmKommentarLista(rader: readonly KommentarVy[]): Record<string, string[]> {
+  const per: Record<string, KommentarVy[]> = {};
+  for (const r of rader) (per[r.yta_nyckel] ||= []).push(r);
+  const ut: Record<string, string[]> = {};
+  for (const [nyckel, lista] of Object.entries(per)) {
+    const nya = sorteraKommentarer(lista.filter((r) => !r.aldre)).reverse();
+    const gamla = sorteraKommentarer(lista.filter((r) => r.aldre)).reverse();
+    ut[nyckel] = [...nya, ...gamla].map(larmKommentarText);
+  }
+  return ut;
+}
+
 export function kommentarerForNyckel<T extends KommentarRad>(rader: readonly T[], nyckel: string): T[] {
   return sorteraKommentarer(rader.filter((r) => r.yta_nyckel === nyckel));
 }

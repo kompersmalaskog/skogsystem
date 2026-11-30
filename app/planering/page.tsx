@@ -103,7 +103,7 @@ import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
 import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
-import { GrindKortVy, LarmKortVy, SettRad, larmMalbild } from '../../components/planering/LarmKort'
+import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
 import { LARM_MALBILD_RAD_PX, MalbildBlad, MalbildRad } from '../../components/malbild/Malbild'
 import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
@@ -316,7 +316,7 @@ import MarkeringFoto from './MarkeringFoto'
 import MaskinMeny from '@/components/startsida/MaskinMeny'
 import { createPortal } from 'react-dom'
 import { useMinikarta } from '../../lib/hooks/useMinikarta'
-import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition } from '../../components/minikarta/MiniDelar'
+import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
 import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
@@ -10136,6 +10136,7 @@ export default function PlannerPage() {
     typNamn: (typ) => markerTypes.find((t) => t.id === typ)?.name || 'Markering',
     egna: korvyEgnaMarkorRef.current,
     vida: vidaLarm,
+    kommentarLista: kk.larmKommentarListor,
     kommentarer: kk.larmKommentarer,   // senaste kommentaren med namn per objekt (Vidas objekt och egna markeringar): visas i larmkortet
     objektId: valtObjekt?.id ?? null,
     forare: currentMedarbetare?.id ? { id: String(currentMedarbetare.id), namn: currentMedarbetare.namn ?? null } : null,
@@ -14265,7 +14266,14 @@ export default function PlannerPage() {
         <>
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
           {!korvyEffectivePos && <MiniIngenPosition />}
-          <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} />
+          <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
+          <MiniLarm
+            kort={korvyActive ? larm.kort : null} fler={larm.fler}
+            riktning={larm.kort?.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
+            roll={malbildRoll}
+            kanSett={!!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id}
+            onSett={larm.kvittera} onVisaMalbild={setLarmMalbildOppen}
+          />
         </>, mini.handtag.over)}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
       {mini.mojlig && mini.oppnaIgen && !mini.handtag && korvyActive && valtObjekt && (
@@ -15581,7 +15589,7 @@ export default function PlannerPage() {
         <GrindKortVy
           kod={grindKort.kod}
           symbol={<SymbolIkon typ={GRIND_TYP} storlek={52} />}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px)`}
+          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px + ${!inst.kort && larm.kort?.kommentarer.length ? LARM_KOMMENTAR_RAD_PX : 0}px)`}
         />
       )}
       {larmKontrollSynlig && larmKontrollPunkt && (
@@ -17264,8 +17272,8 @@ export default function PlannerPage() {
       {/* MINIKARTAN: samma Centrera-knapp, samma håll-in-val och samma kvitto — ritade i minifönstret (ingen automatisk återgång; knappen kommer när kartan flyttats eller zoomats). */}
       {mini.handtag && valtObjekt && createPortal(
         <>
-          <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m}px`} />
-          {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + 44 + AVSTAND.s}px`} /></div>}
+          <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0)}px`} />
+          {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0) + 44 + AVSTAND.s}px`} /></div>}
           {zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal />}
         </>, mini.handtag.over)}
 
