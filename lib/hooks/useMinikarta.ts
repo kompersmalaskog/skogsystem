@@ -114,6 +114,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const [lage, setLageState] = useState<MiniLage>('alltid');
   const [oppnaIgen, setOppnaIgen] = useState(false);
   const [varning, setVarning] = useState<{ h: VarnHandelse; nyckel: number } | null>(null);
+  const [faraPagar, setFaraPagar] = useState(false);
   const [viktigtRad, setViktigtRad] = useState<{ text: string; nyckel: number } | null>(null);
   const fonsterRef = useRef<MiniFonster | null>(null);
   const varnStateRef = useRef<VarnState>({});
@@ -138,7 +139,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
         fartLogg,
         paOppnad: (h) => { setHandtag(h); setOppnaIgen(false); h.win.setTimeout(() => inpRef.current.aterFolj(), 350); },   // maskinen i mitten, minikartans egen zoom
         paStangd: (orsak: StangOrsak) => {
-          setHandtag(null); setVarning(null); setViktigtRad(null);
+          setHandtag(null); setVarning(null); setFaraPagar(false); setViktigtRad(null);
           if (orsak !== 'omladdning') setTimeout(() => inpRef.current.aterFolj(), 350);   // stora kartan tillbaka på maskinen med sin egen zoom
           varnStateRef.current = {}; viktigtStateRef.current = {};
           if (orsak === 'krysset' || orsak === 'omladdning' || orsak === 'kartan-borta') setOppnaIgen(true);
@@ -177,7 +178,10 @@ export function useMinikarta(inp: UseMinikartaIn) {
     const larm = inpRef.current.larmNu();
     const v = stegaVarning(varnStateRef.current, varnKallor(pos, larm, inpRef.current.granser));
     varnStateRef.current = v.state;
-    if (v.handelser.length) { const h = v.handelser[0]; nyckelRef.current++; setVarning({ h, nyckel: nyckelRef.current }); loggaVarning(loggRef.current!, h); }
+    // Faran inom 20 m pulserar tills den är passerad (egen, fortsatt puls); engångshändelsen för just den nivån behövs då inte.
+    setFaraPagar((f) => (f === v.faraPagar ? f : v.faraPagar));
+    const engang = v.handelser.filter((x) => !(x.typ === 'fara' && x.niva === 2));
+    if (engang.length) { const h = engang[0]; nyckelRef.current++; setVarning({ h, nyckel: nyckelRef.current }); loggaVarning(loggRef.current!, h); }
     const vv = stegaVarning(viktigtStateRef.current, viktigtKallor(pos, larm, inpRef.current.viktigt, inpRef.current.vidaFeatures));
     viktigtStateRef.current = vv.state;
     if (vv.handelser.length && vv.handelser[0].text) { nyckelRef.current++; setViktigtRad({ text: vv.handelser[0].text, nyckel: nyckelRef.current }); }
@@ -187,8 +191,8 @@ export function useMinikarta(inp: UseMinikartaIn) {
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.
 
   return useMemo(() => ({
-    mojlig, oppen: !!handtag, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, viktigtRad, nollaVarning, logg: loggRef.current,
-  }), [mojlig, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, viktigtRad, nollaVarning]);
+    mojlig, oppen: !!handtag, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning, logg: loggRef.current,
+  }), [mojlig, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning]);
 }
 
 function loggaVarning(logg: Logg, h: VarnHandelse): void {

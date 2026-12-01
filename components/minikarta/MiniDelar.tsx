@@ -9,11 +9,11 @@
 import React, { useEffect, useState } from 'react';
 import { AVSTAND, FARG, KNAPP, RADIE, TNUM, TYP } from '@/lib/design/tokens';
 import type { RaknareVy } from '@/components/planering/KorvyObjektPill';
-import type { VarnHandelse } from '@/lib/minikarta/varning';
+import { VARN_FARG, type VarnHandelse } from '@/lib/minikarta/varning';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import type { Maskinroll } from '@/lib/malbilder';
 import { LarmIkon } from '@/components/SymbolIkon';
-import { LarmKortInre, forstaMening } from '@/components/planering/LarmKort';
+import { LarmKortInre, KameraIkon, forstaMening, type LarmFoto } from '@/components/planering/LarmKort';
 
 export const MINI_RAD_HOJD = 48;
 
@@ -61,27 +61,42 @@ export function MiniRad({ hogstubbar, evighetstrad, ikonHogstubbe, ikonEvighetst
   );
 }
 
-/** Kanten som blinkar. `nyckel` startar om animationen för en ny varning; den tar bort sig själv när den är klar (ingen timer). */
-export function MiniVarning({ handelse, nyckel, onSlut }: { handelse: VarnHandelse | null; nyckel: number; onSlut: () => void }) {
-  if (!handelse) return null;
-  const tydlig = handelse.niva === 2;
-  const tjock = tydlig ? 7 : 3;
-  const namn = tydlig ? 'miniPulsTydlig' : 'miniPulsDiskret';
-  const tid = tydlig ? 4.2 : 3.6;
+/** Pulsens utseende efter vikt (Martin 2026-12-01): bara faran tar plats, resten är en mjuk påminnelse. Färgen kommer alltid ur VARN_FARG (= symbolens färg på kartan). */
+const PULS_STIL: Record<VarnHandelse['typ'], { tjock: number; namn: string; tid: number; gange: number; glod?: boolean }> = {
+  fara: { tjock: 3, namn: 'miniPulsDiskret', tid: 3.6, gange: 1 },        // nivå 1 (50 m); nivå 2 är den fortsatta pulsen nedan
+  kultur: { tjock: 4, namn: 'miniPulsTva', tid: 1.8, gange: 2 },          // två pulser
+  hansyn: { tjock: 3, namn: 'miniPulsMjuk', tid: 3.2, gange: 1 },         // en mjuk
+  grans: { tjock: 2, namn: 'miniPulsSvag', tid: 3.2, gange: 1 },          // en svag
+  viktigt: { tjock: 3, namn: 'miniPulsDiskret', tid: 3.6, gange: 1 },
+};
+
+/**
+ * Kanten som pulserar. `nyckel` startar om animationen för en ny varning; engångspulserna tar bort sig själva när de är klara (ingen timer).
+ * `faraPagar`: en fara inom 20 m — en tydlig röd puls som fortsätter tills maskinen passerat (den slutar inte av sig själv, men tar aldrig upp mer än kanten).
+ */
+export function MiniVarning({ handelse, nyckel, onSlut, faraPagar = false }: { handelse: VarnHandelse | null; nyckel: number; onSlut: () => void; faraPagar?: boolean }) {
+  const st = handelse ? PULS_STIL[handelse.typ] : null;
   return (
     <>
       <style>{`
         @keyframes miniPulsDiskret { 0%,100% { opacity: 0; } 25%,75% { opacity: 0.55; } 50% { opacity: 0.15; } }
-        @keyframes miniPulsTydlig { 0%,100% { opacity: 0; } 12%,62% { opacity: 1; } 37% { opacity: 0.35; } 87% { opacity: 0.6; } }
+        @keyframes miniPulsTva { 0%,100% { opacity: 0; } 50% { opacity: 0.85; } }
+        @keyframes miniPulsMjuk { 0%,100% { opacity: 0; } 50% { opacity: 0.5; } }
+        @keyframes miniPulsSvag { 0%,100% { opacity: 0; } 50% { opacity: 0.3; } }
+        @keyframes miniPulsFara { 0%,100% { opacity: 0.25; } 40% { opacity: 1; } }
         @keyframes miniStillaKant { 0%,85% { opacity: 0.85; } 100% { opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { [data-mini-varning] { animation: miniStillaKant 3s linear 1 forwards !important; } }
+        @media (prefers-reduced-motion: reduce) { [data-mini-varning] { animation: miniStillaKant 3s linear 1 forwards !important; } [data-mini-varning-pagar] { animation: none !important; opacity: 0.9 !important; } }
       `}</style>
-      <div key={nyckel} data-mini-varning data-typ={handelse.typ} data-niva={handelse.niva} aria-hidden="true" onAnimationEnd={onSlut}
-        style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `${tjock}px solid ${handelse.farg}`,
-          boxShadow: tydlig ? `inset 0 0 26px ${handelse.farg}` : undefined, borderRadius: 0,
-          animation: `${namn} ${tid}s ease-in-out ${tydlig ? 1 : 1} forwards`, opacity: 0,
-        }} />
+      {handelse && st && (
+        <div key={nyckel} data-mini-varning data-typ={handelse.typ} data-niva={handelse.niva} aria-hidden="true" onAnimationEnd={onSlut}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `${st.tjock}px solid ${handelse.farg}`, borderRadius: 0,
+            animation: `${st.namn} ${st.tid}s ease-in-out ${st.gange} forwards`, opacity: 0 }} />
+      )}
+      {faraPagar && (
+        <div data-mini-varning-pagar data-typ="fara" data-niva={2} aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `7px solid ${VARN_FARG.fara}`, boxShadow: `inset 0 0 26px ${VARN_FARG.fara}`, borderRadius: 0,
+            animation: 'miniPulsFara 1.4s ease-in-out infinite' }} />
+      )}
     </>
   );
 }
@@ -134,8 +149,10 @@ export const MINI_LARM_RAD_HOJD = 64;
  * EN smal rad längst ner (täcker bara en remsa): symbol, namn, avstånd, första meningen av kommentaren, "+N till" och Sett. Samma larm och samma logik som stora
  * kartan (`larm` från useKorvyLarm) — inget eget. Tryck på raden = hela larmkortet (kommentarer + målbild + all text) i minifönstret. Sett stänger raden.
  */
-export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMalbild }: {
+export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMalbild, foton }: {
   kort: LarmKort | null; fler: readonly LarmNasta[]; riktning: string | null; roll: Maskinroll | null;
+  /** Fotona på objektet: raden visar bara en liten kameraikon (raden ska vara smal), bilden syns i det uppfällda kortet. */
+  foton?: readonly LarmFoto[];
   /** Larmet som väntar på kvittering är det som visas på raden (annars finns ingen Sett-knapp). */
   kanSett: boolean; onSett: () => void; onVisaMalbild: (nyckel: string) => void;
 }) {
@@ -159,6 +176,7 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
             <b data-testid="mini-larm-namn" style={{ ...TYP.listtitel, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{kort.namn}</b>
             {kort.avstandM != null && <b data-testid="mini-larm-meter" style={{ flexShrink: 0, ...TYP.listtitel, ...TNUM }}>{kort.avstandM} m</b>}
             {fler.length > 0 && <span data-testid="mini-larm-fler" style={{ flexShrink: 0, color: FARG.text2, ...TYP.meta }}>+{fler.length} till</span>}
+            {foton && foton.length > 0 && <span data-testid="mini-larm-foto-ikon" style={{ flexShrink: 0, display: 'inline-flex' }}><KameraIkon storlek={18} /></span>}
           </span>
           {mening && <span data-testid="mini-larm-kommentar" style={{ color: FARG.text2, ...TYP.meta, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mening}</span>}
         </span>
@@ -173,7 +191,7 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
         <div data-testid="mini-larm-oppen" onClick={() => setOppen(false)}
           style={{ position: 'absolute', inset: 0, zIndex: 700, overflowY: 'auto', background: 'rgba(0,0,0,0.78)', padding: AVSTAND.s, boxSizing: 'border-box', pointerEvents: 'auto', touchAction: 'pan-y' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
-            <LarmKortInre kort={kort} riktning={riktning} fler={fler} roll={roll} onVisaMalbild={onVisaMalbild} utanPuls fullKommentar />
+            <LarmKortInre kort={kort} riktning={riktning} fler={fler} roll={roll} onVisaMalbild={onVisaMalbild} utanPuls fullKommentar foton={foton} />
             <div style={{ display: 'flex', gap: AVSTAND.s }}>
               {kanSett && (
                 <button type="button" data-testid="mini-larm-oppen-sett" onClick={sett} className="press-dim"
