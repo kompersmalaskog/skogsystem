@@ -47,7 +47,8 @@ export type LagerVarden = Record<LagerNyckel, boolean>;
  * precis det han ska se for att veta var en punkt ligger i trakten. Vagarna och spar ar pa fran start i planeringsvyn ocksa
  * (planspar-*), sa det har ar inget nytt pakostat lager utan samma karta som resten av appen.
  *
- * `ekStammar` (avverkade stammar) ar kvar AV: produktionshogarna ar av som standard i planeringsvyn ocksa.
+ * `ekStammar` (stammolnet: en prick per avverkad stam, ofta 12 000+) ar kvar AV - det ar en TUNG ritning och ett underlag, inte
+ * nagot foraren ska se for att hitta en punkt. Planeringsvyns produktionshogar ar nagot annat och ritas inte har alls.
  */
 export const LAGER_STANDARD: Readonly<LagerVarden> = {
   ekPunkter: true, ekProvytor: true, ekObservationer: true, ekNoteringar: true,

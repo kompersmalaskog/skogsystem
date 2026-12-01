@@ -29,6 +29,13 @@ import type { MapLayers } from '@/lib/hooks/useMapLayers';
 import { signeraKartfil } from '@/lib/kartfiler';
 import type { Origo } from '@/lib/kartkoordinater';
 import {
+  KOMMENTAR_KALLA, KOMMENTAR_HORN_KONTROLL, KOMMENTAR_TRAFF_LAGERLISTA,
+  kommentarFriLager, kommentarHornLager, kommentarNyckel,
+  harFoto as markeringHarFoto, harGammalText, teckenEgna, teckenForNyckel,
+} from '@/lib/egenkontrollKommentar';
+import { laggTillTeckenBilder, teckenPunkter, TECKEN_TRAFF_PX } from '@/lib/kommentarTecken';
+import { traktdelDelytor } from '@/lib/traktGeometri';
+import {
   BACKVAG_KALLA, KONTEXT_KALLA, KONTROLL_KALLA, NUMMER_KALLA, OBSERVATION_KALLA, PROVYTA_KALLA, VALD_LINJE_ID, VALD_SYMBOL_ID,
   geometriKoordinater, kontextFeature, kontextLager, kontextUtanKontrollpunkter,
   kontrollFeatures, kontrollLager, kontrollLagerIdn, observationFeatures, observationLager,
@@ -87,6 +94,7 @@ const TOM: Geo = { type: 'FeatureCollection', features: [] };
 const INGA_OBSERVATIONER: EgenkontrollPunkt[] = [];
 const INGET_SPAR: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[] = [];
 const INGA_VIDA: unknown[] = [];
+const INGA_NYCKLAR: ReadonlySet<string> = new Set();
 const INGA_NOTERINGAR: Notering[] = [];
 
 /**
@@ -248,6 +256,9 @@ export default function RundKarta({
   egnaVarden,
   spar = INGET_SPAR,
   vidaFeatures: vidaRaa = INGA_VIDA,
+  kommentarNycklar = INGA_NYCKLAR,
+  viktigtNycklar = INGA_NYCKLAR,
+  onValjKommentar,
 }: {
   objekt: KartObjektData | null;
   /**
@@ -326,6 +337,15 @@ export default function RundKarta({
    * Tom lista = inga Vida-lager. Sidan hamtar den en gang och skickar den hit - kartan laser aldrig databasen sjalv.
    */
   vidaFeatures?: unknown[];
+  /**
+   * PLANERARENS KOMMENTARER (2026-12-01): nycklarna som HAR en kommentar (`marker:<id>`, `omrade:<id>`, `traktdel:<partKey>`,
+   * Vidas `hansyn:…`/`linje:…`) och de som har en Viktigt-rad. Rundvyn ritar bara TECKNET — texten läser sidan upp i kortet.
+   * Tomma mängder = inga bubblor (som förut).
+   */
+  kommentarNycklar?: ReadonlySet<string>;
+  viktigtNycklar?: ReadonlySet<string>;
+  /** Tryck på en bubbla (nyckeln). Utelämnad = bubblorna ritas men går inte att trycka på. */
+  onValjKommentar?: (nyckel: string) => void;
 }) {
   // Lases i map.on('load') som kor asynkront - da ar props ur forsta rendret
   // inte langre sanningen. Ref:en ger det som galler NAR lagret laggs pa.
@@ -371,6 +391,8 @@ export default function RundKarta({
   onValjObservationRef.current = onValjObservation;
   const onValjNoteringRef = useRef(onValjNotering);
   onValjNoteringRef.current = onValjNotering;
+  const onValjKommentarRef = useRef(onValjKommentar);
+  onValjKommentarRef.current = onValjKommentar;
   const onRitaTryckRef = useRef(onRitaTryck);
   onRitaTryckRef.current = onRitaTryck;
   const ritaAktivRef = useRef(rita !== null);
@@ -385,10 +407,22 @@ export default function RundKarta({
   const kontroll = useMemo(() => {
     const punktFeatures: any[] = [];
     const nummerFeatures: any[] = [];
+    // Linjer och ytor som ska fa en fristaende kommentarbubbla (symboler far sin i hornet, nedan).
+    const kommentarEgna: { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] = [];
     if (origo) {
       for (const p of punkter) {
         const r = kontrollFeatures(p, origo);
-        if (r.feature) punktFeatures.push(r.feature);
+        if (r.feature) {
+          // KOMMENTARTECKNET pa en kontrollpunkt: planerarens kommentar ligger i snapshoten (plan_kommentar), och
+          // kartkommentarerna pa markeringens egen nyckel - samma nyckel som planeringsvyn och kortet skriver under.
+          const nyckel = kommentarNyckel(p.geometri_snapshot, p.markering_marker_id);
+          const harText = !!String(p.plan_kommentar ?? '').trim() || harGammalText(p.geometri_snapshot);
+          const foto = markeringHarFoto(p.geometri_snapshot);
+          const tecken = teckenForNyckel(nyckel, { nycklar: kommentarNycklar, viktigt: viktigtNycklar, harText, harFoto: foto });
+          if (tecken && r.feature.properties.kind === 'symbol') { r.feature.properties.kommentar = tecken; r.feature.properties.kommentarNyckel = nyckel; }
+          if (tecken) kommentarEgna.push({ nyckel, feature: r.feature, harText, harFoto: foto });
+          punktFeatures.push(r.feature);
+        }
         if (r.nummer) nummerFeatures.push(r.nummer);
       }
     }
@@ -396,8 +430,9 @@ export default function RundKarta({
       punktGeo: { type: 'FeatureCollection', features: punktFeatures } as Geo,
       nummerGeo: { type: 'FeatureCollection', features: nummerFeatures } as Geo,
       nummer: Array.from(new Set(nummerFeatures.map((f) => f.properties.nr as number))),
+      kommentarEgna,
     };
-  }, [punkter, origo]);
+  }, [punkter, origo, kommentarNycklar, viktigtNycklar]);
   const punktGeo = kontroll.punktGeo;
   const nummerGeo = kontroll.nummerGeo;
   // Latest-varden for init-effekten, som bara kor vid mount.
@@ -406,13 +441,41 @@ export default function RundKarta({
 
   // KONTEXTEN: markeringar som INTE ar kontrollpunkter. De som redan ar det
   // dras bort - annars ritas varje kontrollpunkt tva ganger.
-  const kontextGeo = useMemo<Geo>(() => {
+  const kontextMed = useMemo(() => {
+    if (!origo) return { geo: TOM, kommentarEgna: [] as { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] };
+    const features: any[] = [];
+    const kommentarEgna: { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] = [];
+    for (const m of kontextUtanKontrollpunkter(kontext, punkter)) {
+      const f = kontextFeature(m?.data, origo);
+      if (!f) continue;
+      // KOMMENTARTECKNET: nyckeln ar markeringens egen (`marker:<id>`, eget omrade `omrade:<id>`), samma som kortet laser.
+      const nyckel = kommentarNyckel(m?.data, m?.marker_id);
+      const harText = harGammalText(m?.data);
+      const foto = markeringHarFoto(m?.data);
+      const tecken = teckenForNyckel(nyckel, { nycklar: kommentarNycklar, viktigt: viktigtNycklar, harText, harFoto: foto });
+      if (tecken && f.properties.kind === 'symbol') { f.properties.kommentar = tecken; f.properties.kommentarNyckel = nyckel; }
+      if (tecken) kommentarEgna.push({ nyckel, feature: f, harText, harFoto: foto });
+      features.push(f);
+    }
+    return { geo: { type: 'FeatureCollection', features } as Geo, kommentarEgna };
+  }, [kontext, punkter, origo, kommentarNycklar, viktigtNycklar]);
+  const kontextGeo = kontextMed.geo;
+
+  /**
+   * KOMMENTARBUBBLORNA som star for sig sjalva: linjer och ytor (planens och kontrollpunkternas), Vidas traktdelar och
+   * Vidas egna objekt. Samma funktion som planeringsvyn och korvyn (lib/kommentarTecken `teckenPunkter`), sa ett tecken
+   * star pa exakt den nyckel kortet laser. Symbolerna far sin bubbla i hornet (ovan) och ar inte med har.
+   */
+  const kommentarGeo = useMemo<Geo>(() => {
     if (!origo) return TOM;
-    const features = kontextUtanKontrollpunkter(kontext, punkter)
-      .map((m) => kontextFeature(m?.data, origo))
-      .filter(Boolean) as any[];
-    return { type: 'FeatureCollection', features };
-  }, [kontext, punkter, origo]);
+    return teckenPunkter({
+      nycklar: kommentarNycklar,
+      viktigt: viktigtNycklar,
+      egna: teckenEgna([...kontextMed.kommentarEgna, ...kontroll.kommentarEgna]),
+      traktdelar: traktdelDelytor(vidaRaa as any[]).map((d) => ({ partKey: d.partKey, ring: d.ringLngLat as [number, number][] })),
+      vida: { features: vidaRaa as any[] },
+    }) as unknown as Geo;
+  }, [origo, kommentarNycklar, viktigtNycklar, kontextMed.kommentarEgna, kontroll.kommentarEgna, vidaRaa]);
 
   // BACKVAG: tvarstreck i hinderanden av en vag. Kontrollpunkternas ur sin snapshot, kontextens ur planeringens markering (nedtonade).
   const backvagGeo = useMemo<Geo>(() => {
@@ -554,6 +617,21 @@ export default function RundKarta({
       customAttribution: FORARKARTA_ATTRIBUTION, compact: true,
     }), 'bottom-left');
 
+    /**
+     * En KONTEXTSYMBOL med kommentar (kontexten ar annars bara orientering och inte tryckbar). Oppnar kortet med texten.
+     * Nyckeln star pa featuren (`kommentarNyckel`), sa kortet laser exakt den rad som gav bubblan.
+     */
+    const kontextKommentar = (karta: any, punkt: { x: number; y: number }) => {
+      if (!onValjKommentarRef.current || !karta.getLayer('ek-k-sym')) return;
+      const r = TRAFF_RADIE_PX;
+      const traffar = karta.queryRenderedFeatures(
+        [[punkt.x - r, punkt.y - r], [punkt.x + r, punkt.y + r]],
+        { layers: ['ek-k-sym'] },
+      ) as { properties: Record<string, unknown> }[];
+      const n = traffar.map((f) => String(f.properties?.kommentarNyckel ?? '')).find((x) => x !== '');
+      if (n) onValjKommentarRef.current(n);
+    };
+
     // TRYCK. En ruta runt fingret (TRAFF_RADIE_PX per sida = 44 pt) i stallet for
     // en punkt: en basvag ar nagra pixlar bred och en tum ar det inte. Bara
     // kontrollpunkternas och provytornas lager fragas - KONTEXTEN (ek-k-*) ar
@@ -565,7 +643,25 @@ export default function RundKarta({
         onRitaTryckRef.current?.([e.lngLat.lng, e.lngLat.lat], Date.now(), { x: e.point.x, y: e.point.y });
         return;
       }
-      if (!onValjPunktRef.current && !onValjProvytaRef.current && !onValjObservationRef.current && !onValjNoteringRef.current) return;
+      // EN KOMMENTARBUBBLA GAR FORE ALLT UNDER SIG (samma regel som planeringsvyn): den star ofta UTANFOR det den hor till
+      // (22 px over ytans namn), sa ett tryck pa den oppnade annars ytan eller traktdelen under. Hornbubblan hor till sin
+      // symbol och fragas inte har - den foljer symbolens eget tryck.
+      if (onValjKommentarRef.current) {
+        const bubbelIdn = KOMMENTAR_TRAFF_LAGERLISTA.filter((id) => map.getLayer(id));
+        if (bubbelIdn.length > 0) {
+          const tr = TECKEN_TRAFF_PX;
+          const bubblor = map.queryRenderedFeatures(
+            [[e.point.x - tr, e.point.y - tr], [e.point.x + tr, e.point.y + tr]],
+            { layers: bubbelIdn },
+          ) as { properties: Record<string, unknown> }[];
+          const n = bubblor.map((f) => String(f.properties?.id ?? '')).find((x) => x !== '');
+          if (n) { onValjKommentarRef.current(n); return; }
+        }
+      }
+      if (!onValjPunktRef.current && !onValjProvytaRef.current && !onValjObservationRef.current && !onValjNoteringRef.current) {
+        kontextKommentar(map, e.point);
+        return;
+      }
       const noteringIdn = noteringLagerIdn();
       const lagerIdn = ((map.getStyle()?.layers ?? []) as { id: string }[])
         .map((l) => l.id)
@@ -585,11 +681,21 @@ export default function RundKarta({
         kandidater.push({ id, kind, dPx: avstandTillGeometriPx(f.geometry, e.point, (c) => map.project(c)) });
       }
       const traff = valjTraff(kandidater);
-      if (!traff) return;
+      // Ingen kontrollpunkt, provyta, observation eller notering under fingret: en KONTEXTSYMBOL med kommentar gar anda att
+      // oppna (kontexten ar annars bara orientering). En kontrollpunkt vinner alltid - trycket ska aldrig stjalas fran uppgiften.
+      if (!traff) { kontextKommentar(map, e.point); return; }
       if (traff.kind === 'provyta') onValjProvytaRef.current?.(Number(traff.id));
       else if (traff.kind === 'observation') onValjObservationRef.current?.(traff.id);
       else if (traff.kind === 'notering') onValjNoteringRef.current?.(traff.id);
-      else onValjPunktRef.current?.(traff.id);
+      else {
+        onValjPunktRef.current?.(traff.id);
+        // En KONTROLLPUNKT med kommentar: punkten markeras som vanligt (trycket stjals aldrig fran uppgiften) OCH kortet
+        // oppnas, for dockans rad visar bara snapshotens `plan_kommentar` — en kartkommentar skriven efteråt star inte dar,
+        // och da vore bubblan ett lofte vi inte haller.
+        const n = traffar.map((f) => (traffIdFranEgenskaper(f.properties) === traff.id ? String(f.properties?.kommentarNyckel ?? '') : ''))
+          .find((x) => x !== '');
+        if (n) onValjKommentarRef.current?.(n);
+      }
     });
 
     // Kortet under kartan andrar hojd (kommentar, avvikelse) - da andras kartans
@@ -742,6 +848,13 @@ export default function RundKarta({
       map.addSource(OBSERVATION_KALLA, { type: 'geojson', data: observationGeo });
       for (const spec of observationLager()) laggTillLager(map, spec);
 
+      // KOMMENTARBUBBLORNA: hornbubblan pa symbolerna (en per symbolkalla - kontexten och kontrollpunkterna) och den
+      // fristaende pa linjer, ytor, traktdelar och Vidas objekt, med sin osynliga traffyta. Overst bland markeringarna:
+      // en bubbla som doljs av nasta symbol sager inget. Texten star aldrig pa kartan - kortet laser upp den.
+      laggTillTeckenBilder(map);
+      map.addSource(KOMMENTAR_KALLA, { type: 'geojson', data: kommentarGeo });
+      for (const spec of [...kommentarHornLager(), ...kommentarFriLager()]) laggTillLager(map, spec);
+
       // ETIKETTERNA overst (de ska kunna lasas), och sedan ritningen medan man ritar. Din position ligger over allt.
       for (const spec of noteringEtikettLager()) laggTillLager(map, spec);
       map.addSource(RITNING_KALLA, { type: 'geojson', data: ritningGeo });
@@ -800,6 +913,8 @@ export default function RundKarta({
     map.getSource(KONTROLL_KALLA)?.setData(punktGeo);
     map.getSource(NUMMER_KALLA)?.setData(nummerGeo);
     map.getSource(KONTEXT_KALLA)?.setData(kontextGeo);
+    laggTillTeckenBilder(map);                      // nya slag (orange Viktigt) behover sin bild FORE datan
+    map.getSource(KOMMENTAR_KALLA)?.setData(kommentarGeo);
     map.getSource(BACKVAG_KALLA)?.setData(backvagGeo);
     map.getSource('ek-avvikelser')?.setData(avvikelseGeo);
     map.getSource(PROVYTA_KALLA)?.setData(provyteGeo);
@@ -856,7 +971,8 @@ export default function RundKarta({
       if (map.getLayer(lagerId)) map.setLayoutProperty(lagerId, 'visibility', pa ? 'visible' : 'none');
     };
     const punkterPa = egnaVarden.ekPunkter !== false;
-    for (const id of [...kontrollLagerIdn(), 'ek-avvikelse']) satt(id, punkterPa);
+    // Hornbubblan pa en kontrollpunkt foljer punkterna - en bubbla utan sin symbol sager ingenting.
+    for (const id of [...kontrollLagerIdn(), 'ek-avvikelse', KOMMENTAR_HORN_KONTROLL]) satt(id, punkterPa);
     const ytorPa = egnaVarden.ekProvytor !== false;
     for (const id of provytaLagerIdn()) satt(id, ytorPa);
     const observationerPa = egnaVarden.ekObservationer !== false;

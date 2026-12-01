@@ -39,6 +39,8 @@ import {
   type EtikettRuta, type Notering, type NoteringAvsikt, type NoteringVerktyg,
 } from './egenkontrollNotering';
 import { fotoAnkare, fotoKoordinaterGiltiga } from './egenkontrollFotoEtikett';
+import { arViktigtKolumnSaknas, type KommentarVy } from './kartkommentar';
+import { kompletteraNamn } from './medarbetarNamn';
 import {
   OBSERVATION_ORDNING, OBSERVATION_RUBRIK, arObservationTon, arObservationTyp, delaObservationer,
   giltigPosition, type ObservationTon, type ObservationTyp,
@@ -1860,6 +1862,39 @@ export async function hamtaKontextmarkeringar(
 
   if (error) throw new Error(`Kunde inte läsa markeringarna: ${error.message}`);
   return (data ?? []) as unknown as { marker_id: string | null; data: unknown }[];
+}
+
+/**
+ * PLANERARENS KOMMENTARER PA KARTAN (2026-12-01, Martin: "och kommentaren ocksa allt hur ska vi annars kunna kolla sa det
+ * stammer"). Samma rader som planeringsvyn och korvyn laser: `kartkommentar` for objektet, nycklade pa markeringen
+ * (`marker:<id>`, `omrade:<id>`), Vidas objekt (`hansyn:<LOPNR>`, `traktdel:<partKey>`, `linje:<hash>`) eller ett avlagg.
+ *
+ * Rundvyn behover dem for att (1) rita en pratbubbla pa det som har en kommentar och (2) visa texten nar man trycker pa den.
+ * Namnen: `medarbetare` ar stangd for en forare, sa den inbaddade lasningen ger null for ANDRAS rader - `kompletteraNamn`
+ * fyller i dem via medarbetare_visning. En kommentar utan namn visas som "Okand", aldrig med ett gissat namn.
+ *
+ * Saknas kolumnen `viktigt` (migrationen inte kord) lases raderna utan den - en kommentar far aldrig forsvinna for att en
+ * kolumn saknas. Ett LASFEL kastar: rundvyn sager da att kommentarerna inte gick att lasa, aldrig "inga kommentarer".
+ */
+export async function hamtaKartkommentarer(objektId: string, options: KlientOptions = {}): Promise<KommentarVy[]> {
+  const { klient } = await kravSession(options);
+  const fraga = (kolumner: string) => klient
+    .from('kartkommentar')
+    .select(kolumner)
+    .eq('objekt_id', objektId)
+    .order('skapad_at', { ascending: true });
+  let { data, error } = await fraga('id, objekt_id, yta_nyckel, text, viktigt, skapad_av, skapad_at, andrad_at, medarbetare:skapad_av(namn)');
+  if (error && arViktigtKolumnSaknas(error)) {
+    ({ data, error } = await fraga('id, objekt_id, yta_nyckel, text, skapad_av, skapad_at, andrad_at, medarbetare:skapad_av(namn)'));
+  }
+  if (error) throw new Error(`Kunde inte läsa kommentarerna: ${error.message}`);
+  const rader: KommentarVy[] = ((data ?? []) as any[]).map((r) => ({
+    id: String(r.id), objekt_id: String(r.objekt_id), yta_nyckel: String(r.yta_nyckel),
+    text: String(r.text ?? ''), viktigt: r.viktigt ?? null,
+    skapad_av: r.skapad_av ?? null, namn: (r.medarbetare?.namn as string | undefined) ?? null,
+    skapad_at: String(r.skapad_at), andrad_at: String(r.andrad_at ?? r.skapad_at), vantar: false,
+  }));
+  return kompletteraNamn(rader, (r) => r.skapad_av, (r) => r.namn, (r, n) => ({ ...r, namn: n }), klient as any);
 }
 
 /**
