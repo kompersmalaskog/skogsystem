@@ -67,6 +67,15 @@ describe('Rapporten', () => {
     expect(h.querySelector('[data-mer]')).toBeNull();
   });
 
+  it('skördardatan laddas ner från rensningsrutten — bara när objektet är känt', async () => {
+    const h = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar, objektId: '11208196' }));
+    const a = h.querySelector('[data-hpr]') as HTMLAnchorElement | null;
+    expect(a?.getAttribute('href')).toBe('/api/markagarrapport/11208196/hpr');
+    expect(h.textContent).toContain('HPR-fil utan förare och tider');
+    const utan = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar }));
+    expect(utan.querySelector('[data-hpr]')).toBeNull();
+  });
+
   it('facktermerna finns inte på sidan', async () => {
     const h = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar }));
     for (const ord of ['Bmav', 'avkap', 'Operatörens', 'Timmer: Gran']) expect(h.textContent).not.toContain(ord);

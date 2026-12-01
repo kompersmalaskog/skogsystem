@@ -33,7 +33,7 @@ export default async function Page({ params }: Props) {
   if (result.status === 'ingen_data') {
     return <Tom rubrik="Inga träd är inlästa än" text="Rapporten fylls i när skördarens filer för den här avverkningen har lästs in." />;
   }
-  return <Rapport vy={byggRapportVy(result.data)} stammar={result.data.karta.stammar} />;
+  return <Rapport vy={byggRapportVy(result.data)} stammar={result.data.karta.stammar} objektId={objekt_id} />;
 }
 
 function Tom({ rubrik, text, igen }: { rubrik: string; text: string; igen?: string }) {

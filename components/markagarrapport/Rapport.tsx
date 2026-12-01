@@ -30,7 +30,7 @@ const css = `
 @container (min-width: ${TRE_KOLUMNER_PX}px) { .mr-rutnat { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mr-karta { grid-column: 1 / -1; } }
 `;
 
-export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: MarkagarRapport['karta']['stammar'] }) {
+export default function Rapport({ vy, stammar, objektId }: { vy: RapportVy; stammar: MarkagarRapport['karta']['stammar']; objektId?: string }) {
   const [pdfOppen, setPdfOppen] = useState(false);
   return (
     <div className="mr-rapport" data-rapport="">
@@ -53,6 +53,17 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
           <Ikon namn="ios_share" farg="inherit" />
           {vy.knapp}
         </button>
+        {/* Skördardata (HPR) till markägaren — utan förare och tidpunkter, så vår produktion inte syns. */}
+        {objektId && (
+          <div style={{ marginTop: AVSTAND.s }}>
+            <a href={`/api/markagarrapport/${encodeURIComponent(objektId)}/hpr`} download data-hpr=""
+              style={{ ...KNAPP.sekundar, display: 'inline-flex', width: 'auto', gap: AVSTAND.s, textDecoration: 'none' }}>
+              <Ikon namn="download" farg="inherit" />
+              Ladda ner skördardata
+            </a>
+            <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.meta, color: FARG.text2 }}>HPR-fil utan förare och tider</p>
+          </div>
+        )}
         {vy.innanSkicka.length > 0 && (
           <div style={{ marginTop: AVSTAND.l }} data-innan-skicka="">
             <p style={{ margin: 0, ...TYP.meta, color: FARG.text2 }}>Innan du skickar</p>
