@@ -5,7 +5,9 @@
 // som sätts ut syns direkt i stora kartan och tvärtom (det finns bara en). MapLibre 5 har stöd för att ligga i ett annat fönster: lyssnare och ritning går via
 // behållarens ÄGARE-fönster, så ritningen drivs av det synliga fönstrets egen bildruta (inte av huvudfönstret, som Windows/Chrome slutar rita när Dasa täcker det).
 //
-// När fönstret stängs (dubbeltryck, krysset, menyn, att kartan försvinner) flyttas behållaren tillbaka exakt där den satt och sidan får sitt utseende åter.
+// KNAPPEN "Stora kartan" (Martin 2026-12-01, ersätter dubbeltrycket): ett tryck flyttar kartan till stora fönstret och krymper minifönstret till raden — det ligger kvar på samma plats;
+// samma knapp ("Visa karta") flyttar kartan tillbaka. Ett tryck på själva kartan gör alltid samma sak: öppnar kortet för det man trycker på.
+// När fönstret stängs (menyn, krysset, att kartan försvinner) flyttas behållaren tillbaka exakt där den satt och sidan får sitt utseende åter.
 // Laddas appen om stänger Chrome fönstret själv (det kan inte öppnas igen utan ett tryck) — då minns vi det och sidan visar "Öppna minikartan igen".
 //
 // Det här är all kod som rör fönstret. Sidan får bara ett handtag (`PipHandtag`) med platser att rita sin rad, sina varningar och sina kort i (React-portaler).
@@ -18,9 +20,9 @@ import { nyRorelse, stegaRorelse, type RorelseState } from './rorelse';
 import { pipApi, type PipApi } from './pipFonster';
 import { setMiniFonster } from './fonster';
 
-export type StangOrsak = 'dubbeltryck' | 'menyn' | 'krysset' | 'omladdning' | 'kartan-borta' | 'okand';
+export type StangOrsak = 'menyn' | 'krysset' | 'omladdning' | 'kartan-borta' | 'okand';
 export const STANG_TEXT: Record<StangOrsak, string> = {
-  dubbeltryck: 'dubbeltryck på kartan', menyn: 'stängdes i menyn', krysset: 'krysset (eller Chrome)', omladdning: 'sidan laddades om/lämnades', 'kartan-borta': 'kartan togs bort', okand: 'okänd orsak',
+  menyn: 'stängdes i menyn', krysset: 'krysset (eller Chrome)', omladdning: 'sidan laddades om/lämnades', 'kartan-borta': 'kartan togs bort', okand: 'okänd orsak',
 };
 
 /** Platserna sidan ritar i. Alla ligger i fönstrets eget dokument. */
@@ -34,8 +36,8 @@ export interface MiniBehov {
   /** Fönstret är öppet och kartan ligger i det: sidan ritar sin rad och sina varningar (portaler). */
   paOppnad(h: PipHandtag): void;
   paStangd(orsak: StangOrsak): void;
-  /** Dubbeltryck i kartan: sidan tar fram stora kartan (centrerad på samma vy). Anropas EFTER att fönstret stängts och kartan flyttats tillbaka. */
-  dubbeltryck(): void;
+  /** Kartan bytte fönster (knappen i raden): `stora` = den ligger nu i stora fönstret och minifönstret är bara raden. Anropas EFTER att kartan flyttats och flaggorna satts. */
+  paKartaByte(stora: boolean): void;
   /** Padding/pitch för minikartan (maskinen i mitten, platt) — sidans följ-effekter läser det. */
   flaggor(oppen: boolean): void;
   /** Maskinen började köra efter att ha stått still: sidan stänger kortet i minifönstret så det inte skymmer kartan. */
@@ -44,9 +46,10 @@ export interface MiniBehov {
   api?: () => PipApi | null;
 }
 
-export const DUBBELTRYCK_MS = 380;
-export const DUBBELTRYCK_PX = 48;
-export const TRYCK_RORELSE_PX = 14;
+/** Fönstrets höjd när bara raden är kvar (räknare + knapp). Chrome lägger till sin egen titelrad. */
+export const STORA_RAD_HOJD = 50;
+/** Så mycket får fönstret flyttas av vår egen storleksändring innan vi lägger tillbaka det på platsen det hade. */
+export const PLATS_SKJUT_PX = 6;
 /** Tunn rad i "Följer maskinen" när maskinen står still och fönstret inte får ändra storlek. */
 export const KRYMP_HOGD = 72;
 
@@ -99,9 +102,11 @@ export class MiniFonster {
   private lage: MiniLage = 'alltid';
   private rorelse: RorelseState;
   private krympt = false;
+  private kartaStora = false;   // kartan ligger i stora fönstret och minifönstret är bara raden
   private kartYta: HTMLElement | null = null;
   private stillRad: HTMLElement | null = null;
   private storKartaHogd = 0;
+  private storKartaYtter = 0;   // fönstrets yttre höjd innan det krympte till raden (att växa tillbaka mäts på den: en yttre höjd följer alltid med, en inre inte i alla miljöer)
   // mätning
   private renderAntal = 0; private fixAntal = 0; private langaMs = 0; private langaAntal = 0; private glappMax = 0;
   private storlekTimer: ReturnType<typeof setTimeout> | null = null;
@@ -134,7 +139,7 @@ export class MiniFonster {
       this.fart('oppna-fel', 0, { fel, aktiv: String(aktiv) });
       return false;
     }
-    this.karta_ = karta; this.pip = w; this.lage = lage; this.krympt = false;
+    this.karta_ = karta; this.pip = w; this.lage = lage; this.krympt = false; this.kartaStora = false;
     this.stangerSjalv = false; this.oppnareLamnar = false; this.oppnadVid = this.nu();
     this.rorelse = nyRorelse('kor', this.nu());
     this.renderAntal = 0; this.fixAntal = 0; this.langaMs = 0; this.langaAntal = 0; this.glappMax = 0;
@@ -179,7 +184,7 @@ export class MiniFonster {
     this.b.flaggor(true);
     try { karta.doubleClickZoom?.disable?.(); } catch { /* */ }
     try { karta.setPitch?.(0); } catch { /* */ }   // platt: i ett litet fönster slösar lutningen yta
-    const lagg = () => { try { karta.resize(); } catch { /* */ } };
+    const lagg = () => { if (this.kartaStora) return; try { karta.resize(); } catch { /* */ } };
     lagg();
     this.stil.tillampa(kartaLas(karta));
 
@@ -193,13 +198,12 @@ export class MiniFonster {
     pa(window, 'beforeunload', () => { this.oppnareLamnar = true; });
     const paRender = () => { this.renderAntal++; };
     karta.on?.('render', paRender); this.sonder.push(() => { try { karta.off?.('render', paRender); } catch { /* */ } });
-    const paStyle = () => { this.stil.tillampa(kartaLas(karta)); };
+    const paStyle = () => { if (!this.kartaStora) this.stil.tillampa(kartaLas(karta)); };   // ligger kartan i stora fönstret ska den ha sitt eget utseende
     karta.on?.('styledata', paStyle); this.sonder.push(() => { try { karta.off?.('styledata', paStyle); } catch { /* */ } });
-    const iv = w.setInterval(() => { try { this.stil.tillampa(kartaLas(karta)); } catch { /* */ } }, 2000);
+    const iv = w.setInterval(() => { try { if (!this.kartaStora) this.stil.tillampa(kartaLas(karta)); } catch { /* */ } }, 2000);
     this.sonder.push(() => w.clearInterval(iv));
     this.mataLangaUppgifter();
     this.startaMinutlogg(w);
-    this.dubbeltryckLyssnare(w, kartYta);
     this.musTillHuvuddokument(w, kartYta);
 
     this.handtag = { win: w, doc, rad, over };
@@ -239,54 +243,112 @@ export class MiniFonster {
     this.storlekTimer = setTimeout(() => { if (this.pip && !this.krympt) sparaPipStorlek(this.b.maskinId, { b: this.pip.innerWidth, h: this.pip.innerHeight }); }, 600);
   }
 
-  // ── Dubbeltryck: stäng minifönstret och ta fram stora kartan. Ingen synlig knapp. ──
-  private dubbeltryckLyssnare(w: Window, yta: HTMLElement): void {
-    let sist: { t: number; x: number; y: number } | null = null;
-    let ned: { x: number; y: number } | null = null;
-    const nedF = (e: PointerEvent) => { ned = { x: e.clientX, y: e.clientY }; };
-    const uppF = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const tapp = !ned || Math.hypot(e.clientX - ned.x, e.clientY - ned.y) <= TRYCK_RORELSE_PX;   // ett drag (panorering) är inget tryck
-      ned = null;
-      if (!tapp) { sist = null; return; }
-      const t = performance.now();
-      if (sist && t - sist.t <= DUBBELTRYCK_MS && Math.hypot(e.clientX - sist.x, e.clientY - sist.y) <= DUBBELTRYCK_PX) { sist = null; this.dubbeltryckNu(); return; }
-      sist = { t, x: e.clientX, y: e.clientY };
-    };
-    yta.addEventListener('pointerdown', nedF, true); yta.addEventListener('pointerup', uppF, true);
-    this.sonder.push(() => { yta.removeEventListener('pointerdown', nedF, true); yta.removeEventListener('pointerup', uppF, true); });
-    void w;
-  }
-
   // ── Musen: dra och släpp. MapLibre lyssnar på mousemove/mouseup på dokumentet som ägde kartan NÄR DEN SKAPADES (huvuddokumentet), inte på det dokument
   //    behållaren ligger i nu. Med en mus i minifönstret kom därför dragets mousemove/mouseup aldrig fram (finger och scrollhjul går på behållaren själv
   //    och fungerade). Medan en musknapp är nere som började på kartytan skickar vi därför fönstrets mousemove/mouseup vidare till huvuddokumentet — samma
   //    koordinater, så kartans egen räkning (mot behållaren) stämmer. Bara mus; pekarhändelser och touch rörs inte. ──
   private musTillHuvuddokument(w: Window, yta: HTMLElement): void { this.sonder.push(kopplaMusTillHuvuddokument(w, yta)); }
 
-  /** "Ta tillbaka kartan": samma som dubbeltryck (stäng fönstret, ta fram stora kartan). */
-  taTillbaka(): void { if (this.pip) this.dubbeltryckNu(); }
+  // ── Kartan till stora fönstret och tillbaka (knappen i raden) ──
+  kartaIStora(): boolean { return this.kartaStora; }
+  /** Ett tryck på knappen: kartan till stora fönstret (minifönstret krymper till raden) eller tillbaka. */
+  vaxlaKarta(): void { if (!this.pip) return; if (this.kartaStora) this.kartaTillMini(); else this.kartaTillStora(); }
+  /** "Ta tillbaka kartan" ur stora fönstret: samma sak som knappen "Stora kartan". */
+  taTillbaka(): void { if (this.pip && !this.kartaStora) this.kartaTillStora(); }
 
-  private dubbeltryckNu(): void {
-    this.loggaRad('Dubbeltryck → stora kartan');
-    this.fart('dubbeltryck', 0);
-    this.stang('dubbeltryck');
+  /** Flytta fönstret tillbaka dit det stod om vår egen storleksändring knuffade det (Chrome kan förankra ett nytt mått i ett annat hörn). Loggas, alltid. */
+  private halllPlats(w: Window, fore: { x: number; y: number }, vad: string): void {
+    this.plats?.egenRorelse(900);
+    w.setTimeout(() => {
+      if (this.pip !== w) return;
+      const nu = { x: w.screenX, y: w.screenY };
+      if (Math.max(Math.abs(nu.x - fore.x), Math.abs(nu.y - fore.y)) <= PLATS_SKJUT_PX) { this.loggaRad(`${vad}: fönstret ligger kvar på ${nu.x},${nu.y}`); this.fart('byte-plats', 1, { vad, x: nu.x, y: nu.y }); return; }
+      let fel = '';
+      try { w.moveTo(fore.x, fore.y); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; }
+      w.setTimeout(() => {
+        if (this.pip !== w) return;
+        const efter = { x: w.screenX, y: w.screenY };
+        const ok = Math.max(Math.abs(efter.x - fore.x), Math.abs(efter.y - fore.y)) <= PLATS_SKJUT_PX;
+        this.loggaRad(`${vad}: fönstret hamnade på ${nu.x},${nu.y} (var ${fore.x},${fore.y}) · lades tillbaka → ${ok ? 'OK' : `står på ${efter.x},${efter.y}`}${fel}`);
+        this.fart('byte-plats', ok ? 1 : 0, { vad, x: efter.x, y: efter.y, fore_x: fore.x, fore_y: fore.y, skjut_x: nu.x, skjut_y: nu.y, fel: fel ? 1 : 0 });
+      }, 300);
+    }, 450);
+  }
+
+  private kartaTillStora(): void {
+    const w = this.pip, karta = this.karta_, o = this.orig, ya = this.kartYta, st = this.stillRad;
+    if (!w || !karta || !o || !ya || !st || this.kartaStora) return;
+    const fore = { x: w.screenX, y: w.screenY };
+    const storHogd = this.krympt ? this.storKartaHogd : w.innerHeight;
+    if (storHogd > 0) this.storKartaHogd = storHogd;
+    const storYtter = this.krympt && this.storKartaYtter ? this.storKartaYtter : w.outerHeight;
+    if (storYtter > 0) this.storKartaYtter = storYtter;
+    this.kartaStora = true; this.krympt = true;
+    // Kartan tillbaka dit den satt, med sidans eget utseende.
+    try { this.stil.aterstall(kartaLas(karta)); } catch { /* */ }
+    try { o.parent.insertBefore(o.container, o.next && o.next.parentNode === o.parent ? o.next : null); } catch { /* */ }
+    try { karta.resize(); if (o.dubbelZoom) karta.doubleClickZoom?.enable?.(); karta.setPitch?.(o.pitch); } catch { /* */ }
+    setMiniFonster(null);
+    this.b.flaggor(false);
+    ya.style.display = 'none'; st.textContent = 'Kartan visas i stora fönstret'; st.style.display = 'block';
+    let fel = '';
+    const fore_storlek = `${w.innerWidth}×${w.innerHeight}`;
+    try { w.resizeTo(w.outerWidth, STORA_RAD_HOJD + (w.outerHeight - w.innerHeight)); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; }
+    this.loggaRad(`Stora kartan: kartan flyttad till stora fönstret · ${fore_storlek} → krymper till raden${fel}`);
+    this.fart('stora-karta', 0, { fore: fore_storlek, fel: fel ? 1 : 0 });
+    setTimeout(() => {
+      const gick = this.pip ? this.pip.innerHeight < storHogd - 20 || this.pip.outerHeight < storYtter - 20 : false;
+      this.loggaRad(`Raden: ${this.pip ? `${this.pip.innerWidth}×${this.pip.innerHeight}` : '–'} · ${gick ? 'FÖNSTRET KRYMPTE' : 'fönstret behöll sin storlek (Chrome nekade, kartan ligger ändå i stora fönstret)'}`);
+      this.fart('krymp', gick ? 1 : 0, { fore: fore_storlek, fel: fel ? 1 : 0, vad: 'stora-karta' });
+    }, 400);
+    this.halllPlats(w, fore, 'Stora kartan');
     // Försök ta fram stora fönstret. Chrome tillåter det bara i vissa lägen — resultatet loggas så att det syns i hytten.
     try { window.focus(); } catch { /* */ }
     setTimeout(() => {
       const fokus = document.hasFocus(), syn = document.visibilityState;
-      this.loggaRad(`Stora fönstret efter dubbeltryck: ${syn}${fokus ? ', har fokus' : ', har INTE fokus (ligger kvar bakom)'}`);
+      this.loggaRad(`Stora fönstret efter knappen: ${syn}${fokus ? ', har fokus' : ', har INTE fokus (ligger kvar bakom)'}`);
       this.fart('stora-fram', fokus ? 1 : 0, { synlighet: syn });
     }, 600);
-    this.b.dubbeltryck();
+    this.b.paKartaByte(true);
+  }
+
+  private kartaTillMini(): void {
+    const w = this.pip, karta = this.b.karta() ?? this.karta_, o = this.orig, ya = this.kartYta, st = this.stillRad;
+    if (!w || !karta || !o || !ya || !st || !this.kartaStora) return;
+    const fore = { x: w.screenX, y: w.screenY };
+    this.karta_ = karta;
+    // Kartans plats i sidan kan ha ändrats sedan den flyttades ut: minns den på nytt innan den flyttas in.
+    const container: HTMLElement = karta.getContainer();
+    this.orig = { container, parent: container.parentNode as Node, next: container.nextSibling, dubbelZoom: !!karta.doubleClickZoom?.isEnabled?.(), pitch: karta.getPitch?.() ?? 0 };
+    const over = ya.lastElementChild;
+    try { ya.insertBefore(container, over && over !== container ? over : null); } catch { /* */ }
+    this.kartaStora = false; this.krympt = false;
+    ya.style.display = 'block'; st.style.display = 'none'; st.textContent = 'Står still – kartan kommer när maskinen rör sig';
+    setMiniFonster(w);
+    this.b.flaggor(true);
+    try { karta.doubleClickZoom?.disable?.(); } catch { /* */ }
+    try { karta.setPitch?.(0); } catch { /* */ }
+    let fel = '';
+    const fore_storlek = `${w.innerWidth}×${w.innerHeight}`;
+    const krympt = (this.storKartaYtter && w.outerHeight < this.storKartaYtter - 20) || (this.storKartaHogd && w.innerHeight < this.storKartaHogd - 20);
+    if (krympt) { try { w.resizeTo(w.outerWidth, this.storKartaYtter || this.storKartaHogd + (w.outerHeight - w.innerHeight)); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; } }
+    const lagg = () => { try { karta.resize(); } catch { /* */ } };
+    lagg(); this.stil.tillampa(kartaLas(karta));
+    w.setTimeout(lagg, 150); w.setTimeout(lagg, 600);
+    this.rorelse = nyRorelse('kor', this.nu());
+    this.loggaRad(`Visa karta: kartan tillbaka i minifönstret · ${fore_storlek} → växer${fel}`);
+    this.fart('visa-karta', 0, { fore: fore_storlek, fel: fel ? 1 : 0 });
+    this.halllPlats(w, fore, 'Visa karta');
+    this.b.paKartaByte(false);
   }
 
   // ── Kör / står still ("Följer maskinen") ──
-  sattLage(l: MiniLage): void { this.lage = l; if (l === 'alltid' && this.krympt) this.visaKarta('lage'); }
+  sattLage(l: MiniLage): void { this.lage = l; if (l === 'alltid' && this.krympt && !this.kartaStora) this.visaKarta('lage'); }
   /** En GPS-fix: räkna rörelsen. I läget Följer maskinen krymper det när maskinen stått still en stund och kommer tillbaka när den kör. */
   paFix(fartKmh: number | null): void {
     if (!this.pip) return;
     this.fixAntal++;
+    if (this.kartaStora) return;   // kartan ligger i stora fönstret: rörelsen styr ingenting
     const fore = this.rorelse.lage;
     this.rorelse = stegaRorelse(this.rorelse, fartKmh, this.nu());
     if (this.rorelse.lage === fore) return;
@@ -299,7 +361,7 @@ export class MiniFonster {
   /** Karta bort: först försöker vi krympa fönstret (kräver oftast ett tryck — loggas), annars bara innehållet. */
   private doljKarta(): void {
     const w = this.pip, ya = this.kartYta, st = this.stillRad;
-    if (!w || !ya || !st || this.krympt) return;
+    if (!w || !ya || !st || this.krympt || this.kartaStora) return;
     this.krympt = true; this.storKartaHogd = w.innerHeight;
     ya.style.display = 'none'; st.style.display = 'block';
     const fore = `${w.innerWidth}×${w.innerHeight}`;
@@ -313,7 +375,7 @@ export class MiniFonster {
   }
   private visaKarta(orsak: string): void {
     const w = this.pip, ya = this.kartYta, st = this.stillRad;
-    if (!w || !ya || !st || !this.krympt) return;
+    if (!w || !ya || !st || !this.krympt || this.kartaStora) return;
     this.krympt = false;
     ya.style.display = 'block'; st.style.display = 'none';
     const fore = `${w.innerWidth}×${w.innerHeight}`;
@@ -350,18 +412,20 @@ export class MiniFonster {
     if (this.storlekTimer) { clearTimeout(this.storlekTimer); this.storlekTimer = null; }
     const karta = this.karta_;
     // Tillbaka med kartan — exakt där den satt.
-    try { if (karta) this.stil.aterstall(kartaLas(karta)); } catch { /* */ }
+    // Ligger kartan redan i stora fönstret (knappen "Stora kartan") är den redan tillbaka och har sitt eget utseende.
+    const stora = this.kartaStora; this.kartaStora = false;
+    try { if (karta && !stora) this.stil.aterstall(kartaLas(karta)); } catch { /* */ }
     const o = this.orig; this.orig = null;
     // Hela sidan kan vara på väg att laddas om (orsak 'omladdning'): då finns inget att sätta tillbaka kartan i.
-    if (o && orsak !== 'omladdning') {
+    if (o && orsak !== 'omladdning' && !stora) {
       try { o.parent.insertBefore(o.container, o.next && o.next.parentNode === o.parent ? o.next : null); } catch { /* */ }
       try { karta?.resize(); if (o.dubbelZoom) karta?.doubleClickZoom?.enable?.(); karta?.setPitch?.(o.pitch); } catch { /* */ }
     }
     setMiniFonster(null);
     this.b.flaggor(false);
-    // En avsiktlig stängning (dubbeltryck, menyn) behöver ingen "Öppna igen". Krysset, en omladdning och en borttagen karta kan vara olyckor: flaggan ligger kvar
+    // En avsiktlig stängning (menyn) behöver ingen "Öppna igen". Krysset, en omladdning och en borttagen karta kan vara olyckor: flaggan ligger kvar
     // och stora vyn visar "Öppna minikartan igen" (Martin 2026-11-30).
-    if (orsak === 'menyn' || orsak === 'dubbeltryck') markeraVarOppen(false);
+    if (orsak === 'menyn') markeraVarOppen(false);
     this.loggaRad(`STÄNGD efter ${Math.round(tid / 1000)} s: ${STANG_TEXT[orsak]} · ${b}×${h} på ${x},${y}`);
     this.fart('stangd', tid, { orsak, b, h, x, y });
     this.b.paStangd(orsak);

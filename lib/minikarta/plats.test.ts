@@ -132,6 +132,20 @@ describe('platsminnet', () => {
     t.w.screenX = 500; await vanta(PLATS_POLL_MS * 5);
     expect(t.spar).toEqual([]);
   });
+
+  it('egen storleksändring (Stora kartan / Visa karta): en flytt som Chrome gör själv sparas inte som förarens, men en senare flytt av föraren gör det', async () => {
+    const t = bygg({ x: 100, y: 80 }, 'lyder', null);
+    t.m.start();
+    await vanta(PLATS_KONTROLL_MS + 50);
+    t.m.egenRorelse(900);
+    t.w.screenX = 700; t.w.screenY = 500;                  // Chrome förankrar det krympta fönstret i ett annat hörn
+    await vanta(PLATS_POLL_MS * 3);
+    expect(t.spar).toEqual([]);                            // inget sparades under vår egen ändring
+    t.w.screenX = 130; t.w.screenY = 110;                  // föraren drar fönstret efteråt
+    await vanta(PLATS_POLL_MS * 3);
+    expect(t.spar).toEqual([{ x: 130, y: 110 }]);
+    t.m.stopp();
+  });
 });
 
 describe('platsen i enhetens minne', () => {

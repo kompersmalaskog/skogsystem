@@ -4099,7 +4099,8 @@ export default function PlannerPage() {
   // MapLibre
   const mapInstanceRef = useRef<any>(null);
   // MINIKARTAN (lib/minikarta): medan det flytande fönstret är öppet ligger kartan i det — maskinen i mitten, platt. Följ-effekterna läser flaggan (padding.top = 0 i stället för 40 %).
-  const miniOppenRef = useRef(false);
+  const miniOppenRef = useRef(false);        // KARTAN ligger i minifönstret
+  const miniFonsterOppetRef = useRef(false); // minifönstret är öppet (kartan kan ligga i stora fönstret)
   const dotPadFrac = () => (miniOppenRef.current ? 0 : KORVY_DOT_PAD_FRAC);
 
   // === KART-ORIGO för SVG-markörer (KRITISK SÄKERHET) ===========================================
@@ -4838,7 +4839,7 @@ export default function PlannerPage() {
       await laddaOmMedCacheBust(serverSha);            // 4) cache-bust + location.replace
     };
     const tick = () => {
-      if (miniOppenRef.current) return;   // minikartan öppen: ingen automatisk omladdning (den skulle stänga fönstret)
+      if (miniFonsterOppetRef.current) return;   // minikartan öppen: ingen automatisk omladdning (den skulle stänga fönstret)
       const serverSha = nyVersionRef.current;
       const anledning = skaAutoUppdatera({
         nyVersion: arNyVersion(serverSha),
@@ -10201,12 +10202,13 @@ export default function PlannerPage() {
     viktigt: viktigtNu,
     vidaFeatures: traktGeo?.features,
     aterFolj: aterFoljKarta,
-    tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },
+    tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },   // kartan flyttades till stora fönstret (knappen i minifönstrets rad)
     borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
     flagga: miniOppenRef,
+    fonsterOppet: miniFonsterOppetRef,
   });
   // Kort (tryck på en symbol eller yta) ritas i det fönster föraren tittar på: minifönstret när det är öppet, annars som vanligt.
-  const kortPortal = (n: React.ReactNode): React.ReactNode => (mini.handtag ? createPortal(n, mini.handtag.doc.body) : n);
+  const kortPortal = (n: React.ReactNode): React.ReactNode => (mini.kartaIMini && mini.handtag ? createPortal(n, mini.handtag.doc.body) : n);
 
   // === GPS-PRICK på kartan (Apple Maps-stil) — WebGL circle-layers ===
   // Skapar source/layers vid första GPS-fix om de saknas. Uppdaterar data vid varje
@@ -14278,8 +14280,9 @@ export default function PlannerPage() {
           ikonHogstubbe={renderIcon('highstump', 20, '#fff')} ikonEvighetstrad={renderIcon('eternitytree', 20, '#fff')}
           onHogstubbe={() => placeraVidMaskinen('highstump')} onEvighetstrad={() => placeraVidMaskinen('eternitytree')}
           angra={korvyKvitto ? { text: korvyKvitto.text, ton: korvyKvitto.ton, onAngra: korvyKvitto.markerId != null && korvyKvitto.ton === 'ok' ? angraKvitto : undefined } : null}
+          kartaStora={mini.kartaStora} onVaxlaKarta={mini.vaxlaKarta}
         />, mini.handtag.rad)}
-      {mini.handtag && createPortal(
+      {mini.kartaIMini && mini.handtag && createPortal(
         <>
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar} />
           {!korvyEffectivePos && <MiniIngenPosition />}
@@ -16206,7 +16209,7 @@ export default function PlannerPage() {
       )}
 
       {/* Kartan ligger i minifönstret: stora vyn säger det och har vägen tillbaka (samma som dubbeltryck i minifönstret). */}
-      {mini.handtag && <MiniStorVy onTillbaka={mini.taTillbaka} />}
+      {mini.kartaIMini && <MiniStorVy onTillbaka={mini.taTillbaka} />}
 
       {/* === WMS OVERLAY-LAGER renderas nu som MapLibre raster sources === */}
       {false && showMap && screenSize.width > 0 && (
@@ -17283,13 +17286,13 @@ export default function PlannerPage() {
       {/* === CENTRERA-KNAPP — EN komponent, samma beteende och utseende i körvyn och planeringsvyn (lib/centrera). Körvyn: dold så
              länge kartan följer maskinen; drar föraren i kartan pausas följningen och knappen syns; tryck → följning igen.
              Planeringen: dold när kartan står på positionen; dras kartan bort syns den; tryck → centrera EN gång (ingen följning). */}
-      {valtObjekt && !(volymLoading || volymResultat) && !mini.handtag && (
+      {valtObjekt && !(volymLoading || volymResultat) && !mini.kartaIMini && (
         <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={korvyActive ? () => setZoomValOppen(true) : undefined} />
       )}
-      {korvyActive && zoomValOppen && centreraSynlig && !mini.handtag && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
-      {korvyActive && zoomKvitto && !mini.handtag && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
+      {korvyActive && zoomValOppen && centreraSynlig && !mini.kartaIMini && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
+      {korvyActive && zoomKvitto && !mini.kartaIMini && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
       {/* MINIKARTAN: samma Centrera-knapp, samma håll-in-val och samma kvitto — ritade i minifönstret (ingen automatisk återgång; knappen kommer när kartan flyttats eller zoomats). */}
-      {mini.handtag && valtObjekt && createPortal(
+      {mini.kartaIMini && mini.handtag && valtObjekt && createPortal(
         <>
           <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0)}px`} />
           {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0) + 44 + AVSTAND.s}px`} /></div>}

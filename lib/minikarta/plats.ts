@@ -97,6 +97,12 @@ export class PlatsMinne {
     this.gestLyssnare = null;
   }
 
+  /** Vi ändrar själva fönstrets storlek (knappen Stora kartan / Visa karta): det som Chrome gör med platsen då är inte förarens flytt. Läs inte av under tiden och ta ny bas efteråt. */
+  egenRorelse(ms: number): void {
+    this.paus = true; this.senast = null;
+    this.tid(() => { this.bas = this.pos(); this.senast = null; this.paus = false; }, ms);
+  }
+
   /** Läs av platsen: flyttad bortom basen och stilla två avläsningar i rad = förarens nya plats. */
   private lasAv(): void {
     if (this.paus || !this.bas) return;
