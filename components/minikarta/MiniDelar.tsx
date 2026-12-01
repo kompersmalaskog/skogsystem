@@ -4,6 +4,7 @@
 //   • MiniRad       — det enda som inte är karta: Högstubbar och Evighetsträd med räknare. Tryck sätter ut en på maskinens position; kort "Ångra".
 //   • MiniVarning   — fönstrets kant blinkar i färgen för vad det är (fara, kultur, hänsyn, gräns). Inget ljud, ingen ruta över kartan. EN gång per närmande.
 //   • MiniViktigt   — orange Viktigt-kommentar som lyfts när maskinen kommer nära (en rad längst ner, försvinner av sig själv).
+// Knappen längst till höger på raden växlar var kartan ligger: "Stora kartan" (kartan till stora fönstret, fönstret krymper till raden) och "Visa karta" (tillbaka). Ingen text, bara en ikon.
 // All text och alla färger kommer ur tokens; inget objektnamn, ingen titelrad, inga lagerknappar (det görs i stora kartan).
 
 import React, { useEffect, useState } from 'react';
@@ -33,18 +34,51 @@ function Raknare({ ikon, vy, onTryck, testid, namn }: { ikon: React.ReactNode; v
   );
 }
 
-export function MiniRad({ hogstubbar, evighetstrad, ikonHogstubbe, ikonEvighetstrad, onHogstubbe, onEvighetstrad, angra }: {
+/** Knappens träffyta: minst 44 px (Martin 2026-12-01), fast bredd så raden inte hoppar när ikonen byts. */
+export const MINI_KARTA_KNAPP_BREDD = 56;
+/** Luft mellan Evighetsträd-knappen och kartknappen: ett tryck som missar hamnar i tomrummet, inte på ett träd. */
+export const MINI_KARTA_LUFT = AVSTAND.l;
+
+const IKON_STORA = 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z';   // Material "open_in_full": kartan växer ut ur fönstret
+const IKON_KARTA = 'M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z';   // Material "map"
+
+function KartKnapp({ stora, onTryck }: { stora: boolean; onTryck: () => void }) {
+  const namn = stora ? 'Visa karta' : 'Stora kartan';
+  // På den krympta raden (kartan i stora fönstret) är knappen HELA fönstret: hela ytan går att trycka på, hur litet Chrome än låter fönstret bli.
+  const fyll: React.CSSProperties = stora ? { flex: 1, width: '100%', height: '100%', minWidth: 0 } : { flex: `0 0 ${MINI_KARTA_KNAPP_BREDD}px`, width: MINI_KARTA_KNAPP_BREDD, height: MINI_RAD_HOJD };
+  return (
+    <button type="button" data-testid="mini-karta-knapp" data-lage={stora ? 'stora' : 'mini'} aria-label={namn} title={namn} onClick={onTryck} className="press-dim"
+      style={{ ...fyll, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: stora ? FARG.kort : 'transparent', color: FARG.text, cursor: 'pointer', touchAction: 'manipulation', padding: 0 }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width={26} height={26} fill="currentColor"><path d={stora ? IKON_KARTA : IKON_STORA} /></svg>
+    </button>
+  );
+}
+
+export function MiniRad({ hogstubbar, evighetstrad, ikonHogstubbe, ikonEvighetstrad, onHogstubbe, onEvighetstrad, angra, kartaStora, onVaxlaKarta }: {
   hogstubbar: RaknareVy; evighetstrad: RaknareVy; ikonHogstubbe: React.ReactNode; ikonEvighetstrad: React.ReactNode;
   onHogstubbe: () => void; onEvighetstrad: () => void;
+  /** Kartan ligger i stora fönstret: minifönstret visar då BARA knappen "Visa karta" (ingen räknare, inget kvitto). */
+  kartaStora: boolean; onVaxlaKarta: () => void;
   /** Kvittot efter att något satts ut: texten och Ångra (i några sekunder). null = inget kvitto. */
   angra: { text: string; ton: 'ok' | 'fel'; onAngra?: () => void } | null;
 }) {
+  // Kartan ligger i stora fönstret: minifönstret är bara knappen "Visa karta". Inga räknare (de står i stora kartans rad), inget kvitto.
+  if (kartaStora) {
+    return (
+      <div data-testid="mini-rad" data-bara-knapp="1" style={{ background: FARG.kort, height: '100vh', display: 'flex' }}>
+        <KartKnapp stora onTryck={onVaxlaKarta} />
+      </div>
+    );
+  }
   return (
     <div data-testid="mini-rad" style={{ background: FARG.kort, borderBottom: `1px solid ${FARG.linje}`, position: 'relative' }}>
       <div style={{ display: 'flex', alignItems: 'stretch', height: MINI_RAD_HOJD }}>
         <Raknare testid="mini-hogstubbe" namn="Högstubbar" ikon={ikonHogstubbe} vy={hogstubbar} onTryck={onHogstubbe} />
         <span aria-hidden="true" style={{ width: 1, alignSelf: 'center', height: AVSTAND.xl, background: FARG.linje }} />
         <Raknare testid="mini-evighetstrad" namn="Evighetsträd" ikon={ikonEvighetstrad} vy={evighetstrad} onTryck={onEvighetstrad} />
+        <span aria-hidden="true" data-testid="mini-karta-luft" style={{ flex: `0 0 ${MINI_KARTA_LUFT}px`, width: MINI_KARTA_LUFT }} />
+        <span aria-hidden="true" data-testid="mini-karta-avskiljare" style={{ flex: '0 0 2px', width: 2, alignSelf: 'center', height: AVSTAND.xl + AVSTAND.s, background: FARG.text3 }} />
+        <KartKnapp stora={kartaStora} onTryck={onVaxlaKarta} />
       </div>
       {angra && (
         <div data-testid="mini-kvitto" role="status" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: MINI_RAD_HOJD, display: 'flex', alignItems: 'center', gap: AVSTAND.m, padding: `0 ${AVSTAND.m}px`, background: FARG.upphojt, ...TYP.text }}>
@@ -127,7 +161,7 @@ export function MiniViktigt({ text, nyckel, lyft = 0 }: { text: string | null; n
   );
 }
 
-/** Stora vyn medan kartan ligger i minifönstret: ett lugnt besked i stället för en svart yta, och ett tryck tar tillbaka kartan (samma som dubbeltryck i minifönstret). */
+/** Stora vyn medan kartan ligger i minifönstret: ett lugnt besked i stället för en svart yta, och ett tryck flyttar kartan hit (samma som knappen Stora kartan i minifönstret). */
 export function MiniStorVy({ onTillbaka }: { onTillbaka: () => void }) {
   return (
     <div data-testid="mini-stor-vy" role="status"

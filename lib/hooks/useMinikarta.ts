@@ -91,10 +91,12 @@ export interface UseMinikartaIn {
   aterFolj: () => void;
   /** Maskinen började köra: kortet i minifönstret stängs (sidan äger kortet). */
   borjadeKora?: () => void;
-  /** Sidan tar fram stora kartan (menyn stängs, kameran centreras). */
+  /** Kartan flyttades till stora fönstret (knappen i raden): sidan stänger menyn och centrerar kartan på maskinen. */
   tillStora: () => void;
-  /** Maskinens padding/pitch i minikartan: sidans följ-effekter läser flaggan. */
+  /** Maskinens padding/pitch i minikartan: sidans följ-effekter läser flaggan. Sann bara medan KARTAN ligger i minifönstret. */
   flagga: { current: boolean };
+  /** Sann så länge minifönstret är öppet (också när kartan ligger i stora fönstret): ingen automatisk omladdning medan det är öppet. */
+  fonsterOppet?: { current: boolean };
 }
 
 export function useMinikarta(inp: UseMinikartaIn) {
@@ -113,6 +115,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const [handtag, setHandtag] = useState<PipHandtag | null>(null);
   const [lage, setLageState] = useState<MiniLage>('alltid');
   const [oppnaIgen, setOppnaIgen] = useState(false);
+  const [kartaStora, setKartaStora] = useState(false);   // kartan ligger i stora fönstret, minifönstret är bara raden
   const [varning, setVarning] = useState<{ h: VarnHandelse; nyckel: number } | null>(null);
   const [faraPagar, setFaraPagar] = useState(false);
   const [viktigtRad, setViktigtRad] = useState<{ text: string; nyckel: number } | null>(null);
@@ -137,14 +140,19 @@ export function useMinikarta(inp: UseMinikartaIn) {
         maskinId: inpRef.current.maskinId,
         logg: loggRef.current!,
         fartLogg,
-        paOppnad: (h) => { setHandtag(h); setOppnaIgen(false); h.win.setTimeout(() => inpRef.current.aterFolj(), 350); },   // maskinen i mitten, minikartans egen zoom
+        paOppnad: (h) => { if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = true; setKartaStora(false); setHandtag(h); setOppnaIgen(false); h.win.setTimeout(() => inpRef.current.aterFolj(), 350); },   // maskinen i mitten, minikartans egen zoom
         paStangd: (orsak: StangOrsak) => {
-          setHandtag(null); setVarning(null); setFaraPagar(false); setViktigtRad(null);
+          if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = false;
+          setKartaStora(false); setHandtag(null); setVarning(null); setFaraPagar(false); setViktigtRad(null);
           if (orsak !== 'omladdning') setTimeout(() => inpRef.current.aterFolj(), 350);   // stora kartan tillbaka på maskinen med sin egen zoom
           varnStateRef.current = {}; viktigtStateRef.current = {};
           if (orsak === 'krysset' || orsak === 'omladdning' || orsak === 'kartan-borta') setOppnaIgen(true);
         },
-        dubbeltryck: () => inpRef.current.tillStora(),
+        paKartaByte: (stora) => {
+          setKartaStora(stora); setVarning(null); setFaraPagar(false); setViktigtRad(null); varnStateRef.current = {}; viktigtStateRef.current = {};
+          // Kartan har bytt fönster: den följer maskinen med det fönstrets egen zoom (flaggan är redan satt, kartan omräknad).
+          setTimeout(() => { if (stora) inpRef.current.tillStora(); else inpRef.current.aterFolj(); }, 350);
+        },
         borjadeKora: () => inpRef.current.borjadeKora?.(),
         flaggor: (oppen) => { inpRef.current.flagga.current = oppen; },
       });
@@ -157,7 +165,9 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const stang = useCallback(() => { fonsterRef.current?.stang('menyn'); }, []);
   const sattLage = useCallback((l: MiniLage) => { setLageState(l); sparaMiniLage(inpRef.current.maskinId, l); fonsterRef.current?.sattLage(l); }, []);
   const nollaVarning = useCallback(() => setVarning(null), []);
-  /** "Ta tillbaka kartan" i stora vyn: samma som dubbeltryck i minifönstret. */
+  /** Knappen i minifönstrets rad: kartan till stora fönstret, och tillbaka. */
+  const vaxlaKarta = useCallback(() => { fonsterRef.current?.vaxlaKarta(); }, []);
+  /** "Ta tillbaka kartan" i stora vyn medan kartan ligger i minifönstret: flyttar kartan hit (samma som knappen Stora kartan). */
   const taTillbaka = useCallback(() => { fonsterRef.current?.taTillbaka(); }, []);
 
   // Kartan försvinner (objektbyte, körvyn avslutas): fönstret följer med.
@@ -191,8 +201,8 @@ export function useMinikarta(inp: UseMinikartaIn) {
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.
 
   return useMemo(() => ({
-    mojlig, oppen: !!handtag, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning, logg: loggRef.current,
-  }), [mojlig, handtag, lage, oppna, stang, taTillbaka, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning]);
+    mojlig, oppen: !!handtag, handtag, kartaStora, kartaIMini: !!handtag && !kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning, logg: loggRef.current,
+  }), [mojlig, handtag, kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning]);
 }
 
 function loggaVarning(logg: Logg, h: VarnHandelse): void {

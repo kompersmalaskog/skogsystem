@@ -18,32 +18,79 @@ const vy = (antal: number, krav: number | null, status: any = 'ok', nu?: number)
 
 describe('MiniRad — det enda som inte är karta', () => {
   it('visar bara de två räknarna (3/8 · 8/26), inget objektnamn och inget annat', async () => {
-    await montera(<MiniRad hogstubbar={vy(3, 8)} evighetstrad={vy(8, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} angra={null} />);
+    await montera(<MiniRad hogstubbar={vy(3, 8)} evighetstrad={vy(8, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora={false} onVaxlaKarta={() => {}} angra={null} />);
     expect(q('mini-hogstubbe')!.textContent).toContain('3/8');
     expect(q('mini-evighetstrad')!.textContent).toContain('8/26');
-    expect(q('mini-rad')!.querySelectorAll('button')).toHaveLength(2);
+    expect(q('mini-rad')!.querySelectorAll('button')).toHaveLength(3);   // två räknare + kartknappen
   });
   it('tryck på ikonen sätter ut en (rätt callback), och träffytorna är minst 44 px', async () => {
     const rader: string[] = [];
-    await montera(<MiniRad hogstubbar={vy(0, null)} evighetstrad={vy(0, null)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => rader.push('h')} onEvighetstrad={() => rader.push('e')} angra={null} />);
+    await montera(<MiniRad hogstubbar={vy(0, null)} evighetstrad={vy(0, null)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => rader.push('h')} onEvighetstrad={() => rader.push('e')} kartaStora={false} onVaxlaKarta={() => {}} angra={null} />);
     await act(async () => { q('mini-hogstubbe')!.click(); q('mini-evighetstrad')!.click(); });
     expect(rader).toEqual(['h', 'e']);
     expect(q('mini-hogstubbe')!.style.height).toBe('48px');
   });
   it('orange när något borde stå fler ("· 2 nu"), grön ✓ när det är uppfyllt', async () => {
-    await montera(<MiniRad hogstubbar={vy(1, 8, 'efter', 2)} evighetstrad={vy(26, 26, 'uppfyllt')} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} angra={null} />);
+    await montera(<MiniRad hogstubbar={vy(1, 8, 'efter', 2)} evighetstrad={vy(26, 26, 'uppfyllt')} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora={false} onVaxlaKarta={() => {}} angra={null} />);
     expect(q('mini-hogstubbe')!.textContent).toContain('2 nu');
     expect(q('mini-evighetstrad')!.textContent).toContain('✓');
   });
   it('kvittot visar texten och Ångra (bara när det går att ångra)', async () => {
     const rader: string[] = [];
-    await montera(<MiniRad hogstubbar={vy(1, 8)} evighetstrad={vy(0, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} angra={{ text: 'Högstubbe satt', ton: 'ok', onAngra: () => rader.push('angra') }} />);
+    await montera(<MiniRad hogstubbar={vy(1, 8)} evighetstrad={vy(0, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora={false} onVaxlaKarta={() => {}} angra={{ text: 'Högstubbe satt', ton: 'ok', onAngra: () => rader.push('angra') }} />);
     expect(q('mini-kvitto')!.textContent).toContain('Högstubbe satt');
     await act(async () => { q('mini-angra')!.click(); });
     expect(rader).toEqual(['angra']);
     act(() => { rot?.unmount(); }); rot = null;
-    await montera(<MiniRad hogstubbar={vy(0, 8)} evighetstrad={vy(0, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} angra={{ text: 'Ingen position än', ton: 'fel' }} />);
+    await montera(<MiniRad hogstubbar={vy(0, 8)} evighetstrad={vy(0, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora={false} onVaxlaKarta={() => {}} angra={{ text: 'Ingen position än', ton: 'fel' }} />);
     expect(q('mini-angra')).toBeNull();
+  });
+});
+
+describe('MiniRad — knappen Stora kartan / Visa karta', () => {
+  const rad = (stora: boolean, f: () => void) => <MiniRad hogstubbar={vy(3, 8)} evighetstrad={vy(8, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora={stora} onVaxlaKarta={f} angra={null} />;
+  it('sist på raden, en ikon utan text, minst 44 px, och ett tryck anropar växlingen en gång', async () => {
+    let n = 0;
+    await montera(rad(false, () => { n++; }));
+    const k = q('mini-karta-knapp')!;
+    expect(k.getAttribute('aria-label')).toBe('Stora kartan');
+    expect(k.getAttribute('data-lage')).toBe('mini');
+    expect(k.textContent).toBe('');                               // ingen text, bara ikonen
+    expect(k.querySelector('svg')).not.toBeNull();
+    expect(parseInt(k.style.width, 10)).toBeGreaterThanOrEqual(44);
+    expect(parseInt(k.style.height, 10)).toBeGreaterThanOrEqual(44);
+    const knappar = Array.from(q('mini-rad')!.querySelectorAll('button'));
+    expect(knappar[knappar.length - 1]).toBe(k);                  // längst till höger, efter evighetsträden
+    await act(async () => { k.click(); });
+    expect(n).toBe(1);
+  });
+  it('tomrum och en tydlig avskiljare mellan Evighetsträd och kartknappen — så ett missat tryck inte sätter ut ett träd', async () => {
+    await montera(rad(false, () => {}));
+    const luft = q('mini-karta-luft')!, avskilj = q('mini-karta-avskiljare')!;
+    expect(parseInt(luft.style.width, 10)).toBeGreaterThanOrEqual(16);
+    expect(parseInt(avskilj.style.width, 10)).toBeGreaterThanOrEqual(2);
+    const barn = Array.from(q('mini-rad')!.firstElementChild!.children);
+    const i = barn.indexOf(q('mini-evighetstrad')!);
+    expect(barn.slice(i + 1, i + 4)).toEqual([luft, avskilj, q('mini-karta-knapp')!]);
+  });
+  it('kartan i stora fönstret: minifönstret visar BARA knappen "Visa karta" — inga räknare, ingen avskiljare, inget kvitto — och knappen fyller hela ytan', async () => {
+    let n = 0;
+    await montera(<MiniRad hogstubbar={vy(3, 8)} evighetstrad={vy(8, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora onVaxlaKarta={() => { n++; }} angra={{ text: 'Högstubbe satt', ton: 'ok', onAngra: () => {} }} />);
+    const k = q('mini-karta-knapp')!;
+    expect(k.getAttribute('aria-label')).toBe('Visa karta');
+    expect(k.getAttribute('data-lage')).toBe('stora');
+    expect(k.textContent).toBe('');
+    expect(q('mini-rad')!.querySelectorAll('button')).toHaveLength(1);
+    expect(q('mini-hogstubbe')).toBeNull(); expect(q('mini-evighetstrad')).toBeNull(); expect(q('mini-kvitto')).toBeNull(); expect(q('mini-karta-avskiljare')).toBeNull();
+    expect(k.style.width).toBe('100%'); expect(k.style.height).toBe('100%');
+    await act(async () => { k.click(); });
+    expect(n).toBe(1);
+  });
+  it('trycket på räknarna sätter fortfarande bara ut ett träd — aldrig kartknappens växling', async () => {
+    const r: string[] = [];
+    await montera(<MiniRad hogstubbar={vy(0, 8)} evighetstrad={vy(0, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => r.push('h')} onEvighetstrad={() => r.push('e')} kartaStora={false} onVaxlaKarta={() => r.push('karta')} angra={null} />);
+    await act(async () => { q('mini-evighetstrad')!.click(); });
+    expect(r).toEqual(['e']);
   });
 });
 
@@ -108,7 +155,7 @@ describe('MiniViktigt', () => {
 });
 
 describe('MiniStorVy — stora vyn medan kartan ligger i minifönstret', () => {
-  it('lugnt besked och EN knapp som tar tillbaka kartan; träffytan minst 44 px', async () => {
+  it('lugnt besked och EN knapp som flyttar kartan hit; träffytan minst 44 px', async () => {
     let n = 0;
     await montera(<MiniStorVy onTillbaka={() => { n++; }} />);
     expect(q('mini-stor-vy')!.textContent).toContain('Kartan visas i minifönstret');
