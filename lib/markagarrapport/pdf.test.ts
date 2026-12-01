@@ -42,11 +42,13 @@ describe('markägarrapportens PDF', () => {
     const vy = byggRapportVy(data);
     const { text, sidor } = await texten(await skapaMarkagarPdf(vy, data.karta.stammar, '2026-10-21'));
     expect(sidor).toBe(2);
-    for (const s of ['Till Anna Svensson · 21 oktober 2026', 'Virket från skogen är värt', '433 163 kr',
-      'Vad blev virket?', 'blir papper', 'Vilka träd växte här?', 'Björk', 'Var granarna friska?', '3 av 4 granar var friska',
-      '-26 382 kr', 'Föraren sparade', 'Här växte träden', 'De röda är granarna', 'Gran med röta', 'sida 2 av 2']) {
+    for (const s of ['Kompersmåla Skog', '21 oktober 2026', 'Så gick avverkningen', '1 349 träd',
+      'Vad blev virket?', 'blir papper', 'ca 56 %', 'Vilka träd växte här?', 'Björk', 'Var granarna friska?', '3 av 4 granar var friska',
+      'På 23 granar kapade föraren bort', 'Här växte träden', 'De röda är granarna', 'Gran med röta', 'sida 2 av 2']) {
       expect(text).toContain(s);
     }
+    // Inga kronor, inga volymer, ingen jämförelse.
+    expect(text).not.toMatch(/\bkr\b|m3|vanligt i Sverige/);
   });
 
   it('facktermerna är inte med — de hör till Mer på skärmen', async () => {
@@ -69,11 +71,34 @@ describe('markägarrapportens PDF', () => {
     expect(text).not.toContain('Här växte träden');
   });
 
-  it('utan skogsägare står bara datumet', async () => {
+  it('utan skogsägare och bolag står ingen mottagare, bara datumet', async () => {
     const d = { ...data, objekt: { ...data.objekt, skogsagare: null } };
     const { text } = await texten(await skapaMarkagarPdf(byggRapportVy(d), [], '2026-10-21'));
     expect(text).not.toContain('Till ');
     expect(text).toContain('21 oktober 2026');
+  });
+
+  it('slutrapporten: mottagaren, omgångarna på kartan och alla avsnitt', async () => {
+    const slut = {
+      omgangar: [
+        { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.6005, lng: 15.4 },
+        { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.6055, lng: 15.4 },
+      ],
+      grovlek: [{ fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: null, stammar: 3311 }],
+      grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7, langder: { bedomda: 19511, utanfor: 34 },
+      grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }], foton: [], avlagg: 3,
+      skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', inkopare: { namn: 'Jan-Erik Gustafsson', tel: null },
+      kontakt: { namn: 'Martin', tel: '070-000 00 00' }, egenkontroll: 'klar' as const,
+    };
+    const d = { ...data, objekt: { ...data.objekt, skogsagare: 'Akelius' }, slut };
+    const { text, sidor } = await texten(await skapaMarkagarPdf(byggRapportVy(d), data.karta.stammar, '2026-12-01', async () => null));
+    expect(sidor).toBe(3);
+    for (const s of ['Till Vida inför mötet med Akelius', 'Avverkningen är klar', 'Hur grova var träden?', 'När avverkades skogen?',
+      'Avverkat 11–13 aug', 'södra delen', 'Allt virke är framkört', 'Mättes virket rätt?', '7 gånger', 'Vad sparades i skogen?',
+      'Kulturlämning', 'Frågor?', 'Jan-Erik Gustafsson', 'Augusti', 'September', 'Björken blev massaved.']) {
+      expect(text).toContain(s);
+    }
+    expect(text).not.toMatch(/\bkr\b|m3/);
   });
 
   it('filnamn, tecken och kartans skala', () => {

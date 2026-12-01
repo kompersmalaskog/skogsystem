@@ -1,30 +1,19 @@
 // Markägarrapportens vymodell — ALL text, alla tal och alla avrundningar. Sidan ritar bara.
 //
-// Rapporten ska gå att förstå för ett barn (Martin 2026-10-21): varje del är en fråga i vanliga ord,
-// svaret står först, och facktermerna (sortimentsnamn, diameterklasser, avkap) ligger bakom "Mer".
-// Skissen: canvasen "Markägarrapport – förslag". Facit: Husjönäs (objekt 11124938) i vy.test.ts.
+// Rapporten ska gå att förstå för ett barn (Martin 2026-10-21): varje del är en fråga i vanliga ord och svaret står
+// först. Slutrapporten (2026-12-01) går till virkesköparen (Vida) inför mötet med markägaren: inga kronor, inga
+// volymer, ingen jämförelse med resten av Sverige. Facit: Husjönäs och Akelius Tåget i vy.test.ts.
 
 import { SORTIMENTFARG } from '@/lib/design/tokens';
 import { tradslagStil } from '@/lib/tradslag';
 import type { MarkagarRapport } from './types';
-import { virkesGrupp } from './pris';
-
-const MANADER = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+import { GROV_CM } from './slut';
 
 /** Heltal med svenska tusentalsavgränsare (vanligt mellanslag, så det går att söka och testa på). */
 export function heltal(n: number): string {
   const r = Math.round(n);
   const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return (r < 0 ? '−' : '') + s;
-}
-
-/** "avverkad i februari 2026" ur ett ISO-datum (YYYY-MM-DD…). Ogiltigt eller saknat → null. */
-export function avverkadText(iso: string | null): string | null {
-  const m = iso ? /^(\d{4})-(\d{2})/.exec(iso) : null;
-  if (!m) return null;
-  const manad = Number(m[2]);
-  if (manad < 1 || manad > 12) return null;
-  return `avverkad i ${MANADER[manad - 1]} ${m[1]}`;
 }
 
 /** Heltalsprocent som alltid summerar till 100 (största-rest-metoden). Tom eller nollsumma → nollor. */
@@ -73,34 +62,47 @@ export type VyRad = {
   kontur?: string | null;
 };
 
+/**
+ * Slutrapporten (Martin 2026-12-01): går till Vida inför mötet med markägaren. INGA kronor, inga volymer (bara
+ * fördelningen, och den är ungefärlig), ingen jämförelse med "vanligt i Sverige". Sidan och PDF:en visar exakt
+ * samma vy.
+ */
 export type RapportVy = {
-  /** Avverkningens namn och skogsägaren — PDF:ens huvud ("Till <skogsägare>"). */
+  /** Avverkningens namn och skogsägaren. */
   namn: string;
   skogsagare: string | null;
+  /** "Till Vida inför mötet med Akelius" — eller till skogsägaren. null = ingen mottagare känd. */
+  mottagare: string | null;
+  /** Knappens text: "Skicka till Vida" / "Skicka till markägaren". */
+  knapp: string;
   /** Filnamn utan ändelse för PDF:en ("markagarrapport-husjonas-1-18-je-g-lrk-25"). */
   filnamn: string;
   huvud: string;
-  /** "Virket från skogen är värt" — eller null när inget pris fanns (då är volymen svaret). */
-  vardeFraga: string | null;
   svar: string;
   underSvar: string;
-  virket: { stapel: Stapeldel[]; rader: VyRad[]; not: string } | null;
+  virket: { stapel: Stapeldel[]; rader: VyRad[]; fakta: string[]; not: string } | null;
   trad: { stapel: Stapeldel[]; rader: VyRad[] } | null;
+  grovlek: { rader: GrovlekRad[]; not: string } | null;
   granar: GranVy | null;
-  /** Bakom "Mer": samma fyra grupper som "Vad blev virket?", en rad per trädslag — inga sortimentskoder. */
-  mer: {
-    grupper: { nyckel: string; rubrik: string; not: string; rader: VyRad[] }[];
-    dimensioner: { rubrik: string; not: string; rader: VyRad[] }[];
-  };
+  nar: { rader: VyRad[] } | null;
+  matning: { rader: VyRad[] } | null;
+  hansyn: { rader: VyRad[]; foton: { url: string; text: string }[] } | null;
+  kontakt: { rader: VyRad[] } | null;
+  /** Omgångarnas namn på kartan ("Augusti", "September"). */
+  kartEtiketter: { lat: number; lng: number; text: string }[];
+  /** Bara på sidan: det som ska vara gjort innan rapporten skickas. */
+  innanSkicka: string[];
 };
+
+export type GrovlekRad = { nyckel: string; namn: string; antal: number; andel: number; hoger: string };
 
 export type GranVy = {
   /** null = inget enkelt bråk; då ritas inga små granar. */
   bild: { friska: number; rotade: number } | null;
   rubrik: string;
   text: string | null;
-  rader: VyRad[];
-  not: string | null;
+  /** "Föraren kapade bort rötan på 120 granar …" — null när ingen kapades bort. */
+  avkap: string | null;
 };
 
 // Sortimentgrupperna i ordning mörkast (mest värt) först. aggregate.ts ger Timmer/Klentimmer/Kubb/Massa/Energi/Övrigt.
@@ -122,16 +124,51 @@ function byggVirket(d: MarkagarRapport): RapportVy['virket'] {
   const pct = procentSomSummerar(delar.map(v => v.volym));
   return {
     stapel: delar.map(v => ({ nyckel: v.nyckel, andel: v.volym, farg: SORTIMENTFARG[v.nyckel] })),
+    // Ingen volym (Martin 2026-12-01): bara fördelningen, och den är ungefärlig.
     rader: delar.map((v, i) => ({
       nyckel: v.nyckel,
       namn: v.namn,
       under: v.forklaring,
-      hoger: `${heltal(v.volym)} m³`,
-      hogerUnder: `${pct[i]} %`,
+      hoger: `ca ${pct[i]} %`,
       farg: SORTIMENTFARG[v.nyckel],
     })),
-    not: 'Ju mörkare färg, desto mer värt. Timmer är mest värt.',
+    fakta: virketFakta(d),
+    not: 'Ungefärligt – skördarens mätning. Det officiella är Vidas mätbesked.',
   };
+}
+
+/** "9 av 10 grova barrträd gav timmer" och vad björken blev. */
+function virketFakta(d: MarkagarRapport): string[] {
+  const s = d.slut;
+  if (!s) return [];
+  const ut: string[] = [];
+  const g = s.grova_barr;
+  if (g.totalt >= 10) {
+    const andel = g.timmer / g.totalt;
+    const brak = enkeltBrak(andel);
+    const mening = g.timmer === g.totalt ? 'Alla grova granar och tallar gav timmer.'
+      : brak ? `${brak.friska} av ${brak.av} grova granar och tallar gav timmer.`
+      : `${Math.round(andel * 100)} % av de grova granarna och tallarna gav timmer.`;
+    ut.push(`${mening} Grova = minst ${GROV_CM} cm tjocka.`);
+  }
+  const bjorkTotal = Object.values(s.bjork).reduce((x, v) => x + v, 0);
+  if (bjorkTotal >= 1) {
+    // Grupperna som i "Vad blev virket?"; okänt räknas inte (Unclassified).
+    const perVirke = VIRKE.map(v => ({ v, volym: v.grupper.reduce((x, g2) => x + (s.bjork[g2] ?? 0), 0) }));
+    const kand = perVirke.filter(x => x.v.nyckel !== 'ovrigt' || x.volym > 0).filter(x => x.volym > 0).sort((a, b) => b.volym - a.volym);
+    const total = perVirke.reduce((x, y) => x + y.volym, 0);
+    if (kand.length > 0 && total > 0) {
+      const storst = kand[0];
+      const andel = storst.volym / total;
+      const namn = storst.v.namn.toLowerCase();
+      if (andel >= 0.95) ut.push(`Björken blev ${namn}.`);
+      else {
+        const brak = enkeltBrak(andel);
+        ut.push(`Björken blev mest ${namn} (${brak ? `${brak.friska} av ${brak.av}` : `${Math.round(andel * 100)} %`}).`);
+      }
+    }
+  }
+  return ut;
 }
 
 /** Rapportens trädslagsnamn ("Övr löv") till appens ("Övrigt löv"), så att färgen kommer ur TRADSLAG_STIL. */
@@ -179,118 +216,33 @@ function byggTrad(d: MarkagarRapport): RapportVy['trad'] {
   };
 }
 
-/** Jämförelsen görs på den AVRUNDADE procenten — den som läsaren ser. */
-export function jamforRota(rotProcent: number): string {
-  const p = Math.round(rotProcent);
-  if (p < 15) return 'Det är mindre än vanligt i Sverige.';
-  if (p > 25) return 'Det är mer än vanligt i Sverige.';
-  return 'Det är vanligt i Sverige.';
-}
-
 function byggGranar(d: MarkagarRapport): GranVy | null {
   const r = d.rotrota;
   if (!(r.gran_stammar > 0)) return null;
-  const a = d.avkap_skicklighet;
-  const rader: VyRad[] = [];
-  if (Math.round(r.vardeforlust_kr) !== 0) {
-    rader.push({ nyckel: 'kostade', namn: 'Rötan kostade', under: 'ruttet trä blir billigare virke', hoger: `${heltal(r.vardeforlust_kr)} kr` });
-  }
-  if (a.totalt > 0 && Math.round(a.raddat_kr) > 0) {
-    rader.push({ nyckel: 'sparade', namn: 'Föraren sparade', under: 'sågade bort den ruttna biten', hoger: `+${heltal(a.raddat_kr)} kr` });
-  }
-
+  const lyckade = d.avkap_skicklighet.lyckade;
+  const avkap = lyckade > 0
+    ? `På ${heltal(lyckade)} ${lyckade === 1 ? 'gran' : 'granar'} kapade föraren bort den ruttna biten, så att resten av stammen blev timmer.`
+    : null;
   if (r.gran_med_rot <= 0) {
-    return { bild: null, rubrik: 'Alla granar var friska', text: null, rader: [], not: null };
+    return { bild: null, rubrik: 'Alla granar var friska', text: null, avkap: null };
   }
   const rotProcent = (r.gran_med_rot / r.gran_stammar) * 100;
   const brak = enkeltBrak(1 - r.gran_med_rot / r.gran_stammar);
-  const jamfor = jamforRota(rotProcent);
-  const not = 'Fråga en skogsrådgivare vilka träd som passar att plantera nu.';
   if (brak) {
     const rotade = brak.av - brak.friska;
     return {
       bild: { friska: brak.friska, rotade },
       rubrik: `${brak.friska} av ${brak.av} granar var friska`,
-      text: `${rotade} av ${brak.av} var rutten i roten. ${jamfor}`,
-      rader,
-      not,
+      text: `${rotade} av ${brak.av} var rutten i roten.`,
+      avkap,
     };
   }
-  const friskaPct = 100 - Math.round(rotProcent);
   return {
     bild: null,
-    rubrik: `${friskaPct} % av granarna var friska`,
-    text: `${Math.round(rotProcent)} % var rutten i roten. ${jamfor}`,
-    rader,
-    not,
+    rubrik: `${100 - Math.round(rotProcent)} % av granarna var friska`,
+    text: `${Math.round(rotProcent)} % var rutten i roten.`,
+    avkap,
   };
-}
-
-/** GRAN → Gran, ÖVR LÖV → Annat löv, tomt → Okänt trädslag. */
-function tradslagOrd(t: string | null | undefined): string {
-  const u = (t ?? '').trim().toUpperCase();
-  if (!u) return 'Okänt trädslag';
-  if (u === 'ÖVR LÖV' || u === 'ÖVRIGT LÖV') return 'Annat löv';
-  return u.charAt(0) + u.slice(1).toLowerCase();
-}
-
-function byggMer(d: MarkagarRapport): RapportVy['mer'] {
-  // Varje sortiment i sin grupp (samma som "Vad blev virket?") och sitt trädslag; samma grupp + trädslag slås ihop.
-  const acc = new Map<string, Map<string, { volym: number; varde: number }>>();
-  for (const s of d.sortiment) {
-    const grupp = virkesGrupp(s.namn || s.sortiment_id);
-    const v = VIRKE.find(x => x.grupper.includes(grupp)) ?? VIRKE[VIRKE.length - 1];
-    const perTrad = acc.get(v.nyckel) ?? new Map();
-    const t = tradslagOrd(s.tradslag);
-    const a = perTrad.get(t) ?? { volym: 0, varde: 0 };
-    a.volym += s.volym_m3sub;
-    a.varde += s.varde_kr;
-    perTrad.set(t, a);
-    acc.set(v.nyckel, perTrad);
-  }
-  const grupper = VIRKE.flatMap(v => {
-    const perTrad = acc.get(v.nyckel);
-    if (!perTrad) return [];
-    const rader = [...perTrad.entries()]
-      .filter(([, a]) => Math.round(a.volym) > 0)
-      .sort((a, b) => b[1].volym - a[1].volym)
-      .map(([t, a]): VyRad => ({
-        nyckel: `${v.nyckel}-${t}`,
-        namn: t,
-        under: Math.round(a.varde) > 0 ? `${heltal(a.varde / a.volym)} kr per m³` : 'pris saknas',
-        hoger: `${heltal(a.volym)} m³`,
-        hogerUnder: Math.round(a.varde) > 0 ? `${heltal(a.varde)} kr` : undefined,
-      }));
-    if (rader.length === 0) return [];
-    const volym = [...perTrad.values()].reduce((x, a) => x + a.volym, 0);
-    return [{ nyckel: v.nyckel, rubrik: `${v.namn} · ${heltal(volym)} m³`, not: v.forklaring.charAt(0).toUpperCase() + v.forklaring.slice(1) + '.', rader }];
-  });
-
-  // Timrets tjocklek: rubriken är trädslaget ("Grantimmer"), raderna tjockleksintervall ur prislistans trösklar.
-  const tradFor = new Map(d.sortiment.map(s => [s.namn || s.sortiment_id, s.tradslag]));
-  const dimensioner = d.timmer_top2.map((t, _i, alla) => {
-    const trad = tradslagOrd(tradFor.get(t.sortiment_namn));
-    // "Hur grovt var grantimret?" — två timmersorter av samma trädslag får ett nummer ("… grantimret (2)?").
-    const bas = trad === 'Okänt trädslag' ? 'timret' : `${trad.toLowerCase()}timret`;
-    const sammaTrad = alla.filter(x => tradslagOrd(tradFor.get(x.sortiment_namn)) === trad);
-    const nr = sammaTrad.length > 1 ? ` (${sammaTrad.indexOf(t) + 1})` : '';
-    const dims = [...t.dimensioner].sort((a, b) => a.dia_min_mm - b.dia_min_mm);
-    return {
-      rubrik: `Hur grovt var ${bas}${nr}?`,
-      not: 'Mätt i toppen av stocken. Grövre timmer ger oftast mer betalt.',
-      rader: dims.filter(dim => Math.round(dim.volym_m3sub) > 0).map((dim): VyRad => {
-        const nasta = dims.find(x => x.dia_min_mm > dim.dia_min_mm);
-        const fran = heltal(dim.dia_min_mm / 10);
-        return {
-          nyckel: dim.dia_klass,
-          namn: nasta ? `${fran}–${heltal(nasta.dia_min_mm / 10)} cm tjockt` : `${fran} cm och grövre`,
-          hoger: `${heltal(dim.volym_m3sub)} m³`,
-          hogerUnder: dim.pris_per_m3 != null ? `${heltal(dim.pris_per_m3)} kr per m³` : 'pris saknas',
-        };
-      }),
-    };
-  }).filter(t => t.rader.length > 0);
-  return { grupper, dimensioner };
 }
 
 /** "Husjönäs 1:18 JE-G" → "husjonas-1-18-je-g" (filnamn utan å, ä, ö och skiljetecken). */
@@ -298,25 +250,188 @@ export function slug(s: string): string {
   return s.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+const MAN_KORT = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const MAN_LANG = ['Januari', 'Februari', 'Mars', 'April', 'Maj', 'Juni', 'Juli', 'Augusti', 'September', 'Oktober', 'November', 'December'];
+
+function delar(iso: string): { ar: number; m: number; d: number } {
+  const [ar, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return { ar, m, d };
+}
+
+/** "21 sep" ur ett ISO-datum. */
+export function kortDatum(iso: string): string {
+  const x = delar(iso);
+  return `${x.d} ${MAN_KORT[x.m - 1] ?? ''}`;
+}
+
+/** "11–13 aug", "28 aug – 2 sep", "11 aug". */
+export function datumSpann(fran: string, till: string): string {
+  const a = delar(fran), b = delar(till);
+  if (fran.slice(0, 10) === till.slice(0, 10)) return kortDatum(fran);
+  if (a.ar === b.ar && a.m === b.m) return `${a.d}–${b.d} ${MAN_KORT[a.m - 1]}`;
+  return `${kortDatum(fran)} – ${kortDatum(till)}`;
+}
+
+/** Var på trakten en omgång låg, i förhållande till de andra: "södra", "norra", "östra", "västra". null = går inte att säga. */
+export function omgangDelar(omg: { lat: number | null; lng: number | null }[]): (string | null)[] {
+  if (omg.length < 2 || omg.some(o => o.lat == null || o.lng == null)) return omg.map(() => null);
+  const lat0 = omg.reduce((x, o) => x + o.lat!, 0) / omg.length;
+  const lng0 = omg.reduce((x, o) => x + o.lng!, 0) / omg.length;
+  const cos = Math.cos((lat0 * Math.PI) / 180);
+  const ord = omg.map(o => {
+    const dy = o.lat! - lat0, dx = (o.lng! - lng0) * cos;
+    return Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'norra' : 'södra') : (dx > 0 ? 'östra' : 'västra');
+  });
+  return new Set(ord).size === ord.length ? ord : omg.map(() => null);
+}
+
+function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: RapportVy['kartEtiketter'] } {
+  const s = d.slut;
+  if (!s) return { nar: null, kartEtiketter: [] };
+  const rader: VyRad[] = [];
+  const omg = s.omgangar;
+  const del = omgangDelar(omg);
+  const manader = omg.map(o => `${o.fran.slice(0, 7)}|${o.till.slice(0, 7)}`);
+  const egnaManader = omg.every(o => o.fran.slice(0, 7) === o.till.slice(0, 7)) && new Set(manader).size === manader.length;
+  const kartEtiketter: RapportVy['kartEtiketter'] = [];
+  omg.forEach((o, i) => {
+    rader.push({
+      nyckel: `omg-${o.fran}`,
+      namn: `Avverkat ${datumSpann(o.fran, o.till)}`,
+      under: del[i] ? `${del[i]} delen` : undefined,
+      hoger: `${heltal(o.stammar)} träd`,
+    });
+    if (omg.length > 1 && o.lat != null && o.lng != null) {
+      kartEtiketter.push({ lat: o.lat, lng: o.lng, text: egnaManader ? MAN_LANG[delar(o.fran).m - 1] : datumSpann(o.fran, o.till) });
+    }
+  });
+  if (s.skotning_klar) {
+    rader.push({
+      nyckel: 'framkort',
+      namn: 'Allt virke är framkört',
+      under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined,
+      hoger: kortDatum(s.skotning_klar),
+    });
+  } else if (omg.length > 0) {
+    rader.push({ nyckel: 'framkort', namn: 'Virket körs fram', under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined, hoger: 'pågår' });
+  }
+  if (s.grot.anpassad) {
+    rader.push({
+      nyckel: 'grot',
+      namn: 'Riset ligger i högar',
+      under: 'tas ut som bränsle (GROT)',
+      hoger: s.grot.hamtad ? `hämtat ${kortDatum(s.grot.hamtad)}` : '',
+    });
+  }
+  return { nar: rader.length > 0 ? { rader } : null, kartEtiketter };
+}
+
+function byggMatning(d: MarkagarRapport): RapportVy['matning'] {
+  const s = d.slut;
+  if (!s) return null;
+  const rader: VyRad[] = [];
+  if (s.kontroller != null && s.kontroller > 0) {
+    rader.push({
+      nyckel: 'kontroller',
+      namn: 'Skördarens mätning kontrollerades',
+      under: 'stockar mättes om med klave och måttband',
+      hoger: `${heltal(s.kontroller)} ${s.kontroller === 1 ? 'gång' : 'gånger'}`,
+    });
+  }
+  if (s.langder) {
+    const { bedomda, utanfor } = s.langder;
+    if (utanfor === 0) {
+      rader.push({ nyckel: 'langder', namn: 'Stockarnas längd', under: 'alla kapade i längder som Vida tillåter', hoger: 'alla' });
+    } else {
+      const pct = ((bedomda - utanfor) / bedomda) * 100;
+      rader.push({
+        nyckel: 'langder',
+        namn: 'Stockarnas längd',
+        under: 'kapade i längder som Vida tillåter',
+        hoger: `${pct >= 99.95 ? '99,9' : pct.toFixed(1).replace('.', ',')} %`,
+        hogerUnder: `${heltal(utanfor)} av ${heltal(bedomda)} utanför`,
+      });
+    }
+  }
+  return rader.length > 0 ? { rader } : null;
+}
+
+function byggHansyn(d: MarkagarRapport): RapportVy['hansyn'] {
+  const s = d.slut;
+  if (!s || s.hansyn.length === 0) return null;
+  return {
+    rader: s.hansyn.map(h => ({ nyckel: h.typ, namn: h.typ, hoger: `${heltal(h.antal)} st` })),
+    foton: s.foton.map(f => ({ url: f.url, text: f.kommentar ? `${f.typ} · ${f.kommentar}` : f.typ })),
+  };
+}
+
+function byggKontakt(d: MarkagarRapport): RapportVy['kontakt'] {
+  const s = d.slut;
+  if (!s) return null;
+  const rader: VyRad[] = [];
+  rader.push({ nyckel: 'kompersmala', namn: 'Kompersmåla Skog', under: s.kontakt?.namn, hoger: s.kontakt?.tel ?? '' });
+  if (s.inkopare) rader.push({ nyckel: 'inkopare', namn: s.bolag ?? 'Virkesköparen', under: s.inkopare.namn, hoger: s.inkopare.tel ?? '' });
+  return { rader };
+}
+
+function byggGrovlek(d: MarkagarRapport): RapportVy['grovlek'] {
+  const g = d.slut?.grovlek ?? [];
+  const total = g.reduce((x, k) => x + k.stammar, 0);
+  if (total === 0) return null;
+  const max = Math.max(...g.map(k => k.stammar));
+  return {
+    rader: g.map((k, i) => ({
+      nyckel: `g${k.fran_cm}`,
+      namn: k.till_cm == null ? `${k.fran_cm} cm och grövre` : i === 0 && k.fran_cm === 0 ? `under ${k.till_cm} cm` : `${k.fran_cm}–${k.till_cm} cm`,
+      antal: k.stammar,
+      andel: max > 0 ? k.stammar / max : 0,
+      hoger: `${heltal(k.stammar)} träd`,
+    })),
+    not: 'Tjocklek i brösthöjd, mätt av skördaren.',
+  };
+}
+
+function svarText(d: MarkagarRapport): { svar: string; underSvar: string } {
+  const s = d.slut;
+  const klar = !!(s && (s.skotning_klar || s.skordning_klar));
+  const ha = d.oversikt.yta_ha;
+  const haText = ha != null && ha > 0 ? ` på ${String(Math.round(ha * 10) / 10).replace('.', ',')} hektar` : '';
+  return {
+    svar: !s ? 'Så gick avverkningen' : klar ? 'Avverkningen är klar' : 'Avverkningen pågår',
+    underSvar: `${heltal(d.oversikt.stammar)} träd${haText}`,
+  };
+}
+
 export function byggRapportVy(d: MarkagarRapport): RapportVy {
   const namn = d.objekt.namn ?? d.objekt.objekt_id;
-  const avverkad = avverkadText(d.objekt.forsta_datum);
-  const o = d.oversikt;
-  const harVarde = Math.round(o.virkesvarde_kr) > 0;
-  const trad = `${heltal(o.stammar)} träd`;
+  const skogsagare = d.objekt.skogsagare?.trim() || null;
+  const bolag = d.slut?.bolag ?? null;
+  const mottagare = bolag
+    ? (skogsagare ? `Till ${bolag} inför mötet med ${skogsagare}` : `Till ${bolag}`)
+    : skogsagare ? `Till ${skogsagare}` : null;
+  const { nar, kartEtiketter } = byggNar(d);
+  const innanSkicka: string[] = [];
+  const ek = d.slut?.egenkontroll;
+  if (ek === 'pagaende') innanSkicka.push('Egenkontrollen är inte klar.');
+  if (ek === 'saknas') innanSkicka.push('Egenkontrollen är inte gjord.');
+  if (d.slut?.grot.anpassad) innanSkicka.push(`${bolag ?? 'Virkesköparen'} ska bekräfta GROT-avtalet skriftligt.`);
   return {
     namn,
-    skogsagare: d.objekt.skogsagare?.trim() || null,
+    skogsagare,
+    mottagare,
+    knapp: bolag ? `Skicka till ${bolag}` : 'Skicka till markägaren',
     filnamn: `markagarrapport-${slug(namn) || d.objekt.objekt_id}`,
-    huvud: avverkad ? `${namn} · ${avverkad}` : namn,
-    vardeFraga: harVarde ? 'Virket från skogen är värt' : null,
-    svar: harVarde ? `${heltal(o.virkesvarde_kr)} kr` : `${heltal(o.volym_m3sub)} kubikmeter virke`,
-    underSvar: harVarde
-      ? `${heltal(o.volym_m3sub)} kubikmeter virke från ${trad}`
-      : `från ${trad} · värdet saknas, det finns ingen prislista för virket`,
+    huvud: namn,
+    ...svarText(d),
     virket: byggVirket(d),
     trad: byggTrad(d),
+    grovlek: byggGrovlek(d),
     granar: byggGranar(d),
-    mer: byggMer(d),
+    nar,
+    matning: byggMatning(d),
+    hansyn: byggHansyn(d),
+    kontakt: byggKontakt(d),
+    kartEtiketter,
+    innanSkicka,
   };
 }

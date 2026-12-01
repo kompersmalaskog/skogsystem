@@ -61,3 +61,34 @@ export const hamtaFlygfoto: HamtaFlygfoto = async (ruta, bredd, hojd) => {
   const jpg = await new Promise<Blob | null>(res => c.toBlob(res, 'image/jpeg', JPEG_KVALITET));
   return jpg ? new Uint8Array(await jpg.arrayBuffer()) : null;
 };
+
+/** Ett foto (hänsynen) som JPEG för PDF:en, beskuret till 4:3 från mitten (samma ruta som sidan visar), högst
+ *  `maxPx` brett. null = gick inte att hämta. */
+export async function hamtaBild(url: string, maxPx = 900): Promise<Uint8Array | null> {
+  try {
+    const svar = await fetch(url);
+    const blob = svar.ok ? await svar.blob() : null;
+    if (!blob || !blob.type.startsWith('image/')) return null;
+    const bild = await createImageBitmap(blob);
+    const ut = beskar43(bild.width, bild.height, maxPx);
+    const c = document.createElement('canvas');
+    c.width = ut.b;
+    c.height = ut.h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(bild, ut.sx, ut.sy, ut.sb, ut.sh, 0, 0, ut.b, ut.h);
+    bild.close?.();
+    const jpg = await new Promise<Blob | null>(res => c.toBlob(res, 'image/jpeg', JPEG_KVALITET));
+    return jpg ? new Uint8Array(await jpg.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Mittre 4:3-utsnittet av en bild (källrutan sx, sy, sb, sh) och målstorleken, högst maxPx bred. */
+export function beskar43(bredd: number, hojd: number, maxPx: number) {
+  let sb = bredd, sh = hojd;
+  if (bredd / hojd > 4 / 3) sb = hojd * 4 / 3; else sh = bredd * 3 / 4;
+  const b = Math.round(Math.min(maxPx, sb));
+  return { sx: (bredd - sb) / 2, sy: (hojd - sh) / 2, sb, sh, b, h: Math.round(b * 3 / 4) };
+}

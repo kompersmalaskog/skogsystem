@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { byggRapportVy, procentSomSummerar, enkeltBrak, jamforRota, avverkadText, heltal } from './vy';
-import type { MarkagarRapport } from './types';
+import { byggRapportVy, procentSomSummerar, enkeltBrak, heltal, datumSpann, kortDatum, omgangDelar } from './vy';
+import type { MarkagarRapport, Slutdata } from './types';
 
 // Husjönäs (objekt 11124938) — siffrorna ur prod 2026-10-21 och STATUS.md (Markägarrapport — verifierade siffror).
 // Fördelningen är aggregate.ts:s grupper; volymerna är detalj_stock per grupp.
@@ -41,22 +41,22 @@ function husjonas(over: Partial<MarkagarRapport> = {}): MarkagarRapport {
   };
 }
 
-describe('Husjönäs — facit', () => {
+describe('Husjönäs — facit (utan slutdata)', () => {
   const vy = byggRapportVy(husjonas());
 
-  it('svaret först: värdet, volymen och antalet träd', () => {
-    expect(vy.huvud).toBe('Husjönäs 1:18 JE-G LRK -25 · avverkad i februari 2026');
-    expect(vy.vardeFraga).toBe('Virket från skogen är värt');
-    expect(vy.svar).toBe('433 163 kr');
-    expect(vy.underSvar).toBe('678 kubikmeter virke från 1 349 träd');
+  it('svaret: inga kronor, inga volymer', () => {
+    expect(vy.huvud).toBe('Husjönäs 1:18 JE-G LRK -25');
+    expect(vy.svar).toBe('Så gick avverkningen');
+    expect(vy.underSvar).toBe('1 349 träd');
+    expect(JSON.stringify(vy)).not.toMatch(/kr\b|m³|kubikmeter/);
   });
 
-  it('virket: fyra grupper mörkast först, procenten summerar till 100', () => {
+  it('virket: fyra grupper mörkast först, bara ungefärlig procent som summerar till 100', () => {
     const r = vy.virket!.rader;
     expect(r.map(x => x.namn)).toEqual(['Timmer', 'Kubb', 'Massaved', 'Övrigt']);
-    expect(r.map(x => x.hoger)).toEqual(['379 m³', '139 m³', '147 m³', '14 m³']);
-    expect(r.map(x => x.hogerUnder)).toEqual(['56 %', '20 %', '22 %', '2 %']);
-    expect(r.map(x => x.under)).toEqual(['blir plankor och brädor', 'blir korta brädor', 'blir papper', 'blir ved och flis']);
+    expect(r.map(x => x.hoger)).toEqual(['ca 56 %', 'ca 20 %', 'ca 22 %', 'ca 2 %']);
+    expect(r.every(x => x.hogerUnder === undefined)).toBe(true);
+    expect(vy.virket!.not).toBe('Ungefärligt – skördarens mätning. Det officiella är Vidas mätbesked.');
   });
 
   it('träden: räknat i träd, björk och övrigt löv ihop', () => {
@@ -68,12 +68,139 @@ describe('Husjönäs — facit', () => {
     ]);
   });
 
-  it('granarna: 3 av 4 friska, vanligt (25,4 % räknas som 25)', () => {
+  it('granarna: 3 av 4 friska, ingen jämförelse med Sverige, rötan som kapades bort i ord', () => {
     const g = vy.granar!;
     expect(g.bild).toEqual({ friska: 3, rotade: 1 });
     expect(g.rubrik).toBe('3 av 4 granar var friska');
-    expect(g.text).toBe('1 av 4 var rutten i roten. Det är vanligt i Sverige.');
-    expect(g.rader.map(x => `${x.namn}|${x.hoger}`)).toEqual(['Rötan kostade|−26 382 kr', 'Föraren sparade|+2 597 kr']);
+    expect(g.text).toBe('1 av 4 var rutten i roten.');
+    expect(g.avkap).toBe('På 23 granar kapade föraren bort den ruttna biten, så att resten av stammen blev timmer.');
+  });
+
+  it('utan slutdata: inga av de nya delarna', () => {
+    expect([vy.nar, vy.matning, vy.hansyn, vy.kontakt, vy.grovlek]).toEqual([null, null, null, null, null]);
+    expect(vy.mottagare).toBeNull();
+    expect(vy.knapp).toBe('Skicka till markägaren');
+  });
+});
+
+// Akelius Tåget (11208196) — siffrorna ur prod 2026-12-01 (detalj_stam, kalibrering_kontroller, apteringsfönstret).
+const TAGET_SLUT: Slutdata = {
+  omgangar: [
+    { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.5669, lng: 14.98 },
+    { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.5731, lng: 14.98 },
+  ],
+  grovlek: [
+    { fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: 30, stammar: 2220 },
+    { fran_cm: 30, till_cm: 40, stammar: 933 }, { fran_cm: 40, till_cm: 50, stammar: 142 }, { fran_cm: 50, till_cm: null, stammar: 16 },
+  ],
+  grova_barr: { totalt: 1030, timmer: 981 },
+  bjork: { Massa: 105.7, Övrigt: 1.8 },
+  kontroller: 7,
+  langder: { bedomda: 19511, utanfor: 34 },
+  grot: { anpassad: true, hamtad: null },
+  hansyn: [{ typ: 'Kulturlämning', antal: 3 }, { typ: 'Kulturstubbe', antal: 1 }, { typ: 'Naturhänsyn', antal: 1 }],
+  foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }],
+  avlagg: 3,
+  skotning_klar: '2026-09-21',
+  skordning_klar: '2026-08-12',
+  bolag: 'Vida',
+  inkopare: { namn: 'Jan-Erik Gustafsson', tel: null },
+  kontakt: { namn: 'Martin', tel: '070-000 00 00' },
+  egenkontroll: 'pagaende',
+};
+
+describe('Akelius Tåget — slutrapporten', () => {
+  const d = husjonas({
+    objekt: { objekt_id: '11208196', namn: '400763 Akelius Tåget SA -26', skogsagare: 'Akelius', atgard: null, forsta_datum: '2026-08-11', operator: '–', maskin: '–' },
+    oversikt: { yta_ha: 9.5, yta_kalla: 'objekt.areal', stammar: 5483, volym_m3sub: 2189, virkesvarde_kr: 1300000 },
+    slut: TAGET_SLUT,
+  });
+  const vy = byggRapportVy(d);
+
+  it('mottagaren och svaret', () => {
+    expect(vy.mottagare).toBe('Till Vida inför mötet med Akelius');
+    expect(vy.knapp).toBe('Skicka till Vida');
+    expect(vy.svar).toBe('Avverkningen är klar');
+    expect(vy.underSvar).toBe('5 483 träd på 9,5 hektar');
+  });
+
+  it('aldrig kronor eller volymer, aldrig "vanligt i Sverige" eller "avverkad i"', () => {
+    const allt = JSON.stringify(vy);
+    expect(allt).not.toMatch(/\bkr\b|m³|kubikmeter|vanligt i Sverige|avverkad i/);
+  });
+
+  it('två omgångar: södra i augusti, norra i september, med månaden på kartan', () => {
+    expect(vy.nar!.rader.map(r => `${r.namn}|${r.under ?? ''}|${r.hoger}`)).toEqual([
+      'Avverkat 11–13 aug|södra delen|1 563 träd',
+      'Avverkat 1–8 sep|norra delen|3 920 träd',
+      'Allt virke är framkört|till 3 avlägg vid vägen|21 sep',
+      'Riset ligger i högar|tas ut som bränsle (GROT)|',
+    ]);
+    expect(vy.kartEtiketter.map(e => e.text)).toEqual(['Augusti', 'September']);
+  });
+
+  it('virket: grova barrträd och björken i ord', () => {
+    expect(vy.virket!.fakta).toEqual([
+      '95 % av de grova granarna och tallarna gav timmer. Grova = minst 30 cm tjocka.',
+      'Björken blev massaved.',
+    ]);
+  });
+
+  it('mätningen: kontrollerna räknas, längderna säger hur många som låg utanför', () => {
+    expect(vy.matning!.rader.map(r => `${r.namn}|${r.hoger}|${r.hogerUnder ?? ''}`)).toEqual([
+      'Skördarens mätning kontrollerades|7 gånger|',
+      'Stockarnas längd|99,8 %|34 av 19 511 utanför',
+    ]);
+    // Aldrig "godkänd" — en enskild kontroll godkänns inte.
+    expect(JSON.stringify(vy.matning)).not.toMatch(/godkän/i);
+  });
+
+  it('grovleken: fem klasser, längsta stapeln = den största klassen', () => {
+    const g = vy.grovlek!.rader;
+    expect(g.map(r => `${r.namn}|${r.hoger}`)).toEqual([
+      'under 20 cm|2 172 träd', '20–30 cm|2 220 träd', '30–40 cm|933 träd', '40–50 cm|142 träd', '50 cm och grövre|16 träd',
+    ]);
+    expect(g[1].andel).toBe(1);
+  });
+
+  it('hänsynen, foto och kontakt — ingen certifieringstext', () => {
+    expect(vy.hansyn!.rader.map(r => `${r.namn}|${r.hoger}`)).toEqual(['Kulturlämning|3 st', 'Kulturstubbe|1 st', 'Naturhänsyn|1 st']);
+    expect(vy.hansyn!.foton).toEqual([{ url: 'https://x/foto.jpg', text: 'Kulturlämning' }]);
+    expect(JSON.stringify(vy)).not.toMatch(/certifi|PEFC|FSC/i);
+    expect(vy.kontakt!.rader.map(r => `${r.namn}|${r.under}|${r.hoger}`)).toEqual([
+      'Kompersmåla Skog|Martin|070-000 00 00', 'Vida|Jan-Erik Gustafsson|',
+    ]);
+  });
+
+  it('innan du skickar: egenkontrollen och GROT-avtalet', () => {
+    expect(vy.innanSkicka).toEqual(['Egenkontrollen är inte klar.', 'Vida ska bekräfta GROT-avtalet skriftligt.']);
+  });
+
+  it('alla längder inom fönstret: "alla"', () => {
+    const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, langder: { bedomda: 100, utanfor: 0 } } });
+    expect(v.matning!.rader[1].hoger).toBe('alla');
+  });
+
+  it('inte framkört: "pågår", aldrig ett påhittat datum; ingen kontroll = ingen rad', () => {
+    const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, skotning_klar: null, kontroller: null, egenkontroll: 'klar', grot: { anpassad: false, hamtad: null } } });
+    expect(v.nar!.rader.find(r => r.nyckel === 'framkort')!.hoger).toBe('pågår');
+    expect(v.matning!.rader.map(r => r.nyckel)).toEqual(['langder']);
+    expect(v.innanSkicka).toEqual([]);
+  });
+});
+
+describe('datum och delar', () => {
+  it('datumspann', () => {
+    expect(datumSpann('2026-08-11', '2026-08-13')).toBe('11–13 aug');
+    expect(datumSpann('2026-08-28', '2026-09-02')).toBe('28 aug – 2 sep');
+    expect(datumSpann('2026-08-11', '2026-08-11')).toBe('11 aug');
+    expect(kortDatum('2026-09-21')).toBe('21 sep');
+  });
+  it('omgångarnas läge: bara när varje omgång får ett eget ord', () => {
+    expect(omgangDelar([{ lat: 56.0, lng: 15 }, { lat: 56.01, lng: 15 }])).toEqual(['södra', 'norra']);
+    expect(omgangDelar([{ lat: 56.0, lng: 15 }, { lat: 56.0, lng: 15.05 }])).toEqual(['västra', 'östra']);
+    expect(omgangDelar([{ lat: 56.0, lng: 15 }])).toEqual([null]);
+    expect(omgangDelar([{ lat: null, lng: null }, { lat: 56, lng: 15 }])).toEqual([null, null]);
   });
 });
 
@@ -104,15 +231,6 @@ describe('enkeltBrak', () => {
   });
 });
 
-describe('jamforRota', () => {
-  it('jämför på den avrundade procenten', () => {
-    expect(jamforRota(25.4)).toBe('Det är vanligt i Sverige.');
-    expect(jamforRota(25.5)).toBe('Det är mer än vanligt i Sverige.');
-    expect(jamforRota(14.6)).toBe('Det är vanligt i Sverige.');
-    expect(jamforRota(14.4)).toBe('Det är mindre än vanligt i Sverige.');
-  });
-});
-
 describe('fallen runt', () => {
   it('ingen röta: alla granar friska, inga rader', () => {
     const d = husjonas();
@@ -121,7 +239,7 @@ describe('fallen runt', () => {
     const g = byggRapportVy(d).granar!;
     expect(g.rubrik).toBe('Alla granar var friska');
     expect(g.bild).toBeNull();
-    expect(g.rader).toEqual([]);
+    expect(g.text).toBeNull();
   });
 
   it('inga granar: ingen granfråga alls', () => {
@@ -136,7 +254,7 @@ describe('fallen runt', () => {
     const g = byggRapportVy(d).granar!;
     expect(g.bild).toBeNull();
     expect(g.rubrik).toBe('99 % av granarna var friska');
-    expect(g.text).toBe('1 % var rutten i roten. Det är mindre än vanligt i Sverige.');
+    expect(g.text).toBe('1 % var rutten i roten.');
   });
 
   it('en grupp med 0 m³ visas inte', () => {
@@ -144,22 +262,7 @@ describe('fallen runt', () => {
     d.fordelning = d.fordelning.filter(f => f.grupp !== 'Kubb');
     const r = byggRapportVy(d).virket!.rader;
     expect(r.map(x => x.namn)).toEqual(['Timmer', 'Massaved', 'Övrigt']);
-    expect(r.reduce((s, x) => s + Number(x.hogerUnder!.replace(' %', '')), 0)).toBe(100);
-  });
-
-  it('inget pris: volymen är svaret och det står varför', () => {
-    const d = husjonas();
-    d.oversikt = { ...d.oversikt, virkesvarde_kr: 0 };
-    const vy = byggRapportVy(d);
-    expect(vy.vardeFraga).toBeNull();
-    expect(vy.svar).toBe('678 kubikmeter virke');
-    expect(vy.underSvar).toMatch(/värdet saknas/);
-  });
-
-  it('saknat datum: bara namnet i huvudet', () => {
-    const d = husjonas();
-    d.objekt = { ...d.objekt, forsta_datum: null };
-    expect(byggRapportVy(d).huvud).toBe('Husjönäs 1:18 JE-G LRK -25');
+    expect(r.reduce((s, x) => s + Number(x.hoger.replace('ca ', '').replace(' %', '')), 0)).toBe(100);
   });
 
   it('bara björk eller bara annat löv får rätt namn', () => {
@@ -177,58 +280,5 @@ describe('format', () => {
     expect(heltal(433163.2)).toBe('433 163');
     expect(heltal(-26382)).toBe('−26 382');
     expect(heltal(0.4)).toBe('0');
-  });
-  it('avverkad i månad år', () => {
-    expect(avverkadText('2026-10-07')).toBe('avverkad i oktober 2026');
-    expect(avverkadText('nonsens')).toBeNull();
-  });
-});
-
-describe('Mer — vanliga ord, inga sortimentskoder', () => {
-  // Namnen som Tåget faktiskt har (Martins skärmbild 2026-10-21).
-  const sort = (namn: string, tradslag: string, volym: number, varde: number) =>
-    ({ sortiment_id: namn, namn, tradslag, klass: null, stockar: 1, volym_m3sub: volym, varde_kr: varde });
-  const d = husjonas({
-    sortiment: [
-      sort('Timmer: Vislanda_195_1-2_V3', 'GRAN', 896, 811971),
-      sort('Kubb: Alvesta305_V3', 'GRAN', 525, 275985),
-      sort('Massa: BmavFall_V3', 'GRAN', 503, 117347),
-      sort('Timmer: Vislanda Tall_V3', 'TALL', 78, 62933),
-      sort('Massa: BjörkmavFall_V3', 'BJÖRK', 106, 26122),
-      sort('Energi: Engved3mGran_V3', 'GRAN', 24, 3532),
-      sort('Talltimmer: Vislanda kort V3', 'TALL', 4, 2556),
-      sort('Massa: HemvedFall_V3', 'ÖVR LÖV', 0.2, 21),
-      sort('Unclassified', 'GRAN', 3, 0),
-    ],
-    timmer_top2: [
-      { sortiment_namn: 'Timmer: Vislanda_195_1-2_V3', total_volym_m3sub: 896, dimensioner: [
-        { dia_klass: 'b', dia_min_mm: 200, dia_max_mm: 200, volym_m3sub: 500, pris_per_m3: 950 },
-        { dia_klass: 'a', dia_min_mm: 140, dia_max_mm: 140, volym_m3sub: 396, pris_per_m3: 850 },
-      ] },
-    ],
-  });
-  const mer = byggRapportVy(d).mer;
-
-  it('grupperna är desamma som Vad blev virket?, talltimret hamnar under Timmer', () => {
-    expect(mer.grupper.map(g => g.rubrik)).toEqual(['Timmer · 978 m³', 'Kubb · 525 m³', 'Massaved · 609 m³', 'Övrigt · 27 m³']);
-    const timmer = mer.grupper[0].rader;
-    expect(timmer.map(r => [r.namn, r.hoger])).toEqual([['Gran', '896 m³'], ['Tall', '82 m³']]);
-    expect(timmer[0].under).toBe('906 kr per m³');
-  });
-
-  it('inga koder, inga rader med 0 m³, och ett pris som saknas säger det', () => {
-    const allt = JSON.stringify(mer);
-    for (const kod of ['Vislanda', '_V3', 'Unclassified', 'Bmav', 'Hemved']) expect(allt).not.toContain(kod);
-    expect(mer.grupper.flatMap(g => g.rader).some(r => r.hoger === '0 m³')).toBe(false);
-    // Unclassified (gran, 3 m³) räknas med i Övrigt; annat löv 0,2 m³ syns inte.
-    expect(mer.grupper[3].rader.map(r => [r.namn, r.hoger])).toEqual([['Gran', '27 m³']]);
-    const utanPris = byggRapportVy(husjonas({ sortiment: [sort('Kubb: X', 'TALL', 10, 0)], timmer_top2: [] })).mer;
-    expect(utanPris.grupper[0].rader[0].under).toBe('pris saknas');
-  });
-
-  it('timrets grovlek: intervall från tunnast till grövst', () => {
-    expect(mer.dimensioner).toHaveLength(1);
-    expect(mer.dimensioner[0].rubrik).toBe('Hur grovt var grantimret?');
-    expect(mer.dimensioner[0].rader.map(r => r.namn)).toEqual(['14–20 cm tjockt', '20 cm och grövre']);
   });
 });
