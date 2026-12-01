@@ -82,18 +82,17 @@ describe('Rapporten', () => {
       grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7, langder: { bedomda: 19511, utanfor: 34 },
       grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }],
       foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }], avlagg: 3,
-      skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', inkopare: { namn: 'Jan-Erik Gustafsson', tel: null },
-      kontakt: { namn: 'Martin', tel: '070-000 00 00' }, egenkontroll: 'pagaende' as const,
+      skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', egenkontroll: 'pagaende' as const,
     };
     const d = { ...data, objekt: { ...data.objekt, skogsagare: 'Akelius' }, slut };
     const h = await montera(createElement(Rapport, { vy: byggRapportVy(d), stammar: data.karta.stammar }));
-    expect(h.querySelector('[data-mottagare]')?.textContent).toBe('Till Vida inför mötet med Akelius');
-    expect(h.querySelector('[data-pdf]')?.textContent).toContain('Skicka till Vida');
+    expect(h.querySelector('[data-mottagare]')?.textContent).toBe('Till Akelius');
+    expect(h.querySelector('[data-pdf]')?.textContent).toContain('Skicka till markägaren');
     expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('Egenkontrollen är inte klar.');
     expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('GROT-avtalet');
     const text = h.textContent ?? '';
     const ordning = ['Avverkningen är klar', 'Vad blev virket?', 'Hur grova var träden?', 'När avverkades skogen?',
-      'Mättes virket rätt?', 'Vad sparades i skogen?', 'Frågor?'];
+      'Mättes virket rätt?', 'Vad sparades i skogen?'];
     const index = ordning.map(o => text.indexOf(o));
     expect(index.every(i => i >= 0)).toBe(true);
     expect(h.querySelectorAll('[data-hansyn-foton] img')).toHaveLength(1);

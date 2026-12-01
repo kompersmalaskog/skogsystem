@@ -2,8 +2,8 @@
 //
 // SAMMA vymodell som sidan (byggRapportVy i vy.ts): varje text och varje tal i PDF:en står också på skärmen, så de
 // kan aldrig säga olika saker. Här ritas bara. Ljus A4 (för utskrift och för mejl), samma ordning som sidan: svaret
-// först, sedan frågorna, kartan på egen sida. Slutrapporten (2026-12-01) går till virkesköparen inför mötet med
-// markägaren: inga kronor och inga volymer.
+// först, sedan frågorna, kartan på egen sida. Slutrapporten (2026-12-01) går till markägaren:
+// inga kronor och inga volymer.
 //
 // pdf-lib som Månadsfacit och egenkontrollens A4; laddas dynamiskt så att den inte ligger i sidans bundle.
 import type { RapportVy, Stapeldel, VyRad } from './vy';
@@ -286,10 +286,6 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
   if (vy.matning) avsnitt.push(() => {
     rubrik('Mättes virket rätt?');
     rader(vy.matning!.rader, false);
-  });
-  if (vy.kontakt) avsnitt.push(() => {
-    rubrik('Frågor?');
-    rader(vy.kontakt!.rader, false);
   });
   for (let i = 0; i < avsnitt.length; i += 2) ipar(avsnitt[i], avsnitt[i + 1] ?? null);
 

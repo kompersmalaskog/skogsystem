@@ -131,7 +131,5 @@ export interface Slutdata {
   /** Skördningen klar (dim_objekt), annars null. */
   skordning_klar: string | null;
   bolag: string | null;
-  inkopare: { namn: string; tel: string | null } | null;
-  kontakt: { namn: string; tel: string | null } | null;
   egenkontroll: 'klar' | 'pagaende' | 'saknas' | null;
 }

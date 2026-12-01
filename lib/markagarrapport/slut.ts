@@ -160,21 +160,12 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
   const skordning_klar = max(dims.map(d => d.skordning_avslutad));
   const grot = { anpassad: dims.some(d => d.grot_anpassad === true), hamtad: max(dims.map(d => d.grot_hamtad)) };
 
-  // Objektet: bolag och Vidas inköpare.
+  // Objektet: bolaget (GROT-avtalet).
   const obj = a.objektUuid ? await sakert(async () => {
-    const { data, error } = await supabase.from('objekt').select('bolag, inkopare, inkopare_tel').eq('id', a.objektUuid!).maybeSingle();
+    const { data, error } = await supabase.from('objekt').select('bolag').eq('id', a.objektUuid!).maybeSingle();
     if (error) throw error;
-    return data as { bolag: string | null; inkopare: string | null; inkopare_tel: string | null } | null;
+    return data as { bolag: string | null } | null;
   }, null) : null;
-
-  // Den inloggade (rapporten skapas av admin): kontakt hos Kompersmåla Skog.
-  const kontakt = await sakert(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.email) return null;
-    const { data } = await supabase.from('medarbetare').select('namn, telefon').eq('epost', user.email).maybeSingle();
-    const m = data as { namn: string | null; telefon: string | null } | null;
-    return m?.namn ? { namn: m.namn, tel: m.telefon?.trim() || null } : null;
-  }, null);
 
   // Kontrollmätningar av skördarens mätning på just det här objektet (en kontroll med egna stockar = en mätning).
   const kontroller = a.objektNamn && a.maskinIds.length > 0 ? await sakert(async () => {
@@ -241,8 +232,6 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
   return {
     kontroller, langder, grot, hansyn, foton, avlagg, skotning_klar, skordning_klar,
     bolag: obj?.bolag?.trim() || null,
-    inkopare: obj?.inkopare?.trim() ? { namn: obj.inkopare.trim(), tel: obj.inkopare_tel?.trim() || null } : null,
-    kontakt,
     egenkontroll,
   };
 }

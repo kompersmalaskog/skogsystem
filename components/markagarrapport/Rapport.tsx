@@ -139,12 +139,6 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
           </Sektion>
         )}
 
-        {vy.kontakt && (
-          <Sektion rubrik="Frågor?" inset>
-            <Rader rader={vy.kontakt.rader} />
-          </Sektion>
-        )}
-
         <div className="mr-karta">
           <Sektion rubrik="Här växte träden" kort={false} inset>
             {stammar.length > 0 ? (

@@ -1,7 +1,7 @@
 // Markägarrapportens vymodell — ALL text, alla tal och alla avrundningar. Sidan ritar bara.
 //
 // Rapporten ska gå att förstå för ett barn (Martin 2026-10-21): varje del är en fråga i vanliga ord och svaret står
-// först. Slutrapporten (2026-12-01) går till virkesköparen (Vida) inför mötet med markägaren: inga kronor, inga
+// först. Slutrapporten (2026-12-01) går till markägaren och gäller alla avverkningar framåt: inga kronor, inga
 // volymer, ingen jämförelse med resten av Sverige. Facit: Husjönäs och Akelius Tåget i vy.test.ts.
 
 import { SORTIMENTFARG } from '@/lib/design/tokens';
@@ -63,7 +63,7 @@ export type VyRad = {
 };
 
 /**
- * Slutrapporten (Martin 2026-12-01): går till Vida inför mötet med markägaren. INGA kronor, inga volymer (bara
+ * Slutrapporten (Martin 2026-12-01): går till markägaren, för varje avverkning framåt. INGA kronor, inga volymer (bara
  * fördelningen, och den är ungefärlig), ingen jämförelse med "vanligt i Sverige". Sidan och PDF:en visar exakt
  * samma vy.
  */
@@ -71,9 +71,9 @@ export type RapportVy = {
   /** Avverkningens namn och skogsägaren. */
   namn: string;
   skogsagare: string | null;
-  /** "Till Vida inför mötet med Akelius" — eller till skogsägaren. null = ingen mottagare känd. */
+  /** "Till Akelius" — skogsägaren. null = ingen skogsägare känd. */
   mottagare: string | null;
-  /** Knappens text: "Skicka till Vida" / "Skicka till markägaren". */
+  /** Knappens text. */
   knapp: string;
   /** Filnamn utan ändelse för PDF:en ("markagarrapport-husjonas-1-18-je-g-lrk-25"). */
   filnamn: string;
@@ -87,7 +87,6 @@ export type RapportVy = {
   nar: { rader: VyRad[] } | null;
   matning: { rader: VyRad[] } | null;
   hansyn: { rader: VyRad[]; foton: { url: string; text: string }[] } | null;
-  kontakt: { rader: VyRad[] } | null;
   /** Omgångarnas namn på kartan ("Augusti", "September"). */
   kartEtiketter: { lat: number; lng: number; text: string }[];
   /** Bara på sidan: det som ska vara gjort innan rapporten skickas. */
@@ -133,8 +132,17 @@ function byggVirket(d: MarkagarRapport): RapportVy['virket'] {
       farg: SORTIMENTFARG[v.nyckel],
     })),
     fakta: virketFakta(d),
-    not: 'Ungefärligt – skördarens mätning. Det officiella är Vidas mätbesked.',
+    not: `Ungefärligt – skördarens mätning. Det officiella är ${genitiv(koparen(d))} mätbesked.`,
   };
+}
+
+/** Virkesköparen ur objektets bolag (aldrig ett hårdkodat namn). */
+function koparen(d: MarkagarRapport): string {
+  const b = d.slut?.bolag?.trim();
+  return b && b.toLowerCase() !== 'privat' ? b : 'virkesköparen';
+}
+function genitiv(namn: string): string {
+  return /[sxz]$/i.test(namn) ? namn : `${namn}s`;
 }
 
 /** "9 av 10 grova barrträd gav timmer" och vad björken blev. */
@@ -341,13 +349,13 @@ function byggMatning(d: MarkagarRapport): RapportVy['matning'] {
   if (s.langder) {
     const { bedomda, utanfor } = s.langder;
     if (utanfor === 0) {
-      rader.push({ nyckel: 'langder', namn: 'Stockarnas längd', under: 'alla kapade i längder som Vida tillåter', hoger: 'alla' });
+      rader.push({ nyckel: 'langder', namn: 'Stockarnas längd', under: `alla kapade i längder som ${koparen(d)} tillåter`, hoger: 'alla' });
     } else {
       const pct = ((bedomda - utanfor) / bedomda) * 100;
       rader.push({
         nyckel: 'langder',
         namn: 'Stockarnas längd',
-        under: 'kapade i längder som Vida tillåter',
+        under: `kapade i längder som ${koparen(d)} tillåter`,
         hoger: `${pct >= 99.95 ? '99,9' : pct.toFixed(1).replace('.', ',')} %`,
         hogerUnder: `${heltal(utanfor)} av ${heltal(bedomda)} utanför`,
       });
@@ -363,15 +371,6 @@ function byggHansyn(d: MarkagarRapport): RapportVy['hansyn'] {
     rader: s.hansyn.map(h => ({ nyckel: h.typ, namn: h.typ, hoger: `${heltal(h.antal)} st` })),
     foton: s.foton.map(f => ({ url: f.url, text: f.kommentar ? `${f.typ} · ${f.kommentar}` : f.typ })),
   };
-}
-
-function byggKontakt(d: MarkagarRapport): RapportVy['kontakt'] {
-  const s = d.slut;
-  if (!s) return null;
-  const rader: VyRad[] = [];
-  rader.push({ nyckel: 'kompersmala', namn: 'Kompersmåla Skog', under: s.kontakt?.namn, hoger: s.kontakt?.tel ?? '' });
-  if (s.inkopare) rader.push({ nyckel: 'inkopare', namn: s.bolag ?? 'Virkesköparen', under: s.inkopare.namn, hoger: s.inkopare.tel ?? '' });
-  return { rader };
 }
 
 function byggGrovlek(d: MarkagarRapport): RapportVy['grovlek'] {
@@ -406,9 +405,7 @@ export function byggRapportVy(d: MarkagarRapport): RapportVy {
   const namn = d.objekt.namn ?? d.objekt.objekt_id;
   const skogsagare = d.objekt.skogsagare?.trim() || null;
   const bolag = d.slut?.bolag ?? null;
-  const mottagare = bolag
-    ? (skogsagare ? `Till ${bolag} inför mötet med ${skogsagare}` : `Till ${bolag}`)
-    : skogsagare ? `Till ${skogsagare}` : null;
+  const mottagare = skogsagare ? `Till ${skogsagare}` : null;
   const { nar, kartEtiketter } = byggNar(d);
   const innanSkicka: string[] = [];
   const ek = d.slut?.egenkontroll;
@@ -419,7 +416,7 @@ export function byggRapportVy(d: MarkagarRapport): RapportVy {
     namn,
     skogsagare,
     mottagare,
-    knapp: bolag ? `Skicka till ${bolag}` : 'Skicka till markägaren',
+    knapp: 'Skicka till markägaren',
     filnamn: `markagarrapport-${slug(namn) || d.objekt.objekt_id}`,
     huvud: namn,
     ...svarText(d),
@@ -430,7 +427,6 @@ export function byggRapportVy(d: MarkagarRapport): RapportVy {
     nar,
     matning: byggMatning(d),
     hansyn: byggHansyn(d),
-    kontakt: byggKontakt(d),
     kartEtiketter,
     innanSkicka,
   };

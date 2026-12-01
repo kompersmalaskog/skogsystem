@@ -56,7 +56,7 @@ describe('Husjönäs — facit (utan slutdata)', () => {
     expect(r.map(x => x.namn)).toEqual(['Timmer', 'Kubb', 'Massaved', 'Övrigt']);
     expect(r.map(x => x.hoger)).toEqual(['ca 56 %', 'ca 20 %', 'ca 22 %', 'ca 2 %']);
     expect(r.every(x => x.hogerUnder === undefined)).toBe(true);
-    expect(vy.virket!.not).toBe('Ungefärligt – skördarens mätning. Det officiella är Vidas mätbesked.');
+    expect(vy.virket!.not).toBe('Ungefärligt – skördarens mätning. Det officiella är virkesköparens mätbesked.');
   });
 
   it('träden: räknat i träd, björk och övrigt löv ihop', () => {
@@ -77,7 +77,7 @@ describe('Husjönäs — facit (utan slutdata)', () => {
   });
 
   it('utan slutdata: inga av de nya delarna', () => {
-    expect([vy.nar, vy.matning, vy.hansyn, vy.kontakt, vy.grovlek]).toEqual([null, null, null, null, null]);
+    expect([vy.nar, vy.matning, vy.hansyn, vy.grovlek]).toEqual([null, null, null, null]);
     expect(vy.mottagare).toBeNull();
     expect(vy.knapp).toBe('Skicka till markägaren');
   });
@@ -104,8 +104,6 @@ const TAGET_SLUT: Slutdata = {
   skotning_klar: '2026-09-21',
   skordning_klar: '2026-08-12',
   bolag: 'Vida',
-  inkopare: { namn: 'Jan-Erik Gustafsson', tel: null },
-  kontakt: { namn: 'Martin', tel: '070-000 00 00' },
   egenkontroll: 'pagaende',
 };
 
@@ -118,8 +116,9 @@ describe('Akelius Tåget — slutrapporten', () => {
   const vy = byggRapportVy(d);
 
   it('mottagaren och svaret', () => {
-    expect(vy.mottagare).toBe('Till Vida inför mötet med Akelius');
-    expect(vy.knapp).toBe('Skicka till Vida');
+    expect(vy.mottagare).toBe('Till Akelius');
+    expect(vy.knapp).toBe('Skicka till markägaren');
+    expect(JSON.stringify(vy)).not.toMatch(/mötet|Frågor|Jan-Erik/);
     expect(vy.svar).toBe('Avverkningen är klar');
     expect(vy.underSvar).toBe('5 483 träd på 9,5 hektar');
   });
@@ -163,13 +162,10 @@ describe('Akelius Tåget — slutrapporten', () => {
     expect(g[1].andel).toBe(1);
   });
 
-  it('hänsynen, foto och kontakt — ingen certifieringstext', () => {
+  it('hänsynen och foto — ingen certifieringstext', () => {
     expect(vy.hansyn!.rader.map(r => `${r.namn}|${r.hoger}`)).toEqual(['Kulturlämning|3 st', 'Kulturstubbe|1 st', 'Naturhänsyn|1 st']);
     expect(vy.hansyn!.foton).toEqual([{ url: 'https://x/foto.jpg', text: 'Kulturlämning' }]);
     expect(JSON.stringify(vy)).not.toMatch(/certifi|PEFC|FSC/i);
-    expect(vy.kontakt!.rader.map(r => `${r.namn}|${r.under}|${r.hoger}`)).toEqual([
-      'Kompersmåla Skog|Martin|070-000 00 00', 'Vida|Jan-Erik Gustafsson|',
-    ]);
   });
 
   it('innan du skickar: egenkontrollen och GROT-avtalet', () => {
