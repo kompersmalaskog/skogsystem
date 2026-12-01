@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { byggRapportVy, procentSomSummerar, enkeltBrak, heltal, datumSpann, kortDatum, omgangDelar } from './vy';
+import { byggRapportVy, procentSomSummerar, enkeltBrak, heltal, datumSpann, kortDatum, omgangDelar, manadSpann } from './vy';
 import type { MarkagarRapport, Slutdata } from './types';
 
 // Husjönäs (objekt 11124938) — siffrorna ur prod 2026-10-21 och STATUS.md (Markägarrapport — verifierade siffror).
@@ -123,12 +123,25 @@ describe('Akelius Tåget — slutrapporten', () => {
 
   it('två omgångar: södra i augusti, norra i september, med månaden på kartan', () => {
     expect(vy.nar!.rader.map(r => `${r.namn}|${r.under ?? ''}|${r.hoger}`)).toEqual([
-      'Avverkat 11–13 aug|södra delen|1 563 träd',
-      'Avverkat 1–8 sep|norra delen|3 920 träd',
-      'Allt virke är framkört|till 3 avlägg vid vägen|21 sep',
+      'Avverkat i augusti|södra delen|',
+      'Avverkat i september|norra delen|',
+      'Allt virke är framkört|till 3 avlägg vid vägen|i september',
       'Riset ligger i högar|tas ut som bränsle (GROT)|',
     ]);
     expect(vy.kartEtiketter.map(e => e.text)).toEqual(['Augusti', 'September']);
+  });
+
+  it('inga dagar och inga träd per omgång: produktionen per dag går inte att räkna fram', () => {
+    const text = JSON.stringify(vy.nar) + JSON.stringify(vy.kartEtiketter);
+    expect(text).not.toMatch(/\d+\s*(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)\b/);
+    expect(text).not.toMatch(/\d+–\d+/);
+    expect(text).not.toMatch(/träd/);
+  });
+
+  it('månaderna: en, två i följd och över årsskiftet', () => {
+    expect(manadSpann('2026-08-11', '2026-08-13')).toBe('augusti');
+    expect(manadSpann('2026-08-28', '2026-09-02')).toBe('augusti–september');
+    expect(manadSpann('2026-12-20', '2027-01-08')).toBe('december 2026 – januari 2027');
   });
 
   it('virket: grova barrträd i ord, inget om björken', () => {

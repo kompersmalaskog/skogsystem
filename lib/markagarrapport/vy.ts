@@ -259,6 +259,24 @@ export function datumSpann(fran: string, till: string): string {
   return `${kortDatum(fran)} – ${kortDatum(till)}`;
 }
 
+const MAN_SMA = MAN_LANG.map(m => m.toLowerCase());
+
+/**
+ * "augusti", "augusti–september", "december 2026 – januari 2027". Bara månader, aldrig dagar:
+ * markägaren ska inte kunna räkna fram hur mycket vi kör per dag (Martin 2026-12-01).
+ */
+export function manadSpann(fran: string, till: string): string {
+  const a = delar(fran), b = delar(till);
+  if (a.ar === b.ar && a.m === b.m) return MAN_SMA[a.m - 1];
+  if (a.ar === b.ar) return `${MAN_SMA[a.m - 1]}–${MAN_SMA[b.m - 1]}`;
+  return `${MAN_SMA[a.m - 1]} ${a.ar} – ${MAN_SMA[b.m - 1]} ${b.ar}`;
+}
+
+/** "September" ur ett ISO-datum. */
+export function manad(iso: string): string {
+  return MAN_LANG[delar(iso).m - 1];
+}
+
 /** Var på trakten en omgång låg, i förhållande till de andra: "södra", "norra", "östra", "västra". null = går inte att säga. */
 export function omgangDelar(omg: { lat: number | null; lng: number | null }[]): (string | null)[] {
   if (omg.length < 2 || omg.some(o => o.lat == null || o.lng == null)) return omg.map(() => null);
@@ -278,18 +296,19 @@ function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: Ra
   const rader: VyRad[] = [];
   const omg = s.omgangar;
   const del = omgangDelar(omg);
-  const manader = omg.map(o => `${o.fran.slice(0, 7)}|${o.till.slice(0, 7)}`);
-  const egnaManader = omg.every(o => o.fran.slice(0, 7) === o.till.slice(0, 7)) && new Set(manader).size === manader.length;
   const kartEtiketter: RapportVy['kartEtiketter'] = [];
+  // Bara månad och del, aldrig dagar eller antal träd per omgång: med dagarna och antalet går det
+  // att räkna fram hur många träd vi tar om dagen (Martin 2026-12-01).
   omg.forEach((o, i) => {
     rader.push({
       nyckel: `omg-${o.fran}`,
-      namn: `Avverkat ${datumSpann(o.fran, o.till)}`,
+      namn: `Avverkat i ${manadSpann(o.fran, o.till)}`,
       under: del[i] ? `${del[i]} delen` : undefined,
-      hoger: `${heltal(o.stammar)} träd`,
+      hoger: '',
     });
     if (omg.length > 1 && o.lat != null && o.lng != null) {
-      kartEtiketter.push({ lat: o.lat, lng: o.lng, text: egnaManader ? MAN_LANG[delar(o.fran).m - 1] : datumSpann(o.fran, o.till) });
+      const t = manadSpann(o.fran, o.till);
+      kartEtiketter.push({ lat: o.lat, lng: o.lng, text: t.charAt(0).toUpperCase() + t.slice(1) });
     }
   });
   if (s.skotning_klar) {
@@ -297,7 +316,7 @@ function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: Ra
       nyckel: 'framkort',
       namn: 'Allt virke är framkört',
       under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined,
-      hoger: kortDatum(s.skotning_klar),
+      hoger: `i ${manad(s.skotning_klar).toLowerCase()}`,
     });
   } else if (omg.length > 0) {
     rader.push({ nyckel: 'framkort', namn: 'Virket körs fram', under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined, hoger: 'pågår' });
@@ -307,7 +326,7 @@ function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: Ra
       nyckel: 'grot',
       namn: 'Riset ligger i högar',
       under: 'tas ut som bränsle (GROT)',
-      hoger: s.grot.hamtad ? `hämtat ${kortDatum(s.grot.hamtad)}` : '',
+      hoger: s.grot.hamtad ? `hämtat i ${manad(s.grot.hamtad).toLowerCase()}` : '',
     });
   }
   return { nar: rader.length > 0 ? { rader } : null, kartEtiketter };

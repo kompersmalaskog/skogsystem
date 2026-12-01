@@ -92,11 +92,11 @@ describe('markägarrapportens PDF', () => {
     const { text, sidor } = await texten(await skapaMarkagarPdf(byggRapportVy(d), data.karta.stammar, '2026-12-01', async () => null));
     expect(sidor).toBe(3);
     for (const s of ['Till Akelius', 'Avverkningen är klar', 'När avverkades skogen?',
-      'Avverkat 11–13 aug', 'södra delen', 'Allt virke är framkört', 'Vad sparades i skogen?',
+      'Avverkat i augusti', 'södra delen', 'Allt virke är framkört', 'Vad sparades i skogen?',
       'Kulturlämning', 'Augusti', 'September']) {
       expect(text).toContain(s);
     }
-    expect(text).not.toMatch(/\bkr\b|m3|mötet|Frågor|Hur grova|Mättes|Björken/);
+    expect(text).not.toMatch(/\bkr\b|m3|mötet|Frågor|Hur grova|Mättes|Björken|11–13|1–8 sep|21 sep|1 563|3 920/);
   });
 
   it('filnamn, tecken och kartans skala', () => {
