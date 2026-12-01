@@ -316,7 +316,9 @@ function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: Ra
       nyckel: 'framkort',
       namn: 'Allt virke är framkört',
       under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined,
-      hoger: `i ${manad(s.skotning_klar).toLowerCase()}`,
+      // Ingen månad (Martin 2026-12-01): skotning_avslutad säger bara när
+      // allt var klart, inte när varje del kördes fram.
+      hoger: '',
     });
   } else if (omg.length > 0) {
     rader.push({ nyckel: 'framkort', namn: 'Virket körs fram', under: s.avlagg > 0 ? `till ${s.avlagg === 1 ? 'avlägget' : `${s.avlagg} avlägg`} vid vägen` : undefined, hoger: 'pågår' });

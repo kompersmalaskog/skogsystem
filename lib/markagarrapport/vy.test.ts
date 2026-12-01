@@ -125,7 +125,7 @@ describe('Akelius Tåget — slutrapporten', () => {
     expect(vy.nar!.rader.map(r => `${r.namn}|${r.under ?? ''}|${r.hoger}`)).toEqual([
       'Avverkat i augusti|södra delen|',
       'Avverkat i september|norra delen|',
-      'Allt virke är framkört|till 3 avlägg vid vägen|i september',
+      'Allt virke är framkört|till 3 avlägg vid vägen|',
       'Riset ligger i högar|tas ut som bränsle (GROT)|',
     ]);
     expect(vy.kartEtiketter.map(e => e.text)).toEqual(['Augusti', 'September']);
