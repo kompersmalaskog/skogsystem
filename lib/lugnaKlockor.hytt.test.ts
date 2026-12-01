@@ -9,6 +9,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { hittaChromium, KARTA_ARGS } from './testStod/chromium';
+import { PULS_PERIOD_MS, PULS_YTTERLAGEN } from './larm/pulsKarta';
 
 const CHROMIUM = hittaChromium(KARTA_ARGS);
 const MAPLIBRE = path.join(process.cwd(), 'node_modules/maplibre-gl/dist');
@@ -105,6 +106,18 @@ describe.skipIf(!CHROMIUM)('körpilarna — samma platser som den gamla klockan,
   }, 120000);
 });
 
+// KONTROLLEN RÄKNAR SKRIVNINGAR PER PERIOD, INTE BILDER PER SEKUND (2026-12-01). Bildtakten i en riktig Chromium på en delad CI-maskin varierar för mycket (27 mot 36 och 32 mot 34 bilder/s på två PR:er
+// som inte rörde kartan) — den mäter maskinens fart, inte pulsen. Antalet setPaintProperty-anrop beror på hur koden schemalägger sina övergångar (en omgång per halvperiod), inte på hur fort
+// grafikkortet ritar, och det är det testet ska vakta: pulsen får inte skriva till kartan oftare än förut.
+const MAT_SEK = 6.4;
+const PERIODER = (MAT_SEK * 1000) / PULS_PERIOD_MS;
+/** Antal egenskaper pulsen andas på, över alla lager. En omgång skriver varje egenskap två gånger (övergången och målvärdet). */
+const EGENSKAPER = Object.values(PULS_YTTERLAGEN).reduce((n, e) => n + Object.keys(e).length, 0);
+/** Den gamla klockan skrev varje egenskap var 100 ms. */
+const GAMMAL_SKRIVNINGAR_PER_PERIOD = (PULS_PERIOD_MS / 100) * EGENSKAPER;
+/** Den nya: två omgångar (upp, ner) per period, varje omgång två skrivningar per egenskap. */
+const NY_SKRIVNINGAR_PER_PERIOD = 2 * 2 * EGENSKAPER;
+
 describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-klockan, med en bråkdel av skrivningarna', () => {
   /** Kör pulsen med `sätt` och mäter ytans röda kanal över tid mot klockfasen (Date.now() % period), antal skrivningar och ritade bilder. */
   async function mat(satt: 'gammal' | 'ny') {
@@ -131,8 +144,8 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
         await new Promise((r) => setTimeout(r, a.sek * 1000));
         const sek = (performance.now() - t0) / 1000;
         if (iv) clearInterval(iv); if (drivning) drivning.stop();
-        return { skrivPerSek: skrivningar / sek, bilderPerSek: bilder / sek, prov };
-      }, { center: lang[10], period: 1600, sek: 6.4, satt });
+        return { skrivningar, skrivPerSek: skrivningar / sek, bilderPerSek: bilder / sek, prov };
+      }, { center: lang[10], period: PULS_PERIOD_MS, sek: MAT_SEK, satt });
     } finally { await b.close(); }
   }
   /** Medelvärde per 50 ms-ruta av perioden, normaliserat till 0..1. */
@@ -143,16 +156,20 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
     const lo = Math.min(...m.filter((x) => !Number.isNaN(x))), hi = Math.max(...m.filter((x) => !Number.isNaN(x)));
     return { k: m.map((x) => (x - lo) / (hi - lo || 1)), omfang: hi - lo };
   };
-  it('andningen följer samma period och ytterlägen, och skrivningarna till kartan går från ~50/s till ~13/s (i två omgångar per period)', async () => {
+  it('andningen följer samma period och ytterlägen, och skrivningarna till kartan går från 80 till 20 per period (två omgångar per period)', async () => {
     const gammal = await mat('gammal'), ny = await mat('ny');
     const g = kurva(gammal.prov), n = kurva(ny.prov);
     // bästa tidsförskjutning (den gamla har ~0,2 s eftersläpning av sina 300 ms-övergångar) — kurvorna ska ändå ligga nära varandra
     let basta = 9, bastaSkift = 0;
     for (let skift = 0; skift < 32; skift++) { let m = 0; for (let i = 0; i < 32; i++) { const a = g.k[i], c = n.k[(i + skift) % 32]; if (!Number.isNaN(a) && !Number.isNaN(c)) m = Math.max(m, Math.abs(a - c)); } if (m < basta) { basta = m; bastaSkift = skift; } }
     if (process.env.LUGNA_DEBUG) console.log(`puls: skrivningar/s gammal ${gammal.skrivPerSek.toFixed(1)} ny ${ny.skrivPerSek.toFixed(1)}; bilder/s gammal ${gammal.bilderPerSek.toFixed(1)} ny ${ny.bilderPerSek.toFixed(1)}; omfång röd gammal ${g.omfang.toFixed(1)} ny ${n.omfang.toFixed(1)}; bästa skift ${bastaSkift * 50} ms, största avvikelse ${basta.toFixed(3)}`);
-    expect(gammal.skrivPerSek, 'mätningen ser den gamla klockan').toBeGreaterThan(30);
-    expect(ny.skrivPerSek, 'ny: två omgångar per period (ytterläge + övergång för fem egenskaper)').toBeLessThan(gammal.skrivPerSek * 0.4);
-    expect(ny.bilderPerSek, 'bildtakten är densamma som förut: kartans övergångar ritar lika ofta (ingen försämring)').toBeGreaterThan(gammal.bilderPerSek * 0.8);
+    // Skrivningar per period, oberoende av bildtakten. Mätfönstret kan ligga en halv omgång snett mot periodgränsen, därför tillåts en extra omgång över hela fönstret.
+    const nyPerPeriod = ny.skrivningar / PERIODER;
+    expect(ny.skrivningar, 'pulsen kör (annars mäter testet ingenting)').toBeGreaterThan(PERIODER * EGENSKAPER);
+    expect(ny.skrivningar, `ny: högst två omgångar per period (${NY_SKRIVNINGAR_PER_PERIOD} skrivningar) — fick ${nyPerPeriod.toFixed(1)} per period`)
+      .toBeLessThanOrEqual((2 * PERIODER + 1) * 2 * EGENSKAPER);
+    expect(nyPerPeriod, `ny skriver till kartan högst 40 % så ofta som den gamla klockan (${GAMMAL_SKRIVNINGAR_PER_PERIOD} per period)`)
+      .toBeLessThan(GAMMAL_SKRIVNINGAR_PER_PERIOD * 0.4);
     expect(n.omfang / g.omfang, 'samma ytterlägen (omfånget i röd kanal)').toBeGreaterThan(0.8);
     expect(n.omfang / g.omfang).toBeLessThan(1.25);
     expect(basta, 'samma form på andningen (cubic in-out mot cosinus, efter bästa tidsförskjutning)').toBeLessThan(0.3);
