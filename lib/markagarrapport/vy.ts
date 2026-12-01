@@ -346,21 +346,6 @@ function byggMatning(d: MarkagarRapport): RapportVy['matning'] {
       hoger: `${heltal(s.kontroller)} ${s.kontroller === 1 ? 'gång' : 'gånger'}`,
     });
   }
-  if (s.langder) {
-    const { bedomda, utanfor } = s.langder;
-    if (utanfor === 0) {
-      rader.push({ nyckel: 'langder', namn: 'Stockarnas längd', under: `alla kapade i längder som ${koparen(d)} tillåter`, hoger: 'alla' });
-    } else {
-      const pct = ((bedomda - utanfor) / bedomda) * 100;
-      rader.push({
-        nyckel: 'langder',
-        namn: 'Stockarnas längd',
-        under: `kapade i längder som ${koparen(d)} tillåter`,
-        hoger: `${pct >= 99.95 ? '99,9' : pct.toFixed(1).replace('.', ',')} %`,
-        hogerUnder: `${heltal(utanfor)} av ${heltal(bedomda)} utanför`,
-      });
-    }
-  }
   return rader.length > 0 ? { rader } : null;
 }
 

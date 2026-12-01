@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { delaOmgangar, grovleksklasser, hansynUrMarkeringar, langdMotFonster } from './slut';
+import { delaOmgangar, grovleksklasser, hansynUrMarkeringar } from './slut';
 
 describe('delaOmgangar', () => {
   it('Tåget: uppehållet 14 aug–31 aug delar i två omgångar, helgen 5–6 sep gör det inte', () => {
@@ -43,16 +43,5 @@ describe('hansynUrMarkeringar', () => {
     expect(r.hansyn).toEqual([{ typ: 'Kulturlämning', antal: 3 }, { typ: 'Kulturstubbe', antal: 1 }, { typ: 'Naturhänsyn', antal: 1 }]);
     expect(r.avlagg).toBe(3);
     expect(r.foton).toEqual([{ sokvag: 'a/1.jpg', typ: 'Kulturlämning', kommentar: null }]);
-  });
-});
-
-describe('langdMotFonster', () => {
-  it('räknar bara stockar vars sortiment har ett fönster', () => {
-    const f = [{ sortiment_id: 'm', langd_min_cm: 300, langd_max_cm: 600 }];
-    expect(langdMotFonster([
-      { sortiment_id: 'm', langd_cm: 299 }, { sortiment_id: 'm', langd_cm: 300 }, { sortiment_id: 'm', langd_cm: 600 },
-      { sortiment_id: 'm', langd_cm: 601 }, { sortiment_id: 'x', langd_cm: 10 }, { sortiment_id: null, langd_cm: 10 },
-    ], f)).toEqual({ bedomda: 4, utanfor: 2 });
-    expect(langdMotFonster([{ sortiment_id: 'x', langd_cm: 10 }], f)).toBeNull();
   });
 });

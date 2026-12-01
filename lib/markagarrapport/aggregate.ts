@@ -615,13 +615,12 @@ export async function aggregateMarkagarRapport(
     ? `${maskinModellById.get(maskinIds[0]) ?? ''} (${maskinIds[0]})`.trim()
     : maskinIds.length > 1 ? 'Flera maskiner' : '–';
 
-  // 18b. Slutrapporten: när, hur grovt, mättes det rätt, vad sparades, var ligger virket, vem man frågar.
+  // 18b. Slutrapporten: när, hur grovt, mättes det rätt, vad sparades, var ligger virket.
   const slutLast = await lasSlutdata(supabase, {
     objektIdText,
     objektUuid,
     objektNamn: dimObjekt.object_name ?? null,
     maskinIds,
-    stockar: stocksRaw.map(r => ({ sortiment_id: r.sortiment_id, langd_cm: r.langd_cm != null ? Number(r.langd_cm) : null })),
   });
 
   // 19. DTO

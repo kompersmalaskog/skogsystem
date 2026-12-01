@@ -114,23 +114,6 @@ export function hansynUrMarkeringar(rader: { data: Record<string, unknown> | nul
   return { hansyn, avlagg, foton };
 }
 
-/** Stockarnas längd mot apteringsfönstret. Stockar utan fönster för sitt sortiment räknas inte. */
-export function langdMotFonster(
-  stockar: { sortiment_id: string | null; langd_cm: number | null }[],
-  fonster: { sortiment_id: string; langd_min_cm: number | null; langd_max_cm: number | null }[],
-): Slutdata['langder'] {
-  const f = new Map(fonster.map(x => [x.sortiment_id, x]));
-  let bedomda = 0, utanfor = 0;
-  for (const s of stockar) {
-    if (!s.sortiment_id || s.langd_cm == null) continue;
-    const g = f.get(s.sortiment_id);
-    if (!g || (g.langd_min_cm == null && g.langd_max_cm == null)) continue;
-    bedomda += 1;
-    if ((g.langd_min_cm != null && s.langd_cm < g.langd_min_cm) || (g.langd_max_cm != null && s.langd_cm > g.langd_max_cm)) utanfor += 1;
-  }
-  return bedomda > 0 ? { bedomda, utanfor } : null;
-}
-
 const MARKERING_FOTO_BUCKET = 'markering-foton';
 const FOTO_GILTIG_S = 60 * 60;
 
@@ -140,7 +123,6 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
   objektUuid: string | null;
   objektNamn: string | null;
   maskinIds: string[];
-  stockar: { sortiment_id: string | null; langd_cm: number | null }[];
 }): Promise<Omit<Slutdata, 'omgangar' | 'grovlek' | 'grova_barr' | 'bjork'>> {
   const sakert = async <T,>(f: () => PromiseLike<T>, reserv: T): Promise<T> => {
     try { return await f(); } catch (e) { console.error('[markagarrapport] slutdata', e); return reserv; }
@@ -174,14 +156,6 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
     if (error) throw error;
     return Array.isArray(data) ? data.length : 0;
   }, null as number | null) : null;
-
-  // Längderna mot apteringsfönstret.
-  const langder = await sakert(async () => {
-    const { data, error } = await supabase.from('dim_objekt_sortiment_fonster')
-      .select('sortiment_id, langd_min_cm, langd_max_cm').eq('objekt_id', a.objektIdText);
-    if (error) throw error;
-    return langdMotFonster(a.stockar, (data ?? []) as { sortiment_id: string; langd_min_cm: number | null; langd_max_cm: number | null }[]);
-  }, null as Slutdata['langder']);
 
   // Hänsyn och avlägg ur planeringen + Vidas avlägg och hänsynsytor.
   let hansyn: Slutdata['hansyn'] = [];
@@ -230,7 +204,7 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
   }
 
   return {
-    kontroller, langder, grot, hansyn, foton, avlagg, skotning_klar, skordning_klar,
+    kontroller, grot, hansyn, foton, avlagg, skotning_klar, skordning_klar,
     bolag: obj?.bolag?.trim() || null,
     egenkontroll,
   };

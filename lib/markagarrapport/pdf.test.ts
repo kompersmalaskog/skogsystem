@@ -85,7 +85,7 @@ describe('markägarrapportens PDF', () => {
         { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.6055, lng: 15.4 },
       ],
       grovlek: [{ fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: null, stammar: 3311 }],
-      grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7, langder: { bedomda: 19511, utanfor: 34 },
+      grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7,
       grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }], foton: [], avlagg: 3,
       skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', egenkontroll: 'klar' as const,
     };

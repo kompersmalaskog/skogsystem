@@ -96,7 +96,6 @@ const TAGET_SLUT: Slutdata = {
   grova_barr: { totalt: 1030, timmer: 981 },
   bjork: { Massa: 105.7, Övrigt: 1.8 },
   kontroller: 7,
-  langder: { bedomda: 19511, utanfor: 34 },
   grot: { anpassad: true, hamtad: null },
   hansyn: [{ typ: 'Kulturlämning', antal: 3 }, { typ: 'Kulturstubbe', antal: 1 }, { typ: 'Naturhänsyn', antal: 1 }],
   foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }],
@@ -145,11 +144,11 @@ describe('Akelius Tåget — slutrapporten', () => {
     ]);
   });
 
-  it('mätningen: kontrollerna räknas, längderna säger hur många som låg utanför', () => {
+  it('mätningen: bara kontrollerna — inga längder mot Vidas fönster', () => {
     expect(vy.matning!.rader.map(r => `${r.namn}|${r.hoger}|${r.hogerUnder ?? ''}`)).toEqual([
       'Skördarens mätning kontrollerades|7 gånger|',
-      'Stockarnas längd|99,8 %|34 av 19 511 utanför',
     ]);
+    expect(JSON.stringify(vy)).not.toMatch(/Stockarnas längd|utanför/);
     // Aldrig "godkänd" — en enskild kontroll godkänns inte.
     expect(JSON.stringify(vy.matning)).not.toMatch(/godkän/i);
   });
@@ -172,15 +171,10 @@ describe('Akelius Tåget — slutrapporten', () => {
     expect(vy.innanSkicka).toEqual(['Egenkontrollen är inte klar.', 'Vida ska bekräfta GROT-avtalet skriftligt.']);
   });
 
-  it('alla längder inom fönstret: "alla"', () => {
-    const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, langder: { bedomda: 100, utanfor: 0 } } });
-    expect(v.matning!.rader[1].hoger).toBe('alla');
-  });
-
   it('inte framkört: "pågår", aldrig ett påhittat datum; ingen kontroll = ingen rad', () => {
     const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, skotning_klar: null, kontroller: null, egenkontroll: 'klar', grot: { anpassad: false, hamtad: null } } });
     expect(v.nar!.rader.find(r => r.nyckel === 'framkort')!.hoger).toBe('pågår');
-    expect(v.matning!.rader.map(r => r.nyckel)).toEqual(['langder']);
+    expect(v.matning).toBeNull();
     expect(v.innanSkicka).toEqual([]);
   });
 });

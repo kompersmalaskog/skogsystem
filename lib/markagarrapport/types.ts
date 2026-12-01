@@ -117,8 +117,6 @@ export interface Slutdata {
   bjork: Record<string, number>;
   /** Kontrollmätningar av skördarens mätning på objektet (kalibrering_kontroller). null = kunde inte läsas. */
   kontroller: number | null;
-  /** Stockarnas längd mot apteringsfönstret (objektets tillåtna min/max per sortiment). null = inget fönster. */
-  langder: { bedomda: number; utanfor: number } | null;
   grot: { anpassad: boolean; hamtad: string | null };
   /** Hänsyn som sattes ut på trakten, per sort. */
   hansyn: Array<{ typ: string; antal: number }>;
