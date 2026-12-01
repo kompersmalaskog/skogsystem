@@ -7,6 +7,7 @@ import { skotningsavstandM } from '@/lib/skotningsavstand';
 import { type ObjektTyp } from '@/lib/objekt/typ';
 import { tradslagLabel } from '@/lib/tradslag';
 import { objektSkotat, resolveSkotareVolym, type SkotareManuellRad } from '@/lib/skotat';
+import { arLass } from './lassRader';
 
 // ── Typer ─────────────────────────────────────────────────────────────────
 export interface UppfoljningObjekt {
@@ -116,6 +117,10 @@ export interface SkotareMaskinStat {
   arOmlastning: boolean;
   skotat: number;
   antalLass: number;
+  /** Minst en dag saknar känt antal lass (manuell total) — antalLass är då för lågt. */
+  lassAntalOkant: boolean;
+  /** Volym på de lass vars antal är känt — täljaren för snittlass. */
+  kandLassVolym: number;
   skotareG15h: number;
   skotareG0: number;
   skotareTomgang: number;
@@ -128,7 +133,7 @@ export interface SkotareMaskinStat {
   skotareL_M3: number;
   skotareL_G15h: number;
   dieselSkotare: DieselDag[];
-  lassPerDag: { datum: string; lass: number; m3?: number }[];
+  lassPerDag: { datum: string; lass?: number; m3?: number }[];
   skotareModell: string | null;
   skotareLastDate: string | null;
 }
@@ -215,15 +220,15 @@ function byggSkotareMaskinStat(p: {
 }): SkotareMaskinStat {
   const tid = buildTid(p.tidRows);
 
-  let volMatt = 0, antalLass = 0;
+  let volMatt = 0, antalLass = 0, lassVol = 0, utanAntal = false;
   let lastDate: string | null = null;
   const lassPerDagMap = new Map<string, { lass: number; m3: number }>();
   p.lassRows.forEach((l: any) => {
     volMatt += l.volym_m3sub || 0;
-    antalLass += 1;
+    if (arLass(l)) { antalLass += 1; lassVol += l.volym_m3sub || 0; } else utanAntal = true;
     if (l.datum) {
       const prev = lassPerDagMap.get(l.datum) || { lass: 0, m3: 0 };
-      prev.lass += 1;
+      if (arLass(l)) prev.lass += 1;
       prev.m3 += l.volym_m3sub || 0;
       lassPerDagMap.set(l.datum, prev);
       if (!lastDate || l.datum > lastDate) lastDate = l.datum;
@@ -241,7 +246,7 @@ function byggSkotareMaskinStat(p: {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([d, v]) => {
       const dt = new Date(d);
-      return { datum: `${dt.getDate()}/${dt.getMonth() + 1}`, lass: v.lass, m3: Math.round(v.m3) };
+      return { datum: `${dt.getDate()}/${dt.getMonth() + 1}`, lass: v.lass > 0 ? v.lass : undefined, m3: Math.round(v.m3) };
     });
 
   const dieselSkotare: DieselDag[] = tid.tidPerDag
@@ -257,14 +262,18 @@ function byggSkotareMaskinStat(p: {
     arOmlastning: p.arOmlastning,
     skotat: Math.round(volym),
     antalLass,
+    lassAntalOkant: utanAntal,
+    kandLassVolym: lassVol,
     skotareG15h: g15,
     skotareG0: g0,
     skotareTomgang: Math.round(tid.tomgang * 10) / 10,
     skotareKortaStopp: Math.round(tid.kortaStopp * 10) / 10,
     skotareRast: Math.round(tid.rast * 10) / 10,
     skotareM3G15h: g15 > 0 ? Math.round((volym / g15) * 10) / 10 : 0,
-    skotareLassG15h: g15 > 0 ? Math.round((antalLass / g15) * 100) / 100 : 0,
-    skotareSnittlass: antalLass > 0 ? Math.round((volym / antalLass) * 10) / 10 : 0,
+    // Lass/G15h bara när varje dag har ett känt antal lass — annars är antalet
+    // för lågt mot tiden. Snittlass räknas på de lass som är kända och deras volym.
+    skotareLassG15h: g15 > 0 && !utanAntal ? Math.round((antalLass / g15) * 100) / 100 : 0,
+    skotareSnittlass: antalLass > 0 ? Math.round(((utanAntal ? lassVol : volym) / antalLass) * 10) / 10 : 0,
     skotareL: Math.round(diesel),
     skotareL_M3: volym > 0 ? Math.round((diesel / volym) * 100) / 100 : 0,
     skotareL_G15h: g15 > 0 ? Math.round((diesel / g15) * 100) / 100 : 0,
@@ -498,20 +507,22 @@ export function buildUppfoljningData(input: BuildUppfoljningDataInput): Uppfoljn
   // Lass
   // Summan är SKOTNINGSAVSTÅND (enkelriktat), inte körd sträcka — raden nedan
   // heter skotningsavstand och visas som "skotningsavstånd" i UppfoljningVy.
-  let totalLassVol = 0, totalSkotAvst = 0;
+  // En rad utan antal (manuell total, eller lassen hittades inte) bär volym men
+  // räknas aldrig som ett lass (lib/lassRader).
+  let totalLassVol = 0, totalSkotAvst = 0, kandaLassVol = 0, antalLass = 0, utanAntal = false;
   const lassPerDagMap = new Map<string, { lass: number; m3: number }>();
   lassRows.forEach((l: any) => {
     totalLassVol += l.volym_m3sub || 0;
     totalSkotAvst += skotningsavstandM(l.korstracka_m);
+    if (arLass(l)) { antalLass += 1; kandaLassVol += l.volym_m3sub || 0; } else utanAntal = true;
     if (l.datum) {
       const prev = lassPerDagMap.get(l.datum) || { lass: 0, m3: 0 };
-      prev.lass += 1;
+      if (arLass(l)) prev.lass += 1;
       prev.m3 += (l.volym_m3sub || 0);
       lassPerDagMap.set(l.datum, prev);
     }
   });
-  const antalLass = lassRows.length;
-  const snittLass = antalLass > 0 ? Math.round((totalLassVol / antalLass) * 10) / 10 : 0;
+  const snittLass = antalLass > 0 ? Math.round((kandaLassVol / antalLass) * 10) / 10 : 0;
   // Skotartid: fakt_tid-baserad G15 normalt. För icke-filsändande skotare
   // (JD810E) finns ingen fakt_tid -> stTid.g15 = 0; då används manuellt
   // angivna G15-timmar (dim_objekt.skotning_g15_manuell). Källmärks så vyn
@@ -519,14 +530,14 @@ export function buildUppfoljningData(input: BuildUppfoljningDataInput): Uppfoljn
   const skotarG15Manuell = Number(obj.skotarG15Manuell) || 0;
   const skotareTidManuell = stTid.g15 <= 0 && skotarG15Manuell > 0;
   const skotareG15hEff = skotareTidManuell ? skotarG15Manuell : stTid.g15;
-  const lassPerG15 = skotareG15hEff > 0 ? Math.round((antalLass / skotareG15hEff) * 100) / 100 : 0;
+  const lassPerG15 = skotareG15hEff > 0 && !utanAntal ? Math.round((antalLass / skotareG15hEff) * 100) / 100 : 0;
   const m3PerG15St = skotareG15hEff > 0 ? Math.round((obj.volymSkotare / skotareG15hEff) * 10) / 10 : 0;
   const avstand = antalLass > 0 ? Math.round(totalSkotAvst / antalLass) : 0;
   const lassPerDag = Array.from(lassPerDagMap.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([d, v]) => {
       const date = new Date(d);
-      return { datum: `${date.getDate()}/${date.getMonth() + 1}`, lass: v.lass, m3: Math.round(v.m3) };
+      return { datum: `${date.getDate()}/${date.getMonth() + 1}`, lass: v.lass > 0 ? v.lass : undefined, m3: Math.round(v.m3) };
     });
 
   // Diesel
@@ -548,13 +559,13 @@ export function buildUppfoljningData(input: BuildUppfoljningDataInput): Uppfoljn
   const thisObjIds = new Set<string>([...skIds, ...stIds]);
 
   // Detta objekts fakt_lass grupperat per maskin_id (maskin_id NULL = grot, skip).
-  const lassPerMaskin = new Map<string, { volym: number; antalLass: number }>();
+  const lassPerMaskin = new Map<string, { volym: number; antalLass: number; okant: boolean }>();
   lassRows.forEach((l: any) => {
     const mid = l.maskin_id;
     if (!mid) return;
-    const prev = lassPerMaskin.get(mid) || { volym: 0, antalLass: 0 };
+    const prev = lassPerMaskin.get(mid) || { volym: 0, antalLass: 0, okant: false };
     prev.volym += l.volym_m3sub || 0;
-    prev.antalLass += 1;
+    if (arLass(l)) prev.antalLass += 1; else prev.okant = true;
     lassPerMaskin.set(mid, prev);
   });
 
@@ -592,6 +603,7 @@ export function buildUppfoljningData(input: BuildUppfoljningDataInput): Uppfoljn
       // Omlastningsmaskin visar sin omlastningsvolym (märks "ej i total"), annars egen skotning.
       volym: Math.round(arOmlastning ? omlastning : egen),
       antalLass: lass?.antalLass || 0,
+      lassAntalOkant: lass?.okant === true,
       g15: Math.round(g15 * 10) / 10,
       arOmlastning,
       kalla: (harManuellVol || harManuellG15 ? 'manuell' : 'mätt') as 'mätt' | 'manuell',

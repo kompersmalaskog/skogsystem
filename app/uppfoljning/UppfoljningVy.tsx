@@ -65,7 +65,7 @@ export interface UppfoljningData {
   skotat: number;
   // Steg 2a — skotare per maskin på detta objekt (fakt_lass grupperat + manuellt
   // lager). arOmlastning=true bidrar med 0 till skotad total (visas som arbete).
-  skotarePerMaskin?: { maskinId: string; namn: string; volym: number; antalLass: number; g15: number; arOmlastning: boolean; kalla: 'mätt' | 'manuell' }[];
+  skotarePerMaskin?: { maskinId: string; namn: string; volym: number; antalLass: number; lassAntalOkant?: boolean; g15: number; arOmlastning: boolean; kalla: 'mätt' | 'manuell' }[];
   // Tillskriven omlastning: annat objekts skotararbete som räknas UNDER detta
   // objekt (via avser_objekt_id), men bidrar med 0 till skotad total.
   omlastningArbete?: { maskinId: string; namn: string; volym: number; antalLass: number; g15: number; g0: number; diesel: number; franObjektId: string }[];
@@ -156,7 +156,7 @@ export interface UppfoljningData {
   snittlassM3: number;
   lassG15h: number;
   skotningsavstand: number;
-  lassPerDag: { datum: string; lass: number; m3?: number }[];
+  lassPerDag: { datum: string; lass?: number; m3?: number }[];
   // Balans
   skordareBalG15h: number;
   skotareBalG15h: number;
@@ -689,7 +689,8 @@ function SkotarePaObjektet({ data }: { data: UppfoljningData }) {
     ...list.map((s): Kortdata => ({
       key: s.maskinId, namn: s.namn, volym: s.volym, omlastning: s.arOmlastning,
       meta: [
-        s.antalLass > 0 ? `${s.antalLass} lass` : 'inga lass',
+        // Okänt antal lass någon dag (manuell total): skriv inget antal, aldrig ett för lågt.
+        s.lassAntalOkant ? null : s.antalLass > 0 ? `${s.antalLass} lass` : 'inga lass',
         s.g15 > 0 ? `${tidH(s.g15)} G15` : null,
         s.kalla === 'manuell' ? 'manuellt' : null,
         s.arOmlastning ? 'volymen räknas ej i skotad total' : null,
@@ -874,7 +875,8 @@ function ProdPerDag({ data }: { data: UppfoljningData }) {
 
   const skSnitt = snittPerDag(skData) ?? 0;
   const stSnitt = snittPerDag(stData) ?? 0;
-  const stTotalLass = hasSt ? stData.reduce((a, b) => a + (b.lass || 0), 0) : 0;
+  // Antalet lass står bara när varje dag har ett känt antal — annars blir det för lågt.
+  const stTotalLass = hasSt && stData.every(d => d.lass != null) ? stData.reduce((a, b) => a + (b.lass || 0), 0) : null;
   const stTotal = hasSt ? stData.reduce((a, b) => a + b.m3, 0) : 0;
   const skTotal = hasSk ? skData.reduce((a, b) => a + b.m3, 0) : 0;
 
@@ -898,7 +900,7 @@ function ProdPerDag({ data }: { data: UppfoljningData }) {
             <span style={{ width: 8, height: 8, borderRadius: RADIE.cirkel, background: V6_ST, alignSelf: 'center' }} />
             <span style={{ fontSize: 13, fontWeight: 600 }}>Skotare</span>
             <span style={{ fontSize: 11, color: V6_GREY, marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>
-              Snitt {Math.round(stSnitt)} m³/dag · {stTotalLass} lass · {Math.round(stTotal)} m³
+              Snitt {Math.round(stSnitt)} m³/dag · {stTotalLass != null ? `${stTotalLass} lass · ` : ''}{Math.round(stTotal)} m³
             </span>
           </div>
           <ProdChart data={stData} color={V6_ST} snitt={stSnitt} />
@@ -1195,18 +1197,18 @@ function SkotareVal({ maskiner, vald, onValj }: { maskiner: SkotareMaskinStat[];
 // Skördarfält lämnas orörda.
 export function byggAllaSkotare(data: UppfoljningData, skM: SkotareMaskinStat[]): UppfoljningData {
   let totG15 = 0, totG0 = 0, totTomgang = 0, totKorta = 0, totRast = 0, totDiesel = 0, totLass = 0;
-  let skotG15 = 0, skotDiesel = 0, skotLass = 0;   // bara skotning, för kvoterna
+  let skotG15 = 0, skotDiesel = 0, skotLass = 0, skotLassVol = 0, lassOkant = false;   // bara skotning, för kvoterna
   const dieselMap = new Map<string, number>();
   const lassMap = new Map<string, { lass: number; m3: number }>();
   skM.forEach(m => {
     totG15 += m.skotareG15h; totG0 += m.skotareG0; totTomgang += m.skotareTomgang;
     totKorta += m.skotareKortaStopp; totRast += m.skotareRast;
     totDiesel += m.skotareL; totLass += m.antalLass;
-    if (!m.arOmlastning) { skotG15 += m.skotareG15h; skotDiesel += m.skotareL; skotLass += m.antalLass; }
+    if (!m.arOmlastning) { skotG15 += m.skotareG15h; skotDiesel += m.skotareL; skotLass += m.antalLass; skotLassVol += m.kandLassVolym; if (m.lassAntalOkant) lassOkant = true; }
     m.dieselSkotare.forEach(d => dieselMap.set(d.datum, (dieselMap.get(d.datum) || 0) + d.liter));
     m.lassPerDag.forEach(d => {
       const prev = lassMap.get(d.datum) || { lass: 0, m3: 0 };
-      prev.lass += d.lass; prev.m3 += (d.m3 || 0);
+      prev.lass += d.lass || 0; prev.m3 += (d.m3 || 0);
       lassMap.set(d.datum, prev);
     });
   });
@@ -1218,7 +1220,7 @@ export function byggAllaSkotare(data: UppfoljningData, skM: SkotareMaskinStat[])
   const dieselSkotare: DieselDag[] = Array.from(dieselMap.entries())
     .sort(([a], [b]) => dmSort(a, b)).map(([datum, liter]) => ({ datum, liter }));
   const lassPerDag = Array.from(lassMap.entries())
-    .sort(([a], [b]) => dmSort(a, b)).map(([datum, v]) => ({ datum, lass: v.lass, m3: v.m3 }));
+    .sort(([a], [b]) => dmSort(a, b)).map(([datum, v]) => ({ datum, lass: v.lass > 0 ? v.lass : undefined, m3: v.m3 }));
 
   const skotat = data.skotat; // = summa icke-omlastningsvolym (1344), oförändrat
   const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -1233,8 +1235,10 @@ export function byggAllaSkotare(data: UppfoljningData, skM: SkotareMaskinStat[])
     skotareRast: r1(totRast),
     skotareL: Math.round(totDiesel),
     skotareM3G15h: skotG15 > 0 ? r1(skotat / skotG15) : 0,
-    skotareLassG15h: skotG15 > 0 ? r2(skotLass / skotG15) : 0,
-    skotareSnittlass: skotLass > 0 ? r1(skotat / skotLass) : 0,
+    // Okänt antal lass någon dag → lass/G15h visas inte, snittlass räknas på de
+    // kända lassen och deras volym (samma regel som per maskin).
+    skotareLassG15h: skotG15 > 0 && !lassOkant ? r2(skotLass / skotG15) : 0,
+    skotareSnittlass: skotLass > 0 ? r1((lassOkant ? skotLassVol : skotat) / skotLass) : 0,
     skotareL_M3: skotat > 0 ? r2(skotDiesel / skotat) : 0,
     skotareL_G15h: skotG15 > 0 ? r2(skotDiesel / skotG15) : 0,
     dieselSkotare,
