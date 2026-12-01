@@ -84,6 +84,12 @@ describe('Lager: samma grupper i samma ordning som den gamla Lager-menyn', () =>
     expect(lager).toContain('if (visibleLayers.lines) {');
     expect(lager).not.toContain('setWarningMenuOpen');   // varningsavstånd som enhetsinställning är borttaget (färgspråk och larm): typen avgör, lib/larm
   });
+  it('Kompass-raden finns på telefon men göms där GPS-kursen alltid styr (maskindator, maskinläge, testläge) — där gör den inget', () => {
+    const k = mellan(lager, "id: 'kompass',", "g.push({ id: 'overlay'");
+    expect(lager).toContain("if (!(serialGpsAktiv || testlage || maskinlage)) g.push({\n      id: 'kompass',");
+    expect(k).toContain('aktiveraKompass(true)');   // telefonens väg är orörd
+    expect(las('./korvyHeading.ts')).toContain('if (serialAktiv || !kompassAktiv)');   // skälet: serial-GPS slår kompassen
+  });
   it('Kompass visar ingen "Av"-text', () => {
     const k = mellan(lager, "id: 'kompass',", "g.push({ id: 'overlay'");
     expect(k).toContain(": korvyKompass === 'saknas' ? 'Ingen kompass på enheten' : undefined");
@@ -252,7 +258,7 @@ describe('Mer (tavla 27): varje gammalt menyval finns kvar eller har flyttat —
   it('Checklista (Vidas egenkontroll, checklist_items) är borta ur Mer › Övrigt — datan och genomgångens egen väg dit rörs inte', () => {
     expect(mer).not.toContain("id: 'checklista'");
     expect(page).not.toContain('checklista: efter(');
-    expect(page).toContain('setChecklistOpen(false)');   // modalen finns kvar för Genomgång & kvittering
+    expect(page).not.toContain('checklistOpen');   // modalen är borta (2026-12-01): ingen vy öppnade den längre
     expect(las('../lib/objektInfoSpar.ts')).toContain('checklist_items');   // kolumnen sparas som förut
   });
   it('STÄDAT 2026-11-10: Genomgång & kvittering, Visa som, Trakt och körvyerna utanför maskinläget är borta ur Mer; Larm och Vägdata nås från ⓘ-kortet', () => {

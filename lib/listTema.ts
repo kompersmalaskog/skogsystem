@@ -1,5 +1,5 @@
-// Tema för de DELADE listkomponenterna i components/: ListRow, ListGroup,
-// SectionHeader och StatusDot. De används av egenkontroll och
+// Tema för den DELADE listkomponenten SectionHeader (ListRow, ListGroup och StatusDot är borttagna 2026-12-01: ingen importerade dem)
+// och för egenkontrollens egna listor. Används av egenkontroll och
 // ritas EXAKT som förut — värdena här är oförändrade, bara flyttade.
 //
 // Varför de ligger här och inte i lib/utbildning.ts: komponenterna är

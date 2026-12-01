@@ -45,7 +45,6 @@ describe("HTML byggs aldrig av oescapad text", () => {
 
   // Sinkar vars HTML byggs i en stor komponent som inte går att montera i ett test: ingen rå interpolering av användartext.
   const RAA: Array<[string, RegExp[]]> = [
-    ["app/planering/KartaVy.tsx", [/\$\{\s*objekt\.namn\s*\}/, /\$\{\s*objekt\.volym[^}]*\}/]],
     ["app/karta/page.tsx", [/\$\{\s*obj\.namn\s*\}/]],
     ["components/arbetsrapport/Arbetsrapport.tsx", [/\$\{\s*r\.anledning[^}]*\}/, /\$\{\s*b\.beskrivning[^}]*\}/]],
   ];

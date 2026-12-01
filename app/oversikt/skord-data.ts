@@ -5,7 +5,7 @@
 // avskalad kopia så att gamla /oversikt inte behöver röras. Bär bara det v2 behöver:
 //   • "kvar på backen"  (skördat − skotat, egen skotning = 0)
 //   • "avverkat" + liggetid  (sista skörddatum)
-//   • backen-pålitlighet till lib/nastaObjekt (skotat != null ⇒ vi har skotdata att lita på)
+//   • backen-pålitlighet (skotat != null ⇒ vi har skotdata att lita på; regeln låg förut i lib/nastaObjekt, borttagen 2026-12-01)
 //
 // skotat = null (okänt, ≠ 0): ingen lass OCH ingen manuell registrering. Det är en
 // annan sak än "0 utkört" och foreslaNasta behandlar det som ovisst (se memory).
