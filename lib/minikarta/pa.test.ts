@@ -3,11 +3,12 @@ import { arMiniMojlig, arMinikartaMaskin, MINIKARTA_MASKINER, lasMiniLage, spara
 
 const minne = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
 
-describe('brytaren: bara H8E -26', () => {
-  it('R64428 har minikartan, ingen annan maskin', () => {
-    expect(MINIKARTA_MASKINER).toEqual(['R64428']);
+describe('brytaren: H8E -26 och Giant', () => {
+  it('R64428 och Giant har minikartan, ingen annan maskin', () => {
+    expect(MINIKARTA_MASKINER).toEqual(['R64428', 'PONS20SDJAA270231']);
     expect(arMinikartaMaskin('R64428')).toBe(true);
-    for (const id of ['PONS20SDJAA270231', 'R64101', 'A030353', 'A110148', '', null, undefined]) expect(arMinikartaMaskin(id as any)).toBe(false);
+    expect(arMinikartaMaskin('PONS20SDJAA270231')).toBe(true);
+    for (const id of ['R64101', 'A030353', 'A110148', '', null, undefined]) expect(arMinikartaMaskin(id as any)).toBe(false);
   });
 });
 
