@@ -1,4 +1,4 @@
--- Kontroller för migrationen 20261201190000_larm_visat_och_maskinforare. Varje kontroll kastar vid fel; sista raden är "ALLA KONTROLLER OK".
+-- Kontroller för migrationen 20261201175817_larm_visat_och_maskinforare. Varje kontroll kastar vid fel; sista raden är "ALLA KONTROLLER OK".
 create function chk(namn text, villkor boolean) returns void language plpgsql as $$
 begin if villkor is not true then raise exception 'KONTROLL FALLER: %', namn; end if; end $$;
 create function som(u uuid) returns void language plpgsql as $$ begin perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), false); end $$;

@@ -13,7 +13,7 @@ describe('larm_visat läses bara i Admin', () => {
     expect(t.trim()).toBe('');
   });
   it('migrationen: SELECT bara för admin, ingen update-policy, Sett via funktionen', () => {
-    const m = readFileSync('supabase/migrations/20261201190000_larm_visat_och_maskinforare.sql', 'utf8');
+    const m = readFileSync('supabase/migrations/20261201175817_larm_visat_och_maskinforare.sql', 'utf8');
     expect(m).toMatch(/create policy larm_visat_sel[^;]*using \(public\.ar_admin\(\)\);/);
     expect(m).not.toMatch(/create policy larm_visat_upd/);
     expect(m).toContain('larm_visat_sett');

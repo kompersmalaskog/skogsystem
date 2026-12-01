@@ -1,5 +1,5 @@
 // "LARM VISADE" (läses bara av admin; föraren skriver men läser aldrig): varje gång ett larmkort visas i körvyn sparas det — förare (eller maskinkonto), maskin, objekt, markör, typ, avstånd och tid — OCH om föraren tryckte Sett
-// (tabellen `larm_visat`, migration 20261201190000). Så går det att svara på "varnades föraren?" också när ingen tryckt Sett (Fara har aldrig Sett).
+// (tabellen `larm_visat`, migration 20261201175817). Så går det att svara på "varnades föraren?" också när ingen tryckt Sett (Fara har aldrig Sett).
 //
 // En visning är sparad när den ligger i den lokala kön (localStorage), inte när servern svarat: kön skickar när nätet kommer, när appen öppnas och med jämna mellanrum,
 // en post i taget i ordning. Id:t skapas i klienten, så ett omförsök aldrig ger en dubblett (23505 = redan skickad). Ett fel som aldrig blir bättre ger upp posten.

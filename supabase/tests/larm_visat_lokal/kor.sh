@@ -1,5 +1,5 @@
 #!/bin/sh
-# Provar migrationen 20261201190000_larm_visat_och_maskinforare mot en TOM lokal Postgres: stub (som "Föraren från Opti"), migrationerna 20261120140001–4,
+# Provar migrationen 20261201175817_larm_visat_och_maskinforare mot en TOM lokal Postgres: stub (som "Föraren från Opti"), migrationerna 20261120140001–4,
 # stub_extra, den nya migrationen, test.sql, sedan mutanter som alla ska få testet att FALLA.
 #
 #   pg_ctlcluster 16 main start
@@ -16,7 +16,7 @@ kor_en() {
   ROLLER="do \$\$ begin create role authenticated; exception when duplicate_object then null; end \$\$; do \$\$ begin create role service_role; exception when duplicate_object then null; end \$\$; do \$\$ begin create role anon; exception when duplicate_object then null; end \$\$;"
   { echo "$ROLLER"; cat /tmp/larm_visat_stub.sql; cat "$D/stub_extra.sql"; } | su postgres -c "$PSQL" 2>&1 | { grep -v NOTICE || true; }
   for f in 20261120140001_forare_fran_opti_1_kolumner 20261120140002_forare_fran_opti_2_slagning 20261120140003_forare_fran_opti_3_omrakning \
-           20261120140004_forare_fran_opti_4_triggers 20261201190000_larm_visat_och_maskinforare; do
+           20261120140004_forare_fran_opti_4_triggers 20261201175817_larm_visat_och_maskinforare; do
     su postgres -c "$PSQL" < "$MIGDIR/$f.sql" 2>&1 | { grep -v NOTICE || true; }
   done
   UT=$(su postgres -c "$PSQL" < "$D/test.sql" 2>&1) || true
@@ -30,9 +30,9 @@ echo "$UT" | grep -q 'ALLA KONTROLLER OK' || { echo "FEL: kontrollerna kördes a
 [ -n "$SKIPPA_MUTANTER" ] && exit 0
 T=$(mktemp -d)
 mutant() { # namn sed-uttryck
-  rm -rf "$T/m"; mkdir "$T/m"; cp "$D/../../migrations"/2026112014000*.sql "$D/../../migrations/20261201190000_larm_visat_och_maskinforare.sql" "$T/m/"
-  sed -i "$2" "$T/m/20261201190000_larm_visat_och_maskinforare.sql"
-  if cmp -s "$D/../../migrations/20261201190000_larm_visat_och_maskinforare.sql" "$T/m/20261201190000_larm_visat_och_maskinforare.sql"; then echo "FEL: mutanten '$1' ändrade ingenting"; exit 1; fi
+  rm -rf "$T/m"; mkdir "$T/m"; cp "$D/../../migrations"/2026112014000*.sql "$D/../../migrations/20261201175817_larm_visat_och_maskinforare.sql" "$T/m/"
+  sed -i "$2" "$T/m/20261201175817_larm_visat_och_maskinforare.sql"
+  if cmp -s "$D/../../migrations/20261201175817_larm_visat_och_maskinforare.sql" "$T/m/20261201175817_larm_visat_och_maskinforare.sql"; then echo "FEL: mutanten '$1' ändrade ingenting"; exit 1; fi
   R=$(MIGDIR="$T/m" SKIPPA_MUTANTER=1 sh "$0" 2>&1) && { echo "FEL: mutanten '$1' överlevde"; exit 1; }
   echo "mutant dödad: $1"
 }

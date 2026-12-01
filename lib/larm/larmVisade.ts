@@ -1,4 +1,4 @@
-// "LARM VISADE" per trakt och förare (tabellen larm_visat, migration 20261201190000): varje larmkort som visades i körvyn — med eller utan Sett.
+// "LARM VISADE" per trakt och förare (tabellen larm_visat, migration 20261201175817): varje larmkort som visades i körvyn — med eller utan Sett.
 // Ren vymodell: raderna in, svenska ord ut. Föraren är den som KÖRDE (utford_av: Opti-passet eller skördarfilerna), maskinen står som källa bredvid.
 // Fara har ingen Sett (en knapp som inte tar bort faran lär föraren att Sett inte fungerar), så "kvitterade" räknar bara Sett som faktiskt trycktes.
 

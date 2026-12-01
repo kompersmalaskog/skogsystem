@@ -1,4 +1,4 @@
--- Tillägg till stubben i ../forare_fran_opti_lokal/stub.sql: det migrationen 20261201190000 behöver (auth, objekt, produktion, RLS-hjälpare).
+-- Tillägg till stubben i ../forare_fran_opti_lokal/stub.sql: det migrationen 20261201175817 behöver (auth, objekt, produktion, RLS-hjälpare).
 create schema if not exists auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 alter table medarbetare add column if not exists user_id uuid;
