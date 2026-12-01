@@ -38,6 +38,8 @@ export type RadVy = {
   ny: boolean
   klar: boolean
   kanTaBort: boolean
+  /** Bara under "Senare": dagen till vänster på raden ("fre 4 dec"). */
+  datum: string | null
 }
 
 export type GruppVy = { nyckel: string; rubrik: string; rader: RadVy[] }
@@ -57,12 +59,26 @@ function datum(dag: string): Date {
   return new Date(Date.UTC(a, m - 1, d, 12))
 }
 
+function dagTillagg(dag: string, n: number): string {
+  const d = datum(dag)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
 /** Hela dagar från `idag` till `dag` (negativt = bakåt). */
 export function dagarTill(dag: string, idag: string): number {
   return Math.round((datum(dag).getTime() - datum(idag).getTime()) / 86_400_000)
 }
 
 /** "Idag", "Imorgon", "Igår", annars "Fredag 4 dec". */
+const VECKODAG_KORT = ['sön', 'mån', 'tis', 'ons', 'tors', 'fre', 'lör']
+
+/** "fre 4 dec" — dagen till vänster på en rad under Senare. */
+export function kortDag(dag: string): string {
+  const d = datum(dag)
+  return `${VECKODAG_KORT[d.getUTCDay()]} ${d.getUTCDate()} ${MANAD[d.getUTCMonth()]}`
+}
+
 export function dagText(dag: string, idag: string): string {
   const n = dagarTill(dag, idag)
   if (n === 0) return 'Idag'
@@ -101,13 +117,15 @@ export function synlig(r: InfoRad, idag: string): boolean {
   return dagStockholm(r.klar_at) === idag
 }
 
-export function byggInfoVy({ rader, jagId, personer, idag, nya }: {
+export function byggInfoVy({ rader, jagId, personer, idag, nya, valdDag = null }: {
   rader: InfoRad[]
   jagId: string
   personer: Person[]
   idag: string
   /** Rader som var osedda av mig när vyn öppnades. */
   nya: ReadonlySet<string>
+  /** Vald dag i kalendern: bara den dagens rader visas. null = allt. */
+  valdDag?: string | null
 }): InfoVy {
   const namn = (id: string | null) => personer.find(p => p.id === id)?.namn ?? 'Okänd'
   const andraPers = personer.filter(p => p.id !== jagId)
@@ -167,6 +185,7 @@ export function byggInfoVy({ rader, jagId, personer, idag, nya }: {
       ny: !egen && nya.has(r.id),
       klar,
       kanTaBort: egen,
+      datum: null,
     }
   }
 
@@ -179,13 +198,24 @@ export function byggInfoVy({ rader, jagId, personer, idag, nya }: {
   const utan = vis.filter(r => r.dag == null)
   const framtid = vis.filter(r => r.dag != null && r.dag > idag)
 
+  // Idag · Imorgon · Senare (med dagen på raden) · Inget datum. Väljer man en dag i kalendern visas bara den.
   const grupper: GruppVy[] = []
-  if (idagRader.length) grupper.push({ nyckel: 'idag', rubrik: 'Idag', rader: idagRader.sort(sortera).map(radVy) })
-  const dagar = [...new Set(framtid.map(r => r.dag!))].sort()
-  for (const d of dagar) {
-    grupper.push({ nyckel: d, rubrik: dagText(d, idag), rader: framtid.filter(r => r.dag === d).sort(sortera).map(radVy) })
+  const imorgon = dagTillagg(idag, 1)
+  if (valdDag) {
+    const radDag = (r: InfoRad) => (r.dag != null && r.dag < idag ? idag : r.dag)
+    const valda = vis.filter(r => radDag(r) === valdDag)
+    grupper.push({ nyckel: valdDag, rubrik: dagText(valdDag, idag), rader: valda.sort(sortera).map(radVy) })
+  } else {
+    const imorgonRader = framtid.filter(r => r.dag === imorgon)
+    const senare = framtid.filter(r => r.dag! > imorgon)
+    if (idagRader.length) grupper.push({ nyckel: 'idag', rubrik: 'Idag', rader: idagRader.sort(sortera).map(radVy) })
+    if (imorgonRader.length) grupper.push({ nyckel: 'imorgon', rubrik: dagText(imorgon, idag), rader: imorgonRader.sort(sortera).map(radVy) })
+    if (senare.length) {
+      const s = senare.sort((a, b) => a.dag!.localeCompare(b.dag!) || sortera(a, b))
+      grupper.push({ nyckel: 'senare', rubrik: 'Senare', rader: s.map(r => ({ ...radVy(r), datum: kortDag(r.dag!) })) })
+    }
+    if (utan.length) grupper.push({ nyckel: 'utan', rubrik: 'Inget datum', rader: utan.sort(sortera).map(radVy) })
   }
-  if (utan.length) grupper.push({ nyckel: 'utan', rubrik: 'Inget datum', rader: utan.sort(sortera).map(radVy) })
 
   // Svaret först: det nya från de andra, annars det jag ska göra idag.
   const nyaRader = vis.filter(r => r.skapad_av !== jagId && nya.has(r.id))
