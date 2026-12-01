@@ -78,8 +78,7 @@ describe('Rapporten', () => {
         { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.6005, lng: 15.4 },
         { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.6055, lng: 15.4 },
       ],
-      grovlek: [{ fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: null, stammar: 3311 }],
-      grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7,
+      grova_barr: { totalt: 1030, timmer: 981 },
       grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }],
       foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }], avlagg: 3,
       skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', egenkontroll: 'pagaende' as const,
@@ -91,12 +90,11 @@ describe('Rapporten', () => {
     expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('Egenkontrollen är inte klar.');
     expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('GROT-avtalet');
     const text = h.textContent ?? '';
-    const ordning = ['Avverkningen är klar', 'Vad blev virket?', 'Hur grova var träden?', 'När avverkades skogen?',
-      'Mättes virket rätt?', 'Vad sparades i skogen?'];
+    const ordning = ['Avverkningen är klar', 'Vad blev virket?', 'När avverkades skogen?', 'Vad sparades i skogen?'];
     const index = ordning.map(o => text.indexOf(o));
     expect(index.every(i => i >= 0)).toBe(true);
     expect(h.querySelectorAll('[data-hansyn-foton] img')).toHaveLength(1);
-    expect(text).not.toMatch(/\bkr\b|m³/);
+    expect(text).not.toMatch(/\bkr\b|m³|Hur grova|Mättes/);
   });
 
   it('kartan visar rötan först och trädslagen ett tryck bort', async () => {

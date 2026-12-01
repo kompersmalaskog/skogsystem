@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { delaOmgangar, grovleksklasser, hansynUrMarkeringar } from './slut';
+import { delaOmgangar, hansynUrMarkeringar } from './slut';
 
 describe('delaOmgangar', () => {
   it('Tåget: uppehållet 14 aug–31 aug delar i två omgångar, helgen 5–6 sep gör det inte', () => {
@@ -16,14 +16,6 @@ describe('delaOmgangar', () => {
   it('exakt 7 dagars uppehåll är samma omgång, 8 är en ny', () => {
     expect(delaOmgangar([{ dag: '2026-01-01', lat: null, lng: null }, { dag: '2026-01-08', lat: null, lng: null }])).toHaveLength(1);
     expect(delaOmgangar([{ dag: '2026-01-01', lat: null, lng: null }, { dag: '2026-01-09', lat: null, lng: null }])).toHaveLength(2);
-  });
-});
-
-describe('grovleksklasser', () => {
-  it('klasser i cm, tomma ändar bort, tom mitt kvar', () => {
-    expect(grovleksklasser([250, 260, 450, null, 0]).map(k => [k.fran_cm, k.till_cm, k.stammar]))
-      .toEqual([[20, 30, 2], [30, 40, 0], [40, 50, 1]]);
-    expect(grovleksklasser([550, 199]).map(k => k.stammar)).toEqual([1, 0, 0, 0, 1]);
   });
 });
 

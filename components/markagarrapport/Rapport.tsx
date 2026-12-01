@@ -85,20 +85,6 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
           </Sektion>
         )}
 
-        {vy.grovlek && (
-          <Sektion rubrik="Hur grova var träden?" not={vy.grovlek.not} inset>
-            <div style={{ padding: `${AVSTAND.m}px 0` }} data-grovlek="">
-              {vy.grovlek.rader.map(r => (
-                <div key={r.nyckel} style={{ display: 'grid', gridTemplateColumns: '7.5em 1fr auto', alignItems: 'center', gap: AVSTAND.m, minHeight: 32 }}>
-                  <span style={{ ...TYP.meta, color: FARG.text2 }}>{r.namn}</span>
-                  <span style={{ height: AVSTAND.m, borderRadius: RADIE.stapel, background: FARG.text2, width: `${Math.max(2, r.andel * 100)}%` }} />
-                  <span style={{ ...TYP.meta, ...TNUM }}>{r.hoger}</span>
-                </div>
-              ))}
-            </div>
-          </Sektion>
-        )}
-
         {vy.granar && (
           <Sektion rubrik="Var granarna friska?" inset>
             <div style={{ padding: `${AVSTAND.l}px 0` }} data-granar="">
@@ -113,12 +99,6 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
         {vy.nar && (
           <Sektion rubrik="När avverkades skogen?" inset>
             <Rader rader={vy.nar.rader} />
-          </Sektion>
-        )}
-
-        {vy.matning && (
-          <Sektion rubrik="Mättes virket rätt?" inset>
-            <Rader rader={vy.matning.rader} />
           </Sektion>
         )}
 

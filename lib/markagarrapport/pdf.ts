@@ -245,21 +245,6 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
     stapel(vy.trad!.stapel);
     rader(vy.trad!.rader, true);
   });
-  if (vy.grovlek) avsnitt.push(() => {
-    const g = vy.grovlek!;
-    rubrik('Hur grova var träden?');
-    const etikettB = Math.max(...g.rader.map(r => bredd(r.namn, STEG.micro, normal))) + 8;
-    const talB = Math.max(...g.rader.map(r => bredd(r.hoger, STEG.micro, fet))) + 8;
-    for (const r of g.rader) {
-      plats(22);
-      text(r.namn, kx, y + 2, STEG.micro, normal, F.sek);
-      const max = kw - etikettB - talB;
-      rundRekt(kx + etikettB, y + 1, Math.max(2, r.andel * max), 10, 2, F.sek);
-      hoger(r.hoger, kx + kw, y + 1, STEG.micro, fet, F.text);
-      y += 22;
-    }
-    not(g.not);
-  });
   if (vy.granar) avsnitt.push(() => {
     const g = vy.granar!;
     rubrik('Var granarna friska?');
@@ -282,10 +267,6 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
   if (vy.nar) avsnitt.push(() => {
     rubrik('När avverkades skogen?');
     rader(vy.nar!.rader, false);
-  });
-  if (vy.matning) avsnitt.push(() => {
-    rubrik('Mättes virket rätt?');
-    rader(vy.matning!.rader, false);
   });
   for (let i = 0; i < avsnitt.length; i += 2) ipar(avsnitt[i], avsnitt[i + 1] ?? null);
 

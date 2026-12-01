@@ -27,7 +27,7 @@ import {
   type DetaljStockRow,
 } from './pris';
 import { bmavForlust, avkapRaddat, klassificeraAvkap } from './vardering';
-import { delaOmgangar, grovleksklasser, lasSlutdata, GROV_CM } from './slut';
+import { delaOmgangar, lasSlutdata, GROV_CM } from './slut';
 
 interface SortimentRow {
   sortiment_id: string;
@@ -344,7 +344,6 @@ export async function aggregateMarkagarRapport(
   const tradslagAcc = new Map<string, { volym: number; stammar: number; sumDbh: number; nDbh: number }>();
   const stamDagar: { dag: string | null; lat: number | null; lng: number | null }[] = [];
   const grovaBarr = { totalt: 0, timmer: 0 };
-  const bjork: Record<string, number> = {};
 
   for (const stam of stammarRaw) {
     totalStammar += 1;
@@ -378,12 +377,6 @@ export async function aggregateMarkagarRapport(
     if ((tradslag === 'GRAN' || tradslag === 'TALL') && stam.dbh_mm != null && Number(stam.dbh_mm) >= GROV_CM * 10) {
       grovaBarr.totalt += 1;
       if (stocks.some(s => { const g = virkesGrupp(s.row.sortiment_namn ?? ''); return g === 'Timmer' || g === 'Klentimmer'; })) grovaBarr.timmer += 1;
-    }
-    if (tradslag === 'BJÖRK') {
-      for (const s of stocks) {
-        const g = virkesGrupp(s.row.sortiment_namn ?? '');
-        bjork[g] = (bjork[g] ?? 0) + (Number(s.row.volym_m3sub) || 0);
-      }
     }
 
     const firstStock = stocks[0];
@@ -615,12 +608,10 @@ export async function aggregateMarkagarRapport(
     ? `${maskinModellById.get(maskinIds[0]) ?? ''} (${maskinIds[0]})`.trim()
     : maskinIds.length > 1 ? 'Flera maskiner' : '–';
 
-  // 18b. Slutrapporten: när, hur grovt, mättes det rätt, vad sparades, var ligger virket.
+  // 18b. Slutrapporten: när, vad sparades, var ligger virket.
   const slutLast = await lasSlutdata(supabase, {
     objektIdText,
     objektUuid,
-    objektNamn: dimObjekt.object_name ?? null,
-    maskinIds,
   });
 
   // 19. DTO
@@ -679,9 +670,7 @@ export async function aggregateMarkagarRapport(
     slut: {
       ...slutLast,
       omgangar: delaOmgangar(stamDagar),
-      grovlek: grovleksklasser(stammarRaw.map(s => (s.dbh_mm != null ? Number(s.dbh_mm) : null))),
       grova_barr: grovaBarr,
-      bjork,
     },
   };
 

@@ -77,25 +77,19 @@ describe('Husjönäs — facit (utan slutdata)', () => {
   });
 
   it('utan slutdata: inga av de nya delarna', () => {
-    expect([vy.nar, vy.matning, vy.hansyn, vy.grovlek]).toEqual([null, null, null, null]);
+    expect([vy.nar, vy.hansyn]).toEqual([null, null]);
     expect(vy.mottagare).toBeNull();
     expect(vy.knapp).toBe('Skicka till markägaren');
   });
 });
 
-// Akelius Tåget (11208196) — siffrorna ur prod 2026-12-01 (detalj_stam, kalibrering_kontroller, apteringsfönstret).
+// Akelius Tåget (11208196) — siffrorna ur prod 2026-12-01 (detalj_stam).
 const TAGET_SLUT: Slutdata = {
   omgangar: [
     { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.5669, lng: 14.98 },
     { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.5731, lng: 14.98 },
   ],
-  grovlek: [
-    { fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: 30, stammar: 2220 },
-    { fran_cm: 30, till_cm: 40, stammar: 933 }, { fran_cm: 40, till_cm: 50, stammar: 142 }, { fran_cm: 50, till_cm: null, stammar: 16 },
-  ],
   grova_barr: { totalt: 1030, timmer: 981 },
-  bjork: { Massa: 105.7, Övrigt: 1.8 },
-  kontroller: 7,
   grot: { anpassad: true, hamtad: null },
   hansyn: [{ typ: 'Kulturlämning', antal: 3 }, { typ: 'Kulturstubbe', antal: 1 }, { typ: 'Naturhänsyn', antal: 1 }],
   foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }],
@@ -137,28 +131,14 @@ describe('Akelius Tåget — slutrapporten', () => {
     expect(vy.kartEtiketter.map(e => e.text)).toEqual(['Augusti', 'September']);
   });
 
-  it('virket: grova barrträd och björken i ord', () => {
+  it('virket: grova barrträd i ord, inget om björken', () => {
     expect(vy.virket!.fakta).toEqual([
       '95 % av de grova granarna och tallarna gav timmer. Grova = minst 30 cm tjocka.',
-      'Björken blev massaved.',
     ]);
   });
 
-  it('mätningen: bara kontrollerna — inga längder mot Vidas fönster', () => {
-    expect(vy.matning!.rader.map(r => `${r.namn}|${r.hoger}|${r.hogerUnder ?? ''}`)).toEqual([
-      'Skördarens mätning kontrollerades|7 gånger|',
-    ]);
-    expect(JSON.stringify(vy)).not.toMatch(/Stockarnas längd|utanför/);
-    // Aldrig "godkänd" — en enskild kontroll godkänns inte.
-    expect(JSON.stringify(vy.matning)).not.toMatch(/godkän/i);
-  });
-
-  it('grovleken: fem klasser, längsta stapeln = den största klassen', () => {
-    const g = vy.grovlek!.rader;
-    expect(g.map(r => `${r.namn}|${r.hoger}`)).toEqual([
-      'under 20 cm|2 172 träd', '20–30 cm|2 220 träd', '30–40 cm|933 träd', '40–50 cm|142 träd', '50 cm och grövre|16 träd',
-    ]);
-    expect(g[1].andel).toBe(1);
+  it('bara det markägaren har nytta av: ingen grovlek, ingen mätning, inga längder', () => {
+    expect(JSON.stringify(vy)).not.toMatch(/grovlek|Hur grova|matning|Mättes|kontrollerades|Stockarnas längd|utanför|Björken/);
   });
 
   it('hänsynen och foto — ingen certifieringstext', () => {
@@ -171,10 +151,9 @@ describe('Akelius Tåget — slutrapporten', () => {
     expect(vy.innanSkicka).toEqual(['Egenkontrollen är inte klar.', 'Vida ska bekräfta GROT-avtalet skriftligt.']);
   });
 
-  it('inte framkört: "pågår", aldrig ett påhittat datum; ingen kontroll = ingen rad', () => {
-    const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, skotning_klar: null, kontroller: null, egenkontroll: 'klar', grot: { anpassad: false, hamtad: null } } });
+  it('inte framkört: "pågår", aldrig ett påhittat datum', () => {
+    const v = byggRapportVy({ ...d, slut: { ...TAGET_SLUT, skotning_klar: null, egenkontroll: 'klar', grot: { anpassad: false, hamtad: null } } });
     expect(v.nar!.rader.find(r => r.nyckel === 'framkort')!.hoger).toBe('pågår');
-    expect(v.matning).toBeNull();
     expect(v.innanSkicka).toEqual([]);
   });
 });

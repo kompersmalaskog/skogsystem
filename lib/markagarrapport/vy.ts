@@ -82,18 +82,14 @@ export type RapportVy = {
   underSvar: string;
   virket: { stapel: Stapeldel[]; rader: VyRad[]; fakta: string[]; not: string } | null;
   trad: { stapel: Stapeldel[]; rader: VyRad[] } | null;
-  grovlek: { rader: GrovlekRad[]; not: string } | null;
   granar: GranVy | null;
   nar: { rader: VyRad[] } | null;
-  matning: { rader: VyRad[] } | null;
   hansyn: { rader: VyRad[]; foton: { url: string; text: string }[] } | null;
   /** Omgångarnas namn på kartan ("Augusti", "September"). */
   kartEtiketter: { lat: number; lng: number; text: string }[];
   /** Bara på sidan: det som ska vara gjort innan rapporten skickas. */
   innanSkicka: string[];
 };
-
-export type GrovlekRad = { nyckel: string; namn: string; antal: number; andel: number; hoger: string };
 
 export type GranVy = {
   /** null = inget enkelt bråk; då ritas inga små granar. */
@@ -145,7 +141,7 @@ function genitiv(namn: string): string {
   return /[sxz]$/i.test(namn) ? namn : `${namn}s`;
 }
 
-/** "9 av 10 grova barrträd gav timmer" och vad björken blev. */
+/** "9 av 10 grova barrträd gav timmer". */
 function virketFakta(d: MarkagarRapport): string[] {
   const s = d.slut;
   if (!s) return [];
@@ -158,23 +154,6 @@ function virketFakta(d: MarkagarRapport): string[] {
       : brak ? `${brak.friska} av ${brak.av} grova granar och tallar gav timmer.`
       : `${Math.round(andel * 100)} % av de grova granarna och tallarna gav timmer.`;
     ut.push(`${mening} Grova = minst ${GROV_CM} cm tjocka.`);
-  }
-  const bjorkTotal = Object.values(s.bjork).reduce((x, v) => x + v, 0);
-  if (bjorkTotal >= 1) {
-    // Grupperna som i "Vad blev virket?"; okänt räknas inte (Unclassified).
-    const perVirke = VIRKE.map(v => ({ v, volym: v.grupper.reduce((x, g2) => x + (s.bjork[g2] ?? 0), 0) }));
-    const kand = perVirke.filter(x => x.v.nyckel !== 'ovrigt' || x.volym > 0).filter(x => x.volym > 0).sort((a, b) => b.volym - a.volym);
-    const total = perVirke.reduce((x, y) => x + y.volym, 0);
-    if (kand.length > 0 && total > 0) {
-      const storst = kand[0];
-      const andel = storst.volym / total;
-      const namn = storst.v.namn.toLowerCase();
-      if (andel >= 0.95) ut.push(`Björken blev ${namn}.`);
-      else {
-        const brak = enkeltBrak(andel);
-        ut.push(`Björken blev mest ${namn} (${brak ? `${brak.friska} av ${brak.av}` : `${Math.round(andel * 100)} %`}).`);
-      }
-    }
   }
   return ut;
 }
@@ -334,44 +313,12 @@ function byggNar(d: MarkagarRapport): { nar: RapportVy['nar']; kartEtiketter: Ra
   return { nar: rader.length > 0 ? { rader } : null, kartEtiketter };
 }
 
-function byggMatning(d: MarkagarRapport): RapportVy['matning'] {
-  const s = d.slut;
-  if (!s) return null;
-  const rader: VyRad[] = [];
-  if (s.kontroller != null && s.kontroller > 0) {
-    rader.push({
-      nyckel: 'kontroller',
-      namn: 'Skördarens mätning kontrollerades',
-      under: 'stockar mättes om med klave och måttband',
-      hoger: `${heltal(s.kontroller)} ${s.kontroller === 1 ? 'gång' : 'gånger'}`,
-    });
-  }
-  return rader.length > 0 ? { rader } : null;
-}
-
 function byggHansyn(d: MarkagarRapport): RapportVy['hansyn'] {
   const s = d.slut;
   if (!s || s.hansyn.length === 0) return null;
   return {
     rader: s.hansyn.map(h => ({ nyckel: h.typ, namn: h.typ, hoger: `${heltal(h.antal)} st` })),
     foton: s.foton.map(f => ({ url: f.url, text: f.kommentar ? `${f.typ} · ${f.kommentar}` : f.typ })),
-  };
-}
-
-function byggGrovlek(d: MarkagarRapport): RapportVy['grovlek'] {
-  const g = d.slut?.grovlek ?? [];
-  const total = g.reduce((x, k) => x + k.stammar, 0);
-  if (total === 0) return null;
-  const max = Math.max(...g.map(k => k.stammar));
-  return {
-    rader: g.map((k, i) => ({
-      nyckel: `g${k.fran_cm}`,
-      namn: k.till_cm == null ? `${k.fran_cm} cm och grövre` : i === 0 && k.fran_cm === 0 ? `under ${k.till_cm} cm` : `${k.fran_cm}–${k.till_cm} cm`,
-      antal: k.stammar,
-      andel: max > 0 ? k.stammar / max : 0,
-      hoger: `${heltal(k.stammar)} träd`,
-    })),
-    not: 'Tjocklek i brösthöjd, mätt av skördaren.',
   };
 }
 
@@ -407,10 +354,8 @@ export function byggRapportVy(d: MarkagarRapport): RapportVy {
     ...svarText(d),
     virket: byggVirket(d),
     trad: byggTrad(d),
-    grovlek: byggGrovlek(d),
     granar: byggGranar(d),
     nar,
-    matning: byggMatning(d),
     hansyn: byggHansyn(d),
     kartEtiketter,
     innanSkicka,

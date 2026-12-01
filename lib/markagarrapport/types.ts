@@ -109,14 +109,8 @@ export type AggregateResult =
 export interface Slutdata {
   /** Avverkningen i omgångar: ett uppehåll på mer än 7 dagar mellan fällningsdagar delar (svensk dag). */
   omgangar: Array<{ fran: string; till: string; stammar: number; lat: number | null; lng: number | null }>;
-  /** Antal träd per grovleksklass (diameter i brösthöjd, cm). till = null: "och grövre". */
-  grovlek: Array<{ fran_cm: number; till_cm: number | null; stammar: number }>;
   /** Gran och tall från 30 cm: hur många av dem gav minst en timmerstock. */
   grova_barr: { totalt: number; timmer: number };
-  /** Björkens virke per grupp (Timmer/Kubb/Massa/Energi/Övrigt), m³ — bara för andelen. */
-  bjork: Record<string, number>;
-  /** Kontrollmätningar av skördarens mätning på objektet (kalibrering_kontroller). null = kunde inte läsas. */
-  kontroller: number | null;
   grot: { anpassad: boolean; hamtad: string | null };
   /** Hänsyn som sattes ut på trakten, per sort. */
   hansyn: Array<{ typ: string; antal: number }>;

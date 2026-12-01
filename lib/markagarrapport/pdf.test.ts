@@ -84,20 +84,19 @@ describe('markägarrapportens PDF', () => {
         { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.6005, lng: 15.4 },
         { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.6055, lng: 15.4 },
       ],
-      grovlek: [{ fran_cm: 0, till_cm: 20, stammar: 2172 }, { fran_cm: 20, till_cm: null, stammar: 3311 }],
-      grova_barr: { totalt: 1030, timmer: 981 }, bjork: { Massa: 105.7 }, kontroller: 7,
+      grova_barr: { totalt: 1030, timmer: 981 },
       grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }], foton: [], avlagg: 3,
       skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', egenkontroll: 'klar' as const,
     };
     const d = { ...data, objekt: { ...data.objekt, skogsagare: 'Akelius' }, slut };
     const { text, sidor } = await texten(await skapaMarkagarPdf(byggRapportVy(d), data.karta.stammar, '2026-12-01', async () => null));
     expect(sidor).toBe(3);
-    for (const s of ['Till Akelius', 'Avverkningen är klar', 'Hur grova var träden?', 'När avverkades skogen?',
-      'Avverkat 11–13 aug', 'södra delen', 'Allt virke är framkört', 'Mättes virket rätt?', '7 gånger', 'Vad sparades i skogen?',
-      'Kulturlämning', 'Augusti', 'September', 'Björken blev massaved.']) {
+    for (const s of ['Till Akelius', 'Avverkningen är klar', 'När avverkades skogen?',
+      'Avverkat 11–13 aug', 'södra delen', 'Allt virke är framkört', 'Vad sparades i skogen?',
+      'Kulturlämning', 'Augusti', 'September']) {
       expect(text).toContain(s);
     }
-    expect(text).not.toMatch(/\bkr\b|m3|mötet|Frågor/);
+    expect(text).not.toMatch(/\bkr\b|m3|mötet|Frågor|Hur grova|Mättes|Björken/);
   });
 
   it('filnamn, tecken och kartans skala', () => {

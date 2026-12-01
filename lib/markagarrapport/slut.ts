@@ -8,8 +8,6 @@ import { arOvrigYta } from '@/lib/vidaYtaTyp';
 
 /** Ett uppehåll på mer än så här många dagar mellan två fällningsdagar delar avverkningen i omgångar. */
 export const OMGANG_UPPEHALL_DAGAR = 7;
-/** Grovleksklasserna, cm i brösthöjd: under 20, 20–30, 30–40, 40–50, 50 och grövre. */
-export const GROVLEK_GRANSER_CM = [20, 30, 40, 50];
 /** "Grova" barrträd i raden om timmer: från 30 cm. */
 export const GROV_CM = 30;
 
@@ -49,24 +47,6 @@ export function delaOmgangar(
 
 function avsluta(c: { fran: string; till: string; n: number; lat: number; lng: number; np: number }) {
   return { fran: c.fran, till: c.till, stammar: c.n, lat: c.np > 0 ? c.lat / c.np : null, lng: c.np > 0 ? c.lng / c.np : null };
-}
-
-/** Antal träd per grovleksklass. Träd utan diameter räknas inte. Tomma klasser i ändarna tas bort, inte i mitten. */
-export function grovleksklasser(dbhMm: (number | null)[]): Slutdata['grovlek'] {
-  const g = GROVLEK_GRANSER_CM;
-  const klasser = [{ fran_cm: 0, till_cm: g[0] as number | null, stammar: 0 }];
-  for (let i = 0; i < g.length; i++) klasser.push({ fran_cm: g[i], till_cm: i + 1 < g.length ? g[i + 1] : null, stammar: 0 });
-  for (const v of dbhMm) {
-    if (v == null || !(v > 0)) continue;
-    const cm = v / 10;
-    let i = klasser.length - 1;
-    while (i > 0 && cm < klasser[i].fran_cm) i--;
-    klasser[i].stammar += 1;
-  }
-  let a = 0, b = klasser.length;
-  while (a < b && klasser[a].stammar === 0) a++;
-  while (b > a && klasser[b - 1].stammar === 0) b--;
-  return klasser.slice(a, b);
 }
 
 // ── Läsningar ───────────────────────────────────────────────────────────────
@@ -121,9 +101,7 @@ const FOTO_GILTIG_S = 60 * 60;
 export async function lasSlutdata(supabase: SupabaseClient, a: {
   objektIdText: string;
   objektUuid: string | null;
-  objektNamn: string | null;
-  maskinIds: string[];
-}): Promise<Omit<Slutdata, 'omgangar' | 'grovlek' | 'grova_barr' | 'bjork'>> {
+}): Promise<Omit<Slutdata, 'omgangar' | 'grova_barr'>> {
   const sakert = async <T,>(f: () => PromiseLike<T>, reserv: T): Promise<T> => {
     try { return await f(); } catch (e) { console.error('[markagarrapport] slutdata', e); return reserv; }
   };
@@ -148,14 +126,6 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
     if (error) throw error;
     return data as { bolag: string | null } | null;
   }, null) : null;
-
-  // Kontrollmätningar av skördarens mätning på just det här objektet (en kontroll med egna stockar = en mätning).
-  const kontroller = a.objektNamn && a.maskinIds.length > 0 ? await sakert(async () => {
-    const { data, error } = await supabase.rpc('kalibrering_kontroller')
-      .in('maskin_id', a.maskinIds).eq('object_name', a.objektNamn!);
-    if (error) throw error;
-    return Array.isArray(data) ? data.length : 0;
-  }, null as number | null) : null;
 
   // Hänsyn och avlägg ur planeringen + Vidas avlägg och hänsynsytor.
   let hansyn: Slutdata['hansyn'] = [];
@@ -204,7 +174,7 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
   }
 
   return {
-    kontroller, grot, hansyn, foton, avlagg, skotning_klar, skordning_klar,
+    grot, hansyn, foton, avlagg, skotning_klar, skordning_klar,
     bolag: obj?.bolag?.trim() || null,
     egenkontroll,
   };
