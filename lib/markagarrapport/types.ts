@@ -88,6 +88,12 @@ export interface MarkagarRapport {
     volym_m3sub: number;
     varde_kr: number;
   }>;
+  /**
+   * Slutrapporten (Martin 2026-12-01): när, hur grovt, mättes det rätt, vad sparades, var ligger virket, vem man frågar.
+   * Valfri — äldre fixturer och tester saknar den; vyn utelämnar då delarna. null i ett fält = gick inte att läsa eller
+   * finns inte, och då står ingen rad (aldrig en gissning).
+   */
+  slut?: Slutdata;
   debug?: {
     massa_pris_per_maskin: Record<string, number>;
     timmer_pris_per_maskin: Record<string, number>;
@@ -99,3 +105,23 @@ export type AggregateResult =
   | { status: 'objekt_saknas' }
   | { status: 'ej_implementerad'; atgard: string | null }
   | { status: 'ingen_data'; reason: 'inga_hpr_filer' | 'ingen_detalj_stock' };
+
+export interface Slutdata {
+  /** Avverkningen i omgångar: ett uppehåll på mer än 7 dagar mellan fällningsdagar delar (svensk dag). */
+  omgangar: Array<{ fran: string; till: string; stammar: number; lat: number | null; lng: number | null }>;
+  /** Gran och tall från 30 cm: hur många av dem gav minst en timmerstock. */
+  grova_barr: { totalt: number; timmer: number };
+  grot: { anpassad: boolean; hamtad: string | null };
+  /** Hänsyn som sattes ut på trakten, per sort. */
+  hansyn: Array<{ typ: string; antal: number }>;
+  /** Foton på hänsynen (signerade, kortlivade adresser). */
+  foton: Array<{ url: string; typ: string; kommentar: string | null }>;
+  /** Avlägg: egna + Vidas. */
+  avlagg: number;
+  /** Dag då allt virke var framkört. null = inte färdigskotat (eller okänt). */
+  skotning_klar: string | null;
+  /** Skördningen klar (dim_objekt), annars null. */
+  skordning_klar: string | null;
+  bolag: string | null;
+  egenkontroll: 'klar' | 'pagaende' | 'saknas' | null;
+}

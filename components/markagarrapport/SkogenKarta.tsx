@@ -10,6 +10,8 @@ interface Props {
   stammar: MarkagarRapport['karta']['stammar'];
   /** Vad prickarna visar (lib/markagarrapport/karta.ts): rötan, eller trädslagen. */
   lage: KartLage;
+  /** Omgångarnas namn ("Augusti", "September") vid omgångens mitt. */
+  etiketter?: { lat: number; lng: number; text: string }[];
 }
 
 // Röta = appens röda (FARG.rod), som ring runt pricken: formen skiljer den från tallens orange fyllning.
@@ -43,7 +45,7 @@ function lonLatToMercator(lon: number, lat: number): [number, number] {
   return [x, y];
 }
 
-export default function SkogenKarta({ stammar, lage }: Props) {
+export default function SkogenKarta({ stammar, lage, etiketter = [] }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
   const [bgError, setBgError] = useState(false);
@@ -237,6 +239,26 @@ export default function SkogenKarta({ stammar, lage }: Props) {
       }
     }
 
+    // Omgångarnas namn: vit text med mörk kant, så den syns på både skog och hygge.
+    for (const e of etiketter) {
+      const [px, py] = project(e.lat, e.lng);
+      ctx.font = '600 15px Inter, system-ui, sans-serif';
+      // Etiketten flyttas in så den aldrig klipps av kartans kant (på telefon ligger omgångens mitt ofta nära kanten).
+      const halv = ctx.measureText(e.text).width / 2 + 6;
+      const x = Math.min(Math.max(px, halv), W - halv);
+      const y = Math.min(Math.max(py, 14), H - 14);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(e.text, x, y);
+      ctx.fillStyle = FARG.text;
+      ctx.fillText(e.text, x, y);
+    }
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+
     // Skalstreck — 50 m i botten vänster
     const centerLat = (lat0 + lat1) / 2;
     const cosLat = Math.cos((centerLat * Math.PI) / 180);
@@ -263,7 +285,7 @@ export default function SkogenKarta({ stammar, lage }: Props) {
 
     // Tysta unused-varning för bgError — kvar som diagnoshjälp om vi vill visa
     void bgError;
-  }, [stammar, bgImg, bgError, bredd, lage]);
+  }, [stammar, bgImg, bgError, bredd, lage, etiketter]);
 
   return (
     <canvas

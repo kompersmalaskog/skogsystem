@@ -1,9 +1,9 @@
 // Markägarrapporten som PDF — det som skickas till markägaren (Martin 2026-10-21).
 //
 // SAMMA vymodell som sidan (byggRapportVy i vy.ts): varje text och varje tal i PDF:en står också på skärmen, så de
-// kan aldrig säga olika saker. Här ritas bara. Ljus A4 (för utskrift och för en markägare som öppnar den i mejlen),
-// samma ordning som sidan: svaret först, sedan frågorna, kartan på egen sida. Facktermerna (Mer) är inte med —
-// rapporten är till markägaren, inte till virkesköparen.
+// kan aldrig säga olika saker. Här ritas bara. Ljus A4 (för utskrift och för mejl), samma ordning som sidan: svaret
+// först, sedan frågorna, kartan på egen sida. Slutrapporten (2026-12-01) går till markägaren:
+// inga kronor och inga volymer.
 //
 // pdf-lib som Månadsfacit och egenkontrollens A4; laddas dynamiskt så att den inte ligger i sidans bundle.
 import type { RapportVy, Stapeldel, VyRad } from './vy';
@@ -97,11 +97,14 @@ export function projicera(stammar: Stam[], b: number, maxH: number): { punkter: 
 /** Hämtar flygfotot för rutan som JPEG (bredd och höjd i pixlar). null = gick inte; kartan ritas då utan foto. */
 export type HamtaFlygfoto = (ruta: Ruta3857, bredd: number, hojd: number) => Promise<Uint8Array | null>;
 
-export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: string = new Date().toISOString().slice(0, 10), flygfoto?: HamtaFlygfoto): Promise<Uint8Array> {
+/** Hämtar ett foto (hänsynen) som JPEG beskuret till 4:3. null = gick inte; fotot och dess text utelämnas. */
+export type HamtaBild = (url: string) => Promise<Uint8Array | null>;
+
+export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: string = new Date().toISOString().slice(0, 10), flygfoto?: HamtaFlygfoto, hamtaBild?: HamtaBild): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   type Farg = ReturnType<typeof rgb>;
   const doc = await PDFDocument.create();
-  doc.setTitle(sanera(`Markägarrapport ${vy.namn}`));
+  doc.setTitle(sanera(`Rapport ${vy.namn}`));
   doc.setProducer('Skogsystem');
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const fet = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -151,13 +154,14 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
 
   // ── Huvud: avsändare och mottagare ────────────────────────────────────────
   text('Kompersmåla Skog', MARG, y, STEG.text, fet, F.text);
-  hoger(vy.skogsagare ? `Till ${vy.skogsagare} · ${datumText(datum)}` : datumText(datum), MARG + B, y, STEG.text, normal, F.sek);
-  y += STEG.text + 32;
+  hoger(datumText(datum), MARG + B, y, STEG.text, normal, F.sek);
+  y += STEG.text + 6;
+  if (vy.mottagare) stycke(vy.mottagare, STEG.text, normal, F.sek);
+  y += 26;
 
   // ── Svaret ────────────────────────────────────────────────────────────────
   stycke(vy.huvud, STEG.text, normal, F.sek);
-  y += 10;
-  if (vy.vardeFraga) { text(vy.vardeFraga, MARG, y, STEG.rubrik, normal, F.text); y += STEG.rubrik + 8; }
+  y += 6;
   text(vy.svar, MARG, y, STEG.tal, fet, F.text);
   y += STEG.tal + 10;
   stycke(vy.underSvar, STEG.rubrik, normal, F.text);
@@ -181,71 +185,117 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
   /** En rad: namn (fet) och förklaring under till vänster, talet och dess undertext till höger, tunn linje mellan raderna. */
   const rader = (lista: VyRad[], medPrick: boolean) => {
     lista.forEach((r, i) => {
-      plats(RAD_H);
       const x0 = kx + (medPrick && r.farg ? 18 : 0);
+      // I en smal spalt får namnet och talet inte gå i varandra: texten till vänster bryts före talet.
+      const hogerB = Math.max(r.hoger ? bredd(r.hoger, STEG.text, fet) : 0, r.hogerUnder ? bredd(r.hogerUnder, STEG.micro, normal) : 0);
+      const vMax = kx + kw - x0 - (hogerB > 0 ? hogerB + 12 : 0);
+      const namnR = bryt(r.namn, STEG.text, fet, vMax);
+      const underR = r.under ? bryt(r.under, STEG.micro, normal, vMax) : [];
+      const hojd = Math.max(RAD_H, 6 + namnR.length * (STEG.text + 3) + underR.length * (STEG.micro + 4) + 6);
+      plats(hojd);
       if (medPrick && r.farg) prick(kx + 5, y + 11, 5, r.farg);
-      text(r.namn, x0, y + 6, STEG.text, fet, F.text);
-      if (r.under) text(r.under, x0, y + 6 + STEG.text + 5, STEG.micro, normal, F.sek);
-      hoger(r.hoger, kx + kw, y + 6, STEG.text, fet, F.text);
+      let ty = y + 6;
+      for (const t of namnR) { text(t, x0, ty, STEG.text, fet, F.text); ty += STEG.text + 3; }
+      ty += 2;
+      for (const t of underR) { text(t, x0, ty, STEG.micro, normal, F.sek); ty += STEG.micro + 4; }
+      if (r.hoger) hoger(r.hoger, kx + kw, y + 6, STEG.text, fet, F.text);
       if (r.hogerUnder) hoger(r.hogerUnder, kx + kw, y + 6 + STEG.text + 5, STEG.micro, normal, F.sek);
-      y += RAD_H;
+      y += hojd;
       if (i < lista.length - 1) sida.drawLine({ start: { x: x0, y: A4.h - y }, end: { x: kx + kw, y: A4.h - y }, thickness: 0.5, color: F.linje });
     });
   };
   const not = (s: string | null | undefined) => { if (!s) return; y += 6; stycke(s, STEG.micro, normal, F.sek); };
 
+  /** Två avsnitt bredvid varandra (som korten på sidan) — eller ett, i full bredd. */
+  const SPALT_GAP = 28;
+  const ipar = (vanster: (() => void) | null, hogerDel: (() => void) | null) => {
+    const delar2 = [vanster, hogerDel].filter((f): f is () => void => !!f);
+    if (delar2.length === 2) {
+      kw = (B - SPALT_GAP) / 2;
+      const topp = y;
+      const forstaSida = sida;
+      delar2[0]();
+      const sidaVanster = sida, yVanster = y;
+      // Bröt vänster spalt sidan börjar höger spalt överst på den nya sidan; annars bredvid.
+      if (sida === forstaSida) y = topp; else y = MARG;
+      kx = MARG + kw + SPALT_GAP;
+      delar2[1]();
+      if (sida === sidaVanster) y = Math.max(y, yVanster);
+      kx = MARG; kw = B;
+      y += 28;
+    } else {
+      delar2.forEach(f => { f(); y += 28; });
+    }
+  };
+
   if (vy.virket) {
+    const v = vy.virket;
     rubrik('Vad blev virket?');
-    stapel(vy.virket.stapel);
-    rader(vy.virket.rader, true);
-    not(vy.virket.not);
+    stapel(v.stapel);
+    rader(v.rader, true);
+    for (const t of v.fakta) { y += 4; stycke(t, STEG.text, normal, F.text); }
+    not(v.not);
     y += 28;
   }
 
-  // Träden och granarna i två spalter (sidan har dem som kort bredvid varandra på iPad och dator) — så att svaret ryms på EN sida.
-  const SPALT_GAP = 28;
-  const spalter = [
-    vy.trad && (() => {
-      const t = vy.trad!;
-      rubrik('Vilka träd växte här?');
-      stapel(t.stapel);
-      rader(t.rader, true);
-    }),
-    vy.granar && (() => {
-      const g = vy.granar!;
-      rubrik('Var granarna friska?');
-      if (g.bild) {
-        plats(40);
-        const gran = c(tradslagFarg('Gran'));
-        const lista = [...Array(g.bild.friska).fill(false), ...Array(g.bild.rotade).fill(true)] as boolean[];
-        lista.forEach((rotad, i) => {
-          const x = kx + i * 28;
-          // Samma gran som på sidan (viewBox 40 × 52), skalad till 24 × 31.
-          sida.drawSvgPath('M20 2 7 22h7L4 38h32l-10-16h7z', { x, y: A4.h - y, scale: 0.6, color: rotad ? F.kant : gran });
-          sida.drawRectangle({ x: x + 10.2, y: A4.h - y - 30, width: 3.6, height: 7.2, color: rotad ? F.orange : F.sek });
-        });
-        y += 40;
+  // Avsnitten står två och två, i sidans ordning; ett avsnitt som inte finns lämnar plats åt nästa.
+  const avsnitt: Array<() => void> = [];
+  if (vy.trad) avsnitt.push(() => {
+    rubrik('Vilka träd växte här?');
+    stapel(vy.trad!.stapel);
+    rader(vy.trad!.rader, true);
+  });
+  if (vy.granar) avsnitt.push(() => {
+    const g = vy.granar!;
+    rubrik('Var granarna friska?');
+    if (g.bild) {
+      plats(40);
+      const gran = c(tradslagFarg('Gran'));
+      const lista = [...Array(g.bild.friska).fill(false), ...Array(g.bild.rotade).fill(true)] as boolean[];
+      lista.forEach((rotad, i) => {
+        const x = kx + i * 28;
+        // Samma gran som på sidan (viewBox 40 × 52), skalad till 24 × 31.
+        sida.drawSvgPath('M20 2 7 22h7L4 38h32l-10-16h7z', { x, y: A4.h - y, scale: 0.6, color: rotad ? F.kant : gran });
+        sida.drawRectangle({ x: x + 10.2, y: A4.h - y - 30, width: 3.6, height: 7.2, color: rotad ? F.orange : F.sek });
+      });
+      y += 40;
+    }
+    stycke(g.rubrik, STEG.rubrik, fet, F.text);
+    if (g.text) stycke(g.text, STEG.text, normal, F.sek);
+    if (g.avkap) { y += 4; stycke(g.avkap, STEG.text, normal, F.text); }
+  });
+  if (vy.nar) avsnitt.push(() => {
+    rubrik('När avverkades skogen?');
+    rader(vy.nar!.rader, false);
+  });
+  for (let i = 0; i < avsnitt.length; i += 2) ipar(avsnitt[i], avsnitt[i + 1] ?? null);
+
+  if (vy.hansyn) {
+    const h = vy.hansyn;
+    rubrik('Vad sparades i skogen?');
+    rader(h.rader, false);
+    if (h.foton.length > 0 && hamtaBild) {
+      y += 10;
+      const per = 3, gap = 12, bw = (B - gap * (per - 1)) / per, bh = bw * 0.75;
+      const bilder = await Promise.all(h.foton.map(f => hamtaBild(f.url).catch(() => null)));
+      let kol = 0;
+      for (let i = 0; i < h.foton.length; i++) {
+        const jpg = bilder[i];
+        if (!jpg) continue;
+        if (kol === 0) plats(bh + 34);
+        const x = MARG + kol * (bw + gap);
+        try {
+          // hamtaBild ger fotot redan beskuret till 4:3 — samma ruta som på sidan.
+          const bild = await doc.embedJpg(jpg);
+          sida.drawImage(bild, { x, y: A4.h - y - bh, width: bw, height: bh });
+        } catch { /* fotot hoppas över */ }
+        const texter = bryt(h.foton[i].text, STEG.micro, normal, bw).slice(0, 2);
+        texter.forEach((t, j) => text(t, x, y + bh + 6 + j * 13, STEG.micro, normal, F.sek));
+        kol += 1;
+        if (kol === per) { kol = 0; y += bh + 34; }
       }
-      stycke(g.rubrik, STEG.rubrik, fet, F.text);
-      if (g.text) stycke(g.text, STEG.text, normal, F.sek);
-      if (g.rader.length) { y += 6; rader(g.rader, false); }
-      not(g.not);
-    }),
-  ].filter((f): f is () => void => !!f);
-  if (spalter.length === 2) {
-    kw = (B - SPALT_GAP) / 2;
-    const topp = y;
-    const forstaSida = sida;
-    spalter[0]();
-    const sidaVanster = sida, yVanster = y;
-    // Bröt vänster spalt sidan börjar höger spalt överst på den nya sidan; annars bredvid.
-    if (sida === forstaSida) y = topp; else y = MARG;
-    kx = MARG + kw + SPALT_GAP;
-    spalter[1]();
-    if (sida === sidaVanster) y = Math.max(y, yVanster);
-    kx = MARG; kw = B;
-  } else {
-    spalter.forEach(f => { f(); y += 28; });
+      if (kol > 0) y += bh + 34;
+    }
   }
 
   // ── Kartan, på egen sida ──────────────────────────────────────────────────
@@ -303,6 +353,20 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
         sida.drawCircle({ ...pos, size: r, color: f.fyll, borderColor: f.kant, borderWidth: 0.25 });
       }
     }
+    // Omgångarnas namn ("Augusti", "September") vid omgångens mitt — samma projektion som prickarna.
+    if (ruta && vy.kartEtiketter.length > 0) {
+      const [minX, minY, maxX, maxY] = ruta;
+      for (const e of vy.kartEtiketter) {
+        const [mx, my] = tillMercator(e.lng, e.lat);
+        const st = STEG.text;
+        const w = bredd(e.text, st, fet);
+        // Inom kartans ruta, aldrig avklippt vid kanten.
+        const px = Math.min(Math.max(MARG + ((mx - minX) / (maxX - minX)) * B, MARG + w / 2 + 10), MARG + B - w / 2 - 10);
+        const py = Math.min(Math.max(y0 + ((maxY - my) / (maxY - minY)) * kartH, y0 + st), y0 + kartH - st);
+        rundRekt(px - w / 2 - 6, py - st / 2 - 4, w + 12, st + 8, 4, rgb(0, 0, 0));
+        text(e.text, px - w / 2, py - st / 2, st, fet, rgb(1, 1, 1));
+      }
+    }
     y = y0 + kartH + 12;
     if (fotoSaknas) { text('Flygfotot gick inte att hämta – prickarna visar var träden stod.', MARG, y, STEG.micro, normal, F.sek); y += STEG.micro + 10; }
     // Teckenförklaring — färgen bär aldrig ensam.
@@ -326,7 +390,7 @@ export async function skapaMarkagarPdf(vy: RapportVy, stammar: Stam[], datum: st
 
   // ── Sidfot på varje sida ──────────────────────────────────────────────────
   sidor.forEach((s, i) => {
-    const t = sanera(`Kompersmåla Skog · Markägarrapport ${vy.namn}${sidor.length > 1 ? ` · sida ${i + 1} av ${sidor.length}` : ''}`);
+    const t = sanera(`Kompersmåla Skog · Rapport ${vy.namn}${sidor.length > 1 ? ` · sida ${i + 1} av ${sidor.length}` : ''}`);
     const w = normal.widthOfTextAtSize(t, STEG.micro);
     s.drawText(t, { x: (A4.b - w) / 2, y: A4.h - FOT_Y, size: STEG.micro, font: normal, color: F.sek });
   });

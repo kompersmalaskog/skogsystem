@@ -54,32 +54,56 @@ const data: MarkagarRapport = {
 };
 
 describe('Rapporten', () => {
-  it('svaret står först, sedan frågorna i ordning', async () => {
+  it('svaret står först, sedan frågorna i ordning — inga kronor, inga volymer', async () => {
     const h = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar }));
     const text = h.textContent ?? '';
-    expect(h.querySelector('[data-svar]')?.textContent).toContain('433 163 kr');
-    const ordning = ['433 163 kr', 'Vad blev virket?', 'Vilka träd växte här?', 'Var granarna friska?', 'Här växte träden', 'Mer för den som vill veta'];
+    expect(h.querySelector('[data-svar]')?.textContent).toContain('Så gick avverkningen');
+    const ordning = ['Så gick avverkningen', 'Vad blev virket?', 'Vilka träd växte här?', 'Var granarna friska?', 'Här växte träden'];
     const index = ordning.map(o => text.indexOf(o));
     expect(index.every(i => i >= 0)).toBe(true);
     expect([...index].sort((a, b) => a - b)).toEqual(index);
     expect(text).toContain('3 av 4 granar var friska');
-    expect(text).toContain('−26 382 kr');
+    expect(text).not.toMatch(/\bkr\b|m³|vanligt i Sverige|Mer för den som vill veta/);
+    expect(h.querySelector('[data-mer]')).toBeNull();
   });
 
-  it('facktermerna finns bara bakom Mer', async () => {
+  it('skördardatan laddas ner från rensningsrutten — bara när objektet är känt', async () => {
+    const h = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar, objektId: '11208196' }));
+    const a = h.querySelector('[data-hpr]') as HTMLAnchorElement | null;
+    expect(a?.getAttribute('href')).toBe('/api/markagarrapport/11208196/hpr');
+    expect(h.textContent).toContain('HPR-fil utan förare och tider');
+    const utan = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar }));
+    expect(utan.querySelector('[data-hpr]')).toBeNull();
+  });
+
+  it('facktermerna finns inte på sidan', async () => {
     const h = await montera(createElement(Rapport, { vy: byggRapportVy(data), stammar: data.karta.stammar }));
     for (const ord of ['Bmav', 'avkap', 'Operatörens', 'Timmer: Gran']) expect(h.textContent).not.toContain(ord);
-    await act(async () => { (h.querySelector('[data-mer]') as HTMLButtonElement).click(); });
-    const ark = document.querySelector('[role=dialog]');
-    // Också bakom Mer: vanliga ord, inga sortimentskoder (Martin 2026-10-21: "lättare att tyda").
-    expect(ark?.textContent).not.toContain('Timmer: Gran');
-    expect(ark?.textContent).toContain('Timmer · 300 m³');
-    expect(ark?.textContent).toContain('Hur grovt var grantimret?');
-    expect(ark?.textContent).toContain('16 cm och grövre');
-    expect(ark?.textContent).toContain('650 kr per m³');
-    // Ett ark man bara läser stängs med Klar, inte Avbryt.
-    expect(ark?.textContent).toContain('Klar');
-    expect(ark?.textContent).not.toContain('Avbryt');
+  });
+
+  it('slutrapporten: mottagaren, vad som återstår innan den skickas, och avsnitten', async () => {
+    const slut = {
+      omgangar: [
+        { fran: '2026-08-11', till: '2026-08-13', stammar: 1563, lat: 56.6005, lng: 15.4 },
+        { fran: '2026-09-01', till: '2026-09-08', stammar: 3920, lat: 56.6055, lng: 15.4 },
+      ],
+      grova_barr: { totalt: 1030, timmer: 981 },
+      grot: { anpassad: true, hamtad: null }, hansyn: [{ typ: 'Kulturlämning', antal: 3 }],
+      foton: [{ url: 'https://x/foto.jpg', typ: 'Kulturlämning', kommentar: null }], avlagg: 3,
+      skotning_klar: '2026-09-21', skordning_klar: '2026-08-12', bolag: 'Vida', egenkontroll: 'pagaende' as const,
+    };
+    const d = { ...data, objekt: { ...data.objekt, skogsagare: 'Akelius' }, slut };
+    const h = await montera(createElement(Rapport, { vy: byggRapportVy(d), stammar: data.karta.stammar }));
+    expect(h.querySelector('[data-mottagare]')?.textContent).toBe('Till Akelius');
+    expect(h.querySelector('[data-pdf]')?.textContent).toContain('Skicka till markägaren');
+    expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('Egenkontrollen är inte klar.');
+    expect(h.querySelector('[data-innan-skicka]')?.textContent).toContain('GROT-avtalet');
+    const text = h.textContent ?? '';
+    const ordning = ['Avverkningen är klar', 'Vad blev virket?', 'När avverkades skogen?', 'Vad sparades i skogen?'];
+    const index = ordning.map(o => text.indexOf(o));
+    expect(index.every(i => i >= 0)).toBe(true);
+    expect(h.querySelectorAll('[data-hansyn-foton] img')).toHaveLength(1);
+    expect(text).not.toMatch(/\bkr\b|m³|Hur grova|Mättes/);
   });
 
   it('kartan visar rötan först och trädslagen ett tryck bort', async () => {

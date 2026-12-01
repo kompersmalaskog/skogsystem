@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { AVSTAND, FARG, KNAPP, KOLUMN, KORT, RADIE, TNUM, TYP } from '@/lib/design/tokens';
 import Sektion from '@/components/design/Sektion';
 import Rad from '@/components/design/Rad';
-import Ark from '@/components/design/Ark';
 import Ikon from '@/components/design/Ikon';
 import { tradslagFarg, TRADSLAG_STIL } from '@/lib/tradslag';
 import type { RapportVy, Stapeldel, VyRad } from '@/lib/markagarrapport/vy';
@@ -31,8 +30,7 @@ const css = `
 @container (min-width: ${TRE_KOLUMNER_PX}px) { .mr-rutnat { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mr-karta { grid-column: 1 / -1; } }
 `;
 
-export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: MarkagarRapport['karta']['stammar'] }) {
-  const [merOppen, setMerOppen] = useState(false);
+export default function Rapport({ vy, stammar, objektId }: { vy: RapportVy; stammar: MarkagarRapport['karta']['stammar']; objektId?: string }) {
   const [pdfOppen, setPdfOppen] = useState(false);
   return (
     <div className="mr-rapport" data-rapport="">
@@ -45,23 +43,49 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
       </Link>
 
       <header style={{ marginBottom: AVSTAND.xxl }} data-svar="">
-        <p style={{ margin: 0, ...TYP.meta, color: FARG.text2 }}>{vy.huvud}</p>
-        {vy.vardeFraga && <p style={{ margin: `${AVSTAND.l}px 0 0`, ...TYP.text, color: FARG.text2 }}>{vy.vardeFraga}</p>}
-        <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.tal }}>{vy.svar}</p>
+        {vy.mottagare && <p style={{ margin: 0, ...TYP.meta, color: FARG.text2 }} data-mottagare="">{vy.mottagare}</p>}
+        <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.text, color: FARG.text2 }}>{vy.huvud}</p>
+        <p style={{ margin: `${AVSTAND.s}px 0 0`, ...TYP.tal }}>{vy.svar}</p>
         <p style={{ margin: `${AVSTAND.s}px 0 0`, ...TYP.text, ...TNUM }}>{vy.underSvar}</p>
-        {/* Rapportens EN handling: PDF:en till markägaren (förhandsvisning, sedan Dela → mejl, meddelande, spara). */}
+        {/* Rapportens EN handling: PDF:en (förhandsvisning, sedan Dela → mejl, meddelande, spara). */}
         <button type="button" onClick={() => setPdfOppen(true)} data-pdf=""
           style={{ ...KNAPP.primar, display: 'inline-flex', width: 'auto', marginTop: AVSTAND.xl, gap: AVSTAND.s }}>
           <Ikon namn="ios_share" farg="inherit" />
-          Skicka till markägaren
+          {vy.knapp}
         </button>
+        {/* Skördardata (HPR) till markägaren — utan förare och tidpunkter, så vår produktion inte syns. */}
+        {objektId && (
+          <div style={{ marginTop: AVSTAND.s }}>
+            <a href={`/api/markagarrapport/${encodeURIComponent(objektId)}/hpr`} download data-hpr=""
+              style={{ ...KNAPP.sekundar, display: 'inline-flex', width: 'auto', gap: AVSTAND.s, textDecoration: 'none' }}>
+              <Ikon namn="download" farg="inherit" />
+              Ladda ner skördardata
+            </a>
+            <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.meta, color: FARG.text2 }}>HPR-fil utan förare och tider</p>
+          </div>
+        )}
+        {vy.innanSkicka.length > 0 && (
+          <div style={{ marginTop: AVSTAND.l }} data-innan-skicka="">
+            <p style={{ margin: 0, ...TYP.meta, color: FARG.text2 }}>Innan du skickar</p>
+            {vy.innanSkicka.map(t => (
+              <p key={t} style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.text, display: 'flex', alignItems: 'center', gap: AVSTAND.s }}>
+                <Prick farg={FARG.orange} />{t}
+              </p>
+            ))}
+          </div>
+        )}
       </header>
 
       <div className="mr-rutnat">
         {vy.virket && (
           <Sektion rubrik="Vad blev virket?" not={vy.virket.not} inset>
-            <Stapel delar={vy.virket.stapel} etikett={vy.virket.rader.map(r => `${r.namn} ${r.hogerUnder}`).join(', ')} />
+            <Stapel delar={vy.virket.stapel} etikett={vy.virket.rader.map(r => `${r.namn} ${r.hoger}`).join(', ')} />
             <Rader rader={vy.virket.rader} />
+            {vy.virket.fakta.length > 0 && (
+              <div style={{ borderTop: `1px solid ${FARG.linje}`, padding: `${AVSTAND.m}px 0` }} data-virke-fakta="">
+                {vy.virket.fakta.map(t => <p key={t} style={{ margin: `${AVSTAND.xs}px 0`, ...TYP.text }}>{t}</p>)}
+              </div>
+            )}
           </Sektion>
         )}
 
@@ -73,24 +97,43 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
         )}
 
         {vy.granar && (
-          <Sektion rubrik="Var granarna friska?" not={vy.granar.not ?? undefined} inset>
-            <div style={{ paddingTop: AVSTAND.l, paddingBottom: vy.granar.rader.length ? 0 : AVSTAND.l }} data-granar="">
+          <Sektion rubrik="Var granarna friska?" inset>
+            <div style={{ padding: `${AVSTAND.l}px 0` }} data-granar="">
               {vy.granar.bild && <Granar friska={vy.granar.bild.friska} rotade={vy.granar.bild.rotade} />}
               <p style={{ margin: vy.granar.bild ? `${AVSTAND.l}px 0 0` : 0, ...TYP.rubrik }}>{vy.granar.rubrik}</p>
               {vy.granar.text && <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.text, color: FARG.text2 }}>{vy.granar.text}</p>}
-              {vy.granar.rader.length > 0 && (
-                <div style={{ marginTop: AVSTAND.m, borderTop: `1px solid ${FARG.linje}` }}>
-                  <Rader rader={vy.granar.rader} utanPrick />
-                </div>
-              )}
+              {vy.granar.avkap && <p style={{ margin: `${AVSTAND.m}px 0 0`, ...TYP.text }}>{vy.granar.avkap}</p>}
             </div>
+          </Sektion>
+        )}
+
+        {vy.nar && (
+          <Sektion rubrik="När avverkades skogen?" inset>
+            <Rader rader={vy.nar.rader} />
+          </Sektion>
+        )}
+
+        {vy.hansyn && (
+          <Sektion rubrik="Vad sparades i skogen?" inset>
+            <Rader rader={vy.hansyn.rader} />
+            {vy.hansyn.foton.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: AVSTAND.s, padding: `${AVSTAND.s}px 0 ${AVSTAND.m}px` }} data-hansyn-foton="">
+                {vy.hansyn.foton.map(f => (
+                  <figure key={f.url} style={{ margin: 0 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.url} alt={f.text} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: RADIE.kort, display: 'block' }} />
+                    <figcaption style={{ marginTop: AVSTAND.xs, ...TYP.meta, color: FARG.text2 }}>{f.text}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
           </Sektion>
         )}
 
         <div className="mr-karta">
           <Sektion rubrik="Här växte träden" kort={false} inset>
             {stammar.length > 0 ? (
-              <Karta stammar={stammar} />
+              <Karta stammar={stammar} etiketter={vy.kartEtiketter} />
             ) : (
               <div style={{ ...KORT }}><p style={{ margin: 0, ...TYP.text, color: FARG.text2 }}>Träden har inga positioner, så kartan kan inte ritas.</p></div>
             )}
@@ -98,25 +141,19 @@ export default function Rapport({ vy, stammar }: { vy: RapportVy; stammar: Marka
         </div>
       </div>
 
-      <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0 }}>
-        <Rad titel="Mer för den som vill veta" under="pris per trädslag och hur grovt timret var" onTryck={() => setMerOppen(true)} sista
-          attr={{ 'data-mer': '' }} />
-      </div>
-
       {pdfOppen && (
         <PdfForhandsvisning
           skapa={async () => {
-            const [{ skapaMarkagarPdf }, { hamtaFlygfoto }] = await Promise.all([
+            const [{ skapaMarkagarPdf }, { hamtaFlygfoto, hamtaBild }] = await Promise.all([
               import('@/lib/markagarrapport/pdf'), import('@/lib/markagarrapport/flygfoto'),
             ]);
-            return skapaMarkagarPdf(vy, stammar, undefined, hamtaFlygfoto);
+            return skapaMarkagarPdf(vy, stammar, undefined, hamtaFlygfoto, hamtaBild);
           }}
           filnamn={vy.filnamn}
           titel={`Markägarrapport ${vy.namn}`}
           onStang={() => setPdfOppen(false)}
         />
       )}
-      {merOppen && <MerArk mer={vy.mer} onStang={() => setMerOppen(false)} />}
     </div>
   );
 }
@@ -178,7 +215,7 @@ function Granar({ friska, rotade }: { friska: number; rotade: number }) {
 }
 
 /** Kartan med EN fråga åt gången: var rötan satt (förvalt när det finns röta), eller trädslagen. */
-function Karta({ stammar }: { stammar: MarkagarRapport['karta']['stammar'] }) {
+function Karta({ stammar, etiketter }: { stammar: MarkagarRapport['karta']['stammar']; etiketter: RapportVy['kartEtiketter'] }) {
   const lagen = kartLagen(stammar);
   const [lage, setLage] = useState<KartLage>(lagen[0]);
   return (
@@ -189,7 +226,7 @@ function Karta({ stammar }: { stammar: MarkagarRapport['karta']['stammar'] }) {
         </div>
       )}
       <p style={{ margin: `0 ${AVSTAND.xs}px ${AVSTAND.s}px`, ...TYP.meta, color: FARG.text2 }} data-karta-text="">{kartText(lage, stammar)}</p>
-      <SkogenKarta stammar={stammar} lage={lage} />
+      <SkogenKarta stammar={stammar} lage={lage} etiketter={etiketter} />
       <Teckenforklaring lage={lage} />
     </>
   );
@@ -205,27 +242,5 @@ function Teckenforklaring({ lage }: { lage: KartLage }) {
         ? [del(FARG.rod, 'Gran med röta'), del(FARG.text, 'Friskt träd')]
         : [del(tradslagFarg('Gran'), 'Gran'), del(tradslagFarg('Tall'), 'Tall'), del(TRADSLAG_STIL['Björk'].fyll, 'Björk', TRADSLAG_STIL['Björk'].kontur), del(TRADSLAG_STIL['Övrigt löv'].fyll, 'Annat löv')]}
     </div>
-  );
-}
-
-function MerArk({ mer, onStang }: { mer: RapportVy['mer']; onStang: () => void }) {
-  return (
-    <Ark rubrik="Mer om virket" onStang={onStang} stang="Klar">
-      <div style={{ paddingTop: AVSTAND.s }} data-mer-ark="">
-        {mer.grupper.map(g => (
-          <Sektion key={g.nyckel} rubrik={g.rubrik} not={g.not} kort={false}>
-            <Rader rader={g.rader} utanPrick />
-          </Sektion>
-        ))}
-        {mer.dimensioner.map(t => (
-          <Sektion key={t.rubrik} rubrik={t.rubrik} not={t.not} kort={false}>
-            <Rader rader={t.rader} utanPrick />
-          </Sektion>
-        ))}
-        {mer.grupper.length === 0 && mer.dimensioner.length === 0 && (
-          <p style={{ margin: 0, ...TYP.text, color: FARG.text2 }}>Det finns inget mer att visa för den här avverkningen.</p>
-        )}
-      </div>
-    </Ark>
   );
 }
