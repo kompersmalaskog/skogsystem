@@ -22,8 +22,10 @@ function Rubrik({ children }: { children: string }) {
   return <div style={{ ...TYP.micro, color: FARG.text2, margin: `0 0 ${AVSTAND.s}px ${AVSTAND.xs}px` }}>{children}</div>;
 }
 
-export default function SkrivArk({ jagId, personer, idag, andra, onStang, onSkickad }: {
+export default function SkrivArk({ jagId, personer, idag, andra, startDag = null, onStang, onSkickad }: {
   jagId: string; personer: { id: string; namn: string }[]; idag: string; andra: string;
+  /** Vald dag i kalendern: arket börjar på den dagen. */
+  startDag?: string | null;
   onStang: () => void; onSkickad: () => void;
 }) {
   const textId = useId();
@@ -31,8 +33,8 @@ export default function SkrivArk({ jagId, personer, idag, andra, onStang, onSkic
   const [typ, setTyp] = useState<InfoTyp>('info');
   const [text, setText] = useState('');
   const [vem, setVem] = useState<string>(ovriga.length === 1 ? ovriga[0].id : 'alla');
-  const [nar, setNar] = useState<Nar>('idag');
-  const [valdDag, setValdDag] = useState(plusDag(idag, 2));
+  const [nar, setNar] = useState<Nar>(!startDag || startDag <= idag ? 'idag' : startDag === plusDag(idag, 1) ? 'imorgon' : 'valj');
+  const [valdDag, setValdDag] = useState(startDag && startDag > plusDag(idag, 1) ? startDag : plusDag(idag, 2));
   const [skickar, setSkickar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
 

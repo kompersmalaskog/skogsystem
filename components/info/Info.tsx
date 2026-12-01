@@ -11,6 +11,8 @@ import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, FONT, IKON, KNAPP, KOLUMN_CSS, RAD, RADIE, ROT_MIN_HOJD, TRAFFYTA, TYP, VIKT, designCss, kolumnRot } from '@/lib/design/tokens';
 import { byggInfoVy, type InfoRad, type Person, type RadVy, type Ton } from '@/lib/info/vy';
 import SkrivArk from './SkrivArk';
+import Kalender from './Kalender';
+import { arManad, prickDagar, stegaManad } from '@/lib/info/kalender';
 import { UtskickDetaljArk, UtskickSkrivArk } from './Utskick';
 import { utskickVy, type Grupp, type Utskick, type UtskickVy } from '@/lib/info/utskick';
 
@@ -30,10 +32,13 @@ function InfoRadKomp({ r, sista, onBocka, onOppna }: { r: RadVy; sista: boolean;
             ? <Ikon namn="check_circle" storlek={26} farg={FARG.gron} fylld />
             : <span style={{ width: 22, height: 22, borderRadius: RADIE.cirkel, border: `2px solid ${FARG.text3}`, boxSizing: 'border-box', display: 'block', marginTop: 2 }} />}
         </button>
-      ) : (
+      ) : r.datum ? null : (
         <span style={{ width: TRAFFYTA.min, marginLeft: -AVSTAND.s, display: 'flex', justifyContent: 'center', paddingTop: AVSTAND.m + 2, flexShrink: 0 }}>
           <Ikon namn="info" storlek={IKON.rad} farg={FARG.text2} />
         </span>
+      )}
+      {r.datum && (
+        <span data-info-datum style={{ ...TYP.meta, color: FARG.text2, width: 72, flexShrink: 0, paddingTop: AVSTAND.m + 3, fontVariantNumeric: 'tabular-nums' }}>{r.datum}</span>
       )}
       <button type="button" onClick={onOppna}
         style={{ flex: 1, minWidth: 0, minHeight: TRAFFYTA.min, display: 'flex', alignItems: 'flex-start', gap: AVSTAND.s, padding: `${AVSTAND.m}px 0`, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: FARG.text }}>
@@ -60,6 +65,9 @@ export default function Info() {
   const [utskick, setUtskick] = useState<{ lista: Utskick[]; antal: Record<Grupp, number> } | null>(null);
   const [skrivAlla, setSkrivAlla] = useState(false);
   const [oppetUtskick, setOppetUtskick] = useState<string | null>(null);
+  const [valdDag, setValdDag] = useState<string | null>(null);
+  const [utfalld, setUtfalld] = useState(false);
+  const [visadManad, setVisadManad] = useState<[number, number] | null>(null);
 
   const hamtaUtskick = useCallback(async () => {
     try {
@@ -92,14 +100,17 @@ export default function Info() {
 
   const data = state.lage === 'klar' ? state.data : null;
   const vy = useMemo(
-    () => (data ? byggInfoVy({ rader: data.rader, jagId: data.jagId, personer: data.personer, idag: data.idag, nya: nya.current }) : null),
-    [data],
+    () => (data ? byggInfoVy({ rader: data.rader, jagId: data.jagId, personer: data.personer, idag: data.idag, nya: nya.current, valdDag }) : null),
+    [data, valdDag],
   );
   const utskickRader: UtskickVy[] = useMemo(() => {
     if (!utskick || !data) return [];
     const namnPa = (id: string) => data.personer.find(p => p.id === id)?.namn ?? 'Okänd';
     return utskick.lista.map(u => utskickVy(u, data.jagId, namnPa, data.idag));
   }, [utskick, data]);
+  const prickar = useMemo(() => (data ? prickDagar(data.rader, data.idag) : new Set<string>()), [data]);
+  const manadNu: [number, number] = visadManad ?? (data ? arManad(valdDag ?? data.idag) : [2026, 0]);
+  const valj = (dag: string) => setValdDag(v => (v === dag ? null : dag));
   const oppetU = utskickRader.find(u => u.id === oppetUtskick) ?? null;
 
   async function bocka(r: RadVy) {
@@ -148,6 +159,28 @@ export default function Info() {
             Skicka till förarna
           </button>
 
+          <Kalender idag={data.idag} prickar={prickar} vald={valdDag} visadManad={manadNu} utfalld={utfalld}
+            onValj={valj}
+            onVaxla={() => { setUtfalld(u => !u); setVisadManad(null); }}
+            onStega={steg => setVisadManad(stegaManad(manadNu[0], manadNu[1], steg))} />
+
+          {valdDag && (
+            <button type="button" onClick={() => setValdDag(null)} data-testid="info-visa-allt"
+              style={{ ...KNAPP.tertiar, marginBottom: AVSTAND.s }}>Visa allt</button>
+          )}
+          {valdDag && vy.grupper[0]?.rader.length === 0 && (
+            <Sektion rubrik={vy.grupper[0].rubrik}>
+              <p style={{ ...TYP.text, color: FARG.text2, margin: `${AVSTAND.m}px 0` }} data-testid="info-tom-dag">Inget den här dagen.</p>
+            </Sektion>
+          )}
+          {vy.grupper.filter(g => g.rader.length > 0).map(g => (
+            <Sektion key={g.nyckel} rubrik={g.rubrik}>
+              {g.rader.map((r, i) => (
+                <InfoRadKomp key={r.id} r={r} sista={i === g.rader.length - 1} onBocka={() => bocka(r)} onOppna={() => setOppen(r)} />
+              ))}
+            </Sektion>
+          ))}
+
           {utskickRader.length > 0 && (
             <Sektion rubrik="Till förarna">
               {utskickRader.map((u, i) => (
@@ -164,18 +197,11 @@ export default function Info() {
             </Sektion>
           )}
 
-          {vy.grupper.map(g => (
-            <Sektion key={g.nyckel} rubrik={g.rubrik}>
-              {g.rader.map((r, i) => (
-                <InfoRadKomp key={r.id} r={r} sista={i === g.rader.length - 1} onBocka={() => bocka(r)} onOppna={() => setOppen(r)} />
-              ))}
-            </Sektion>
-          ))}
         </>
       )}
 
       {skriv && data && vy && (
-        <SkrivArk jagId={data.jagId} personer={data.personer} idag={data.idag} andra={vy.andra}
+        <SkrivArk jagId={data.jagId} personer={data.personer} idag={data.idag} andra={vy.andra} startDag={valdDag}
           onStang={() => setSkriv(false)} onSkickad={() => { setSkriv(false); hamta(); }} />
       )}
 

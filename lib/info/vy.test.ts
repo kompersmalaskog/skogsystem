@@ -75,15 +75,33 @@ describe('byggInfoVy', () => {
     expect(r.rader[0].ton).toBe('orange')
   })
 
-  it('grupperar per dag, Inget datum sist, och besked före att göra', () => {
+  it('Idag, Imorgon, Senare med dagen på raden, Inget datum sist, och besked före att göra', () => {
     const v = vy([
       rad({ id: 'u', typ: 'att_gora', dag: null, text: 'Kolla depåskåp' }),
-      rad({ id: 'f', dag: '2026-12-04', text: 'Daniel ledig' }),
+      rad({ id: 'j', dag: '2027-01-15', text: 'Vida kommer kl 10' }),
+      rad({ id: 'f', dag: '2026-12-04', text: 'Stefan slutar 14' }),
+      rad({ id: 'm', dag: '2026-12-01', text: 'Daniel börjar 09' }),
       rad({ id: 't', typ: 'att_gora', text: 'Beställ slangar', skapad_at: '2026-11-30T05:00:00Z' }),
       rad({ id: 'i', text: 'Stefan slutar 14' }),
     ])
-    expect(v.grupper.map(g => g.rubrik)).toEqual(['Idag', 'Fredag 4 dec', 'Inget datum'])
+    expect(v.grupper.map(g => g.rubrik)).toEqual(['Idag', 'Imorgon', 'Senare', 'Inget datum'])
     expect(v.grupper[0].rader.map(r => r.id)).toEqual(['i', 't'])
+    expect(v.grupper[0].rader[0].datum).toBeNull()
+    expect(v.grupper[2].rader.map(r => [r.id, r.datum])).toEqual([['f', 'fre 4 dec'], ['j', 'fre 15 jan']])
+  })
+
+  it('en vald dag i kalendern visar bara den dagen — en försenad att göra hör till idag', () => {
+    const rader = [
+      rad({ id: 'f', dag: '2026-12-04', text: 'Stefan slutar 14' }),
+      rad({ id: 'g', typ: 'att_gora', dag: '2026-11-27', text: 'Ring Vida' }),
+      rad({ id: 'u', typ: 'att_gora', dag: null, text: 'Kolla depåskåp' }),
+    ]
+    const fre = byggInfoVy({ rader, jagId: MARTIN, personer, idag: IDAG, nya: new Set(), valdDag: '2026-12-04' })
+    expect(fre.grupper.map(g => [g.rubrik, g.rader.map(r => r.id)])).toEqual([['Fredag 4 dec', ['f']]])
+    const idag = byggInfoVy({ rader, jagId: MARTIN, personer, idag: IDAG, nya: new Set(), valdDag: IDAG })
+    expect(idag.grupper[0].rader.map(r => r.id)).toEqual(['g'])
+    const tom = byggInfoVy({ rader, jagId: MARTIN, personer, idag: IDAG, nya: new Set(), valdDag: '2026-12-02' })
+    expect(tom.grupper[0].rader).toEqual([])
   })
 
   it('avbockad visar vem som gjorde den och ingen färg', () => {
