@@ -86,7 +86,7 @@ export function LarmFoton({ foton }: { foton: readonly LarmFoto[] }) {
   const doc = ref.current?.ownerDocument ?? null;
   return (
     <div ref={ref} data-testid="larm-foton" style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s }}>
-      <div data-testid="larm-foto-liten" style={{ flexShrink: 0, borderRadius: RADIE.knapp, overflow: 'hidden', lineHeight: 0 }}>
+      <div data-testid="larm-foto-liten" style={{ flexShrink: 0, width: 96, height: 72, borderRadius: RADIE.knapp, overflow: 'hidden', fontSize: 11, lineHeight: 1.2, textAlign: 'center' }}>
         {forsta.visa({ width: 96, height: 72, minHeight: 0, objectFit: 'cover', display: 'block', cursor: 'pointer' }, (src) => { if (src) setAdresser((a) => ({ ...a, [forsta.id]: src })); setStor(true); })}
       </div>
       {resten.length > 0 && (
@@ -99,7 +99,7 @@ export function LarmFoton({ foton }: { foton: readonly LarmFoto[] }) {
         <div data-testid="larm-foto-stor" role="dialog" aria-label="Foton" onClick={(e) => { e.stopPropagation(); setStor(false); }}
           style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(0,0,0,0.92)', overflowY: 'auto', padding: AVSTAND.m, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: AVSTAND.m, touchAction: 'pan-y' }}>
           {foton.map((f) => (
-            <div key={f.id} style={{ lineHeight: 0 }}>{adresser[f.id]
+            <div key={f.id}>{adresser[f.id]
               ? <img src={adresser[f.id]} alt="Foto" style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
               : f.visa({ width: '100%', height: 'auto', maxHeight: 'none', minHeight: 0, objectFit: 'contain', display: 'block' }, () => setStor(false))}</div>
           ))}
