@@ -88,6 +88,7 @@ import RiskKortHytt from '../../components/planering/RiskKortHytt'
 import VaderKortHytt from '../../components/planering/VaderKortHytt'
 import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
 import { PULS_KALLA, pulsData, pulsFas, pulsLagerSpecar, pulsPaint, type Puls } from '../../lib/larm/pulsKarta'
+import { PulsDrivning } from '../../lib/larm/pulsDrivning'
 import { ytaRader } from '../../lib/ytaRader'
 import { rensaVidaNamn, brickaFarg } from '../../lib/ytaNamn'
 import { ytaGeo, ytaKameraPadding, YTA_PULS_MS, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
@@ -253,7 +254,10 @@ import { RITAD_LAGER } from '../../lib/ritadKarta/lager'
 import { useKartReglage } from '../../lib/hooks/useKartReglage'
 import { styrkaFor } from '../../lib/kartReglage'
 import { overlayReglage, bakgrundReglage, tillampaLagerOpacitet, nyttSkalaMinne } from '../../lib/lagerOpacitet'
-import { korBredd, korFarg, korEgenskap, korPunkter, korPunktLager, korSkenLager, KOR_OPACITET, KOR_INTE_KLAR, KOR_KALLA, KOR_PIL_BILD, KOR_PIL_FARG } from '../../lib/korordningKarta'
+import { korBredd, korFarg, korEgenskap, korPunkter, korPunktLager, korPilAnimLager, korSkenLager, KOR_OPACITET, KOR_INTE_KLAR, KOR_KALLA, KOR_PIL_ANIM_KALLA, KOR_PIL_BILD, KOR_PIL_FARG } from '../../lib/korordningKarta'
+import { KorPilAnim } from '../../lib/korPilAnim'
+import { linjerNaraNyckel as linjerNaraNyckelUr } from '../../lib/linjerNara'
+import { PIL_ANIM } from '../../lib/korordning'
 import { foreslaVagFarg, harVagForslag, forslagFargPerVag, tillampaVagForslag, VAGSYMBOL_SPOKE_OPACITET } from '../../lib/vagSymbolFarg'
 import { TRAD_TYP, TRAD_KALLA, TRAD_BILD, TRAD_BILD_VALD, TRAD_BILD_MATT, TRAD_LAGER, arFallTrad, arGammalFallpil, ritaTradBild, tradLager, tradData, tradPosUr, synligaTrad, foreslaTrad, vinkelFranPunkt, type TradPos } from '../../lib/fallTrad'
 import { useTvaTryck } from '../../lib/hooks/useTvaTryck'
@@ -1862,6 +1866,9 @@ export default function PlannerPage() {
       if (!map.hasImage(KOR_PIL_BILD)) { const b = canvasToMapLibreImage(ritaPilIkon(KOR_PIL_FARG)); if (b) map.addImage(KOR_PIL_BILD, b); }
       map.addLayer(korSkenLager('lines-source'), forstaVagLagerId(map.getStyle().layers.map((l: any) => l.id)));
       for (const l of korPunktLager()) map.addLayer(l);
+      // De glidande pilarna (körvyn) har en EGEN källa: platserna skrivs en gång per väg och klockan (lib/korPilAnim) flyttar bara vilka som syns — kartan läser ingen ny data.
+      if (!map.getSource(KOR_PIL_ANIM_KALLA)) map.addSource(KOR_PIL_ANIM_KALLA, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer(korPilAnimLager());
     } catch (e) { console.error('[MapLibre] körordning error:', e); }
 
     // === Fällträd (liggande träd = fällriktning) och kör upp och backa (vit dubbelpil). Prefix 'line-' → med i körvyns whitelist. Bilderna har pixelRatio 2 (skarpa). ===
@@ -8636,6 +8643,21 @@ export default function PlannerPage() {
   useEffect(() => { setKorLage(false); setKorForslagNej(false); }, [valtObjekt?.id]);
   useEffect(() => { setVagForslagNej(false); }, [valtObjekt?.id]);   // "Inte nu" till vägfärgsförslaget gäller tills trakten byts
 
+  // KÖRVY: vilka linjer som ligger inom 200 m från maskinen. Svaret räknas vid varje position (billigt: avstånd, inga features) men själva linjekällan nedan skrivs om bara när SVARET ändras.
+  // Förut byggdes och skrevs alla linjer om vid varje GPS-position (och loggades) för att kunna uppdatera `nearby`.
+  const linjeLatLon = useMemo(() => {
+    const ut: Array<{ id: string; pt: Array<[number, number]> }> = [];
+    for (const m of markers as any[]) {
+      if (!m.isLine || !m.path || m.path.length < 2) continue;
+      ut.push({ id: String(m.id), pt: m.path.map((p: any) => { const ll = svgToLatLon(p.x, p.y); return [ll.lat, ll.lon] as [number, number]; }) });
+    }
+    return ut;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markers, mapCenter]);
+  const linjerNaraNyckel = useMemo(
+    () => linjerNaraNyckelUr(linjeLatLon, korvyActive ? (currentPosition as any) : null, redigeraGransIdn),   // gränserna som redigeras ritas inte här: samma urval som källan
+    [linjeLatLon, korvyActive, currentPosition, redigeraGransIdn]);
+
   // 1) Synka linjer → MapLibre lines-source
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -8646,7 +8668,7 @@ export default function PlannerPage() {
       if (objektSaknarPosition) { src.setData({ type: 'FeatureCollection', features: [] }); (map.getSource('backvag-source') as any)?.setData({ type: 'FeatureCollection', features: [] }); return; } // inget origo → rita inte på fel plats
       const features: any[] = [];
       const backvagFeatures: any[] = [];
-      const korvyPos = korvyActive ? (currentPosition as any) : null;
+      const naraLinjer = new Set(linjerNaraNyckel ? linjerNaraNyckel.split('|') : []);
       const korStatus = statusPerVag(korVagar);
       markers
         .filter((m: any) => m.isLine && m.path && m.path.length > 1 && !redigeraGransIdn.includes(String(m.id)))   // dölj gränserna som redigeras (ritas som preview i st.)
@@ -8655,14 +8677,8 @@ export default function PlannerPage() {
           const ll = svgToLatLon(p.x, p.y);
           return [ll.lon, ll.lat];
         });
-        // KÖRVY: en linje räknas som "nearby" om någon punkt i pathen är ≤200m från användaren
-        let nearby = false;
-        if (korvyPos && korvyPos.lat != null && korvyPos.lon != null) {
-          for (const c of coords) {
-            const d = haversineM(korvyPos.lat, korvyPos.lon, c[1], c[0]);
-            if (d <= 200) { nearby = true; break; }
-          }
-        }
+        // KÖRVY: en linje räknas som "nearby" om någon punkt i pathen är ≤200m från användaren (linjerNaraNyckel)
+        const nearby = naraLinjer.has(String(m.id));
         features.push({
           type: 'Feature',
           properties: { lineType: m.lineType, id: m.id, nearby, ...(m.lineType === 'mainRoad' && m.farg ? { farg: m.farg } : {}), ...(m.lineType === 'mainRoad' && vagSpokeFarg.has(String(m.id)) ? { farg: vagSpokeFarg.get(String(m.id)) } : {}), ...(arVagTyp(m.lineType) ? korEgenskap(korvyActive || korStatus.get(String(m.id)) === 'klar' ? korStatus.get(String(m.id)) : undefined) : {}) },
@@ -8684,12 +8700,8 @@ export default function PlannerPage() {
       });
       src.setData({ type: 'FeatureCollection', features });
       (map.getSource('backvag-source') as any)?.setData({ type: 'FeatureCollection', features: backvagFeatures });
-      if (features.length > 0) {
-        const types = features.reduce((acc: Record<string, number>, f: any) => { acc[f.properties.lineType] = (acc[f.properties.lineType] || 0) + 1; return acc; }, {});
-        console.log('[MapLibre] lines-source synced:', features.length, 'features', types);
-      }
     } catch (e) { /* source not ready */ }
-  }, [markers, mapLibreReady, mapCenter, visibleLines, korvyActive, currentPosition, objektSaknarPosition, redigeraGransIdn, korVagar, vagSpokeFarg]);
+  }, [markers, mapLibreReady, mapCenter, visibleLines, korvyActive, linjerNaraNyckel, objektSaknarPosition, redigeraGransIdn, korVagar, vagSpokeFarg]);
 
   // 1b) Basväg-NUMRERING: varje mainRoad utan `nummer` får ett stabilt löpnummer i skapelseordning
   // (via id). Backfill av de befintliga + nytt när en basväg ritas. Numret sparas på markören (JSONB)
@@ -8867,6 +8879,13 @@ export default function PlannerPage() {
     korTackningRef.current = { id: v.id, nyckel, t, prev: null };
     return t;
   };
+  // Nu-vägen (körvyn): den väg i ordningen som inte är körd. Nyckeln ändras bara när vägen byts eller dess form ändras — inte när maskinen rör sig.
+  const korNuVag = useMemo(() => (korvyActive ? ordnade(korVagar).find((v) => !v.klar) : undefined), [korVagar, korvyActive]);
+  const korNuRef = useRef(korNuVag);
+  korNuRef.current = korNuVag;
+  const korNuNyckel = korNuVag ? `${korNuVag.id}|${korNuVag.bak ? 1 : 0}|${korNuVag.coords.length}|${korNuVag.coords[0]}|${korNuVag.coords[korNuVag.coords.length - 1]}` : '';
+  // Det som står stilla i kor-source (siffror, "m kvar", planeringens fasta pilar). Skrivs bara när det faktiskt blivit något annat — förut skrevs det om vid varje GPS-position.
+  const korStatiskSkrivenRef = useRef<{ src: any; sig: string } | null>(null);
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
@@ -8875,17 +8894,26 @@ export default function PlannerPage() {
     const lage = korvyActive ? 'korvy' : 'planering';
     const minskad = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nu = korvyActive ? ordnade(korVagar).find((v) => !v.klar) : undefined;
-    const rita = (tMs: number) => {
-      const tackning = nu ? korTackning(nu) : null;
-      try { src.setData(objektSaknarPosition ? { type: 'FeatureCollection', features: [] } : korPunkter({ vagar: korVagar, lage, tMs, statisk: minskad, tackning })); } catch { /* källan är på väg bort */ }
-    };
-    const t0 = Date.now();
-    rita(0);
-    if (!korvyActive || !nu || minskad) return;
-    const t = setInterval(() => rita(Date.now() - t0), 200);
-    return () => clearInterval(t);
+    const animerad = !!nu && !minskad;   // pilarna på nu-vägen glider i kor-pil-source (effekten nedan); annars (planering, minskad rörelse) står de fasta här
+    const tackning = nu ? korTackning(nu) : null;
+    const data = objektSaknarPosition ? { type: 'FeatureCollection', features: [] } : korPunkter({ vagar: korVagar, lage, tMs: 0, statisk: minskad, tackning, animeradePilar: animerad });
+    const sig = JSON.stringify(data);
+    const senast = korStatiskSkrivenRef.current;
+    if (senast && senast.src === src && senast.sig === sig) return;
+    try { src.setData(data); korStatiskSkrivenRef.current = { src, sig }; } catch { /* källan är på väg bort */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korVagar, korvyActive, mapLibreReady, objektSaknarPosition, korvyEffectivePos]);
+  // Klockan som flyttar pilarna (var PIL_ANIM.TICK_MS): bara feature-state, ingen ny data. Hör till nu-vägen — startar om bara när den byts.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const nu = korNuRef.current;
+    if (!map || !mapLibreReady || !korvyActive || !nu || objektSaknarPosition) return;
+    if (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const anim = new KorPilAnim(map as any, { id: nu.id, coords: nu.coords, bak: nu.bak });
+    if (!anim.start(Date.now())) return;
+    const iv = setInterval(() => anim.tickFram(Date.now()), PIL_ANIM.TICK_MS);
+    return () => { clearInterval(iv); anim.stop(); };
+  }, [korNuNyckel, korvyActive, mapLibreReady, objektSaknarPosition]);
 
   // Vägen blir grå av sig själv när maskinen kört den (ingen knapp): varje GPS-punkt läggs på nu-vägen; när det som återstår är litet sparas `korKlar` på vägen.
   // Aldrig i testläget (admin som maskin: ingenting sparas). Täckningen finns bara i minnet — laddas appen om börjar nu-vägen om, men en körd väg förblir körd.
@@ -10959,31 +10987,38 @@ export default function PlannerPage() {
     } catch (e) { console.error('[Körvy] larm-ring update:', e); }
   }, [larm.ringar, korvyActive, mapLibreReady]);
 
-  // === KÖRVY: pulsen på det stora larmets objekt (data) + andningen (paint, ~10 bilder/s, stilla vid "minska rörelser") ===
+  // === KÖRVY: pulsen på det stora larmets objekt. Datan (geometrin) skrivs när den ändrats; andningen sköts av kartans övergångar (lib/larm/pulsDrivning: två skrivningar per period, ingen klocka). ===
+  const pulsNu = korvyActive ? (larm.puls ?? ytaPuls) : null;
+  const pulsSkrivenRef = useRef<{ src: any; sig: string } | null>(null);
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     const src = map.getSource(PULS_KALLA) as any;
     if (!src) return;
     const pos = korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null;
-    // Larmets puls går före; annars ytan man just tryckt på i ⓘ-listan (kort stund).
-    const pulsNu = korvyActive ? (larm.puls ?? ytaPuls) : null;
-    try { src.setData(pulsData(pulsNu, pos)); } catch (e) { console.error('[Körvy] larm-puls update:', e); }
-    if (!pulsNu) return;
+    // En linje klipps till sträckan närmast maskinen (ändras med positionen); en yta eller punkt är densamma — den skrivs inte om vid varje position.
+    const data = pulsData(pulsNu, pos);
+    const sig = JSON.stringify(data);
+    const senast = pulsSkrivenRef.current;
+    if (senast && senast.src === src && senast.sig === sig) return;
+    try { src.setData(data); pulsSkrivenRef.current = { src, sig }; } catch (e) { console.error('[Körvy] larm-puls update:', e); }
+  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady, korvyEffectivePos?.lat, korvyEffectivePos?.lon]);
+  const pulsPa = !!pulsNu;
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !mapLibreReady || !pulsPa) return;
     const minskad = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const tick = () => {
-      const paint = pulsPaint(pulsFas(Date.now(), minskad));
-      for (const [lager, egenskaper] of Object.entries(paint)) {
+    if (minskad) {   // stilla på mitten (som förut: pulsFas ger 0,5)
+      for (const [lager, egenskaper] of Object.entries(pulsPaint(pulsFas(Date.now(), true)))) {
         if (!map.getLayer(lager)) continue;
         for (const [k, v] of Object.entries(egenskaper)) { try { map.setPaintProperty(lager, k, v); } catch { /* lagret kan vara på väg bort */ } }
       }
-    };
-    tick();
-    if (minskad) return;
-    const t = setInterval(tick, 100);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady, korvyEffectivePos?.lat, korvyEffectivePos?.lon]);
+      return;
+    }
+    const drivning = new PulsDrivning(map as any);
+    drivning.start();
+    return () => drivning.stop();
+  }, [pulsPa, mapLibreReady]);
 
   // === KÖRVY: uppdatera maskin-source (Point + heading) vid varje tick ===
   useEffect(() => {

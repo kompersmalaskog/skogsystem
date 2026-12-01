@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PULS_HALV_M, PULS_PERIOD_MS, pulsData, pulsFas, pulsGeometri, pulsLagerSpecar, pulsPaint } from './pulsKarta';
+import { PULS_HALV_M, PULS_PERIOD_MS, PULS_YTTERLAGEN, pulsData, pulsFas, pulsGeometri, pulsLagerSpecar, pulsLeg, pulsPaint } from './pulsKarta';
+import { PulsDrivning } from './pulsDrivning';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { avstandPunktM } from './geo';
 
 const O = { lat: 56.5, lon: 14.7 };
@@ -61,5 +63,83 @@ describe('pulsFas och pulsPaint — mjuk andning', () => {
     expect(b['larm-puls-glod']['line-opacity']).toBeGreaterThan(a['larm-puls-glod']['line-opacity']);
     expect(b['larm-puls-punkt']['circle-radius']).toBeGreaterThan(a['larm-puls-punkt']['circle-radius']);
     expect(Object.keys(a).sort()).toEqual(pulsLagerSpecar().map((l) => l.id).sort());
+  });
+});
+
+describe('andningen utan klocka (pulsLeg, PulsDrivning)', () => {
+  it('pulsPaint: samma ytterlägen som förut (fas 0 och 1) och en mjuk mitt', () => {
+    expect(pulsPaint(0)).toEqual({ 'larm-puls-fill': { 'fill-opacity': 0.06 }, 'larm-puls-glod': { 'line-width': 10, 'line-opacity': 0.2 }, 'larm-puls-punkt': { 'circle-radius': 26, 'circle-opacity': 0.12 } });
+    expect(pulsPaint(1)).toEqual({ 'larm-puls-fill': { 'fill-opacity': 0.28 }, 'larm-puls-glod': { 'line-width': 22, 'line-opacity': 0.6 }, 'larm-puls-punkt': { 'circle-radius': 44, 'circle-opacity': 0.4 } });
+    expect(pulsPaint(0.5)['larm-puls-glod']['line-width']).toBe(16);
+  });
+  it('pulsLeg: första halvan av perioden på väg upp (mot 1), andra på väg ner (mot 0), alltid tills nästa ytterläge', () => {
+    expect(pulsLeg(0)).toEqual({ mot: 1, ms: PULS_PERIOD_MS / 2 });
+    expect(pulsLeg(300)).toEqual({ mot: 1, ms: PULS_PERIOD_MS / 2 - 300 });
+    expect(pulsLeg(PULS_PERIOD_MS / 2)).toEqual({ mot: 0, ms: PULS_PERIOD_MS / 2 });
+    expect(pulsLeg(PULS_PERIOD_MS - 100)).toEqual({ mot: 0, ms: 100 });
+    expect(pulsLeg(PULS_PERIOD_MS * 7 + 400)).toEqual({ mot: 1, ms: PULS_PERIOD_MS / 2 - 400 });
+    // samma håll som pulsFas: stigande där fasen stiger
+    for (const t of [10, 400, 790, 810, 1200, 1590]) { const nu = pulsFas(t), strax = pulsFas(t + 5); expect(strax > nu).toBe(pulsLeg(t).mot === 1); }
+  });
+  describe('PulsDrivning', () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+    const lagerIds = Object.keys(PULS_YTTERLAGEN);
+    function karta(saknas: string[] = []) {
+      const skrivningar: Array<{ lager: string; egenskap: string; varde: any }> = [];
+      return { skrivningar, k: { getLayer: (id: string) => (saknas.includes(id) ? undefined : {}), setPaintProperty: (lager: string, egenskap: string, varde: any) => { skrivningar.push({ lager, egenskap, varde }); } } };
+    }
+    it('två skrivningsomgångar per period — inte en klocka som skriver var 100 ms', () => {
+      const { k, skrivningar } = karta();
+      const d = new PulsDrivning(k, () => Date.now());
+      vi.setSystemTime(0);
+      d.start();
+      const efterStart = skrivningar.length;
+      expect(efterStart).toBeGreaterThan(0);
+      vi.advanceTimersByTime(PULS_PERIOD_MS * 10);   // tio hela perioder
+      const omgangar = (skrivningar.length - efterStart) / efterStart;
+      expect(omgangar).toBeGreaterThanOrEqual(19);   // 2 per period (± en)
+      expect(omgangar).toBeLessThanOrEqual(21);
+      // gamla klockan: 5 egenskaper var 100 ms = 160 skrivningar per period; nu 10 egenskaper-skrivningar × 2 (värde + övergång) × 2 omgångar
+      expect(skrivningar.length / 10).toBeLessThan(45);
+      d.stop();
+    });
+    it('varje omgång sätter ytterläget (hi/lo) som mål med en övergång som varar tills dess', () => {
+      const { k, skrivningar } = karta();
+      vi.setSystemTime(300);
+      const d = new PulsDrivning(k, () => Date.now());
+      d.start();
+      const upp = skrivningar.find((s) => s.lager === 'larm-puls-glod' && s.egenskap === 'line-width')!;
+      expect(upp.varde).toBe(22);   // t=300 → på väg upp
+      const ovg = skrivningar.find((s) => s.lager === 'larm-puls-glod' && s.egenskap === 'line-width-transition')!;
+      expect(ovg.varde).toEqual({ duration: PULS_PERIOD_MS / 2 - 300, delay: 0 });
+      skrivningar.length = 0;
+      vi.advanceTimersByTime(PULS_PERIOD_MS / 2 - 300 + 1);
+      expect(skrivningar.find((s) => s.lager === 'larm-puls-glod' && s.egenskap === 'line-width')!.varde).toBe(10);   // nästa omgång: ner
+      d.stop();
+    });
+    it('stop avbryter timern och sätter tillbaka kartans förvalda övergång (300 ms) på alla egenskaper', () => {
+      const { k, skrivningar } = karta();
+      const d = new PulsDrivning(k, () => Date.now());
+      d.start(); skrivningar.length = 0;
+      d.stop();
+      const ovg = skrivningar.filter((s) => s.egenskap.endsWith('-transition'));
+      expect(ovg.length).toBe(5);
+      for (const s of ovg) expect(s.varde).toEqual({ duration: 300, delay: 0 });
+      skrivningar.length = 0;
+      vi.advanceTimersByTime(PULS_PERIOD_MS * 3);
+      expect(skrivningar.length).toBe(0);
+    });
+    it('lager som inte finns hoppas över och start två gånger startar inte två klockor', () => {
+      const { k, skrivningar } = karta(['larm-puls-fill', 'larm-puls-punkt']);
+      const d = new PulsDrivning(k, () => Date.now());
+      d.start(); d.start();
+      expect(new Set(skrivningar.map((s) => s.lager))).toEqual(new Set(['larm-puls-glod']));
+      const n = skrivningar.length;
+      vi.advanceTimersByTime(PULS_PERIOD_MS / 2 + 1);
+      expect(skrivningar.length).toBe(n * 2);   // en omgång till, inte två
+      d.stop();
+      void lagerIds;
+    });
   });
 });

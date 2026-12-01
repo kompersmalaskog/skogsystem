@@ -67,11 +67,33 @@ export function pulsLagerSpecar(): any[] {
   ];
 }
 
+/** Ytterlägena per lager: [vid fas 0, vid fas 1]. EN tabell för `pulsPaint` (en fas) och `pulsMal` (ett ytterläge) så de aldrig kan skilja sig. */
+export const PULS_YTTERLAGEN: Record<string, Record<string, [number, number]>> = {
+  'larm-puls-fill': { 'fill-opacity': [0.06, 0.28] },
+  'larm-puls-glod': { 'line-width': [10, 22], 'line-opacity': [0.2, 0.6] },
+  'larm-puls-punkt': { 'circle-radius': [26, 44], 'circle-opacity': [0.12, 0.4] },
+};
+
 /** Paint per lager vid fas 0..1 (mjukt sken: opacitet och storlek andas). */
 export function pulsPaint(fas: number): Record<string, Record<string, number>> {
-  return {
-    'larm-puls-fill': { 'fill-opacity': lerp(0.06, 0.28, fas) },
-    'larm-puls-glod': { 'line-width': lerp(10, 22, fas), 'line-opacity': lerp(0.2, 0.6, fas) },
-    'larm-puls-punkt': { 'circle-radius': lerp(26, 44, fas), 'circle-opacity': lerp(0.12, 0.4, fas) },
-  };
+  const ut: Record<string, Record<string, number>> = {};
+  for (const [lager, egenskaper] of Object.entries(PULS_YTTERLAGEN)) {
+    ut[lager] = {};
+    for (const [k, [lo, hi]] of Object.entries(egenskaper)) ut[lager][k] = lerp(lo, hi, fas);
+  }
+  return ut;
+}
+
+/**
+ * ANDNINGEN UTAN KLOCKA SOM SKRIVER TILL KARTAN VAR 100 ms. Kartans egna övergångar (`<egenskap>-transition`) gör jobbet: vid varje ytterläge sätts nästa ytterläge som mål med en
+ * övergång som varar tills dess — två skrivningar per period (PULS_PERIOD_MS) i stället för tio per sekund, och inget som kan strypas när fönstret är dolt. Förloppet följer
+ * samma period som `pulsFas` (0 → 1 → 0 på PULS_PERIOD_MS, mjukt i ändarna).
+ *
+ * Vid tiden `nuMs` är fasen på väg UPP (mot 1) under periodens första hälft och NER (mot 0) under den andra. `mot` är ytterläget och `ms` tiden dit.
+ */
+export interface PulsLeg { mot: 0 | 1; ms: number }
+export function pulsLeg(nuMs: number): PulsLeg {
+  const halv = PULS_PERIOD_MS / 2;
+  const t = nuMs % PULS_PERIOD_MS;
+  return t < halv ? { mot: 1, ms: Math.max(1, halv - t) } : { mot: 0, ms: Math.max(1, PULS_PERIOD_MS - t) };
 }

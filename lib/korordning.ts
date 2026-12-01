@@ -163,6 +163,46 @@ export function pilPunkter(coords: readonly LngLat[], bak: boolean, tMs: number,
   return ut;
 }
 
+// ── Pilarna utan klocka som skriver om kartans källa ───────────────────────────────────────────────────────────────────────────────────────
+// Pilarna glider i körriktningen: i dag räknades alla pilars plats om och skrevs till kartan (setData) var 200 ms, och varje skrivning lät kartan lägga om HELA symbollagret.
+// Nu läggs alla platser en pil kan ha ut EN gång (en punkt var ~0,96 m längs vägen) och en klocka flyttar bara VILKA punkter som syns (feature-state, ingen ny data).
+//   punkt j ligger d = j · steg / faser längs vägen, hör till fas j % faser (och till pil ⌊j / faser⌋)
+//   vid fas k syns punkterna k, k + faser, k + 2·faser … = exakt de platser pilPunkter() ger när förskjutningen är k · steg / faser.
+export const PIL_ANIM = {
+  /** Så ofta flyttas pilarna ett steg (som den gamla klockan). */
+  TICK_MS: 200,
+  /** Tak för antal punkter på en väg (en mycket lång väg får färre faser, aldrig färre än MIN_FASER). */
+  MAX_PUNKTER: 4000,
+  MIN_FASER: 8,
+} as const;
+
+export interface PilFasPunkt extends PilPunkt { fas: number }
+export interface PilFaser { steg: number; faser: number; antal: number; punkter: PilFasPunkt[] }
+
+/** Alla platser en pil kan ha på vägen, i körriktningen. null när vägen är för kort för pilar (som pilPunkter). */
+export function pilFaser(coords: readonly LngLat[], bak: boolean): PilFaser | null {
+  const r = riktad(coords, bak);
+  const total = langdM(r);
+  if (total < 3) return null;
+  const antal = Math.max(1, Math.floor(total / PIL.AVSTAND_M));
+  const steg = total / antal;
+  let faser = Math.max(1, Math.round(steg / ((PIL.HASTIGHET_MS * PIL_ANIM.TICK_MS) / 1000)));
+  if (antal * faser > PIL_ANIM.MAX_PUNKTER) faser = Math.max(PIL_ANIM.MIN_FASER, Math.floor(PIL_ANIM.MAX_PUNKTER / antal));
+  const punkter: PilFasPunkt[] = [];
+  for (let j = 0; j < antal * faser; j++) {
+    const p = punktLangs(r, (j * steg) / faser);
+    if (!p) return null;   // bara en väg utan längd (alla punkter på samma ställe) — då finns inga pilar att visa (punktens nummer måste vara dess plats j)
+    punkter.push({ ...p, fas: j % faser });
+  }
+  return { steg, faser, antal, punkter };
+}
+
+/** Vilken fas som gäller vid tiden `tMs` (samma hastighet som pilPunkter: PIL.HASTIGHET_MS). */
+export function pilFasVid(tMs: number, steg: number, faser: number): number {
+  const forskjut = ((tMs / 1000) * PIL.HASTIGHET_MS) % steg;
+  return Math.max(0, Math.min(faser - 1, Math.floor(forskjut / (steg / faser))));
+}
+
 /** Var siffran sitter: precis in på vägen vid körstarten. */
 export function siffraPunkt(coords: readonly LngLat[], bak: boolean): PilPunkt | null {
   const r = riktad(coords, bak);

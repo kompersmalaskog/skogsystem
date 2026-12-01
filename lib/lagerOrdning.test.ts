@@ -58,6 +58,7 @@ describe('lagerordningen: bakgrund → ytor → hyttspår → traktgräns → v�
     expect(rang('line-kor-sken')).toBeLessThan(rang('line-mainRoad-casing'));
     expect(rang('lines-korvy-mainroad-glow')).toBeLessThan(rang('line-mainRoad-casing'));
     expect(rang('line-kor-pil')).toBeGreaterThan(rang('line-mainRoad-stripe'));
+    expect(rang('line-kor-pil-anim')).toBe(rang('line-kor-pil'));   // de glidande pilarna ligger på samma plats som de fasta
     expect(rang('larm-pin')).toBeGreaterThan(rang('markers-layer'));
     expect(rang('omtrakten-framhav-glod')).toBeLessThan(rang('line-mainRoad-casing'));
     expect(rang('omtrakten-framhav-ring')).toBeGreaterThan(rang('markers-layer'));

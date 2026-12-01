@@ -8,9 +8,11 @@ import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { hamtaEnhetMaskin } from '@/lib/enhetMaskin'
+import { synlighet } from '@/lib/fart/synlighet'
 import { anropNamn, aterlagg, enhetNamn, koLangd, laggTill, taAllt, vyNamn, BYTE_TRYCK_MAX_MS, FART_SPARA_FRAN_MS } from '@/lib/fart/fartLogg'
 
 const SKICKA_VAR_MS = 60_000
+synlighet()   // börjar räkna dold tid redan när filen läses in (inte först när första raden skrivs)
 let stoppad = false
 
 function natText(): string | null {
@@ -70,7 +72,8 @@ export default function FartLoggStartare() {
     const tryck = tryckRef.current
     const ram = tvaBildrutor((t) => {
       // Första vyn: tiden från att sidan började laddas (performance.now() räknas därifrån). Sedan: från trycket.
-      if (fore === null) { laggTill({ slag: 'sida', namn: vy, ms: t, vy }); return }
+      // Tiden utan den tid fönstret var dolt: webbläsaren ritar inga bildrutor i ett dolt fönster, så en app som startar bakom ett annat program fick förut en rad på minuter.
+      if (fore === null) { const s = synlighet(); const dolt = s ? Math.round(s.dolt(t)) : 0; laggTill({ slag: 'sida', namn: vy, ms: s ? s.aktivMs(t) : t, vy, ...(dolt > 0 ? { detalj: { dold: dolt } } : {}) }); return }
       if (tryck == null || t - tryck > BYTE_TRYCK_MAX_MS) return
       const ms = t - tryck
       if (ms >= FART_SPARA_FRAN_MS) laggTill({ slag: 'byte', namn: `${fore} → ${vy}`, ms, vy })
