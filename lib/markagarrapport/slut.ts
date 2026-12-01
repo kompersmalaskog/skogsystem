@@ -4,6 +4,7 @@
 // Regel: ett läsfel eller något som saknas blir null/tomt — vyn skriver då ingen rad. Inget gissas.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Slutdata } from './types';
+import { arOvrigYta } from '@/lib/vidaYtaTyp';
 
 /** Ett uppehåll på mer än så här många dagar mellan två fällningsdagar delar avverkningen i omgångar. */
 export const OMGANG_UPPEHALL_DAGAR = 7;
@@ -213,7 +214,7 @@ export async function lasSlutdata(supabase: SupabaseClient, a: {
       for (const f of features) {
         const p = f.properties ?? {};
         if (p._lager === 'L_TILLAGGSPUNKTER' && String(p.FLBESKR ?? '').toLowerCase().includes('virkesavl')) av += 1;
-        if (p._lager === 'L_TILLAGGSYTOR' && String(p.TYP ?? '') !== '71') hy += 1;
+        if (p._lager === 'L_TILLAGGSYTOR' && !arOvrigYta(p)) hy += 1;
       }
       return { av, hy };
     }, { av: 0, hy: 0 });
