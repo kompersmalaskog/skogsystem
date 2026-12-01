@@ -28,9 +28,16 @@ export function sistaDag(xml: string): string | null {
   return max;
 }
 
-export function rensaHpr(xml: string): RensadHpr {
-  const slutdag = sistaDag(xml);
+/**
+ * `slutdag` ges när avverkningen ligger i flera filer (Ponssen delar en stor avverkning): då ska alla
+ * delarna få SAMMA dag — den sista i hela avverkningen, inte varje fils egen.
+ */
+export function rensaHpr(xml: string, slutdagForAlla?: string): RensadHpr {
+  const slutdag = slutdagForAlla ?? sistaDag(xml);
   if (!slutdag) throw new Error('Filen har inga tidpunkter — kan inte avgöra avverkningens slutdag.');
+  // Standardens versionsdatum (versionDate="…") är inte vår produktion och lämnas orört.
+  const versioner: string[] = [];
+  xml = xml.replace(/\bversionDate="([^"]*)"/g, (_m, v: string) => `versionDate="@@VERSIONDATE${versioner.push(v) - 1}@@"`);
   const fast = (offset?: string) => `${slutdag}T00:00:00${offset ?? ''}`;
 
   let bortOperator = 0;
@@ -67,6 +74,7 @@ export function rensaHpr(xml: string): RensadHpr {
     : `${kommentar}\n${ut}`;
 
   kontrollera(ut, slutdag);
+  ut = ut.replace(/@@VERSIONDATE(\d+)@@/g, (_m, i: string) => versioner[Number(i)]);
   return { xml: ut, slutdag, bortOperator, bortTid };
 }
 

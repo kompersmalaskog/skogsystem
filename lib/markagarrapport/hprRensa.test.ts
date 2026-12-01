@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { rensaHpr, sistaDag, kontrollera } from './hprRensa';
-import { delaFilnamn, utFilnamn } from './hprFil';
+import { delaFilnamn, utFilnamn, valjExport } from './hprFil';
 import { parseHpr } from '@/lib/hpr/hpr-parser';
 
 // En liten fil i StanForD 2010-form (Ponsse): förare, skift, tider per stam och koordinat, och virket.
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
-<HarvestedProduction xmlns="urn:skogforsk:stanford2010" version="3.4" diameterUnit="mm" lengthUnit="cm" volumeUnit="m3">
+<HarvestedProduction xmlns="urn:skogforsk:stanford2010" version="3.4" versionDate="2016-11-01" diameterUnit="mm" lengthUnit="cm" volumeUnit="m3">
   <HarvestedProductionHeader><CreationDate>2026-09-08T12:17:11+02:00</CreationDate></HarvestedProductionHeader>
   <Machine>
     <MachineKey>PONS20SDJAA270231</MachineKey>
@@ -95,5 +95,44 @@ describe('filnamnen', () => {
   });
   it('markägarens filnamn har inget klockslag eller maskinnummer', () => {
     expect(utFilnamn('400763 Akelius Tåget SA -26')).toBe('Skördardata 400763 Akelius Tåget SA -26.hpr');
+  });
+});
+
+describe('avverkningen i flera filer (Tåget: 13 170 + 6 461 = 19 631 stockar)', () => {
+  // Tågets riktiga rader i hpr_files (prod 2026-12-01), plus en export där ena delen saknas.
+  const rader = [
+    { storage_path: 'hpr/a.gz', log_count: 6461, creation_date: '2026-09-08 12:17:11+00' },
+    { storage_path: 'hpr/b.gz', log_count: 13170, creation_date: '2026-09-08 12:17:11+00' },
+    { storage_path: 'hpr/c.gz', log_count: 13170, creation_date: '2026-09-08 11:12:45+00' },
+    { storage_path: 'hpr/d.gz', log_count: 6461, creation_date: '2026-09-08 11:12:45+00' },
+    { storage_path: 'hpr/e.gz', log_count: 13170, creation_date: '2026-09-08 11:04:01+00' },
+    { storage_path: 'hpr/f.gz', log_count: 6107, creation_date: '2026-09-08 10:04:01+00' },
+    { storage_path: 'onedrive:x', log_count: 99999, creation_date: '2026-09-09 00:00:00+00' },
+  ];
+
+  it('alla delar av den mest kompletta exporten, den senaste vid lika', () => {
+    const v = valjExport(rader);
+    expect(v.map(f => f.storage_path)).toEqual(['hpr/b.gz', 'hpr/a.gz']);
+    expect(v.reduce((s, f) => s + (f.log_count ?? 0), 0)).toBe(19631);
+  });
+
+  it('en export där en del inte kom in väljs inte före en hel', () => {
+    const senareHalv = { storage_path: 'hpr/g.gz', log_count: 6461, creation_date: '2026-09-08 13:00:00+00' };
+    expect(valjExport([senareHalv, ...rader]).map(f => f.storage_path)).toEqual(['hpr/b.gz', 'hpr/a.gz']);
+  });
+
+  it('OneDrive-backfill räknas aldrig', () => {
+    expect(valjExport([{ storage_path: 'onedrive:x', log_count: 5, creation_date: null }])).toEqual([]);
+  });
+
+  it('alla delar får avverkningens sista dag, inte sin egen', () => {
+    const r = rensaHpr(XML, '2026-09-30');
+    expect(r.slutdag).toBe('2026-09-30');
+    expect(r.xml).toContain('<HarvestDate>2026-09-30T00:00:00+02:00</HarvestDate>');
+    expect(r.xml).not.toMatch(/2026-09-0[48]|2026-08-11/);
+  });
+
+  it('standardens versionsdatum står kvar', () => {
+    expect(rensaHpr(XML).xml).toContain('versionDate="2016-11-01"');
   });
 });
