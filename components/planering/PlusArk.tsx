@@ -52,7 +52,7 @@ export type RitaIkonId = 'avvikelse' | 'linje' | 'yta' | 'strackan' | 'matyta' |
 export interface RitaKort { id: string; titel: string; ikon: RitaIkonId; onTryck: () => void }
 
 /** vaxel = strömbrytare, val = en av flera (bock), knapp = går vidare/utför något (ingen brytare) */
-export type LagerRadTyp = 'vaxel' | 'val' | 'knapp';
+export type LagerRadTyp = 'vaxel' | 'val' | 'knapp' | 'segment';
 export interface LagerRad {
   id: string;
   namn: string;
@@ -62,6 +62,8 @@ export interface LagerRad {
   pa?: boolean;
   /** liten förhandsbild: en CSS-bakgrund (gradient/färg) */
   bild?: string;
+  /** typ 'segment': ett val av få (Tunn · Mellan · Bred) direkt på raden. Används i maskinläget (spårens tjocklek, kartans riktning). */
+  segment?: { varde: string; alternativ: { id: string; namn: string }[]; onVal: (id: string) => void };
   /** Ett reglage under raden (Kartan tydligare): visas bara när raden är påslagen/vald. Sparas per enhet av sidan. */
   reglage?: LagerReglage;
   onTryck: () => void;
@@ -442,7 +444,32 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
   );
 
   // En rad i Lager: liten förhandsbild, namn (+ ev. under), strömbrytare / bock / pil till höger — och, när raden är på/vald och har ett reglage, reglaget under.
+  // Ett val av få direkt på raden: namnet (+ ev. under) överst och en rad med lika breda knappar under — den valda är fylld. Ett tryck = ett val, ingen sparknapp.
+  const segmentRad = (r: LagerRad, sist: boolean, gid: string) => {
+    const sg = r.segment!;
+    return (
+      <div key={r.id} data-testid={`plus-lagerpost-${gid}-${r.id}`} data-typ="segment" style={{ padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderBottom: sist ? 'none' : `1px solid ${FARG.linje}` }}>
+        <span style={{ display: 'block', ...TYP.text, color: FARG.text }}>{r.namn}</span>
+        {r.under && <span style={{ display: 'block', ...TYP.meta, color: FARG.text2 }}>{r.under}</span>}
+        <div role="radiogroup" aria-label={r.namn} style={{ display: 'flex', gap: AVSTAND.s, marginTop: AVSTAND.s }}>
+          {sg.alternativ.map((a) => {
+            const vald = a.id === sg.varde;
+            return (
+              <button key={a.id} type="button" role="radio" aria-checked={vald} data-testid={`plus-segment-${gid}-${r.id}-${a.id}`} data-vald={vald ? '1' : '0'}
+                onClick={() => { if (!vald) sg.onVal(a.id); }}
+                style={{ flex: 1, minWidth: 0, minHeight: TRAFFYTA.min, borderRadius: RADIE.knapp, border: 'none', cursor: 'pointer', fontFamily: 'inherit', ...TYP.text, fontWeight: vald ? 600 : 400,
+                  background: vald ? FARG.text : FARG.kort, color: vald ? FARG.bg : FARG.text, touchAction: 'manipulation' }}>
+                {a.namn}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const lagerRad = (r: LagerRad, sist: boolean, gid: string) => {
+    if (r.typ === 'segment' && r.segment) return segmentRad(r, sist, gid);
     if (!r.reglage || !r.pa || r.typ === 'knapp') return lagerKnapp(r, gid, !sist);
     const rg = r.reglage;
     return (

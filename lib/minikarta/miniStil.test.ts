@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { MiniStil, skalaUttryck, skalaTal, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, MINI_HANSYN_STRECK, MINI_VAG_FAKTOR, MINI_LINJE_FAKTOR, type KartaLas, type Slag } from './miniStil';
+import { MiniStil, skalaUttryck, skalaTal, reglerFor, MINI_IKON_FAKTOR, MINI_SPAR_BREDD, MINI_SPAR_MITT_BREDD, MINI_HANSYN_STRECK, MINI_VAG_FAKTOR, MINI_LINJE_FAKTOR, type KartaLas, type Slag } from './miniStil';
 
 /** En låtsaskarta: lager med layout/paint/filter, och samma regler som MapLibre i det som spelar roll (värden går att läsa och sätta). */
 function falskKarta(lager: { id: string; type: string; layout?: any; paint?: any; filter?: any }[]) {
@@ -160,5 +160,41 @@ describe('MiniStil — lägger på, ser när sidan satt om, och sätter tillbaka
     const s = new MiniStil(); s.tillampa(k);
     l.splice(0, l.length);
     expect(() => s.aterstall(k)).not.toThrow();
+  });
+});
+
+describe('MiniStil — förarens spårtjocklek (2026-12-01)', () => {
+  const spar = () => [
+    { id: 'hyttspar-egen-line', type: 'line', paint: { 'line-width': 6 } },
+    { id: 'hyttspar-egen-mitt', type: 'line', paint: { 'line-width': 2 } },
+    { id: 'hyttspar-egen-casing', type: 'line', layout: { visibility: 'visible' } },
+  ];
+  it('utan val (standard) är minikartans spår som förut', () => {
+    const { k, hitta } = falskKarta(spar());
+    new MiniStil(() => null).tillampa(k);
+    expect(hitta('hyttspar-egen-line').paint['line-width']).toBe(MINI_SPAR_BREDD);
+  });
+  it('med val ritas skördarens och skotarens band med var sin tjocklek, tunnare än stora kartan', () => {
+    const { k, hitta } = falskKarta(spar());
+    new MiniStil(() => ({ skordare: 'tunn', skotare: 'bred' })).tillampa(k);
+    const w: any = hitta('hyttspar-egen-line').paint['line-width'];
+    expect(w).not.toBe(MINI_SPAR_BREDD);
+    expect(JSON.stringify(w)).toContain('"ute"');
+    const mitt: any = hitta('hyttspar-egen-mitt').paint['line-width'];
+    expect(mitt[4]).toBeGreaterThan((MINI_SPAR_MITT_BREDD as any)[4]);   // skotarens "bred": mittlinjen är bredare än förut
+    expect(hitta('hyttspar-egen-casing').layout.visibility).toBe('none');
+  });
+  it('ändrar föraren valet medan fönstret är öppet läggs den nya bredden på nästa tillämpning — och återställningen ger sidans värde', () => {
+    const { k, hitta } = falskKarta(spar());
+    let tj: any = null;
+    const s = new MiniStil(() => tj);
+    s.tillampa(k);
+    expect(hitta('hyttspar-egen-line').paint['line-width']).toBe(MINI_SPAR_BREDD);
+    tj = { skordare: 'bred', skotare: 'mellan' };
+    expect(s.tillampa(k)).toBeGreaterThan(0);
+    expect(JSON.stringify(hitta('hyttspar-egen-line').paint['line-width'])).toContain('"ute"');
+    expect(s.tillampa(k)).toBe(0);   // idempotent
+    s.aterstall(k);
+    expect(hitta('hyttspar-egen-line').paint['line-width']).toBe(6);
   });
 });

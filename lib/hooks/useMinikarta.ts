@@ -97,6 +97,8 @@ export interface UseMinikartaIn {
   flagga: { current: boolean };
   /** Sann så länge minifönstret är öppet (också när kartan ligger i stora fönstret): ingen automatisk omladdning medan det är öppet. */
   fonsterOppet?: { current: boolean };
+  /** Förarens spårtjocklek per roll (lib/korsparTjocklek); null = standard. Minikartan följer valet i sin tunnare skala. */
+  tjocklek?: import('../korsparTjocklek').SparTjocklek | null;
 }
 
 export function useMinikarta(inp: UseMinikartaIn) {
@@ -154,6 +156,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
           setTimeout(() => { if (stora) inpRef.current.tillStora(); else inpRef.current.aterFolj(); }, 350);
         },
         borjadeKora: () => inpRef.current.borjadeKora?.(),
+        tjocklek: () => inpRef.current.tjocklek ?? null,
         flaggor: (oppen) => { inpRef.current.flagga.current = oppen; },
       });
     }

@@ -42,6 +42,8 @@ export interface MiniBehov {
   flaggor(oppen: boolean): void;
   /** Maskinen började köra efter att ha stått still: sidan stänger kortet i minifönstret så det inte skymmer kartan. */
   borjadeKora?(): void;
+  /** Förarens spårtjocklek (lib/korsparTjocklek): minikartan ritar spåren i samma tjocklek men i sin tunnare skala. */
+  tjocklek?(): import('../korsparTjocklek').SparTjocklek | null;
   nu?: () => number;
   api?: () => PipApi | null;
 }
@@ -94,7 +96,7 @@ export class MiniFonster {
   private pip: Window | null = null;
   private handtag: PipHandtag | null = null;
   private orig: { container: HTMLElement; parent: Node; next: Node | null; dubbelZoom: boolean; pitch: number } | null = null;
-  private stil = new MiniStil();
+  private stil = new MiniStil(() => this.b.tjocklek?.() ?? null);
   private sonder: Array<() => void> = [];
   private stangerSjalv = false;
   private oppnareLamnar = false;
