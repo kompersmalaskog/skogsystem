@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as spec from '@maplibre/maplibre-gl-style-spec';
-import { korBredd, korFarg, KOR_OPACITET, KOR_INTE_KLAR, korSkenLager, korPunktLager, korPunkter, KOR_KALLA, KOR_PIL_BILD } from './korordningKarta';
+import { korBredd, korFarg, KOR_OPACITET, KOR_INTE_KLAR, korSkenLager, korPunktLager, korPunkter, KOR_KALLA, KOR_PIL_BILD, korPilAnimLager, korPilFeatures, KOR_PIL_ANIM_KALLA, KOR_PIL_ANIM_LAGER, KOR_SYMBOLLAGER } from './korordningKarta';
 import { KLART_FARG, KLART_LINJE_OPACITET } from './kartKlart';
 import { medKor, korVagUr, type KorVag } from './korordning';
 
@@ -113,5 +113,38 @@ describe('lagren ligger i körvyns whitelist och är kända', () => {
   it('medKor + korVagUr hänger ihop', () => {
     const m = medKor({ id: 5 }, { ordning: 2, riktningBak: true });
     expect(korVagUr(m, A)).toMatchObject({ id: '5', ordning: 2, bak: true, klar: false });
+  });
+});
+
+describe('de glidande pilarna (körvyn) — egen källa, inget skrivs om', () => {
+  const vagar = [vag('a', 1, A, { klar: true }), vag('b', 2, B), vag('c', 3, C), vag('d', 4, D)];
+  const slag = (fc: any, id?: string) => fc.features.filter((f: any) => !id || f.properties.id === id).map((f: any) => f.properties.slag);
+  it('animeradePilar: nu-vägen har inga pilar i kor-source (de glider i den egna källan) men behåller "m kvar"; nästa har kvar sin siffra', () => {
+    const fc = korPunkter({ vagar, lage: 'korvy', tMs: 0, animeradePilar: true });
+    expect(slag(fc, 'b')).toEqual(['kvar']);
+    expect(slag(fc, 'c')).toEqual(['siffra']);
+    expect(slag(fc)).not.toContain('pil');
+  });
+  it('planeringen ritar alltid fasta pilar i kor-source, också med animeradePilar (den gäller bara körvyn)', () => {
+    const fc = korPunkter({ vagar, lage: 'planering', tMs: 0, statisk: true, animeradePilar: true });
+    for (const id of ['b', 'c', 'd']) expect(slag(fc, id)).toContain('pil');
+  });
+  it('utan animeradePilar är allt som förut (minskad rörelse: fasta pilar i kor-source)', () => {
+    const fc = korPunkter({ vagar, lage: 'korvy', tMs: 0, statisk: true });
+    expect(slag(fc, 'b')).toContain('pil');
+  });
+  it('lagret läser feature-state (inte data): visas bara när `syn` är sann; samma bild, storlek och rotation som det fasta pillagret', () => {
+    const l = korPilAnimLager();
+    expect(l.id).toBe(KOR_PIL_ANIM_LAGER);
+    expect(l.source).toBe(KOR_PIL_ANIM_KALLA);
+    expect(l.paint['icon-opacity']).toEqual(['case', ['boolean', ['feature-state', 'syn'], false], 1, 0]);
+    const fast = korPunktLager().find((x: any) => x.id === 'line-kor-pil');
+    expect(l.layout).toEqual(fast.layout);
+    expect(KOR_SYMBOLLAGER).toContain(KOR_PIL_ANIM_LAGER);
+  });
+  it('korPilFeatures: id = platsens nummer längs vägen, fas = nummer % faser', () => {
+    const f = korPilFeatures(A, false, 'b')!;
+    f.features.forEach((ft: any, j: number) => { expect(ft.id).toBe(j); expect(ft.properties.fas).toBe(j % f.faser); expect(ft.properties.slag).toBe('pil'); expect(ft.properties.id).toBe('b'); });
+    expect(korPilFeatures([[14, 56], [14.00001, 56]], false, 'x')).toBeNull();
   });
 });

@@ -2,6 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { laggTill, vyNamn } from '@/lib/fart/fartLogg'
+import { mataForstaKartbild } from '@/lib/fart/kartForstaBild'
+import { synlighet } from '@/lib/fart/synlighet'
+
+// Tid till första kartbild mäts EN gång per sidladdning (den första kartan som skapas), tyst i fart_logg. Se lib/fart/kartForstaBild.
+let forstaKartanMatt = false
 
 interface Props {
   onMapReady: (map: maplibregl.Map) => void
@@ -99,6 +105,11 @@ export default function MapLibreMap({
     })
 
     mapRef.current = map
+    let avbrytMatning: (() => void) | null = null
+    if (!forstaKartanMatt) {
+      forstaKartanMatt = true
+      try { avbrytMatning = mataForstaKartbild({ karta: map, vy: vyNamn(window.location.pathname), nu: () => performance.now(), synlighet: synlighet(), rapportera: laggTill }) } catch { /* mätningen får aldrig stoppa kartan */ }
+    }
 
     map.on('load', () => {
       console.log('[MapLibre] Map loaded, canvas:', map.getCanvas().width, 'x', map.getCanvas().height)
@@ -173,6 +184,7 @@ export default function MapLibreMap({
     return () => {
       console.log('[MapLibre] === CLEANUP ===')
       window.removeEventListener('resize', onResize)
+      avbrytMatning?.()
       map.remove()
       mapRef.current = null
       onMapRemovedRef.current?.()

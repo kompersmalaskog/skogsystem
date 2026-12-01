@@ -74,7 +74,7 @@ const REGLER: Regel[] = [
   [/^line-kor-sken$/, RANG.vagar - 10 * D],
   [/^(line-sideRoad(Red|Yellow|Blue)-|line-mainRoad-|line-mainroad-risa|trakt-basvag-line)/, RANG.vagar],
   [/^(line-backvag|line-tvatryck-|line-korupp-(kant|traff|linje|spets))/, RANG.vagar + 30 * D],
-  [/^line-kor-pil$/, RANG.vagar + 40 * D],
+  [/^line-kor-pil(-anim)?$/, RANG.vagar + 40 * D],
   [/^tma-/, RANG.vagar + 50 * D],
 
   // ── Traktgräns och rågång ──────────────────────────────────────────────────────────────────────────────────────────────
