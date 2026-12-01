@@ -56,7 +56,9 @@ describe('nyp, hjul och drag pausar följet; Centrera går tillbaka till den spa
 describe('håll in Centrera → Spara den här zoomen → Zoomen sparad', () => {
   it('håll-valet finns bara i körvyn (planeringens knapp får ingen onHall)', () => {
     expect(page).toContain('onHall={korvyActive ? () => setZoomValOppen(true) : undefined}');
-    expect(page).toContain('{korvyActive && zoomValOppen && centreraSynlig && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}');
+    expect(page).toContain('{korvyActive && zoomValOppen && centreraSynlig && !mini.handtag && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}');
+    // medan minikartan är öppen ritas samma val i minifönstret (portal), aldrig i det stora
+    expect(page).toContain('{zoomValOppen && centreraSynlig && <div style={{ pointerEvents: \'auto\' }}><CentreraZoomVal');
   });
 
   it('Spara: aktuell zoom blir grundzoomen, kartan centreras på den nivån, följet återupptas', () => {

@@ -53,12 +53,15 @@ export function kopplaLangtryckFlytt(
   const rorelsePx = opt.rorelsePx ?? LANGTRYCK_RORELSE_PX;
   const nu = opt.nu ?? (() => Date.now());
   const vibrera = opt.vibrera ?? (() => { try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(20); } catch { /* */ } });
+  // Timern går i det FÖNSTER kartan ligger i: ligger den i minikartans flytande fönster är huvudfönstret ofta täckt, och Chrome stryper timers i ett täckt fönster.
+  const annatFonster = typeof document !== 'undefined' && behallare.ownerDocument && behallare.ownerDocument !== document ? behallare.ownerDocument.defaultView : null;
+  const fonster: Window | typeof globalThis = annatFonster ?? globalThis;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let start: { x: number; y: number } | null = null;
   const nere = new Set<number>();
   let slukTill = 0;
   let flyttat = false;
-  const stopp = () => { if (timer) { clearTimeout(timer); timer = null; } start = null; };
+  const stopp = () => { if (timer) { fonster.clearTimeout(timer); timer = null; } start = null; };
 
   const ned = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -68,7 +71,7 @@ export function kopplaLangtryckFlytt(
     if (nere.size > 1) return;   // nyp = zoom
     start = { x: e.clientX, y: e.clientY };
     const x = e.clientX, y = e.clientY;
-    timer = setTimeout(() => {
+    timer = fonster.setTimeout(() => {
       timer = null;
       const r = behallare.getBoundingClientRect();
       const ll = karta.unproject([x - r.left, y - r.top]);

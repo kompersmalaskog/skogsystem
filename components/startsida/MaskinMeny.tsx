@@ -18,8 +18,12 @@ import Startsida from '@/components/startsida/Startsida'
 import Ikon from '@/components/design/Ikon'
 import { useStartsidaData } from '@/components/startsida/useStartsidaData'
 import { useDatahalsa } from '@/app/datahalsa/useDatahalsa'
-import { AVSTAND, FARG, FONT, IKON, KNAPP, KORT, RORELSE, TRAFFYTA, TYP, overgang } from '@/lib/design/tokens'
+import { AVSTAND, FARG, FONT, IKON, KNAPP, KORT, RADIE, RORELSE, TRAFFYTA, TYP, overgang } from '@/lib/design/tokens'
 import type { Roll } from '@/lib/vyer'
+import { MINI_LAGEN, MINI_LAGE_TEXT, type MiniLage } from '@/lib/minikarta/pa'
+
+/** Minikartan (lib/minikarta): ett litet fönster ovanpå Dasa/Opti. Raden finns bara på maskiner där den är påslagen (en brytare i lib/minikarta/pa). */
+export interface MiniMeny { oppen: boolean; lage: MiniLage; onOppna: () => void; onStang: () => void; onLage: (l: MiniLage) => void }
 
 /** Från den här skärmbredden är lådan en panel från vänster med kartan synlig bredvid; under den fyller den skärmen. */
 export const LADA_PANEL_FRAN = 900
@@ -42,7 +46,9 @@ function useFonsterBredd(): number {
   return b
 }
 
-export default function MaskinMeny({ maskinNamn, objektNamn, onBytObjekt, onStang, onSammaSida }: {
+export default function MaskinMeny({ maskinNamn, objektNamn, onBytObjekt, onStang, onSammaSida, minikarta }: {
+  /** Raden "Minikarta" (öppna/stäng och läge). Utelämnad = ingen rad. */
+  minikarta?: MiniMeny
   /** Maskinens visningsnamn ur dim_maskin (tom = okänd). */
   maskinNamn: string
   /** Öppet objekt, null = inget valt. */
@@ -129,6 +135,29 @@ export default function MaskinMeny({ maskinNamn, objektNamn, onBytObjekt, onStan
           <Ikon namn="chevron_right" storlek={IKON.text} farg={FARG.bla} />
         </span>
       </button>
+      {minikarta && (
+        <div data-testid="meny-minikarta" style={{ ...KORT, marginTop: AVSTAND.m, padding: `${AVSTAND.m}px ${AVSTAND.l}px`, display: 'flex', flexDirection: 'column', gap: AVSTAND.m }}>
+          <button type="button" data-testid="meny-minikarta-knapp" onClick={minikarta.oppen ? minikarta.onStang : minikarta.onOppna} aria-label={minikarta.oppen ? 'Stäng minikartan' : 'Öppna minikartan'}
+            style={{ minHeight: TRAFFYTA.min, display: 'flex', alignItems: 'center', gap: AVSTAND.m, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: FARG.text, padding: 0 }}>
+            <Ikon namn="picture_in_picture_alt" storlek={IKON.text} farg={FARG.text2} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ ...TYP.listtitel, display: 'block' }}>Minikarta</span>
+              <span style={{ ...TYP.meta, color: FARG.text2, display: 'block' }}>Ett litet fönster ovanpå Dasa och Opti</span>
+            </span>
+            <span style={{ ...TYP.text, color: FARG.bla, flexShrink: 0 }}>{minikarta.oppen ? 'Stäng' : 'Öppna'}</span>
+          </button>
+          <div role="radiogroup" aria-label="Minikartans läge" style={{ display: 'flex', gap: AVSTAND.s }}>
+            {MINI_LAGEN.map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={minikarta.lage === l} data-testid={`mini-lage-${l}`} onClick={() => minikarta.onLage(l)}
+                style={{ flex: 1, minHeight: TRAFFYTA.min, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.rad, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                  background: minikarta.lage === l ? FARG.upphojt : 'transparent', color: FARG.text, boxShadow: minikarta.lage === l ? `inset 0 0 0 1px ${FARG.text2}` : `inset 0 0 0 1px ${FARG.linje}` }}>
+                <span style={{ ...TYP.listtitel, display: 'block' }}>{MINI_LAGE_TEXT[l].namn}{minikarta.lage === l ? ' ✓' : ''}</span>
+                <span style={{ ...TYP.meta, color: FARG.text2, display: 'block' }}>{MINI_LAGE_TEXT[l].under}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 

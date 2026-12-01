@@ -4,7 +4,7 @@
 // när man passerat eller lämnat ytan. Inom 15 m (bara Röd) pulserar det. Färgen kommer från larmmodulen (lib/larm/grupper), aldrig härifrån.
 // Kvitteringen ("Sett <Namn>") är en smal rad längst ner (SettRad) — inte en knapp i kortet.
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { LarmKort as Kort, LarmNasta } from '@/lib/larm/larm';
 import { LarmIkon } from '@/components/SymbolIkon';
 import { MalbildLiten } from '@/components/malbild/Malbild';
@@ -17,6 +17,44 @@ const LARM_IKON_PX = 56;
 /** Målbildens nyckel för larmet, om kortet ska visa den lilla bilden: bara första gången (okvitterat) och bara för sorter som har en målbild. */
 export const larmMalbild = (kort: Kort | null): string | null => (kort && kort.okvitterad ? malbildNyckel(kort.kalla, kort.typ) : null);
 
+/** Extra höjd (px) som kommentarrutan ger kortet (3 rader text + luft): korten under (grind, passage) räknar med den. */
+export const LARM_KOMMENTAR_RAD_PX = 96;
+
+/** Första meningen av en kommentar, på en rad (för den smala larmraden i minifönstret). "Daniel: Stolpe lutar. Se upp!" → "Daniel: Stolpe lutar." */
+export function forstaMening(text: string | null | undefined, max = 90): string {
+  const t = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const m = t.match(/^.*?[.!?](?=\s|$)/);
+  const s = m ? m[0] : t;
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+}
+
+/** Larmets kommentar, överst i kortet före målbilden: den senaste i en egen ruta (hela texten, tryck fäller ut om den är lång), "N fler kommentarer" trycks fram. */
+export function LarmKommentar({ kommentarer, fullText = false }: { kommentarer: readonly string[]; /** Hela texten direkt (minifönstret: föraren ska se allt utan att trycka). */ fullText?: boolean }) {
+  const [alla, setAlla] = useState(false);
+  const [lang, setLang] = useState(fullText);
+  if (!kommentarer.length) return null;
+  const [senaste, ...aldre] = kommentarer;
+  return (
+    <div data-testid="larm-kommentar-block" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
+      <div data-testid="larm-kommentar" onClick={() => setLang((v) => !v)}
+        style={{ padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.knapp, background: FARG.upphojt, color: FARG.text, ...TYP.text, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+          ...(lang ? {} : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }) }}>
+        {senaste}
+      </div>
+      {aldre.length > 0 && (
+        <button type="button" data-testid="larm-fler-kommentarer" onClick={() => setAlla((v) => !v)} className="press-dim"
+          style={{ alignSelf: 'flex-start', minHeight: 44, padding: `0 ${AVSTAND.s}px`, border: 'none', background: 'transparent', color: FARG.bla, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.text }}>
+          {alla ? 'Dölj äldre kommentarer' : aldre.length === 1 ? '1 fler kommentar ›' : `${aldre.length} fler kommentarer ›`}
+        </button>
+      )}
+      {alla && aldre.map((k, i) => (
+        <div key={i} data-testid="larm-kommentar-aldre" style={{ padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.knapp, background: FARG.upphojt, color: FARG.text2, ...TYP.text, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{k}</div>
+      ))}
+    </div>
+  );
+}
+
 export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisaMalbild }: {
   kort: Kort; riktning: string | null; top: string; fler?: readonly LarmNasta[];
   /** Maskintypen (skördare/skotare): målbilden kan skilja per roll. */
@@ -24,11 +62,22 @@ export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisa
   /** "Visa" på den lilla målbilden. Utan den visas ingen bild. */
   onVisaMalbild?: (nyckel: string) => void;
 }) {
-  const malbild = onVisaMalbild ? larmMalbild(kort) : null;
-  const rad2 = kort.text ?? (riktning && kort.avstandM != null ? riktning : null);
   return (
     <div style={{ position: 'fixed', left: AVSTAND.m, right: AVSTAND.m, top, zIndex: 620, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <style>{designCss}</style>
+      <LarmKortInre kort={kort} riktning={riktning} fler={fler} roll={roll} onVisaMalbild={onVisaMalbild} />
+    </div>
+  );
+}
+
+/** Själva kortet (utan placering): används av stora kartans fasta kort och av minifönstrets uppfällda larm. EN komponent = samma larm, samma text. */
+export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMalbild, utanPuls = false, fullKommentar = false }: {
+  kort: Kort; riktning: string | null; fler?: readonly LarmNasta[]; roll?: Maskinroll | null; onVisaMalbild?: (nyckel: string) => void; utanPuls?: boolean; fullKommentar?: boolean;
+}) {
+  const malbild = onVisaMalbild ? larmMalbild(kort) : null;
+  // Kommentaren har egen ruta (före målbilden). På en symbol/linje står den därför inte också som underrad; en yta behåller "Du är inne i ytan".
+  const rad2 = kort.kommentar && kort.kalla !== 'yta' ? (riktning && kort.avstandM != null ? riktning : null) : (kort.text ?? (riktning && kort.avstandM != null ? riktning : null));
+  return (
       <div
         role="alert"
         aria-live="assertive"
@@ -43,7 +92,7 @@ export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisa
         }}
       >
         {/* Inom 15 m (bara Röd): en ram runt kortet pulserar (designCss .puls — opacity, texten i kortet står still och går att läsa). */}
-        {kort.pulserar && (
+        {kort.pulserar && !utanPuls && (
           <span aria-hidden="true" data-testid="larm-puls" className="puls" style={{ position: 'absolute', inset: -AVSTAND.s, border: `${AVSTAND.s}px solid ${kort.farg}`, borderRadius: RADIE.sheet + AVSTAND.s, pointerEvents: 'none' }} />
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.l }}>
@@ -60,10 +109,10 @@ export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisa
           </span>
         )}
         </div>
+        {(kort.kommentarer?.length ?? 0) > 0 && <LarmKommentar kommentarer={kort.kommentarer} fullText={fullKommentar} />}
         {malbild && <MalbildLiten nyckel={malbild} roll={roll} onVisa={onVisaMalbild!} />}
         {fler.length > 0 && <FlerRad fler={fler} />}
       </div>
-    </div>
   );
 }
 

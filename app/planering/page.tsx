@@ -103,7 +103,7 @@ import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
 import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
-import { GrindKortVy, LarmKortVy, SettRad, larmMalbild } from '../../components/planering/LarmKort'
+import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
 import { LARM_MALBILD_RAD_PX, MalbildBlad, MalbildRad } from '../../components/malbild/Malbild'
 import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
@@ -223,7 +223,7 @@ import { LINJE_TRAFF_PX, narmasteLinje, linjeAtgard, VIDA_LINJE_TRAFFLAGER, EGNA
 import { LinjeTypLista } from '../../components/planering/LinjeTypLista'
 import { LANGTRYCK_MS, LANGTRYCK_RORELSE_PX } from '../../lib/langtryck'
 import { ritaEtikett, etikettBildId, ETIKETT_PIXELRATIO } from '../../lib/figurEtikettBild'
-import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT } from '../../lib/design/tokens'
+import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT, underTopbar } from '../../lib/design/tokens'
 import GlasStil from '../../components/design/GlasStil'
 import { useGlasLage } from '../../lib/glasLage'
 import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, arMaskinlage, visaForarlista } from '../../lib/maskindatorStart'
@@ -314,6 +314,9 @@ import { useMarkeringarSynk } from '@/lib/hooks/useMarkeringarSynk'
 import type { ServerRad } from '@/lib/markeringSynk'
 import MarkeringFoto from './MarkeringFoto'
 import MaskinMeny from '@/components/startsida/MaskinMeny'
+import { createPortal } from 'react-dom'
+import { useMinikarta } from '../../lib/hooks/useMinikarta'
+import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
 import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
@@ -4095,6 +4098,9 @@ export default function PlannerPage() {
 
   // MapLibre
   const mapInstanceRef = useRef<any>(null);
+  // MINIKARTAN (lib/minikarta): medan det flytande fönstret är öppet ligger kartan i det — maskinen i mitten, platt. Följ-effekterna läser flaggan (padding.top = 0 i stället för 40 %).
+  const miniOppenRef = useRef(false);
+  const dotPadFrac = () => (miniOppenRef.current ? 0 : KORVY_DOT_PAD_FRAC);
 
   // === KART-ORIGO för SVG-markörer (KRITISK SÄKERHET) ===========================================
   // svgToLatLon/latLonToSvg räknar markörernas x/y RELATIVT mapCenter. Markörerna bakades relativt
@@ -4424,7 +4430,11 @@ export default function PlannerPage() {
   const korvyPrevCameraRef = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
   const korvyZoomRef = useRef<number>(KORVY_BASE_ZOOM);  // utjämnad närhets-zoom (lerp → ingen studs)
   // Förarens egen grundzoom (Centrera: håll in → Spara den här zoomen), per maskin. Allt som förut satte KORVY_BASE_ZOOM startar nu från den.
-  const { grundzoomRef: korvyGrundzoomRef, spara: sparaKorvyGrundzoom } = useKorvyGrundzoom(enhetMaskinId ?? maskinSomParam ?? null);
+  // MINIKARTAN har en EGEN sparad zoom (fönstret är mindre än stora kartan): medan minifönstret är öppet är det den som gäller och den som Centrera › håll in sparar.
+  const stor = useKorvyGrundzoom(enhetMaskinId ?? maskinSomParam ?? null);
+  const miniZ = useKorvyGrundzoom(`${enhetMaskinId ?? maskinSomParam ?? 'ingen'}:mini`);
+  const korvyGrundzoomRef = useMemo(() => ({ get current(): number { return miniOppenRef.current ? miniZ.grundzoomRef.current : stor.grundzoomRef.current; } }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sparaKorvyGrundzoom = (zoom: number): number | null => (miniOppenRef.current ? miniZ.spara(zoom) : stor.spara(zoom));
   // GPS-heading (pos.coords.heading) — sätts när användaren rör sig (speed >= ~1 m/s).
   // Föredras framför deviceHeading i Körvy eftersom det är faktisk färdriktning, inte enhetens orientering.
   const [gpsHeading, setGpsHeading] = useState<number | null>(null);
@@ -4828,6 +4838,7 @@ export default function PlannerPage() {
       await laddaOmMedCacheBust(serverSha);            // 4) cache-bust + location.replace
     };
     const tick = () => {
+      if (miniOppenRef.current) return;   // minikartan öppen: ingen automatisk omladdning (den skulle stänga fönstret)
       const serverSha = nyVersionRef.current;
       const anledning = skaAutoUppdatera({
         nyVersion: arNyVersion(serverSha),
@@ -8992,7 +9003,7 @@ export default function PlannerPage() {
       markeraStart('flygStart');
       return;
     }
-    const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
     korvyZoomRef.current = korvyGrundzoomRef.current;   // närhets-zoomen startar från förarens grundzoom (standard: bas), som körvyns egen setup
     try {
       map.flyTo({
@@ -9467,7 +9478,7 @@ export default function PlannerPage() {
       const targetCenter: [number, number] = pos && pos.lon != null && pos.lat != null
         ? [pos.lon, pos.lat]
         : [map.getCenter().lng, map.getCenter().lat];
-      const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
       korvyZoomRef.current = korvyGrundzoomRef.current;  // starta närhets-zoomen från förarens grundzoom (standard: bas)
       map.easeTo({
         center: targetCenter,
@@ -9503,7 +9514,7 @@ export default function PlannerPage() {
     if (!map || !mapLibreReady) return;
     const pos = currentPosition as any;
     if (!pos || pos.lon == null || pos.lat == null) return;
-    const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
     // Närhets-zoom: glid mot närmaste hindret (korvyNextItems[0], förar-avstånd). Lerp (0.35)
     // mot mål-zoomen → mjuk glidning som dämpar GPS-jitter så zoomen aldrig studsar runt en tröskel.
     const rawZoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
@@ -9536,7 +9547,7 @@ export default function PlannerPage() {
     if (!pos) return;
     startKameraAssertGjordRef.current = true;
     korvyZoomRef.current = korvyGrundzoomRef.current;
-    const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
     try {
       map.easeTo({
         center: [pos.lon, pos.lat], zoom: korvyGrundzoomRef.current, pitch: 28, bearing: kartBearing,
@@ -9609,7 +9620,7 @@ export default function PlannerPage() {
       setKorvyFollowPaused(false);
       const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
       korvyZoomRef.current = zoom;   // följet fortsätter från exakt den här zoomen (inget hopp vid nästa GPS-punkt)
-      const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
       map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
     } else {
       // Planeringen: centrera EN gång (ingen följning) — kartan står då på positionen och knappen döljs av sig själv.
@@ -9637,7 +9648,7 @@ export default function PlannerPage() {
     setKorvyFollowPaused(false);   // kartan centreras på maskinen på den nya nivån, följet tar över
     const pos = korvyEffectivePos;
     if (pos) {
-      const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
       map.easeTo({ center: [pos.lon, pos.lat], zoom: z, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
     }
     if (navigator.vibrate) navigator.vibrate(15);
@@ -10044,7 +10055,7 @@ export default function PlannerPage() {
     const map = mapInstanceRef.current;
     const pos = korvyEffectivePos;
     if (map && pos && korvyActive) {
-      const topPad = (map.getContainer()?.clientHeight || 800) * KORVY_DOT_PAD_FRAC;
+      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
       try { map.easeTo({ center: [pos.lon, pos.lat], zoom: korvyZoomRef.current, pitch: 28, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 700 }); } catch { /* */ }
     }
   }, [oversiktMaskinId, valtObjekt?.id, oversiktSig, korvyEffectivePos, korvyActive, kartBearing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -10125,6 +10136,7 @@ export default function PlannerPage() {
     typNamn: (typ) => markerTypes.find((t) => t.id === typ)?.name || 'Markering',
     egna: korvyEgnaMarkorRef.current,
     vida: vidaLarm,
+    kommentarLista: kk.larmKommentarListor,
     kommentarer: kk.larmKommentarer,   // senaste kommentaren med namn per objekt (Vidas objekt och egna markeringar): visas i larmkortet
     objektId: valtObjekt?.id ?? null,
     forare: currentMedarbetare?.id ? { id: String(currentMedarbetare.id), namn: currentMedarbetare.namn ?? null } : null,
@@ -10157,6 +10169,42 @@ export default function PlannerPage() {
     markers,
     svgToLatLon,
   });
+
+  // ── MINIKARTAN (Martin 2026-11-30): ett litet flytande fönster ovanpå Dasa/Opti med DEN RIKTIGA kartan i (lib/minikarta/pipKarta). Bara H8E -26 tills vidare (lib/minikarta/pa).
+  // Kartan följer maskinen och går tillbaka till den efter en nypzoom; raden överst är räknarna; kanten blinkar vid fara/kultur/hänsyn/gräns (lib/minikarta/varning).
+  const miniMaskinId = testlage?.maskinId ?? enhetMaskinId;
+  const miniGranser = useMemo(() => [
+    ...traktdelDelar.map((d: any) => d.ringLatLon as { lat: number; lon: number }[]),
+    ...markers.filter((m: any) => m.isLine && m.lineType === 'boundary' && m.path?.length > 2).map((m: any) => m.path.map((p: any) => svgToLatLon(p.x, p.y)) as { lat: number; lon: number }[]),
+  ], [traktdelDelar, markers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aterFoljKarta = () => {
+    const map = mapInstanceRef.current;
+    const pos = korvyEffectivePos;
+    if (!map || !pos) return;
+    setKorvyFollowPaused(false);
+    const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
+    korvyZoomRef.current = zoom;
+    map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: kartBearing, padding: { top: (map.getContainer()?.clientHeight || 800) * dotPadFrac(), bottom: 0, left: 0, right: 0 }, duration: 500 });
+  };
+  const mini = useMinikarta({
+    tillatet: !!(maskinlage || maskinSomParam),
+    testlage: !!testlage,   // admin som maskin (/maskin?som=): minikartan går att prova som valfri maskin
+    maskinId: miniMaskinId,
+    karta: () => mapInstanceRef.current,
+    mapLibreReady,
+    korvyActive: !!(korvyActive && valtObjekt),
+    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    larmNu: larm.larmNu,
+    granser: miniGranser,
+    viktigt: viktigtNu,
+    vidaFeatures: traktGeo?.features,
+    aterFolj: aterFoljKarta,
+    tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },
+    borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
+    flagga: miniOppenRef,
+  });
+  // Kort (tryck på en symbol eller yta) ritas i det fönster föraren tittar på: minifönstret när det är öppet, annars som vanligt.
+  const kortPortal = (n: React.ReactNode): React.ReactNode => (mini.handtag ? createPortal(n, mini.handtag.doc.body) : n);
 
   // === GPS-PRICK på kartan (Apple Maps-stil) — WebGL circle-layers ===
   // Skapar source/layers vid första GPS-fix om de saknas. Uppdaterar data vid varje
@@ -14206,6 +14254,35 @@ export default function PlannerPage() {
       {/* Maskinläge-lagret (banner, täck-logga, felskärm, startsekvens) — definieras före early-return */}
       {maskinLager}
 
+      {/* MINIKARTAN: raden (räknare + Ångra), kantvarningen och Viktigt ritas i det flytande fönstret (portaler); kartan själv ligger redan där. */}
+      {mini.handtag && createPortal(
+        <MiniRad
+          hogstubbar={pillHogstubbar} evighetstrad={pillEvighetstrad}
+          ikonHogstubbe={renderIcon('highstump', 20, '#fff')} ikonEvighetstrad={renderIcon('eternitytree', 20, '#fff')}
+          onHogstubbe={() => placeraVidMaskinen('highstump')} onEvighetstrad={() => placeraVidMaskinen('eternitytree')}
+          angra={korvyKvitto ? { text: korvyKvitto.text, ton: korvyKvitto.ton, onAngra: korvyKvitto.markerId != null && korvyKvitto.ton === 'ok' ? angraKvitto : undefined } : null}
+        />, mini.handtag.rad)}
+      {mini.handtag && createPortal(
+        <>
+          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
+          {!korvyEffectivePos && <MiniIngenPosition />}
+          <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
+          <MiniLarm
+            kort={korvyActive ? larm.kort : null} fler={larm.fler}
+            riktning={larm.kort?.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
+            roll={malbildRoll}
+            kanSett={!!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id}
+            onSett={larm.kvittera} onVisaMalbild={setLarmMalbildOppen}
+          />
+        </>, mini.handtag.over)}
+      {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
+      {mini.mojlig && mini.oppnaIgen && !mini.handtag && korvyActive && valtObjekt && (
+        <button type="button" data-testid="oppna-minikartan-igen" className="press-scale glas" onClick={() => { void mini.oppna(); }}
+          style={{ position: 'fixed', top: underTopbar(AVSTAND.xl), left: '50%', transform: 'translateX(-50%)', zIndex: 140, minHeight: 44, padding: `0 ${AVSTAND.l}px`, borderRadius: RADIE.knapp, border: 'none', color: FARG.text, cursor: 'pointer', fontFamily: 'inherit', ...TYP.listtitel }}>
+          Öppna minikartan igen
+        </button>
+      )}
+
       {/* Maskinlådan: hem-knappen i maskinläge. Länkar till /planering stänger bara lådan (Inställningar öppnar arket). */}
       {maskinlage && (maskinMenyOppen || maskinMenyBegard) && (
         <MaskinMeny
@@ -14214,6 +14291,12 @@ export default function PlannerPage() {
           onBytObjekt={tillObjektlistan}
           onStang={() => setMaskinMenyOppen(false)}
           onSammaSida={(href) => { if (href.includes('installningar=1')) { setActiveCategory('settings'); setMenuOpen(true); } }}
+          minikarta={mini.mojlig && korvyActive && valtObjekt ? {
+            oppen: mini.oppen, lage: mini.lage,
+            onOppna: () => { void mini.oppna(); setMaskinMenyOppen(false); },   // oppna() anropas direkt ur trycket (Chrome kräver det)
+            onStang: () => { mini.stang(); },
+            onLage: mini.sattLage,
+          } : undefined}
         />
       )}
 
@@ -15506,7 +15589,7 @@ export default function PlannerPage() {
         <GrindKortVy
           kod={grindKort.kod}
           symbol={<SymbolIkon typ={GRIND_TYP} storlek={52} />}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px)`}
+          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px + ${!inst.kort && larm.kort?.kommentarer.length ? LARM_KOMMENTAR_RAD_PX : 0}px)`}
         />
       )}
       {larmKontrollSynlig && larmKontrollPunkt && (
@@ -16102,6 +16185,9 @@ export default function PlannerPage() {
           }}
         />
       )}
+
+      {/* Kartan ligger i minifönstret: stora vyn säger det och har vägen tillbaka (samma som dubbeltryck i minifönstret). */}
+      {mini.handtag && <MiniStorVy onTillbaka={mini.taTillbaka} />}
 
       {/* === WMS OVERLAY-LAGER renderas nu som MapLibre raster sources === */}
       {false && showMap && screenSize.width > 0 && (
@@ -16861,7 +16947,7 @@ export default function PlannerPage() {
             onSparaText: arMitt(mm) ? (t: string) => { sparaYtaMediaText(nyckel!, mm.id, t); } : undefined,
             onTaBort: (arMitt(mm) || isAdminRiktig) ? () => { raderaYtaMedia(nyckel!, mm); } : undefined,
           }));
-          return (
+          return kortPortal(
             <KartKort
               key={nyckel || traktInfo.rubrik}
               testid="trakt-kort"
@@ -17178,11 +17264,18 @@ export default function PlannerPage() {
       {/* === CENTRERA-KNAPP — EN komponent, samma beteende och utseende i körvyn och planeringsvyn (lib/centrera). Körvyn: dold så
              länge kartan följer maskinen; drar föraren i kartan pausas följningen och knappen syns; tryck → följning igen.
              Planeringen: dold när kartan står på positionen; dras kartan bort syns den; tryck → centrera EN gång (ingen följning). */}
-      {valtObjekt && !(volymLoading || volymResultat) && (
+      {valtObjekt && !(volymLoading || volymResultat) && !mini.handtag && (
         <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={korvyActive ? () => setZoomValOppen(true) : undefined} />
       )}
-      {korvyActive && zoomValOppen && centreraSynlig && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
-      {korvyActive && zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
+      {korvyActive && zoomValOppen && centreraSynlig && !mini.handtag && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
+      {korvyActive && zoomKvitto && !mini.handtag && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
+      {/* MINIKARTAN: samma Centrera-knapp, samma håll-in-val och samma kvitto — ritade i minifönstret (ingen automatisk återgång; knappen kommer när kartan flyttats eller zoomats). */}
+      {mini.handtag && valtObjekt && createPortal(
+        <>
+          <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0)}px`} />
+          {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0) + 44 + AVSTAND.s}px`} /></div>}
+          {zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal />}
+        </>, mini.handtag.over)}
 
       {/* === FLYTTA-INDIKATOR === */}
       {draggingMarker && hasMoved && (
@@ -17341,7 +17434,7 @@ export default function PlannerPage() {
           ),
         }] : [];
 
-        return (
+        return kortPortal(
           <KartKort
             testid="marker-kort"
             tillbaka={tillbakaTillLista}

@@ -239,7 +239,7 @@ describe('MalbildBlad och den lilla bilden', () => {
 
 describe('LarmKortVy — den lilla bilden första gången', () => {
   const kort = (p: Partial<LarmKort> = {}): LarmKort => ({
-    id: '1', kalla: 'yta', typ: 'protected', grupp: 'natur', farg: '#30D158', namn: 'Hänsyn', text: 'Du är inne i ytan', avstandM: null, bearing: null, pulserar: false, forbjuden: true, okvitterad: true, ...p,
+    id: '1', kalla: 'yta', typ: 'protected', grupp: 'natur', farg: '#30D158', namn: 'Hänsyn', text: 'Du är inne i ytan', kommentar: null, kommentarer: [], avstandM: null, bearing: null, pulserar: false, forbjuden: true, okvitterad: true, ...p,
   });
   it('okvitterat och med målbild: liten bild + Visa; Visa skickar sorten', () => {
     const visa = vi.fn();

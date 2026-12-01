@@ -3,6 +3,7 @@
 'use client';
 
 import { markerNyckel } from '../kartkommentar';
+import { vidaNycklar } from '../vidaNycklar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { avstandTillLinjeM } from '../larm/geo';
 import { hamtaKvittens, medKvittens, sparaKvittens } from '../larm/kvittens';
@@ -40,6 +41,8 @@ export interface KorvyLarmIn {
   vida: { features?: any[] } | null;
   /** Senaste kommentaren med namn per objekt ("Daniel: Stolpe lutar"): nyckel ur lib/vidaNycklar för Vidas objekt, `marker:<id>` för egna markeringar. Visas i larmkortet och ingår i kvittensens hash. */
   kommentarer?: Readonly<Record<string, string>>;
+  /** ALLA kommentarer per nyckel, den senaste först: larmkortet visar den senaste och låter föraren trycka fram resten. */
+  kommentarLista?: Readonly<Record<string, readonly string[]>>;
   objektId: string | null;
   /** Den RIKTIGA inloggade föraren (kvitteringen skrivs under hens id; en simulerad förare kan inte spara). */
   forare: { id: string; namn: string | null } | null;
@@ -59,6 +62,8 @@ export interface KorvyLarmUt {
   ringar: RingMedGeometri[];
   /** Maskinen står på en planerad väg inne i en förbjuden yta: den lilla raden "Passage genom Hänsyn 6" (inget kort, inget ljud). Se lib/larm/passage. */
   passage: LarmPassage | null;
+  /** Larmets senaste objektlista (avstånd, "inne", geometri) — minikartans varningar läser SAMMA lista som larmet. Ingen omrendering: läs vid behov. */
+  larmNu: () => { objekt: ReadonlyMap<string, LarmObjekt>; geom: ReadonlyMap<string, Geometri> };
   kvittera: () => void;
 }
 
@@ -82,7 +87,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   const risaInneRef = useRef<Set<string>>(new Set());
   // På planerad väg (basväg/stickväg), med hysteres: på vid 7 m, av vid 11 m (lib/larm/passage).
   const paVagRef = useRef(false);
-  const senastRef = useRef<{ objekt: Map<string, LarmObjekt> }>({ objekt: new Map() });
+  const senastRef = useRef<{ objekt: Map<string, LarmObjekt>; geom: Map<string, Geometri> }>({ objekt: new Map(), geom: new Map() });
   // Stenmursbitar som hänger ihop är EN mur (lib/larm/sammaMur): ett Sett gäller hela kedjan.
   const kedjorRef = useRef<Map<string, string[]>>(new Map());
   const visatKortRef = useRef<string | null>(null);
@@ -135,6 +140,10 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     const objekt: LarmObjekt[] = [];
     const geom = new Map<string, Geometri>();
     const risaNu = new Set<string>();
+    const medLista = (o: LarmObjekt, nyckel: string | undefined): LarmObjekt => {
+      const l = nyckel ? inp.kommentarLista?.[nyckel] : undefined;
+      return l && l.length ? { ...o, kommentarLista: l } : o;
+    };
     const vagar: LL[][] = [];
     const murar: MurBit[] = [];
 
@@ -144,13 +153,13 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       if (m.isMarker && typeof m.x === 'number' && typeof m.y === 'number') {
         const ll = inp.svgToLatLon(m.x, m.y);
         const o = symbolObjekt({ id: m.id, type: m.type, comment: kommentar, lat: ll.lat, lon: ll.lon }, inp.typNamn(m.type), pos, inp.egna.has(String(m.id)));
-        objekt.push(o);
+        objekt.push(medLista(o, markerNyckel(m.id)));
         geom.set(o.id, { type: 'Point', coordinates: punkt(ll) });
       } else if (m.isLine && m.path?.length > 1) {
         const ring = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
         if (arPlaneradVag(m.lineType)) vagar.push(ring);
         const o = linjeObjekt({ id: m.id, lineType: m.lineType, comment: kommentar, koordinater: ring }, pos);
-        if (o) { objekt.push(o); geom.set(o.id, { type: 'LineString', coordinates: ring.map(punkt) }); if (SAMMA_MUR_TYPER.has(m.lineType)) murar.push({ id: o.id, typ: m.lineType, hash: o.hash, koordinater: ring }); }
+        if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'LineString', coordinates: ring.map(punkt) }); if (SAMMA_MUR_TYPER.has(m.lineType)) murar.push({ id: o.id, typ: m.lineType, hash: o.hash, koordinater: ring }); }
         if (m.lineType === 'mainRoad' && m.risaPath?.length > 1) {
           const rp: LL[] = m.risaPath.map((p: any) => inp.svgToLatLon(p.x, p.y));
           const id = 'risa-' + m.id;
@@ -163,20 +172,21 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       } else if (m.isZone && m.path?.length > 2 && !larmarInte(m)) {   // "Larma inte" (lib/egenYtaLarm): ytan larmar inte
         const ring: LL[] = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
         const o = ytaObjekt({ id: m.id, zoneType: m.zoneType, comment: kommentar, ring }, pos);
-        if (o) { objekt.push(o); geom.set(o.id, { type: 'Polygon', coordinates: [[...ring.map(punkt), punkt(ring[0])]] }); }
+        if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'Polygon', coordinates: [[...ring.map(punkt), punkt(ring[0])]] }); }
       }
     }
     risaInneRef.current = risaNu;
 
     const vidaFeatures = inp.vida?.features ?? [];
+    const vidaNyckelLista = vidaNycklar(vidaFeatures);
     for (const o of vidaObjekt(inp.vida, pos, undefined, inp.kommentarer)) {
-      objekt.push(o);
       const i = Number(o.id.split(':').pop());
+      objekt.push(medLista(o, vidaNyckelLista[i] ?? undefined));
       const g = vidaFeatures[i]?.geometry;
       if (g) geom.set(o.id, g);
     }
 
-    senastRef.current = { objekt: new Map(objekt.map((o) => [o.id, o])) };
+    senastRef.current = { objekt: new Map(objekt.map((o) => [o.id, o])), geom };
     kedjorRef.current = murar.length > 1 ? sammaMur(murar) : new Map();
     paVagRef.current = stegaPaVag(paVagRef.current, avstandTillPlaneradVagM(pos, vagar));
     // Kort som stått uppe i VISAT_EFTER_MS, eller som maskinen kört ifrån, är varnade — FÖRE stegningen, så att de inte larmar en gång till i samma steg.
@@ -217,7 +227,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       passage: r.passage,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inp.aktiv, inp.pos?.lat, inp.pos?.lon, inp.markers, inp.vida, inp.kommentarer, inp.forare?.id, kvittVersion, settVersion]);
+  }, [inp.aktiv, inp.pos?.lat, inp.pos?.lon, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
 
   const kvittera = useCallback(() => {
     const i = inpRef.current;
@@ -244,6 +254,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     }
   }, [ut.settRad, markeraVisat]);
 
-  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, kvittera };
+  const larmNu = useCallback(() => senastRef.current, []);
+  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, kvittera, larmNu };
 }
 

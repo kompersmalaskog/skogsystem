@@ -148,3 +148,26 @@ describe('ladaBredd', () => {
     expect(ladaBredd(390)).toBe(390)
   })
 })
+
+describe('Minikartan i maskinlådan', () => {
+  it('raden finns bara när maskinen har minikartan (brytaren), med Öppna och två lägen', async () => {
+    const s = spion()
+    await montera(s.props)
+    expect(document.querySelector('[data-testid="meny-minikarta"]')).toBeNull()
+    act(() => { rot?.unmount() }); rot = null
+    const rader: string[] = []
+    await montera({ ...s.props, minikarta: { oppen: false, lage: 'alltid', onOppna: () => rader.push('oppna'), onStang: () => rader.push('stang'), onLage: (l) => rader.push(`lage:${l}`) } })
+    expect(document.querySelector('[data-testid="meny-minikarta"]')).not.toBeNull()
+    await klicka(document.querySelector('[data-testid="meny-minikarta-knapp"]')!)
+    await klicka(document.querySelector('[data-testid="mini-lage-foljer"]')!)
+    expect(rader).toEqual(['oppna', 'lage:foljer'])
+    expect(document.querySelector('[data-testid="mini-lage-alltid"]')?.getAttribute('aria-checked')).toBe('true')
+  })
+  it('öppen minikarta: knappen stänger', async () => {
+    const s = spion(); const rader: string[] = []
+    await montera({ ...s.props, minikarta: { oppen: true, lage: 'foljer', onOppna: () => rader.push('oppna'), onStang: () => rader.push('stang'), onLage: () => {} } })
+    expect(document.querySelector('[data-testid="meny-minikarta-knapp"]')?.textContent).toContain('Stäng')
+    await klicka(document.querySelector('[data-testid="meny-minikarta-knapp"]')!)
+    expect(rader).toEqual(['stang'])
+  })
+})

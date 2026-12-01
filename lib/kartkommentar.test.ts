@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   aldreKommentar, arVaranFel, forfattarText, kanAndraKommentar, kanRaderaKommentar, koVantan, kommentarerForNyckel, kortKommentarer, laggKoOvanpa, larmKommentarText,
-  markerNyckel, senasteKommentar, senasteLarmKommentarer, slaIhopOp, tidText, type KommentarVy, type KoPost,
+  markerNyckel, senasteKommentar, senasteLarmKommentarer, larmKommentarLista, slaIhopOp, tidText, type KommentarVy, type KoPost,
 } from './kartkommentar';
 
 const rad = (id: string, over: Partial<KommentarVy> = {}): KommentarVy => ({
@@ -118,5 +118,25 @@ describe('kön', () => {
     expect(arVaranFel({ code: 'PGRST301' })).toBe(false);    // utgången session: försök igen
     expect(arVaranFel({ message: 'Failed to fetch' } as any)).toBe(false);
     expect(arVaranFel(null)).toBe(false);
+  });
+});
+
+describe('larmKommentarLista — alla kommentarer, den senaste först', () => {
+  const r = (id: string, text: string, skapad_at: string, extra: Partial<KommentarVy> = {}): KommentarVy => ({ id, objekt_id: 'o', yta_nyckel: 'marker:1', text, skapad_av: 'm', namn: 'Martin Hjert', skapad_at, andrad_at: skapad_at, vantar: false, ...extra } as KommentarVy);
+  it('nyast först, med namn; äldre kommentar utan författare sist', () => {
+    const l = larmKommentarLista([
+      r('a', 'Först', '2026-11-20T08:00:00Z'),
+      r('b', 'Sist', '2026-11-30T08:00:00Z'),
+      r('c', 'Gammal', '', { aldre: true, namn: null, skapad_av: null }),
+    ]);
+    expect(l['marker:1']).toEqual(['Martin: Sist', 'Martin: Först', 'Gammal']);
+  });
+  it('Viktigt-raden är det som visas när den finns', () => {
+    const l = larmKommentarLista([r('a', 'Lång text', '2026-11-20T08:00:00Z', { viktigt: 'Kör inte här' })]);
+    expect(l['marker:1']).toEqual(['Martin: Kör inte här']);
+  });
+  it('första i listan = samma text som senasteLarmKommentarer (så kortet och kvittensens hash ser samma sak)', () => {
+    const rader = [r('a', 'Först', '2026-11-20T08:00:00Z'), r('b', 'Sist', '2026-11-30T08:00:00Z')];
+    expect(larmKommentarLista(rader)['marker:1'][0]).toBe(senasteLarmKommentarer(rader)['marker:1']);
   });
 });
