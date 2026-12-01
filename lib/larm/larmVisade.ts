@@ -48,3 +48,26 @@ export function byggLarmVisade(rader: readonly LarmVisadRad[], namn: ReadonlyMap
   const kvitterade = forare.reduce((s, f) => s + f.kvitterade, 0);
   return { visade, kvitterade, forare, text: `Larm visade ${visade} · kvitterade ${kvitterade}` };
 }
+
+// ── Admin: välj trakt och förare ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface LarmTraktRad { objekt_id: string; visad_at: string; sett_at: string | null }
+export interface LarmTrakt { objekt_id: string; namn: string; visade: number; kvitterade: number; senast: string }
+
+/** Trakterna som har visade larm, den senaste först. Namn ur `namn` (objekt_id → traktens namn); okänt namn står som "Okänd trakt", aldrig ett id. */
+export function byggTrakter(rader: readonly LarmTraktRad[], namn: ReadonlyMap<string, string>): LarmTrakt[] {
+  const per = new Map<string, LarmTrakt>();
+  for (const r of rader) {
+    const t = per.get(r.objekt_id) ?? { objekt_id: r.objekt_id, namn: namn.get(r.objekt_id) ?? 'Okänd trakt', visade: 0, kvitterade: 0, senast: r.visad_at };
+    t.visade += 1;
+    if (r.sett_at) t.kvitterade += 1;
+    if (Date.parse(r.visad_at) > Date.parse(t.senast)) t.senast = r.visad_at;
+    per.set(r.objekt_id, t);
+  }
+  return Array.from(per.values()).sort((a, b) => Date.parse(b.senast) - Date.parse(a.senast));
+}
+
+/** Raderna för EN förare (den som körde: utford_av, annars den som var inloggad). Utan val: alla. */
+export function raderForForare(rader: readonly LarmVisadRad[], forareId: string | null): LarmVisadRad[] {
+  return forareId ? rader.filter((r) => (r.utford_av ?? r.forare_id) === forareId) : [...rader];
+}

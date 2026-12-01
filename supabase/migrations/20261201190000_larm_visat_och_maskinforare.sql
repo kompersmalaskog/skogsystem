@@ -3,7 +3,7 @@
 -- 1. larm_visat: varje gång ett larmkort visas i körvyn (stora kartan eller minifönstret) sparas förare, maskin, objekt, markör, typ, avstånd och
 --    tid — också när ingen trycker Sett. Förut fanns bara en anonym rad i fart_logg. Sett-tiden sätts på samma rad (`sett_at`) så uppföljningen
 --    kan säga "visade N · kvitterade M" utan att gissa. Skrivs av appen som den inloggade; tiden kläms av servern; raderna går aldrig att ändra
---    eller radera (utom att `sett_at` sätts en gång). Bara admin (och skribenten själv) läser.
+--    eller radera (utom att `sett_at` sätts en gång, via larm_visat_sett). BARA ADMIN läser; förare och maskinkonton skriver sina egna rader men läser dem aldrig.
 -- 2. Maskinkonton (H8E -26 m.fl., roll 'maskin') har ingen egen förare: `kvittens_satt_utford` slog bara upp roll 'forare', så Oskars och Martins
 --    kvittenser stod på "H8E -26" (utford_kalla 'inloggad'). Nu slås föraren upp också för ett maskinkonto: Opti-passet först, sedan
 --    skördarfilerna (fakt_produktion: den enda förare som producerat på maskinen den dagen), annars den inloggade. Maskinen ligger kvar som källa.
@@ -95,12 +95,12 @@ create index if not exists larm_visat_objekt_idx on public.larm_visat (objekt_id
 create index if not exists larm_visat_forare_idx on public.larm_visat (forare_id, visad_at);
 
 alter table public.larm_visat enable row level security;
+-- Bara ADMIN läser (Martin 2026-12-01: förarna ska aldrig se hur ofta de larmat). Förare och maskinkonton får SKRIVA sina egna rader men inte läsa dem.
 create policy larm_visat_sel on public.larm_visat for select to authenticated
-  using (forare_id = public.korvy_min_medarbetare() or public.ar_admin());
+  using (public.ar_admin());
 create policy larm_visat_ins on public.larm_visat for insert to authenticated
   with check (forare_id = public.korvy_min_medarbetare());
-create policy larm_visat_upd on public.larm_visat for update to authenticated
-  using (forare_id = public.korvy_min_medarbetare()) with check (forare_id = public.korvy_min_medarbetare());
+-- Ingen update-policy: en UPDATE med WHERE kräver att raden går att LÄSA, och föraren läser inte. Sett sätts i stället via larm_visat_sett() nedan (egen rad, en gång).
 -- Ingen delete-policy: en visad varning raderas aldrig.
 
 -- INSERT: visningens tid är enhetens (kön kan skickas timmar senare) men kläms till [nu − 7 dygn, nu]; förare ur Opti/skördarfilerna.
@@ -151,6 +151,19 @@ end $$;
 
 create or replace trigger larm_visat_insert before insert on public.larm_visat for each row execute function public.larm_visat_fore_insert();
 create or replace trigger larm_visat_update before update on public.larm_visat for each row execute function public.larm_visat_fore_update();
+
+-- Sett på en egen visning. En vanlig UPDATE går inte (föraren får inte läsa raden, och en UPDATE med WHERE räknar då 0 rader utan fel); funktionen rör bara den egna raden, bara en gång.
+create or replace function public.larm_visat_sett(p_id uuid, p_tid timestamptz)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.larm_visat set sett_at = coalesce(p_tid, now())
+    where id = p_id and forare_id = public.korvy_min_medarbetare() and sett_at is null;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+revoke all on function public.larm_visat_sett(uuid, timestamptz) from public, anon;
+grant execute on function public.larm_visat_sett(uuid, timestamptz) to authenticated;
 
 comment on table public.larm_visat is
   'Varje larmkort som visades i körvyn (stora kartan eller minifönstret): vem, vilken maskin, vilket objekt/markör, avstånd, när — och när Sett trycktes (sett_at). Beviset på att föraren varnades, med eller utan Sett.';

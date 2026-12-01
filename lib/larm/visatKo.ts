@@ -1,4 +1,4 @@
-// "LARM VISADE": varje gång ett larmkort visas i körvyn sparas det — förare (eller maskinkonto), maskin, objekt, markör, typ, avstånd och tid — OCH om föraren tryckte Sett
+// "LARM VISADE" (läses bara av admin; föraren skriver men läser aldrig): varje gång ett larmkort visas i körvyn sparas det — förare (eller maskinkonto), maskin, objekt, markör, typ, avstånd och tid — OCH om föraren tryckte Sett
 // (tabellen `larm_visat`, migration 20261201190000). Så går det att svara på "varnades föraren?" också när ingen tryckt Sett (Fara har aldrig Sett).
 //
 // En visning är sparad när den ligger i den lokala kön (localStorage), inte när servern svarat: kön skickar när nätet kommer, när appen öppnas och med jämna mellanrum,
@@ -16,7 +16,7 @@ export interface VisatRad {
 }
 export interface VisatPost { rad: VisatRad; radSkickad: boolean; sett_at: string | null; settSkickad: boolean; forsok: number }
 
-interface Db { from: (tabell: string) => any }
+interface Db { from: (tabell: string) => any; rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data?: unknown; error: any }> }
 export type Lagring = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
 const lagring = (): Lagring | null => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
@@ -95,7 +95,8 @@ export async function skickaVisatKo(db: Db, l: Lagring | null = lagring()): Prom
         if (error && !arDubblett(error)) fel = error; else p.radSkickad = true;
       }
       if (!fel && p.sett_at && !p.settSkickad) {
-        const { error } = await db.from('larm_visat').update({ sett_at: p.sett_at }).eq('id', p.rad.id).is('sett_at', null);
+        // Via funktionen: föraren får inte läsa raden (bara admin), och en vanlig UPDATE med WHERE skulle då räkna 0 rader utan fel.
+        const { error } = db.rpc ? await db.rpc('larm_visat_sett', { p_id: p.rad.id, p_tid: p.sett_at }) : { error: null };   // en klient utan rpc kan inte skicka Sett: inget att vänta på
         if (error) fel = error; else p.settSkickad = true;
       }
       if (fel && !arVaranFel(fel)) { p.forsok += 1; skriv(ko, l); return ko.length; }

@@ -21,6 +21,7 @@ vi.mock("@/components/admin/AdminClient", () => ({ default: () => null }));
 vi.mock("@/lib/markagarrapport/aggregate", () => ({ aggregateMarkagarRapport: async () => ({ status: "objekt_saknas" }) }));
 vi.mock("@/components/markagarrapport/SkogenKarta", () => ({ default: () => null }));
 vi.mock("@/lib/markagarrapport/lista", () => ({ hamtaListRader: async () => ({ rader: [], fel: null }) }));
+vi.mock("@/lib/larm/larmVisadeLas", () => ({ lasTrakter: async () => ({ trakter: [], fel: null }), lasTraktRader: async () => ({ rader: [], objektNamn: null, namn: new Map(), maskiner: {}, fel: null }) }));
 vi.mock("@/lib/objektoversikt/las", () => ({ lasUnderlag: async () => ({ underlag: null, fel: "objekten" }), lasProduktion: async () => ({ data: [], error: null }) }));
 
 import AdminPage from "./page";
@@ -30,6 +31,7 @@ import MarkagarLayout from "./markagarrapport/layout";
 import OversiktLista from "./objektoversikt/page";
 import OversiktObjekt from "./objektoversikt/[objekt_id]/page";
 import OversiktLayout from "./objektoversikt/layout";
+import LarmVisadePage from "./larm-visade/page";
 
 const sidor: [string, () => Promise<unknown>][] = [
   ["/admin", () => AdminPage()],
@@ -39,6 +41,8 @@ const sidor: [string, () => Promise<unknown>][] = [
   ["/admin/objektoversikt", () => OversiktLista()],
   ["/admin/objektoversikt (layouten med listan)", () => OversiktLayout({ children: null })],
   ["/admin/objektoversikt/[objekt_id]", () => OversiktObjekt({ params: Promise.resolve({ objekt_id: "1" }) })],
+  ["/admin/larm-visade", () => LarmVisadePage({ searchParams: Promise.resolve({}) })],
+  ["/admin/larm-visade?objekt=<id>", () => LarmVisadePage({ searchParams: Promise.resolve({ objekt: "o1" }) })],
 ];
 
 describe.each(sidor)("%s", (_namn, ropa) => {

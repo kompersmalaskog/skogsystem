@@ -48,3 +48,25 @@ describe('Larm visade per trakt och förare', () => {
     expect(v.forare[0].namn).toBe('Okänd förare');
   });
 });
+
+describe('Admin: trakter och förare', () => {
+  it('trakter: senast först, med visade och kvitterade', async () => {
+    const { byggTrakter } = await import('./larmVisade');
+    const t = byggTrakter([
+      { objekt_id: 'a', visad_at: '2026-11-30T09:00:00Z', sett_at: null }, { objekt_id: 'a', visad_at: '2026-11-30T10:00:00Z', sett_at: '2026-11-30T10:00:05Z' },
+      { objekt_id: 'b', visad_at: '2026-12-01T08:00:00Z', sett_at: null },
+    ], new Map([['a', 'Brokamåla'], ['b', 'Santhe']]));
+    expect(t.map((x) => [x.namn, x.visade, x.kvitterade])).toEqual([['Santhe', 1, 0], ['Brokamåla', 2, 1]]);
+  });
+  it('okänd trakt heter "Okänd trakt", aldrig ett id', async () => {
+    const { byggTrakter } = await import('./larmVisade');
+    expect(byggTrakter([{ objekt_id: 'x-uuid', visad_at: '2026-12-01T08:00:00Z', sett_at: null }], new Map())[0].namn).toBe('Okänd trakt');
+  });
+  it('förare: den som körde (utford_av), annars den inloggade; utan val alla', async () => {
+    const { raderForForare } = await import('./larmVisade');
+    const rader = [r('1'), r('2', { utford_av: 'oskar' }), r('3', { utford_av: null, forare_id: 'oskar' })];
+    expect(raderForForare(rader, 'oskar').map((x) => x.id)).toEqual(['2', '3']);
+    expect(raderForForare(rader, 'martin').map((x) => x.id)).toEqual(['1']);
+    expect(raderForForare(rader, null)).toHaveLength(3);
+  });
+});

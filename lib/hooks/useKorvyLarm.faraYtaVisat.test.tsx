@@ -19,7 +19,7 @@ function mount(inp: KorvyLarmIn) {
   act(() => { root.render(<H p={inp} />); });
   return (p: KorvyLarmIn) => act(() => { root.render(<H p={p} />); });
 }
-const db = () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) }), upsert: async () => ({ error: null }), insert: async () => ({ error: null }), update: () => ({ eq: () => ({ is: async () => ({ error: null }) }) }) }) });
+const db = () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) }), upsert: async () => ({ error: null }), insert: async () => ({ error: null }) }), rpc: async () => ({ data: true, error: null }) });
 const kvadrat = (id: number, zoneType: string) => ({ id, isZone: true, zoneType, path: [
   { x: POS.lat - 20 * M, y: POS.lon - 20 * M }, { x: POS.lat - 20 * M, y: POS.lon + 20 * M }, { x: POS.lat + 20 * M, y: POS.lon + 20 * M }, { x: POS.lat + 20 * M, y: POS.lon - 20 * M },
 ] });

@@ -87,23 +87,41 @@ do $$ begin
   perform chk('visad: avstånd sparas', (select avstand_m from larm_visat where id = '20000000-0000-0000-0000-000000000003') = 38);
 end $$;
 
--- Sett på samma rad: en gång, bara sett_at.
+-- Sett på samma rad: via larm_visat_sett(), en gång, bara på den egna raden. (En vanlig UPDATE går inte: ingen update-policy, och föraren får inte läsa raden.)
 select som('00000000-0000-0000-0000-0000000000b3');
 set role authenticated;
-update larm_visat set sett_at = ((select d from dd)::timestamptz + interval '7 hours 20 minutes 5 seconds') where id = '20000000-0000-0000-0000-000000000001' and sett_at is null;
+select chk('Sett: egen rad → true', larm_visat_sett('20000000-0000-0000-0000-000000000001', (select d from dd)::timestamptz + interval '7 hours 20 minutes 5 seconds'));
+select chk('Sett en andra gång → false (sätts bara en gång)', not larm_visat_sett('20000000-0000-0000-0000-000000000001', now()));
+select chk('Sett på en okänd rad → false', not larm_visat_sett('20000000-0000-0000-0000-0000000000ff', now()));
+reset role;
+select som('00000000-0000-0000-0000-0000000000b4');
+set role authenticated;
+select chk('Sett på någon annans rad → false', not larm_visat_sett('20000000-0000-0000-0000-000000000002', now()));
 reset role;
 do $$ begin
-  perform chk('Sett: sett_at satt', (select sett_at from larm_visat where id = '20000000-0000-0000-0000-000000000001') = ((select d from dd)::timestamptz + interval '7 hours 20 minutes 5 seconds'));
-  perform chk('Sett: klämt till minst visningstiden', true);
+  set local role anon;
+  begin perform larm_visat_sett('20000000-0000-0000-0000-000000000001', now()); reset role; perform chk('anon får inte köra Sett', false);
+  exception when sqlstate '42501' then reset role; end;
 end $$;
 do $$ begin
+  perform chk('Sett: sett_at satt', (select sett_at from larm_visat where id = '20000000-0000-0000-0000-000000000001') = ((select d from dd)::timestamptz + interval '7 hours 20 minutes 5 seconds'));
+  perform chk('Sett: någon annans rad rördes inte', (select sett_at from larm_visat where id = '20000000-0000-0000-0000-000000000002') is null);
+end $$;
+-- Förare och maskinkonton kan inte ändra en rad direkt (ingen update-policy): raden rörs inte, ingen kolumn.
+do $$ declare n int; begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);
+  update larm_visat set marker_name = 'Hackat' where id = '20000000-0000-0000-0000-000000000002';
+  get diagnostics n = row_count;
+  reset role;
+  perform chk('direkt UPDATE som förare ändrar inget', n = 0 and (select marker_name from larm_visat where id = '20000000-0000-0000-0000-000000000002') = 'Fornlämning');
+end $$;
+-- Skyddet i triggern (djupförsvar, gäller också superuser): bara sett_at får ändras, en gång.
+do $$ begin
   begin update larm_visat set marker_name = 'Hackat' where id = '20000000-0000-0000-0000-000000000002'; perform chk('andra kolumner går inte att ändra', false);
   exception when sqlstate '42501' then null; end;
   begin update larm_visat set sett_at = now() where id = '20000000-0000-0000-0000-000000000001'; perform chk('Sett kan inte sättas två gånger', false);
   exception when sqlstate '42501' then null; end;
-  reset role;
 end $$;
 do $$ begin
   set local role authenticated;
@@ -124,9 +142,13 @@ do $$ begin
 end $$;
 do $$ declare n int; begin
   set local role authenticated;
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', true);   -- Stefan: ser inget av maskinkontots rader
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', true);   -- Stefan (förare): ser inget
   select count(*) into n from larm_visat; reset role;
-  perform chk('förare ser bara egna rader', n = 0);
+  perform chk('förare ser inga rader', n = 0);
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', true);   -- maskinkontot: skrev raderna men läser dem inte
+  select count(*) into n from larm_visat; reset role;
+  perform chk('maskinkonto ser inga rader, inte ens sina egna', n = 0);
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);   -- Martin (admin)
   select count(*) into n from larm_visat; reset role;

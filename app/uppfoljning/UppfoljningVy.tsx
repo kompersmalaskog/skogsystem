@@ -11,13 +11,12 @@ import { liggetidText } from './lib/liggetid';
 import { uppfoljningStatus, STATUS_FARG } from '@/lib/uppfoljning/status';
 import { type AvvikelseRad } from './lib/avvikelser';
 import type { SkotareMaskinStat } from './lib/transform';
-import { FARG, TYP, AVSTAND, RADIE, TNUM, VIKT, KOLUMN, FONT, KNAPP, overgang } from '@/lib/design/tokens';
+import { FARG, TYP, AVSTAND, RADIE, TNUM, VIKT, KOLUMN, FONT, overgang } from '@/lib/design/tokens';
 import { ROLLFARG_SKORDARE, ROLLFARG_SKOTARE } from '@/lib/sparStil';
 import { tal, tidH, tidSek } from './lib/format';
 import { sortimentVisning } from '@/lib/skotarLass/sortiment';
 import { lasSortimentKlass } from '@/lib/skotarLass/koKopplad';
 import { useKlarDatum } from './hooks/useKlarDatum';
-import { useLarmVisade } from './hooks/useLarmVisade';
 import { klarDatumText } from './lib/klarDatum';
 import { snittPerDag, snittPerDagHel } from './lib/snittPerDag';
 import { svenskIdag } from './lib/datum';
@@ -761,41 +760,6 @@ function Collapse({ title, varde, children, defaultOpen = false }: { title: stri
   );
 }
 
-// ── Larm i körvyn ─────────────────────────────────────────────────────────
-// Varje larmkort som visades i körvyn på trakten (larm_visat) — också när ingen tryckte Sett — per förare. Visas bara när något har visats; ett läsfel säger det.
-function LarmVisade({ voNummer }: { voNummer?: string | null }) {
-  const lage = useLarmVisade(voNummer);
-  const [alla, setAlla] = useState(false);
-  if (lage.status === 'laddar') return null;
-  if (lage.status === 'fel') return <div style={{ ...TYP.meta, color: V6_WARN, padding: `${AVSTAND.m}px ${AVSTAND.xl}px` }} data-testid="larm-visade-fel">Kunde inte läsa larmen</div>;
-  if (!lage.vy.visade) return null;
-  const MAX = 30;
-  return (
-    <Collapse title="Larm i körvyn" varde={lage.vy.text}>
-      <div data-testid="larm-visade" style={{ padding: `0 ${AVSTAND.xl}px` }}>
-        {lage.vy.forare.map((f) => (
-          <div key={f.nyckel} style={{ padding: `${AVSTAND.m}px 0`, borderTop: `0.5px solid ${V6_SEP}` }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: AVSTAND.m }}>
-              <span style={{ ...TYP.listtitel }}>{f.namn}{f.maskin ? <span style={{ ...TYP.meta, color: V6_GREY, fontWeight: VIKT.normal }}> · {f.maskin}</span> : null}</span>
-              <span style={{ ...TYP.meta, color: V6_GREY, fontVariantNumeric: 'tabular-nums' }}>visade {f.visade} · kvitterade {f.kvitterade}</span>
-            </div>
-            {(alla ? f.poster : f.poster.slice(0, MAX)).map((p) => (
-              <div key={p.id} style={{ display: 'flex', gap: AVSTAND.s, padding: `${AVSTAND.xs}px 0`, ...TYP.meta, color: V6_GREY, fontVariantNumeric: 'tabular-nums' }}>
-                <span style={{ flex: '0 0 auto', minWidth: 76 }}>{p.tid}</span>
-                <span style={{ flex: 1, minWidth: 0, color: FARG.text, overflowWrap: 'anywhere' }}>{p.vad}{p.avstand ? ` · ${p.avstand}` : ''}</span>
-                <span style={{ flex: '0 0 auto' }}>{p.sett}</span>
-              </div>
-            ))}
-            {!alla && f.poster.length > MAX && (
-              <button onClick={() => setAlla(true)} style={{ ...KNAPP.lank, minHeight: 44, padding: 0 }}>Visa alla {f.poster.length}</button>
-            )}
-          </div>
-        ))}
-      </div>
-    </Collapse>
-  );
-}
-
 // ── "Hur gick det?" — ETT tryck till djupet ────────────────────────────────
 // Apple-sättet: objektet svarar på EN fråga (hero) + maskinerna. Allt djup —
 // produktivitet, trädslag, tid, avbrott, tidslinje — ligger bakom EN rad, inte
@@ -1498,7 +1462,6 @@ export default function UppfoljningVy({ data, onBack }: { data: UppfoljningData;
             </Collapse>
           )}
           {hasAvbrott && <Collapse title="Avbrott" varde={avbrottVarde}><Avbrott data={data} /></Collapse>}
-          {!risjobb && <LarmVisade voNummer={data.voNummer} />}
           {data.externSkotning && <Collapse title="Extern skotning" varde={data.externForetag || null}><Extern data={data} /></Collapse>}
         </HurGickDet>
       )}

@@ -10,9 +10,9 @@ function db(opt: { fel?: () => { code: string } | null } = {}) {
   const anrop: string[] = [];
   return {
     tabell, anrop,
+    rpc: async (_fn: string, a: any) => { anrop.push('rpc'); const f = opt.fel?.(); if (f) return { error: f }; const t = tabell[a.p_id]; if (t && t.sett_at == null) { t.sett_at = a.p_tid; return { data: true, error: null }; } return { data: false, error: null }; },
     from: () => ({
       insert: async (r: any) => { anrop.push('insert'); const f = opt.fel?.(); if (f) return { error: f }; if (tabell[r.id]) return { error: { code: '23505' } }; tabell[r.id] = { ...r, sett_at: null }; return { error: null }; },
-      update: (v: any) => ({ eq: (_k: string, id: string) => ({ is: async () => { anrop.push('update'); const f = opt.fel?.(); if (f) return { error: f }; if (tabell[id] && tabell[id].sett_at == null) tabell[id].sett_at = v.sett_at; return { error: null }; } }) }),
     }),
   };
 }
