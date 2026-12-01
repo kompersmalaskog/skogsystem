@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 vi.mock('@/lib/skotarLass/koKopplad', () => ({ lasSortimentKlass: async () => false }));
 vi.mock('./hooks/useKlarDatum', () => ({ useKlarDatum: () => null }));
+vi.mock('./hooks/useLarmVisade', () => ({ useLarmVisade: () => ({ status: 'laddar' }) }));
 import UppfoljningVy, { type UppfoljningData } from './UppfoljningVy';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

@@ -23,6 +23,10 @@
 //   passagen flyttar upp.
 //   Det stora larmets objekt PULSERAR på kartan (lib/larm/pulsKarta); objektet i "+"-raden lyser i sin färg utan att pulsera.
 //
+//   FARA-YTOR (brant, ej framkomlig; Martin 2026-12-01 — Giant fick ~40 kort på en brant yta när GPS:en gick in och ut över kanten): kortet och ljudet kommer EN gång vid
+//                       inkörning. Sedan inte igen för samma yta förrän maskinen varit ute ur den minst 30 min (`FARAYTA_UTE_MS`). Medan maskinen är inne ligger en fast röd kant
+//                       (`faraYtaInne`). Gäller bara ytor — ledningar, linjer och punktfaror (kalla symbol/linje) larmar som förut, alltid.
+//
 // Kvittensen gäller bara den förare som kvitterat (`forareId`). En annan förare får fullt larm.
 
 import { GRUPPER, arTystSymbol, larmRegelFor, type FargGrupp } from './grupper';
@@ -70,6 +74,13 @@ export interface LarmState {
   sett: Readonly<Record<string, true>>;
 }
 export const TOMT_LARM: LarmState = { steg: {}, sett: {} };
+
+/** Så länge ute ur en fara-yta innan nästa inkörning får visa kortet igen. */
+export const FARAYTA_UTE_MS = 30 * 60 * 1000;
+/** Per fara-yta: senast maskinen var inne (ms) och om kortet för det här besöket fortfarande får stå (ett sammanhängande besök). Hålls av anroparen mellan stegen. */
+export type FaraYtaMinne = Readonly<Record<string, { senast: number; kortKvar: boolean }>>;
+/** En fara-yta: Röd yta (Brant, Ej framkomlig). Ledningar och punktfaror är inga ytor. */
+export const arFaraYta = (o: Pick<LarmObjekt, 'grupp' | 'kalla' | 'undantagen'>): boolean => o.kalla === 'yta' && o.grupp === 'fara' && !o.undantagen;
 
 export interface LarmKort {
   id: string;
@@ -137,6 +148,10 @@ export interface LarmUtfall {
   vibration: number[] | null;
   /** Passage på planerad väg genom en förbjuden yta (den första): raden i stället för kortet. Null = ingen passage. */
   passage: LarmPassage | null;
+  /** Minnet av fara-ytorna till nästa steg (bara när `nuMs` skickades in; annars tomt). */
+  faraYta: FaraYtaMinne;
+  /** Maskinen är inne i en fara-yta just nu (kortet har visats eller är dämpat): en fast röd kant ligger kvar så länge. */
+  faraYtaInne: boolean;
 }
 
 /** Hash av typ + kommentar (djb2 → base36). */
@@ -233,7 +248,7 @@ const VIBRATION_YTA = [100, 50, 100];
  * EN VARNING PER HINDER (Martin 2026-11-16: "annars blir medarbetarna sura … dom får trycka en massa gånger"): allt utom Fara varnar en gång.
  * En förbjuden yta som redan är varnad ger inget kort och inget ljud vid nästa inkörning, bara den lilla raden "Du är i Hänsyn 6". Fara larmar alltid.
  */
-export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensKarta; forareId: string | null; state: LarmState; paVag?: boolean; visade?: ReadonlySet<string> }): LarmUtfall {
+export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensKarta; forareId: string | null; state: LarmState; paVag?: boolean; visade?: ReadonlySet<string>; /** Klockan (ms) och fara-ytornas minne: slår på regeln "ett kort per inkörning" för fara-ytor. Utan `nuMs` gäller den inte. */ nuMs?: number; faraYta?: FaraYtaMinne }): LarmUtfall {
   const nyaSteg: Record<string, Steg> = {};
   const nyaSett: Record<string, true> = {};
   const ringar: LarmRing[] = [];
@@ -241,6 +256,11 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   let ljud: LarmLjud | null = null;
   let vibration: number[] | null = null;
   let passage: LarmPassage | null = null;
+  // Fara-ytorna: en yta vi minns men inte är inne i just nu räknas som ute (kortet får inte stå kvar); minnet glöms först när den varit ute i 30 min.
+  const nuMs = inp.nuMs;
+  const faraYta: Record<string, { senast: number; kortKvar: boolean }> = {};
+  let faraYtaInne = false;
+  if (nuMs != null) for (const [id, r] of Object.entries(inp.faraYta ?? {})) if (nuMs - r.senast < FARAYTA_UTE_MS) faraYta[id] = { senast: r.senast, kortKvar: false };
 
   for (const o of inp.objekt) {
     if (o.undantagen) continue;
@@ -253,6 +273,15 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     const steg = nastaSteg(o, prev);
     if (steg === 'ute') continue;                         // lämnat radien: steg och "sett" glöms, så nästa närmande larmar igen
     nyaSteg[o.id] = steg;
+    // FARA-YTA: ett kort per inkörning. Nytt besök (aldrig inne, eller ute minst 30 min) och ett pågående sammanhängande besök visar kortet som vanligt;
+    // en ny inkörning inom 30 min (GPS:en som hoppar över kanten) ger inget kort och inget ljud — bara den fasta kanten.
+    if (nuMs != null && arFaraYta(o)) {
+      faraYtaInne = true;
+      const r = inp.faraYta?.[o.id];
+      const nyttBesok = !r || nuMs - r.senast >= FARAYTA_UTE_MS;
+      if (nyttBesok || r.kortKvar) faraYta[o.id] = { senast: nuMs, kortKvar: true };
+      else { faraYta[o.id] = { senast: nuMs, kortKvar: false }; continue; }
+    }
     // En Röd kvitteras aldrig: en gammal kvittens i databasen (och ett "sett" i minnet) har ingen verkan på den.
     const fara = arFara(o);
     if (inp.state.sett[o.id] && !fara) nyaSett[o.id] = true;
@@ -309,7 +338,7 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   // Ringarnas roll: det stora kortets objekt pulserar; objektet i "+"-raden (bara när raden är en enda, namngiven) lyser utan puls; övriga som förut.
   const nastaId = fler.length === 1 ? fler[0].id : null;
   for (const r of ringar) r.roll = r.id === vinnare?.o.id ? 'stor' : r.id === nastaId ? 'nasta' : 'ovrig';
-  return { state: { steg: nyaSteg, sett: nyaSett }, kort, fler, settRad, ringar, ljud, vibration, passage };
+  return { state: { steg: nyaSteg, sett: nyaSett }, kort, fler, settRad, ringar, ljud, vibration, passage, faraYta, faraYtaInne };
 }
 
 /** Föraren tryckte "Sett": raden försvinner under den här passagen. Förbjudna ytor larmar ändå vidare. (Röd får aldrig Sett: `harSettRad` ger ingen rad, och stegaLarm bortser från ett sett på en Röd.) */
