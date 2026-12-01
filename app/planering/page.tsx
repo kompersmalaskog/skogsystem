@@ -61,7 +61,7 @@ import { lasSkogKort, medLaser } from '../../lib/skogsdata/las'
 import { hyttsparTillLinjer, lokaltDatumStockholm } from '../../lib/hyttspar'
 import { installeraLagerOrdning, symbolSortKey, VAG_SORT_KEY } from '../../lib/lagerOrdning'
 import { slutaRitning, arEmuleradMus, arDubbeltryck, type TryckPunkt } from '../../lib/ritaPunkter'
-import { kartSpar, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER, STRAK_FARG, UTE_FARG } from '../../lib/sparStil'
+import { kartSpar, mittBredd, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER, STRAK_FARG, UTE_FARG } from '../../lib/sparStil'
 import { delaKlart, delaUtanfor } from '../../lib/korsparKlart'
 import { korsparLinjer, cachadeKorspar } from '../../lib/korspar'
 import { serverNu } from '../../lib/serverKlocka'
@@ -164,6 +164,11 @@ import { RAA_LAGER_ALLTID, raaLinjeLager, raaPunktLager } from '../../lib/raaSti
 import { KORVY_SKYDDSLAGER, skyddslagerSynligt, tillampaSkyddslager } from '../../lib/korvySkyddslager'
 import { KORVY_BASE_ZOOM, narhetsZoom, ZOOM_KVITTO_MS } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
+import { useKorvyTjocklek, useKorvyKartlage } from '../../lib/hooks/useKorvyKartval'
+import { TJOCKLEKAR } from '../../lib/korsparTjocklek'
+import { KARTLAGEN, kartaBearing, type Kartlage } from '../../lib/korvyKartlage'
+import { useHandRotation } from '../../lib/hooks/useHandRotation'
+import { KartKompass } from '../../components/planering/KartKompass'
 import { useKorvySkyddslager } from '../../lib/hooks/useKorvySkyddslager'
 import { useKorvyKlar } from '../../lib/hooks/useKorvyKlar'
 import { dampadOpacitet, kanDampas } from '../../lib/korvyKlar'
@@ -4440,6 +4445,11 @@ export default function PlannerPage() {
   // Förarens egen grundzoom (Centrera: håll in → Spara den här zoomen), per maskin. Allt som förut satte KORVY_BASE_ZOOM startar nu från den.
   // MINIKARTAN har en EGEN sparad zoom (fönstret är mindre än stora kartan): medan minifönstret är öppet är det den som gäller och den som Centrera › håll in sparar.
   const stor = useKorvyGrundzoom(enhetMaskinId ?? maskinSomParam ?? null);
+  // Förarens två kartval per maskin (maskinläget, Daniel/Elefanten 2026-12-01): körspårens tjocklek per roll och kartans riktning. Utanför maskinläget gäller aldrig något av dem.
+  const kartvalMaskin = enhetMaskinId ?? maskinSomParam ?? null;
+  const korspTj = useKorvyTjocklek(kartvalMaskin);
+  const kartlageVal = useKorvyKartlage(kartvalMaskin);
+  const foraresKarta = maskinlage || !!testlage;
   const miniZ = useKorvyGrundzoom(`${enhetMaskinId ?? maskinSomParam ?? 'ingen'}:mini`);
   const korvyGrundzoomRef = useMemo(() => ({ get current(): number { return miniOppenRef.current ? miniZ.grundzoomRef.current : stor.grundzoomRef.current; } }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const sparaKorvyGrundzoom = (zoom: number): number | null => (miniOppenRef.current ? miniZ.spara(zoom) : stor.spara(zoom));
@@ -9481,9 +9491,14 @@ export default function PlannerPage() {
   // Kart-bearing: "Rotera kartan"-toggeln (compassMode) styr om kartan följer färdriktningen
   // (heading-up) eller ligger norr-upp. På maskindatorn ger den nu rotation via GPS-kursen.
   // Kartan vrids inte för småändringar (lib/korvyKurs kartRiktning): under några grader står den kvar, så den inte gungar på rak väg.
+  // Förarens val (maskinläget): Norr uppåt → kartan vrids aldrig (bearing 0) och maskinens pil vrids i stället efter kursen (maskin-symbol: icon-rotate = heading, mot kartan).
+  // Följ riktning (standard) är exakt som förut. Utanför förarens körvy gäller alltid standard (lib/korvyKartlage).
+  const kartlageEff: Kartlage = korvyActive && foraresKarta ? kartlageVal.lage : 'folj';
+  // Körspårens tjocklek: bara i förarens körvy; null = standard (exakt som förut).
+  const korspTjEff = korvyActive && foraresKarta ? korspTj.tjocklek : null;
   const kartBearingRef = useRef<number | null>(null);
-  const kartBearing: number = kartRoterar ? kartRiktning(kartBearingRef.current, korvyHeading) : 0;
-  kartBearingRef.current = kartRoterar ? kartBearing : null;
+  const kartBearing: number = kartaBearing(kartlageEff, kartRoterar, kartRoterar ? kartRiktning(kartBearingRef.current, korvyHeading) : 0);
+  kartBearingRef.current = kartRoterar && kartlageEff === 'folj' ? kartBearing : null;
 
   // 1) Camera setup när korvyActive togglas: spara nuvarande kamera, sätt 3D-perspektiv. Avsluta → restore.
   useEffect(() => {
@@ -9620,6 +9635,14 @@ export default function PlannerPage() {
     return () => { try { map.off('dragstart', onDrag); map.off('zoomstart', onDrag); map.off('zoom', onDrag); } catch { /* */ } };
   }, [mapLibreReady]);
   useEffect(() => { if (!korvyActive) setKorvyFollowPaused(false); }, [korvyActive]);
+  // Kompassen (kartan vriden för hand, lib/hooks/useHandRotation): försvinner när kartan sätts tillbaka — av kompassen själv, av Centrera, av "Spara den här zoomen" och när körvyn stängs.
+  const hand = useHandRotation(() => mapInstanceRef.current, mapLibreReady, korvyActive && foraresKarta, () => setKorvyFollowPaused(true));
+  const slappHandRotation = hand.slapp;
+  const kompassTryck = () => {
+    const map = mapInstanceRef.current;
+    slappHandRotation();
+    if (map) { try { map.easeTo({ bearing: kartBearing, duration: 400 }); } catch { /* kartan är borta */ } }
+  };
 
   // === CENTRERA-KNAPPEN (EN komponent, lib/centrera) ===
   // PLANERINGSVYN: "kartan står inte på positionen" = positionens skärmpunkt ligger > CENTRERA_PX från kartans mitt. Räknas vid
@@ -9647,6 +9670,7 @@ export default function PlannerPage() {
       // Körvyn: följningen igen — recentrera direkt på maskinen med förarens SPARADE zoom (grundzoomen, plus närhets-tillägget om något är nära),
       // riktning och padding, sedan tar följ-effekten över. All zoom och allt drag i körvyn är tillfälligt; det som gäller är det han sparat.
       setKorvyFollowPaused(false);
+      slappHandRotation();   // Centrera sätter tillbaka riktningen (easeTo nedan) → kompassen har gjort sitt
       const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
       korvyZoomRef.current = zoom;   // följet fortsätter från exakt den här zoomen (inget hopp vid nästa GPS-punkt)
       const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
@@ -9675,6 +9699,7 @@ export default function PlannerPage() {
     if (z == null) return;
     korvyZoomRef.current = z;
     setKorvyFollowPaused(false);   // kartan centreras på maskinen på den nya nivån, följet tar över
+    slappHandRotation();
     const pos = korvyEffectivePos;
     if (pos) {
       const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
@@ -10235,6 +10260,7 @@ export default function PlannerPage() {
     borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
     flagga: miniOppenRef,
     fonsterOppet: miniFonsterOppetRef,
+    tjocklek: korspTjEff,
   });
   // Kort (tryck på en symbol eller yta) ritas i det fönster föraren tittar på: minifönstret när det är öppet, annars som vanligt.
   const kortPortal = (n: React.ReactNode): React.ReactNode => (mini.kartaIMini && mini.handtag ? createPortal(n, mini.handtag.doc.body) : n);
@@ -10830,14 +10856,16 @@ export default function PlannerPage() {
     // Stilen ur lib/sparStil kartSpar: bara skördarens stråk ritas (lila, alltid tydligt); skotaren syns som vit mittlinje (*-mitt). Tidigare dagar bleknar med åldern.
     // Skotarläget: skördarens stråk lite svagare (skotarlageSpar under kartSpar). Stråken ligger under basvägen (lib/lagerOrdning).
     const stila = (namn: string, roll: 'skordare' | 'skotare', art: 'egen' | 'hist' | 'andras') => {
-      const s = kartSpar(art, skotarKorvy);
+      const s = kartSpar(art, skotarKorvy, korspTjEff);
       satt(`${namn}-line`, 'line-color', s.farg); satt(`${namn}-line`, 'line-width', s.bredd); satt(`${namn}-line`, 'line-opacity', s.opacitet);
       satt(`${namn}-line`, 'line-dasharray', s.streck ? [...s.streck] : null);
       satt(`${namn}-casing`, 'line-color', s.kantFarg); satt(`${namn}-casing`, 'line-width', s.kantBredd); satt(`${namn}-casing`, 'line-opacity', s.kantOpacitet); satt(`${namn}-casing`, 'line-blur', s.kantSudd);
     };
     if (hyttRoll) { stila('hyttspar-egen', hyttRoll, 'egen'); stila('hyttspar-hist', hyttRoll, 'hist'); }
     if (andrasRoll) stila('hyttspar-andras', andrasRoll, 'andras');
-  }, [hyttRoll, andrasRoll, mapLibreReady, korvyActive, skotarKorvy]);
+    // Den vita mittlinjen är skotarens spår → följer skotarens tjocklek (Mellan = som förut).
+    for (const namn of ['hyttspar-egen', 'hyttspar-hist', 'hyttspar-andras']) satt(`${namn}-mitt`, 'line-width', mittBredd(korspTjEff));
+  }, [hyttRoll, andrasRoll, mapLibreReady, korvyActive, skotarKorvy, korspTjEff?.skordare, korspTjEff?.skotare]);
 
   // DET SOM ÄR KLART BLIR GRÅTT (Kartan lugnare, lib/kartKlart). Bara status som redan finns:
   //  • skotad yta  = skotning_uttag.polygon_coords (Markera utkört) → grå yta under allt annat (data här, utseende i lagren klart-yta-*)
@@ -13383,10 +13411,27 @@ export default function PlannerPage() {
         ...(korvyActive ? [
           vaxel('mittSpar', 'Mitt spår', undefined, !!(overlays as any).mittSpar, sparYta(sparFarg('egen')), sla('mittSpar')),
           vaxel('andrasSpar', andrasRoll === 'skordare' ? 'Skördarens spår' : 'Skotarens spår', undefined, !!(overlays as any).andrasSpar, sparYta(sparFarg('andras')), sla('andrasSpar')),
+          // Förarens val (maskinläget): hur tjocka körspåren ritas, separat för skördarens och skotarens spår. Sparas per maskin; Mellan = som förut.
+          ...(foraresKarta ? (['skordare', 'skotare'] as const).map((roll): LagerRad => ({
+            id: `spar-tjocklek-${roll}`, namn: roll === 'skordare' ? 'Skördarens spår: tjocklek' : 'Skotarens spår: tjocklek', typ: 'segment',
+            segment: { varde: korspTj.tjocklek[roll], alternativ: TJOCKLEKAR.map((t) => ({ id: t.id, namn: t.namn })), onVal: (id) => korspTj.sattRoll(roll, id as any) },
+            onTryck: () => {},
+          })) : []),
         ] : PLANSPAR_LAGER.map((l) => vaxel(l.id, l.namn, undefined, planSparPa(overlays, l.roll), sparYta(l.roll === 'skotare' ? UTE_FARG : STRAK_FARG),
           () => setOverlays((prev: any) => vaxlaPlanSpar(prev, l.roll))))),
       ],
     });
+    // Förarens kartval (maskinläget, körvyn): Följ riktning (standard, som förut) eller Norr uppåt. Inga nya symboler på kartan i något av lägena.
+    if (korvyActive && foraresKarta) {
+      g.push({
+        id: 'kartan-riktning', rubrik: 'Kartan',
+        rader: [{
+          id: 'kartan-riktning', namn: 'Riktning', typ: 'segment',
+          segment: { varde: kartlageVal.lage, alternativ: KARTLAGEN.map((l) => ({ id: l.id, namn: l.namn })), onVal: (id) => kartlageVal.sattLage(id as Kartlage) },
+          onTryck: () => {},
+        }],
+      });
+    }
     // Skotarläget och planeringsvyn: vilka högar prickarna visar. Bara när högarna är på. Ett sortiment valt = prickarna får dess färg.
     if ((skotarKorvy || !korvyActive) && hogarPa) {
       g.push({
@@ -17329,11 +17374,14 @@ export default function PlannerPage() {
         <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={korvyActive ? () => setZoomValOppen(true) : undefined} />
       )}
       {korvyActive && zoomValOppen && centreraSynlig && !mini.kartaIMini && <CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} />}
+      {/* KOMPASSEN: bara medan kartan är vriden för hand (två fingrar) i förarens körvy. Ett tryck → tillbaka till valt läge (Följ riktning / Norr uppåt) och kompassen försvinner. */}
+      {hand.roterad && !mini.kartaIMini && <KartKompass bearing={hand.bearing} onTryck={kompassTryck} />}
       {korvyActive && zoomKvitto && !mini.kartaIMini && <KorvyKvitto text="Zoomen sparad" ton="ok" smal={smalSkarm} />}
       {/* MINIKARTAN: samma Centrera-knapp, samma håll-in-val och samma kvitto — ritade i minifönstret (ingen automatisk återgång; knappen kommer när kartan flyttats eller zoomats). */}
       {mini.kartaIMini && mini.handtag && valtObjekt && createPortal(
         <>
           <CentreraKnapp synlig={centreraSynlig} onTryck={centreraTryck} onHall={() => setZoomValOppen(true)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0)}px`} />
+          {hand.roterad && <div style={{ pointerEvents: 'auto' }}><KartKompass bearing={hand.bearing} onTryck={kompassTryck} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0) + 44 + AVSTAND.s}px`} /></div>}
           {zoomValOppen && centreraSynlig && <div style={{ pointerEvents: 'auto' }}><CentreraZoomVal onSpara={sparaZoomNu} onStang={() => setZoomValOppen(false)} bottom={`${AVSTAND.m + (larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0) + 44 + AVSTAND.s}px`} /></div>}
           {zoomKvitto && <KorvyKvitto text="Zoomen sparad" ton="ok" smal />}
         </>, mini.handtag.over)}

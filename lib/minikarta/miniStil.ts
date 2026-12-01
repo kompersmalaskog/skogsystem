@@ -6,6 +6,9 @@
 // originalet och lägger miniversionen på igen (körs vid varje `styledata` och var 2:a sekund). `aterstall` sätter tillbaka exakt det sidan hade.
 // Ingenting här ändrar data, larm eller några beräkningar — bara hur lagren ritas.
 
+import { TJOCKLEK_FAKTOR, arStandardTjocklek, type SparTjocklek } from '../korsparTjocklek';
+import { UTE_FILTER } from '../sparStil';
+
 export const MINI_IKON_FAKTOR = 0.8;
 
 const lika = (a: any, b: any): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -17,6 +20,20 @@ const BARA_VIKTIGT = ['in', ['get', 'kommentar'], ['literal', [...VIKTIGT_SLAG]]
 /** Körspår: tunna linjer (ett par pixlar), inte band. Bredden i pixlar, växer lite med zoomen. */
 export const MINI_SPAR_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 1.4, 16, 2.2, 18, 3.2];
 export const MINI_SPAR_MITT_BREDD: any = ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 0.9, 18, 1.4];
+
+/** Minikartans spårbredd med förarens tjocklek (lib/korsparTjocklek): samma tre stopp, skördarens band och skotarens band (`ute`) var sin faktor. Standard = de gamla uttrycken. */
+export function miniSparBredd(tj: SparTjocklek | null | undefined): any {
+  if (arStandardTjocklek(tj)) return MINI_SPAR_BREDD;
+  const fS = TJOCKLEK_FAKTOR[tj!.skordare], fT = TJOCKLEK_FAKTOR[tj!.skotare];
+  const ut: any[] = MINI_SPAR_BREDD.slice(0, 3);
+  for (let i = 3; i < MINI_SPAR_BREDD.length; i += 2) ut.push(MINI_SPAR_BREDD[i], ['case', UTE_FILTER, Math.round(MINI_SPAR_BREDD[i + 1] * fT * 1000) / 1000, Math.round(MINI_SPAR_BREDD[i + 1] * fS * 1000) / 1000]);
+  return ut;
+}
+/** Mittlinjen är skotarens spår: dess tunna bredd följer skotarens tjocklek. */
+export function miniSparMittBredd(tj: SparTjocklek | null | undefined): any {
+  if (arStandardTjocklek(tj) || tj!.skotare === 'mellan') return MINI_SPAR_MITT_BREDD;
+  return skalaUttryck(MINI_SPAR_MITT_BREDD, TJOCKLEK_FAKTOR[tj!.skotare]);
+}
 
 /**
  * Skalar ett tal-uttryck med en faktor, med bevarad zoom-struktur: `zoom` får bara stå som indata i ett interpolate/step högst upp, så faktorn läggs i
@@ -107,7 +124,7 @@ const SPAR = /^(hyttspar|planspar)-/;
 const och = (orig: any, extra: any) => (orig == null ? extra : Array.isArray(orig) && orig[0] === 'all' ? [...orig, extra] : ['all', orig, extra]);
 
 /** Reglerna för ETT lager. `harText`/`harIkon` = vad lagret har satt just nu. */
-export function reglerFor(id: string, typ: string, harText: boolean, harIkon: boolean): Regel[] {
+export function reglerFor(id: string, typ: string, harText: boolean, harIkon: boolean, tj?: SparTjocklek | null): Regel[] {
   if (OROERDA.test(id)) return [];
   const r: Regel[] = [];
   if (typ === 'symbol') {
@@ -131,7 +148,7 @@ export function reglerFor(id: string, typ: string, harText: boolean, harIkon: bo
   } else if (typ === 'line' && SPAR.test(id)) {
     // Körspår som tunna linjer: den mjuka ytterkanten och kantlinjen göms, bandet blir en tunn linje, mittlinjen en tunnare.
     if (/-(kant|casing)$/.test(id)) r.push({ slag: 'layout', prop: 'visibility', mini: () => 'none' });
-    else r.push({ slag: 'paint', prop: 'line-width', mini: () => (/-mitt$/.test(id) ? MINI_SPAR_MITT_BREDD : MINI_SPAR_BREDD) });
+    else r.push({ slag: 'paint', prop: 'line-width', mini: () => (/-mitt$/.test(id) ? miniSparMittBredd(tj) : miniSparBredd(tj)) });
   }
   return r;
 }
@@ -147,6 +164,8 @@ export interface KartaLas {
 export class MiniStil {
   /** lager|slag|prop → vad sidan hade (orig) och vad vi satte (mitt). */
   private sparat = new Map<string, { id: string; slag: Slag; prop: string; orig: any; mitt: any }>();
+  /** Förarens spårtjocklek (lib/korsparTjocklek), läst vid varje tillämpning — ändras valet lägger nästa tillämpning (högst 2 s) på den nya bredden. */
+  constructor(private tjocklek: () => SparTjocklek | null = () => null) {}
 
   /** Lägger miniversionen på alla lager. Returnerar hur många egenskaper som sattes (0 = redan klart). */
   tillampa(k: KartaLas): number {
@@ -158,11 +177,16 @@ export class MiniStil {
       const harIkon = typ === 'symbol' && k.las(id, 'layout', 'icon-image') != null;
       // text-field som vi redan satt till '' räknas som "har text" via sparat-posten, så regeln ligger kvar.
       const harTextEllerSatt = harText || this.sparat.has(`${id}|layout|text-field`);
-      for (const rg of reglerFor(id, typ, harTextEllerSatt, harIkon)) {
+      for (const rg of reglerFor(id, typ, harTextEllerSatt, harIkon, this.tjocklek())) {
         const nyckel = `${id}|${rg.slag}|${rg.prop}`;
         const nu = k.las(id, rg.slag, rg.prop);
         const s = this.sparat.get(nyckel);
-        if (s && lika(nu, s.mitt)) continue;                 // fortfarande vår
+        if (s && lika(nu, s.mitt)) {                         // fortfarande vår — men reglerna kan ha ändrats (förarens tjocklek): lägg den nya miniversionen på det vi minns som originalet
+          const ny = rg.mini(s.orig);
+          if (lika(ny, s.mitt)) continue;
+          try { k.satt(id, rg.slag, rg.prop, ny); s.mitt = ny; andrade++; } catch { /* */ }
+          continue;
+        }
         const mitt = rg.mini(nu);
         if (lika(mitt, nu)) { this.sparat.delete(nyckel); continue; }
         try { k.satt(id, rg.slag, rg.prop, mitt); } catch { continue; }   // ogiltigt för just det här lagret: lämna det som det är

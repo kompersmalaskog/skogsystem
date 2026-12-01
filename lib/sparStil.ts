@@ -1,4 +1,5 @@
 import { FARG } from './design/tokens';
+import { TJOCKLEK_FAKTOR, arStandardTjocklek, type SparTjocklek } from './korsparTjocklek';
 
 // HYTTSPÅRENS RITSTIL — en källa för körvyns lager (egen/hist/andras) OCH planeringsvyns lager (planspar-*).
 //
@@ -228,15 +229,37 @@ const farger = (skordare: string, ute: string): any => ['case', UTE_FILTER, ute,
  * vitt där skotaren kört utanför skördarens stråk (featurens `ute`), med en mjuk svagare ytterkant (kanten = det som förut var den mörka casingen).
  * Dagens, tidigare dagars och den andres spår är lika starka — ingen nedtoning med ålder. `art` och `skotarlage` finns kvar i signaturen men ändrar inget.
  */
-export function kartSpar(_art: SparArt = 'plan', _skotarlage = false): SparPaint {
+export function kartSpar(_art: SparArt = 'plan', _skotarlage = false, tjocklek?: SparTjocklek | null): SparPaint {
+  // Standard (ingen tjocklek, eller Mellan på båda) är EXAKT de gamla uttrycken — planeringsvyn och övriga kartor skickar aldrig något tredje argument.
+  const tj = arStandardTjocklek(tjocklek) ? null : tjocklek!;
   return {
     farg: farger(STRAK_FARG, UTE_FARG),
-    bredd: meterBredd(BAND_BREDD_M, 1),
+    bredd: tj ? bandPerRoll(BAND_BREDD_M, 1, tj) : meterBredd(BAND_BREDD_M, 1),
     opacitet: ['case', UTE_FILTER, UTE_OPACITET, BAND_OPACITET],
     kantFarg: farger(STRAK_FARG, UTE_FARG),
-    kantBredd: meterBredd(BAND_KANT_M, 1.5),
+    kantBredd: tj ? bandPerRoll(BAND_KANT_M, 1.5, tj) : meterBredd(BAND_KANT_M, 1.5),
     kantOpacitet: BAND_KANT_OPACITET,
-    kantSudd: meterBredd(BAND_KANT_SUDD_M, 0.5),
+    kantSudd: tj ? bandPerRoll(BAND_KANT_SUDD_M, 0.5, tj) : meterBredd(BAND_KANT_SUDD_M, 0.5),
     streck: null,
   };
+}
+
+/**
+ * Bandets bredd med förarens tjocklek per roll (lib/korsparTjocklek): skördarens band (lila) och skotarens band (`ute`) får var sin faktor.
+ * `zoom` får bara stå överst, så de två breddernas stopp sätts ihop stopp för stopp med ett `case` på featurens `ute` i UTDATA — samma struktur som meterBredd.
+ */
+export function bandPerRoll(m: number, golvPx: number, tj: SparTjocklek): any[] {
+  const a = meterBredd(m * TJOCKLEK_FAKTOR[tj.skordare], golvPx);
+  const b = meterBredd(m * TJOCKLEK_FAKTOR[tj.skotare], golvPx);
+  const ut: any[] = a.slice(0, 3);
+  for (let i = 3; i < a.length; i += 2) ut.push(a[i], ['case', UTE_FILTER, b[i + 1], a[i + 1]]);
+  return ut;
+}
+
+/** Den vita mittlinjen är skotarens spår: dess bredd följer skotarens tjocklek. Mellan = MITTLINJE_BREDD (som förut). */
+export function mittBredd(tj?: SparTjocklek | null): any[] {
+  if (!tj || tj.skotare === 'mellan') return MITTLINJE_BREDD as any[];
+  // Golvet skalas med: mittlinjen är så smal att det vanliga golvet (0,6 px) annars ligger över den tunna bredden och valet inte syns.
+  const f = TJOCKLEK_FAKTOR[tj.skotare];
+  return meterBredd(MITTLINJE_M * f, 0.6 * f);
 }
