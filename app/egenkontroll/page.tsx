@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import Ikon from '@/components/design/Ikon';
 import { AVSTAND, FARG, IKON, KNAPP, KORT, TYP } from '@/lib/design/tokens';
 import { hamtaStickprov, hamtaVantande, type VantandeOversikt } from '@/lib/egenkontroll';
+import { EGENKONTROLL_START_TEXT } from '@/lib/egenkontrollStart';
 import type { ObjektTyp } from '@/lib/egenkontroll';
 import { beslutskort, dragenText, forklaringText, kategorisera, klusterRad, type Stickprov } from '@/lib/egenkontrollStickprov';
 import { useVagavstand } from '@/lib/hooks/useVagavstand';
@@ -168,7 +169,7 @@ export default function EgenkontrollListPage() {
         </div>
       )}
       {!stickprovFel && stickprov == null && (
-        <Not testid="stickprov-ej-borjat">Månadens stickprov dras första gången 1 november.</Not>
+        <Not testid="stickprov-ej-borjat">Månadens stickprov dras första gången appen öppnas i en ny månad.</Not>
       )}
       {stickprov != null && kat.manad.length > 0 && (
         <div style={{ marginBottom: AVSTAND.xl }}>
@@ -197,6 +198,15 @@ export default function EgenkontrollListPage() {
         <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0, marginBottom: AVSTAND.xl }}>
           <Kategorirad ord="Starta på ett annat objekt" onOppna={() => { setValdTyp(null); setVy('annat'); }} sista />
         </div>
+      )}
+
+      {/* Startdatumet: objekt som avslutades före 1 december 2026 räknas inte som kö (lib/egenkontrollStart).
+          Raden säger det rakt ut — ingenting tystas i smyg — och påstår INGENTING om att de är besiktade
+          någon annanstans, för det är de inte. De ligger kvar under "Starta på ett annat objekt". */}
+      {(data?.antalFore ?? 0) > 0 && (
+        <Not testid="fore-start">
+          {data!.antalFore} {data!.antalFore === 1 ? 'objekt avslutades' : 'objekt avslutades'} före {EGENKONTROLL_START_TEXT} och räknas inte som kö. {data!.antalFore === 1 ? 'Det' : 'De'} ligger kvar under Starta på ett annat objekt.
+        </Not>
       )}
 
       {(data?.antalUtanDatum ?? 0) > 0 && (
