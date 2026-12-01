@@ -13,6 +13,7 @@ import {
   backvagLager, kontextLager, kontrollLager, planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn, vidaGransFeatures,
   vidaGransLager, vidaGransLagerIdn,
 } from './egenkontrollkarta';
+import { VAG_LINJETYPER } from './backvag';
 import { ROLLFARG_SKORDARE, ROLLFARG_SKOTARE } from './sparStil';
 import { LINJE_STIL } from './kartstil';
 
@@ -93,15 +94,21 @@ describe('PLANENS VAGAR: bara vagar, full styrka, ur kontextens kalla', () => {
     for (const l of lager) expect(l.source).toBe(KONTEXT_KALLA);
   });
 
-  it('FULL STYRKA: ingen nedtoning (ingen line-opacity) - det ar hela poangen med raden', () => {
+  it('FULL STYRKA: ingen nedtoning (ingen line-opacity)', () => {
     for (const l of lager) expect(l.paint['line-opacity'], l.id).toBeUndefined();
-    const dim = kontextLager().filter((l) => l.id.startsWith('ek-k-lin-mainRoad'));
-    expect(dim.some((l) => l.paint['line-opacity'] === 0.4)).toBe(true);   // jamforelsen: kontexten ar nedtonad
   });
 
-  it('basvagen har sin svarta kant (som i planeringen); kontextens nedtonade har ingen', () => {
+  it('DET ENDA LAGRET SOM RITAR EN VAG: kontexten ritar ingen vagtyp (annars gjorde menyraden ingenting synligt)', () => {
+    // Till 2026-12-01 ritade kontexten vagen nedtonad och det har lagret samma vag i full styrka ovanpa. Nu ar kontexten
+    // ocksa full styrka, sa vagen maste ligga pa ETT stalle - det som lagermenyns rad styr.
+    for (const typ of VAG_LINJETYPER) {
+      expect(kontextLager().some((l) => String(l.id).startsWith(`ek-k-lin-${typ}`)), typ).toBe(false);
+      expect(lager.some((l) => String(l.id).startsWith(`ek-plan-lin-${typ}`)), typ).toBe(true);
+    }
+  });
+
+  it('basvagen har sin svarta kant, som i planeringen', () => {
     expect(lager.some((l) => l.id === 'ek-plan-lin-mainRoad-kant')).toBe(true);
-    expect(kontextLager().some((l) => l.id === 'ek-k-lin-mainRoad-kant')).toBe(false);
   });
 });
 

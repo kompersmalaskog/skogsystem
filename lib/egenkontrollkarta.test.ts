@@ -98,13 +98,29 @@ describe('lagren ar giltiga enligt MapLibres egen stil-spec', () => {
     expect(valdSymbolFilter('x')).toEqual(['all', ['==', ['get', 'kind'], 'symbol'], ['==', ['get', 'id'], 'x']]);
   });
 
-  it('kontextlagret ar underordnat: lag opacitet, och inga tryckytor - UTOM traktgransen', () => {
+  it('kontextlagret ritas som i planeringsvyn - INGEN nedtoning - men har inga tryckytor', () => {
+    // Martin 2026-12-01: "det ska se ut som det gor i planeringsvyn inget annat". Till da var allt utom traktgransen 0,4/0,45
+    // i opacitet och 0,6/0,7 i bredd - en hansynsyta i 40 % pa ett flygfoto ar nastan ingenting.
     for (const l of kontextLager()) {
-      expect(l.id).not.toMatch(/hit/i);
-      if (arTraktgransLager(l.id)) continue; // ritas som i planeringen, se nedan
-      const o = l.paint?.['line-opacity'] ?? l.paint?.['icon-opacity'] ?? l.paint?.['fill-opacity'];
-      expect(o, l.id).toBeLessThanOrEqual(0.5);
+      expect(l.id).not.toMatch(/hit/i); // orientering, inte innehall: gar aldrig att trycka pa
+      const o = l.paint?.['line-opacity'] ?? l.paint?.['icon-opacity'];
+      if (typeof o === 'number') expect(o, l.id).toBe(1);
     }
+  });
+
+  it('kontextens linjer och symboler ar IDENTISKA med kontrollpunkternas typlager, bortsett fran prefix och filter', () => {
+    // Beviset for "som i planeringsvyn": kontrollpunkternas lager har aldrig varit nedtonade, sa stammer de tva overens
+    // ar kontexten full styrka. Faller det har testet har nagon lagt tillbaka en dimning i kontextLager().
+    const utanPrefix = (l: any) => JSON.stringify({ paint: l.paint ?? null, layout: { ...(l.layout ?? {}) } });
+    const kontroll = kontrollLager();
+    let jamforda = 0;
+    for (const l of kontextLager()) {
+      const motsvarande = kontroll.find((k: any) => k.id === String(l.id).replace(/^ek-k-/, 'ek-p-'));
+      if (!motsvarande) continue;
+      expect(utanPrefix(l), l.id).toBe(utanPrefix(motsvarande));
+      jamforda++;
+    }
+    expect(jamforda).toBeGreaterThan(3); // annars jamforde testet ingenting
   });
 
   it('status ar en ring/ett band RUNT - typens egen symbol och linje finns kvar', () => {
@@ -467,20 +483,28 @@ describe('traktgransen i kontextlagret - ritas som i planeringen, inte nedtonad'
     }
   });
 
-  it('allt ANNAT i kontextlagret ar fortfarande nedtonat (undantaget ar bara granstypen)', () => {
+  it('allt ANNAT i kontextlagret ritas ocksa som i planeringen - diket har sin kant och sin fulla bredd', () => {
+    // Fore 2026-12-01: diket 0,4 i opacitet, 0,6 i bredd och UTAN kant. En blek tunn linje utan kant pa ett flygfoto.
+    // Full styrka = opaciteten skrivs inte alls (MapLibres standard ar 1); en dimning skrev ut 0,4.
+    const full = (l: any) => l.paint['line-opacity'] ?? 1;
     const diket = lagerMedId(kontext, 'ek-k-lin-ditch');
-    expect(diket.paint['line-opacity']).toBe(0.4);
-    expect(lagerMedId(kontext, 'ek-k-lin-ditch-kant')).toBeUndefined(); // utanKant
-    expect(lagerMedId(kontext, 'ek-k-lin-okand').paint['line-opacity']).toBe(0.4);
+    expect(full(diket)).toBe(1);
+    expect(lagerMedId(kontext, 'ek-k-lin-ditch-kant')).toBeDefined(); // kanten ar tillbaka
+    expect(full(lagerMedId(kontext, 'ek-k-lin-okand'))).toBe(1);
+    // Dikets bredd ar typens egen, inte 0,6 av den: jamfor mot samma lager ritat helt utan dimning.
     const bredd = (l: any) => l.paint['line-width'][4]; // forsta stoppets varde
-    expect(bredd(diket)).toBeLessThan(bredd(grund) as number);
+    const utanDimning = linjeLager(KONTEXT_KALLA, 'ek-k', null).find((l: any) => l.id === 'ek-k-lin-ditch');
+    expect(bredd(diket)).toBe(bredd(utanDimning));
+    expect(bredd(diket)).toBeGreaterThan(bredd({ paint: { 'line-width': [0, 0, 0, 0, bredd(utanDimning) * 0.6] } }));
   });
 
-  it('inget lager dubblerat: varje id finns en gang, och granslagren finns inte i den nedtonade delen', () => {
+  it('inget lager dubblerat: varje id finns en gang, och traktgransen ritas av EN uppsattning lager', () => {
     const idn = kontext.map((l) => l.id);
     expect(new Set(idn).size).toBe(idn.length);
-    expect(linjeLager(KONTEXT_KALLA, 'ek-k', null, { opacitet: 0.4, breddFaktor: 0.6, utanKant: true }, { utom: [TRAKTGRANS_TYP] })
-      .some((l) => arTraktgransLager(l.id))).toBe(false);
+    // Fore 2026-12-01 ritades gransen av ett eget anrop ovanpa de nedtonade linjerna (utom/endast). Nu ritar ett enda
+    // linjeLager alla typer i full styrka, sa gransen far inte komma tva ganger.
+    expect(idn.filter((id) => arTraktgransLager(id)).length).toBe(grans.length);
+    expect(grans.length).toBeGreaterThan(0);
   });
 });
 

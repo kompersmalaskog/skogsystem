@@ -134,15 +134,15 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('STANDARDEN lägger inget nytt på kartan, och inget hämtas i onödan', () => {
-  it('kartan får bara punkter, provytor och observationer på; hyttsparet är inte hämtat; ingen knapp', async () => {
+describe('STANDARDEN ar planeringsvyns karta - men stammolnet hamtas inte i onodan', () => {
+  it('Vidas grans, planens vagar och bada hyttsparen ar PA; stammarna ar av', async () => {
+    // Martin 2026-12-01: "det ska se ut som det gor i planeringsvyn inget annat". Till da var de fyra slackta och
+    // hyttsparet hamtades inte alls for en pagaende runda.
     await montera();
     expect(egna()).toEqual(LAGER_STANDARD);
-    expect(egna()).toMatchObject({ ekPlanVagar: false, ekSparSkordare: false, ekSparSkotare: false, ekVidaGrans: false, ekStammar: false });
-    expect(hamtaHyttspar).not.toHaveBeenCalled();
-    expect(sparRoller()).toEqual([]);
-    expect(spColl()).toBeNull();
-    expect(document.querySelector('[data-testid=spar-knapp-ingen]')).toBeNull();
+    expect(egna()).toMatchObject({ ekPlanVagar: true, ekSparSkordare: true, ekSparSkotare: true, ekVidaGrans: true, ekStammar: false });
+    expect(hamtaHyttspar).toHaveBeenCalled();
+    await vantaTills(() => sparRoller().length > 0);
   });
 
   it('Vidas gräns når kartan som ringar när den läst dem (men ritas först när lagret är tänt - det avgör kartan)', async () => {
@@ -191,6 +191,10 @@ describe('MENYN: grupper, rader och gråa rader som säger varför', () => {
     expect(menyRad('ekSparSkotare')!.getAttribute('data-avstangd')).toBeNull();
     expect(menyRad('ekSparSkordare')!.getAttribute('data-avstangd')).toBe('1');
     expect(menyRad('ekSparSkordare')!.textContent).toContain('Inget hyttspår från skördaren på det här objektet');
+    // Raden ar tand som standard: slack och tand igen, sa bade vagarna provas.
+    expect(menyPa('ekSparSkotare')).toBe(true);
+    await klick(menyRad('ekSparSkotare')!);
+    expect(egna().ekSparSkotare).toBe(false);
     await klick(menyRad('ekSparSkotare')!);
     expect(egna().ekSparSkotare).toBe(true);
     expect(menyPa('ekSparSkotare')).toBe(true);
@@ -218,25 +222,28 @@ describe('MENYN: grupper, rader och gråa rader som säger varför', () => {
     await oppnaMenyn();
     await vantaTills(() => /Inget hyttspår för det här objektet/.test(menyRad('ekSparSkordare')?.textContent ?? ''));
     expect(menyPa('ekSparSkordare')).toBe(false);
-    expect(menyPa('ekVidaGrans')).toBe(false);
+    expect(menyPa('ekVidaGrans')).toBe(false);  // raden ar avstangd: menyn visar "av" aven nar valet sager ja
     expect(egna().ekVidaGrans).toBe(true);   // valet ligger kvar och gäller på ett objekt där lagret finns
   });
 });
 
 describe('FEL ÄR ETT FEL: spåret som inte gick att läsa, och ett nytt försök när menyn öppnas igen', () => {
   it('fel -> "Kunde inte läsas" (aldrig "inget spår"); menyn öppnas igen -> ett nytt försök som lyckas', async () => {
-    hamtaHyttspar.mockRejectedValueOnce(new Error('nät'));
+    // Sparet hamtas redan vid montering (lagret ar pa som standard sedan 2026-12-01), sa felet maste galla varje anrop.
+    hamtaHyttspar.mockRejectedValue(new Error('nät'));
     await montera();
     await oppnaMenyn();
     await vantaTills(() => (menyRad('ekSparSkordare')?.textContent ?? '').includes(LAGER_TEXT.sparFel));
     expect(menyRad('ekSparSkordare')!.textContent).not.toContain('Inget hyttspår för det här objektet');
-    expect(hamtaHyttspar).toHaveBeenCalledTimes(1);
-    // Stäng och öppna igen.
+    expect(hamtaHyttspar).toHaveBeenCalled();
+    // Stäng och öppna igen - nu med ett lyckat svar: poangen ar att menyn gor ett NYTT forsok.
+    const forsok = hamtaHyttspar.mock.calls.length;
     await klick(document.querySelector('[data-lager]')!.closest('[style*="position: fixed"]')!.querySelector('div')!.firstElementChild!);
     await vantaTills(() => !document.querySelector('[data-lager]'));
+    hamtaHyttspar.mockImplementation(async () => SPAR_BEGGE);
     await oppnaMenyn();
     await vantaTills(() => /4 dagar/.test(menyRad('ekSparSkordare')?.textContent ?? ''));
-    expect(hamtaHyttspar).toHaveBeenCalledTimes(2);
+    expect(hamtaHyttspar.mock.calls.length).toBeGreaterThan(forsok);
   });
 });
 
@@ -248,13 +255,14 @@ describe('VALET HÅLLER medan man går, och sparas per enhet', () => {
     await klick(menyRad('ekVidaGrans')!);
     await klick(menyRad('ekSparSkordare')!);
     const val = egna();
-    expect(val).toMatchObject({ ekVidaGrans: true, ekSparSkordare: true, ekSparSkotare: false });
+    expect(val).toMatchObject({ ekVidaGrans: false, ekSparSkordare: false, ekSparSkotare: true }); // klicken slackte de tva
+
     await markera('p1');
     await klick(document.querySelector('[data-bricka-id=u3]')!);
     await klick(document.querySelector('[data-testid=ark-grepp]')!);
     await klick(document.querySelector('[data-testid=ark-grepp]')!);
     expect(egna()).toEqual(val);
-    expect(JSON.parse(localStorage.getItem(LAGER_LAGRING)!)).toMatchObject({ ekVidaGrans: true, ekSparSkordare: true });
+    expect(JSON.parse(localStorage.getItem(LAGER_LAGRING)!)).toMatchObject({ ekVidaGrans: false, ekSparSkordare: false });
   });
 
   it('omladdning (ny montering): det sparade valet kommer tillbaka - och spåret hämtas för att det är tänt, utan att menyn öppnas', async () => {
@@ -281,7 +289,7 @@ describe('KNAPPEN "Visa hyttspåret" (Basväg-punkten)', () => {
     expect(spColl()).toBeNull();
     await markera('b1');
     await vantaTills(() => !!spColl());
-    expect(spColl()!.textContent).toContain('Visa hyttspåret');
+    expect(spColl()!.textContent).toContain('hyttspåret'); // star pa "Dolj": allt ar pa som standard
     await markera('p1');
     expect(spColl()).toBeNull();
   });
@@ -298,7 +306,10 @@ describe('KNAPPEN "Visa hyttspåret" (Basväg-punkten)', () => {
   it('ETT tryck tänder spåret för de roller som finns + planens vägar; menyn står på "på" - och ett tryck till släcker allt igen', async () => {
     await montera();
     await markera('b1');
-    await vantaTills(() => !!spColl() && /Visa/.test(spColl()!.textContent!));
+    // Allt ar pa som standard: ett forsta tryck doljer, sa provet borjar i det slackta laget.
+    await vantaTills(() => !!spColl() && /Dölj/.test(spColl()!.textContent!));
+    await klick(spColl()!.querySelector('button')!);
+    await vantaTills(() => /Visa/.test(spColl()!.textContent!));
     await klick(spColl()!.querySelector('button')!);
     expect(egna()).toMatchObject({ ekSparSkordare: true, ekSparSkotare: true, ekPlanVagar: true, ekPunkter: true });
     await vantaTills(() => sparRoller().length === 2);
@@ -307,7 +318,7 @@ describe('KNAPPEN "Visa hyttspåret" (Basväg-punkten)', () => {
     // MENYN LJUGER INTE: samma värden.
     await oppnaMenyn();
     for (const id of ['ekSparSkordare', 'ekSparSkotare', 'ekPlanVagar']) expect(menyPa(id), id).toBe(true);
-    expect(menyPa('ekVidaGrans')).toBe(false);
+    expect(menyPa('ekVidaGrans')).toBe(true);   // pa som standard sedan 2026-12-01
     // ... och ett tryck till på knappen släcker allt igen (menyn stängs först: den ligger över knappen).
     await klick(menyRad('ekSparSkotare')!);          // man släcker skotaren i menyn ...
     expect(egna().ekSparSkotare).toBe(false);
@@ -320,8 +331,11 @@ describe('KNAPPEN "Visa hyttspåret" (Basväg-punkten)', () => {
     await montera();
     await markera('b1');
     await vantaTills(() => !!spColl() && sparRoller().length === 1);
-    await klick(spColl()!.querySelector('button')!);
-    expect(egna()).toMatchObject({ ekSparSkordare: false, ekSparSkotare: true, ekPlanVagar: true });
+    await klick(spColl()!.querySelector('button')!);   // doljer (allt ar pa som standard)
+    await vantaTills(() => /Visa/.test(spColl()!.textContent!));
+    await klick(spColl()!.querySelector('button')!);   // ... och tander igen: bara skotaren
+    // Skordaren har inget spar: knappen ror den aldrig, sa dess tanda standard star kvar - och kartan ritar inget spar for den.
+    expect(egna()).toMatchObject({ ekSparSkordare: true, ekSparSkotare: true, ekPlanVagar: true });
     expect(sparRoller()).toEqual(['skotare']);
   });
 

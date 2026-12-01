@@ -2484,7 +2484,7 @@ export async function skapaProvytor(
   // och generateEgenkontroll stadar bort rundan vid ett fel sa att nasta forsok kan lotta ratt. Aldrig en tyst "0 ytor" for ett nätfel.
   const vida = await lasVidaGrans(klient, objektId);
   if (vida.typ === 'fel') throw new Error(`Kunde inte läsa Vidas traktgräns: ${vida.meddelande ?? 'okänt fel'}`);
-  const beslut = beslutaOrigo({ objekt, punkter: markeringsPunkter(data ?? []), granser: paths, vida });
+  const beslut = beslutaOrigo({ objekt, punkter: markeringsPunkter(data ?? []), granser: paths, vida, rader: data ?? [] });
   if (!beslut.ok) return 0; // utan ett origo som gar att lita pa gar markeringarna inte att placera
 
   // Stammarna hamtas EN gang och anvands bade som filter har och som lager i

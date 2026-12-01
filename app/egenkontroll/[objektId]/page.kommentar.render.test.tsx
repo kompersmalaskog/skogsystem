@@ -280,7 +280,9 @@ describe('avslutad runda = last, med rapportraderna', () => {
     expect(harKnapp(/Bilaga/)).toBe(true);
   });
 
-  it('KARTLAGREN HAMTAS BARA FOR EN AVSLUTAD RUNDA - stammolnet kan vara over 12 000 punkter', async () => {
+  it('STAMMOLNET hamtas bara for en avslutad runda (over 12 000 punkter); hyttsparet hamtas alltid - lagret ar pa som standard', async () => {
+    // Hyttsparet ar tant som standard sedan 2026-12-01 ("kartan ska se ut som i planeringsvyn"), sa det hamtas ocksa for en
+    // pagaende runda. Det ar ett par tusen punkter per objekt. Stammolnet ar det tunga och ar kvar AV (ekStammar).
     await montera();
     expect(hamtaStammoln).toHaveBeenCalledWith('1');
     expect(hamtaHyttspar).toHaveBeenCalledWith('ob1');
@@ -290,7 +292,7 @@ describe('avslutad runda = last, med rapportraderna', () => {
     host?.remove();
     await montera();
     expect(hamtaStammoln).not.toHaveBeenCalled();
-    expect(hamtaHyttspar).not.toHaveBeenCalled();
+    expect(hamtaHyttspar).toHaveBeenCalledWith('ob1');
   });
 
   it('rapportraderna dyker upp NAR kartlagren ar hamtade - dessforinnan star "Forbereder rapporten", aldrig en halvfardig rapport', async () => {
@@ -313,7 +315,8 @@ describe('avslutad runda = last, med rapportraderna', () => {
   });
 
   it('gar hyttsparet INTE att lasa ar det null (sags pa kartan) - inte [] ("inget spar finns"), och ett fel pa det ena tar inte det andra', async () => {
-    hamtaHyttspar.mockRejectedValueOnce(new Error('nat'));
+    // Tva Once: lagret och rapporten hamtar var sin gang, och kon toms sa felet inte lacker till nasta test.
+    hamtaHyttspar.mockRejectedValueOnce(new Error('nat')).mockRejectedValueOnce(new Error('nat'));
     await montera();
     expect(sistaIndata.hyttspar).toBeNull();
     expect(sistaIndata.stammar).toHaveLength(1);

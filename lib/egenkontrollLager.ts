@@ -39,10 +39,29 @@ export type LagerNyckel = (typeof LAGER_NYCKLAR)[number];
 export type LagerVarden = Record<LagerNyckel, boolean>;
 
 /** Standarden: det rundan handlar om ar tant, allt som ar underlag ar slackt. */
+/**
+ * KARTAN SKA SE UT SOM I PLANERINGSVYN (Martin 2026-12-01: "det ska se ut som det gor i planeringsvyn inget annat").
+ *
+ * Standarden var tvart om till 2026-12-01: "standarden lagger inget nytt pa kartan" (2026-10-20), alltsa bara de fyra under
+ * Egenkontrollen. Det var fel for en egenkontroll - foraren sag varken Vidas traktgrans, basvagarna eller hyttsparet, och det ar
+ * precis det han ska se for att veta var en punkt ligger i trakten. Vagarna och spar ar pa fran start i planeringsvyn ocksa
+ * (planspar-*), sa det har ar inget nytt pakostat lager utan samma karta som resten av appen.
+ *
+ * `ekStammar` (avverkade stammar) ar kvar AV: produktionshogarna ar av som standard i planeringsvyn ocksa.
+ */
 export const LAGER_STANDARD: Readonly<LagerVarden> = {
   ekPunkter: true, ekProvytor: true, ekObservationer: true, ekNoteringar: true,
-  ekPlanVagar: false, ekSparSkordare: false, ekSparSkotare: false, ekVidaGrans: false, ekStammar: false,
+  ekPlanVagar: true, ekSparSkordare: true, ekSparSkotare: true, ekVidaGrans: true, ekStammar: false,
 };
+
+/**
+ * Markets som sager att en sparning ar skriven EFTER att standarden blev planeringsvyns (ovan). Samma mekanik som
+ * `fastighetsgransVal` i lib/hooks/useMapLayers: en enhet som sparade ett val med den gamla standarden har "av" pa de fyra
+ * plan-lagren som ett SPARAT VAL, inte som en standard, och hade darfor aldrig sett andringen. Saknas market nollstalls de
+ * fyra till standarden EN gang; de fyra under Egenkontrollen behalls (dem kan foraren ha slackt med flit).
+ */
+const MARKE = 'somPlaneringen';
+const PLAN_NYCKLAR = ['ekPlanVagar', 'ekSparSkordare', 'ekSparSkotare', 'ekVidaGrans'] as const;
 
 /** localStorage-nyckeln. Per enhet. */
 export const LAGER_LAGRING = 'egenkontroll_lager_v1';
@@ -58,15 +77,18 @@ export function tolkaLagerVal(raw: string | null | undefined): LagerVarden {
   try { data = JSON.parse(raw); } catch { return ut; }
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return ut;
   const rad = data as Record<string, unknown>;
+  const foreMarket = rad[MARKE] !== true;
   for (const k of LAGER_NYCKLAR) {
+    // En sparning fran fore 2026-12-01 bar den gamla standardens "av" pa plan-lagren. Las den inte som forarens val (se MARKE).
+    if (foreMarket && (PLAN_NYCKLAR as readonly string[]).includes(k)) continue;
     if (typeof rad[k] === 'boolean') ut[k] = rad[k] as boolean;
   }
   return ut;
 }
 
-/** Varden -> det som sparas. Bara kanda nycklar, bara true/false. */
+/** Varden -> det som sparas. Bara kanda nycklar, bara true/false, plus market som sager att plan-lagren ar forarens egna val. */
 export function lagerValTillRaw(v: Record<string, boolean>): string {
-  const ut: Record<string, boolean> = {};
+  const ut: Record<string, boolean | true> = { [MARKE]: true };
   for (const k of LAGER_NYCKLAR) ut[k] = typeof v[k] === 'boolean' ? v[k] : LAGER_STANDARD[k];
   return JSON.stringify(ut);
 }

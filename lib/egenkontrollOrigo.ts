@@ -71,10 +71,13 @@ export type OrigoKvitto = {
   styrka: 'stark' | 'svag' | 'inga_punkter';
   /** Antal punkter som kontrollerades. */
   punkter: number;
-  /** Svag kontroll: andelen punkter inom Vidas ruta plus marginal. */
+  /** Svag kontroll: andelen punkter (eller markeringar, när `via` är 'per_markering') inom Vidas ruta plus marginal. */
   andelInom: number | null;
-  /** Stark kontroll: vilket sätt som stämde — alla gränser tillsammans ('samlat') eller en enskild gräns ('enskild'). */
-  via: 'samlat' | 'enskild' | null;
+  /**
+   * Stark kontroll: vilket sätt som stämde — alla gränser tillsammans ('samlat') eller en enskild gräns ('enskild').
+   * Svag kontroll: 'per_markering' när punktandelen föll men varje markering räknad en gång klarade den (se `perMarkering`).
+   */
+  via: 'samlat' | 'enskild' | 'per_markering' | null;
   /** Stark kontroll: gränsmarkeringarnas ruta (den som stämde, eller samlade om ingen gjorde det) mot Vidas, i meter. */
   granser: { bredd: number; hojd: number; vidaBredd: number; vidaHojd: number; dx: number; dy: number } | null;
 };
@@ -204,7 +207,47 @@ function jamforGranser(punkter: Punkt[], origo: Origo, vidaBredd: number, vidaHo
  * `punkter` = alla x/y som kommer att ritas (markeringar + kontrollpunkternas snapshots), `granser` = gränsmarkeringarnas vägar.
  * Ren funktion: samma indata, samma beslut.
  */
-export function beslutaOrigo(a: { objekt: ObjektOrigoIndata; punkter: Punkt[]; granser: Punkt[][]; vida: VidaGrans }): OrigoBeslut {
+/**
+ * RESERVEN FÖR DEN SVAGA KONTROLLEN: räkna varje MARKERING en gång i stället för varje punkt.
+ *
+ * Punktkontrollen väger en GPS-spårad basväg tyngre än allt annat: Bondeskog AU 2026 har två basvägar ut till allmän väg på 91 och 14
+ * punkter av ~119 totalt, så de fjorton symbolerna i trakten kan inte rädda andelen och en RÄTT placerad trakt underkänns — markeringarna
+ * ligger på traktgränsen, men kontrollen säger nej och kartan ritar ingenting. Här räknas en markering som på plats när NÅGON av dess
+ * punkter ligger inom Vidas ruta + samma marginal.
+ *
+ * Fångar fortfarande det kontrollen finns för: en felplacering (PR 278/322 flyttade punkter flera mil) förskjuter ALLA markeringar åt
+ * samma håll, så andelen faller ändå. Reserven kan bara godkänna, aldrig underkänna — den körs först när punktandelen fallit.
+ *
+ * Fanns sedan 2026-11-05 i `lib/skotarlank/server.ts` (`origoPerMarkering`) för skotarlänken och skotningsrapporten, med kommentaren
+ * "egenkontrollen är orörd". Det var fel: samma objekt, samma data, samma fråga. Nu i beslutet självt, så alla läsare bedömer lika.
+ */
+function perMarkeringInom(
+  rader: { data?: unknown }[],
+  origo: Origo,
+  inomRutan: (p: Punkt) => boolean,
+): { antal: number; inom: number } {
+  let antal = 0;
+  let inom = 0;
+  for (const r of rader) {
+    const p = markeringsPunkter([r]);
+    if (p.length === 0) continue;
+    antal++;
+    if (p.some(inomRutan)) inom++;
+  }
+  return { antal, inom };
+}
+
+export function beslutaOrigo(a: {
+  objekt: ObjektOrigoIndata;
+  punkter: Punkt[];
+  granser: Punkt[][];
+  vida: VidaGrans;
+  /**
+   * Markeringsraderna, för reserven i den svaga kontrollen (`perMarkeringInom`). Utelämnad = beteendet som före 2026-12-01:
+   * bara punktandelen avgör. Skicka alltid med dem där markeringarna ska RITAS.
+   */
+  rader?: { data?: unknown }[];
+}): OrigoBeslut {
   const { objekt } = a;
   const origo = objekt ? objektStartKamera(objekt) : null;
   if (!objekt || !origo) return { ok: false, skal: 'saknar_position' };
@@ -252,17 +295,30 @@ export function beslutaOrigo(a: { objekt: ObjektOrigoIndata; punkter: Punkt[]; g
   const marginalM = Math.max(KVITTO.MARGINAL_MIN_M, KVITTO.MARGINAL_ANDEL * Math.max(vidaBredd, vidaHojd));
   const marginalLng = marginalM / mLng;
   const marginalLat = marginalM / METER_PER_GRAD_LAT;
-  let inom = 0;
-  for (const p of alla) {
+  const inomRutan = (p: Punkt): boolean => {
     const ll = svgToLatLon(p.x, p.y, origo);
-    if (ll.lng >= vMinLng - marginalLng && ll.lng <= vMaxLng + marginalLng && ll.lat >= vMinLat - marginalLat && ll.lat <= vMaxLat + marginalLat) inom++;
-  }
+    return ll.lng >= vMinLng - marginalLng && ll.lng <= vMaxLng + marginalLng && ll.lat >= vMinLat - marginalLat && ll.lat <= vMaxLat + marginalLat;
+  };
+  let inom = 0;
+  for (const p of alla) if (inomRutan(p)) inom++;
   const andelInom = inom / alla.length;
   if (andelInom < KVITTO.ANDEL_INOM) {
+    // RESERVEN: en lång GPS-spårad basväg får inte sänka en rätt placerad trakt (se perMarkeringInom).
+    const perM = a.rader ? perMarkeringInom(a.rader, origo, inomRutan) : { antal: 0, inom: 0 };
+    if (perM.antal > 0 && perM.inom / perM.antal >= KVITTO.ANDEL_INOM) {
+      return {
+        ok: true,
+        origo,
+        kalla: 'latlng',
+        kvitto: { styrka: 'svag', punkter: alla.length, andelInom: perM.inom / perM.antal, via: 'per_markering', granser: null },
+      };
+    }
     return {
       ok: false,
       skal: 'stammer_inte',
-      detalj: `${inom} av ${alla.length} punkter ligger inom Vidas traktgräns (${rundaM(vidaBredd)}×${rundaM(vidaHojd)} m) plus ${rundaM(marginalM)} m`,
+      detalj:
+        `${inom} av ${alla.length} punkter ligger inom Vidas traktgräns (${rundaM(vidaBredd)}×${rundaM(vidaHojd)} m) plus ${rundaM(marginalM)} m` +
+        (perM.antal > 0 ? `, och ${perM.inom} av ${perM.antal} markeringar räknade en gång var` : ''),
     };
   }
   return { ok: true, origo, kalla: 'latlng', kvitto: { styrka: 'svag', punkter: alla.length, andelInom, via: null, granser: null } };

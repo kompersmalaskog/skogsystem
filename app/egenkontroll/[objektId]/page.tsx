@@ -672,6 +672,8 @@ export default function EgenkontrollRundaPage() {
       objekt: vy?.kartObjekt ?? null,
       punkter: [...snapshotPunkter(vy?.punkter ?? []), ...markeringsPunkter(kontext)],
       granser: markeringsGranser(kontext),
+      // Reserven i den svaga kontrollen: en GPS-sparad basvag ut till allman vag far inte sanka en ratt placerad trakt (Bondeskog AU 2026).
+      rader: kontext,
       // Utan lasta markeringar vet kvittot inte om det finns gransmarkeringar: da ar beslutet inte taget (aldrig en tyst svagare kontroll).
       vida: kontextStatus === 'laddar' ? { typ: 'laddar' }
         : kontextStatus === 'fel' ? { typ: 'fel', meddelande: 'Markeringarna gick inte att läsa.' }

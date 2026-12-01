@@ -103,6 +103,7 @@ export async function lasKartdata(
         punkter: markeringsPunkter(markeringar),
         granser: markeringsGranser(markeringar),
         vida,
+        rader: markeringar,
       });
       if (beslut.ok) origo = beslut.origo;
       else origoText = ORIGO_TEXT;
