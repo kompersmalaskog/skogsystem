@@ -67,7 +67,8 @@ describe('webbläsarstöd', () => {
 describe('arMiniMojlig (testläget får prova vilken maskin som helst)', () => {
   it('riktig drift: bara maskiner i listan', () => {
     expect(arMiniMojlig('R64428', false)).toBe(true);
-    expect(arMiniMojlig('PONS20SDJAA270231', false)).toBe(false);
+    expect(arMiniMojlig('PONS20SDJAA270231', false)).toBe(true);
+    expect(arMiniMojlig('A030353', false)).toBe(false);
   });
   it('testläget: Giant och andra går, men aldrig utan maskin', () => {
     expect(arMiniMojlig('PONS20SDJAA270231', true)).toBe(true);
