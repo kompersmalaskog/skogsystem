@@ -117,7 +117,7 @@ async function tungDel(sb: Sb, o: ObjektRad, nu: Date): Promise<Tung> {
     harKultur = rader.some((r) => ['culturemonument', 'culturestump'].includes(typ(r)) || ['culture', 'fornlamning'].includes(String((r.data as { zoneType?: unknown } | null)?.zoneType ?? '')));
     antal = raknaMiljo(natur.map((r) => ({ type: typ(r), antal: (r.data as { antal?: number } | null)?.antal ?? null })));
     if (fall.length || natur.length || ved.length) {
-      const beslut = beslutaOrigo({ objekt: { lat: o.lat, lng: o.lng, kartbild_bounds: o.kartbild_bounds }, punkter: markeringsPunkter(rader), granser: markeringsGranser(rader), vida });
+      const beslut = beslutaOrigo({ objekt: { lat: o.lat, lng: o.lng, kartbild_bounds: o.kartbild_bounds }, punkter: markeringsPunkter(rader), granser: markeringsGranser(rader), vida, rader });
       if (beslut.ok) {
         const plats = (r: (typeof rader)[number]): Pos | null => {
           const d = r.data ?? {};

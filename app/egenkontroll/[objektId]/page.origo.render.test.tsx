@@ -45,6 +45,9 @@ vi.mock('@/lib/egenkontroll', async () => {
     hamtaKontextmarkeringar: () => h.kontext(),
     hamtaVidaGrans: () => { h.vidaFragad++; return h.vida(); },
     hamtaProvytor: async () => [],
+    // Hyttsparslagret ar PA som standard sedan 2026-12-01, sa sidan hamtar sparet vid oppningen. Utan mock gar det mot den
+    // riktiga Supabase-klienten (vakten i vitest.setup faller testet). Det testet prover ar origot, inte sparet.
+    hamtaHyttspar: async () => [],
     hamtaNoteringar: async () => [],
     hamtaFoton: async () => [],
     hamtaAvverkadeStammar: async () => [],

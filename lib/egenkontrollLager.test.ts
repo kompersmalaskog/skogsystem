@@ -29,10 +29,36 @@ const indata = (over: Partial<LagerIndata> = {}): LagerIndata => ({
 });
 const rad = (i: LagerIndata, id: string) => lagerRader(i).find((r) => r.id === id)!;
 
-describe('standarden lagger inget nytt pa kartan', () => {
-  it('bara kontrollpunkter, provytor och observationer ar tanda', () => {
+describe('standarden ar planeringsvyns karta', () => {
+  it('allt utom avverkade stammar ar tant - Vidas traktgrans, planens vagar och bada hyttsparen', () => {
+    // Martin 2026-12-01: "det ska se ut som det gor i planeringsvyn inget annat". Till da var de fyra under Plan och
+    // korning slackta ("standarden lagger inget nytt pa kartan", 2026-10-20) - foraren sag varken Vidas grans eller basvagarna.
     const pa = LAGER_NYCKLAR.filter((k) => LAGER_STANDARD[k]);
-    expect(pa).toEqual(['ekPunkter', 'ekProvytor', 'ekObservationer', 'ekNoteringar']);
+    expect(pa).toEqual(['ekPunkter', 'ekProvytor', 'ekObservationer', 'ekNoteringar', 'ekPlanVagar', 'ekSparSkordare', 'ekSparSkotare', 'ekVidaGrans']);
+    expect(LAGER_STANDARD.ekStammar).toBe(false); // produktionshogarna ar av i planeringsvyn ocksa
+  });
+
+  it('en sparning fran FORE andringen laser inte plan-lagrens "av" som forarens val, men behaller egenkontrollens', () => {
+    // Gamla sparningar bar den gamla standarden som vore det ett val. Utan undantaget hade ingen enhet som nagon gang
+    // oppnat lagermenyn sett andringen (samma fel som fastighetsgransen hade i useMapLayers).
+    const gammal = JSON.stringify({
+      ekPunkter: true, ekProvytor: true, ekObservationer: true, ekNoteringar: false,
+      ekPlanVagar: false, ekSparSkordare: false, ekSparSkotare: false, ekVidaGrans: false, ekStammar: false,
+    });
+    const v = tolkaLagerVal(gammal);
+    expect(v.ekVidaGrans).toBe(true);   // nollstalld till den nya standarden
+    expect(v.ekPlanVagar).toBe(true);
+    expect(v.ekSparSkordare).toBe(true);
+    expect(v.ekSparSkotare).toBe(true);
+    expect(v.ekNoteringar).toBe(false); // forarens eget val, rors inte
+  });
+
+  it('ett val som sparats EFTER andringen galler fullt ut - ocksa nar foraren slackt plan-lagren', () => {
+    const efter = lagerValTillRaw({ ...LAGER_STANDARD, ekVidaGrans: false, ekSparSkotare: false });
+    const v = tolkaLagerVal(efter);
+    expect(v.ekVidaGrans).toBe(false);
+    expect(v.ekSparSkotare).toBe(false);
+    expect(v.ekPlanVagar).toBe(true);
   });
 });
 
@@ -55,7 +81,9 @@ describe('sparat val (tolkaLagerVal / lagerValTillRaw)', () => {
   it('det som sparas laser tillbaka identiskt (rundtur), och bara kanda nycklar sparas', () => {
     const val = { ...LAGER_STANDARD, ekSparSkordare: true, ekVidaGrans: true, ekPunkter: false };
     expect(tolkaLagerVal(lagerValTillRaw(val))).toEqual(val);
-    expect(Object.keys(JSON.parse(lagerValTillRaw({ ...val, annat: true } as never))).sort()).toEqual([...LAGER_NYCKLAR].sort());
+    // Market (somPlaneringen) foljer med utover nycklarna - det ar det som skiljer en ny sparning fran en gammal.
+    expect(Object.keys(JSON.parse(lagerValTillRaw({ ...val, annat: true } as never))).sort())
+      .toEqual([...LAGER_NYCKLAR, 'somPlaneringen'].sort());
   });
 
   it('nyckeln ar per enhet och versionerad', () => {
@@ -213,7 +241,9 @@ describe('knappen "Visa hyttsparet"', () => {
 
   it('visa -> tander sparen som finns + planens vagar; dolj -> slacker dem; allt annat i valet ror den inte', () => {
     const i = indata({ spar: { typ: 'ok', roller: { skotare: { dagar: 5 } } } });
-    const start = { ...LAGER_STANDARD, ekStammar: true, ekPunkter: false };
+    // Sparen och planens vagar ar TANDA som standard sedan 2026-12-01, sa "visa" provas fran det lage foraren hamnar i
+    // efter ett tryck pa Dolj.
+    const start = { ...LAGER_STANDARD, ekSparSkordare: false, ekSparSkotare: false, ekPlanVagar: false, ekStammar: true, ekPunkter: false };
     expect(sparKnapp(i, start)).toEqual({ typ: 'visa', etikett: 'Visa hyttspåret' });
     const pa = tillampaSparKnapp(i, start);
     expect(pa).toMatchObject({ ekSparSkotare: true, ekPlanVagar: true, ekStammar: true, ekPunkter: false });
@@ -258,10 +288,12 @@ describe('knappen "Visa hyttsparet"', () => {
   });
 
   it('okant (laddar/inte begart) ar en vanlig knapp - trycket tander bada rollerna och kartan ritar de som finns nar sparet kommit', () => {
+    // Fran det slackta laget (sparen ar tanda som standard sedan 2026-12-01).
+    const slackt = { ...LAGER_STANDARD, ekSparSkordare: false, ekSparSkotare: false, ekPlanVagar: false };
     for (const spar of [null, { typ: 'laddar' } as SparLasning]) {
       const i = indata({ spar });
-      expect(sparKnapp(i, LAGER_STANDARD).typ).toBe('visa');
-      expect(tillampaSparKnapp(i, LAGER_STANDARD)).toMatchObject({ ekSparSkordare: true, ekSparSkotare: true });
+      expect(sparKnapp(i, slackt).typ).toBe('visa');
+      expect(tillampaSparKnapp(i, slackt)).toMatchObject({ ekSparSkordare: true, ekSparSkotare: true });
     }
   });
 
@@ -274,7 +306,7 @@ describe('knappen "Visa hyttsparet"', () => {
 
   it('planens vagar kan inte lyftas (Ulfsnas: redan full styrka): knappen tander bara sparen och star pa "dolj" utan att planraden spelar in', () => {
     const i = indata({ planVagar: { basvagar: 4, stickvagar: 0, ikontext: 0 }, spar: { typ: 'ok', roller: { skordare: { dagar: 1 } } } });
-    const pa = tillampaSparKnapp(i, LAGER_STANDARD);
+    const pa = tillampaSparKnapp(i, { ...LAGER_STANDARD, ekSparSkordare: false, ekSparSkotare: false, ekPlanVagar: false });
     expect(pa.ekPlanVagar).toBe(false);
     expect(sparKnapp(i, pa).typ).toBe('dolj');
   });

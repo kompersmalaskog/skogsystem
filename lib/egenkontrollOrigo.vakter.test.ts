@@ -83,7 +83,7 @@ describe('egenkontrollen har ingen egen origoregel', () => {
     const f = t.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(f).toContain('const vida = await lasVidaGrans(klient, objektId);');
     expect(f).toContain("if (vida.typ === 'fel') throw new Error(");
-    expect(f).toContain('const beslut = beslutaOrigo({ objekt, punkter: markeringsPunkter(data ?? []), granser: paths, vida });');
+    expect(f).toContain('const beslut = beslutaOrigo({ objekt, punkter: markeringsPunkter(data ?? []), granser: paths, vida, rader: data ?? [] });');
     expect(f).toContain('if (!beslut.ok) return 0;');
     expect(f).toContain('lottaProvytor(paths, beslut.origo, antal, stammar)');
     expect(f.indexOf('beslutaOrigo(')).toBeLessThan(f.indexOf('lottaProvytor('));

@@ -418,7 +418,8 @@ export default function RundKarta({
       if (f) features.push(f);
     }
     for (const m of kontextUtanKontrollpunkter(kontext, punkter)) {
-      const f = backvagFeatureUrData(m?.data, origo, undefined, true);
+      // dim=false: kontexten ritas i full styrka som i planeringsvyn (kontextLager, 2026-12-01), sa backvagsstrecken ska inte tonas ner heller.
+      const f = backvagFeatureUrData(m?.data, origo, undefined, false);
       if (f) features.push(f);
     }
     return { type: 'FeatureCollection', features };

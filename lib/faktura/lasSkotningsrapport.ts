@@ -294,6 +294,7 @@ export async function lasSkotningsrapport(
         punkter: markeringsPunkter(rader),
         granser: markeringsGranser(rader),
         vida: gransSvar as never,
+        rader,
       });
       // Faller punktkontrollen räknas varje MARKERING en gång i stället
       // (`origoPerMarkering`, samma undantag som skotarlänken). Bondeskog är

@@ -301,25 +301,27 @@ export function valdSymbolFilter(id: string): any[] {
 export const TRAKTGRANS_TYP = 'boundary';
 
 /**
- * KONTEXTLAGRET: nedtonat, tunnare, utan nummer och utan tryckytor. Det ar
- * orientering - diken, fallriktningar - inte innehall i dokumentet.
+ * KONTEXTLAGRET: planerarens markeringar, utan nummer och utan tryckytor.
  *
- * Typens farg och form behalls (ett dike ser ut som ett dike) men i lag
- * opacitet, sa att man ser VAD det ar utan att det konkurrerar med
- * kontrollpunkterna. UNDANTAGET ar traktgransen (TRAKTGRANS_TYP): den ritas
- * som i planeringen, ovanpa de nedtonade linjerna.
+ * RITAS SOM I PLANERINGSVYN - full farg, full bredd, med kant (Martin
+ * 2026-12-01: "det ska se ut som det gor i planeringsvyn inget annat").
+ *
+ * Till 2026-12-01 var det nedtonat (opacitet 0,4 / 0,45, bredd 0,6 / 0,7, utan
+ * kant) for att inte konkurrera med kontrollpunkterna. Det var fel avvagning:
+ * en hansynsyta i 40 % pa ett flygfoto ar nastan ingenting, och foraren ska se
+ * TRAKTEN - samma bild som planeraren lade ut. Kontrollpunkterna sticker ut pa
+ * sitt nummer och sin statusring (ek-p-*), inte pa att allt annat ar blekt.
  */
 export function kontextLager(): any[] {
-  const linje = { opacitet: 0.4, breddFaktor: 0.6, utanKant: true };
-  const ikon = { opacitet: 0.45, breddFaktor: 0.7 };
   return [
-    ...zonFyllLager(KONTEXT_KALLA, 'ek-k', null, linje),
-    ...zonSnedstreckLager(KONTEXT_KALLA, 'ek-k', null, linje),
-    ...zonKantLager(KONTEXT_KALLA, 'ek-k', null, linje),
-    ...linjeLager(KONTEXT_KALLA, 'ek-k', null, linje, { utom: [TRAKTGRANS_TYP] }),
-    ...linjeLager(KONTEXT_KALLA, 'ek-k', null, undefined, { endast: [TRAKTGRANS_TYP] }),
-    pilLager(KONTEXT_KALLA, 'ek-k', ikon),
-    symbolLager(KONTEXT_KALLA, 'ek-k', null, ikon),
+    ...zonFyllLager(KONTEXT_KALLA, 'ek-k', null),
+    ...zonSnedstreckLager(KONTEXT_KALLA, 'ek-k', null),
+    ...zonKantLager(KONTEXT_KALLA, 'ek-k', null),
+    // Vagarna ritas av planVagLager (raden "Basvag och stickvagar" i lagermenyn) - en vag far EN uppsattning lager, annars
+    // hade menyraden inte gjort nagonting synligt nar kontexten ocksa ritade den i full styrka.
+    ...linjeLager(KONTEXT_KALLA, 'ek-k', null, undefined, { utom: VAG_LINJETYPER }),
+    pilLager(KONTEXT_KALLA, 'ek-k', { opacitet: 1, breddFaktor: 1 }),
+    symbolLager(KONTEXT_KALLA, 'ek-k', null),
   ];
 }
 
@@ -553,9 +555,12 @@ const slackt = (spec: any): any => ({ ...spec, layout: { ...(spec.layout ?? {}),
 export const PLAN_VAG_PREFIX = 'ek-plan';
 
 /**
- * PLANENS VAGAR I FULL STYRKA: basvag och stickvagar ur samma kalla som kontexten (KONTEXT_KALLA - utan dem som redan ar kontrollpunkter), men utan
- * nedtoning: samma typfarg, bredd och kant som i planeringsvyn. Ritas OVANPA den nedtonade kontexten, som star kvar under (den kan inte sta
- * i vagen: samma linje, full styrka ovanpa). Ar inte tryckbara - orientering, inte innehall.
+ * PLANENS VAGAR: basvag och stickvagar ur samma kalla som kontexten (KONTEXT_KALLA - utan dem som redan ar kontrollpunkter), i samma
+ * typfarg, bredd och kant som i planeringsvyn. Ar inte tryckbara - orientering, inte innehall.
+ *
+ * DET HAR AR DET ENDA LAGRET SOM RITAR EN VAG (sedan 2026-12-01): kontextLager tar `utom: VAG_LINJETYPER`. Fore dess ritade kontexten
+ * vagen nedtonad och det har lagret samma vag i full styrka ovanpa - nar kontexten slutade vara nedtonad hade raden "Basvag och
+ * stickvagar" i lagermenyn inte gjort nagonting synligt att slacka.
  */
 export function planVagLager(): any[] {
   return linjeLager(KONTEXT_KALLA, PLAN_VAG_PREFIX, null, undefined, { endast: VAG_LINJETYPER }).map(slackt);

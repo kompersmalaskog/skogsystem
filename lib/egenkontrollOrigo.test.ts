@@ -295,6 +295,57 @@ describe('beslutaOrigo — tröskelvärdena, kant mot kant (så att en ändrad s
     expect(svag(medAndel(0, 100))).toBe(false);
   });
 
+  // RESERVEN: en GPS-spårad basväg ut till allmän väg får inte sänka en rätt placerad trakt.
+  // Talen är Bondeskog AU 2026 i prod 2026-12-01: kartbild_bounds NULL, 20 markeringar, två basvägar på 91 och 14 punkter.
+  describe('reserven: varje MARKERING räknas en gång när punktandelen faller (Bondeskog AU 2026)', () => {
+    const inne = { x: 0, y: 0 };
+    const ute = { x: (W / 2 + 150 + 5) / M, y: 0 };
+    /** En basväg vars punkter mestadels ligger utanför trakten — men som BÖRJAR inne i den, som en väg ut till allmän väg. */
+    const basvag = (punkter: number) => ({ data: { lineType: 'mainRoad', path: [inne, ...Array.from({ length: punkter - 1 }, () => ute)] } });
+    const symbol = () => ({ data: { symbol: 'eternitytree', x: 0, y: 0 } });
+    const bondeskog = [basvag(91), basvag(14), ...Array.from({ length: 18 }, symbol)];
+    const punkter = (rader: { data?: unknown }[]) => markeringsPunkter(rader);
+
+    it('punktkontrollen FALLER på Bondeskog — basvägarnas punkter väger tyngre än alla symboler', () => {
+      const utan = beslutaOrigo({ objekt, punkter: punkter(bondeskog), granser: [], vida });
+      expect(utan.ok).toBe(false);
+      expect(!utan.ok && utan.skal).toBe('stammer_inte');
+      // Bevis på varför: 103 punkter av 123 ligger utanför, alltså 16 % inom — långt under 80 %.
+      expect(punkter(bondeskog).length).toBe(123);
+    });
+
+    it('med raderna GODKÄNNS den: 20 av 20 markeringar har en punkt i trakten', () => {
+      const b = beslutaOrigo({ objekt, punkter: punkter(bondeskog), granser: [], vida, rader: bondeskog });
+      expect(b.ok).toBe(true);
+      expect(b.ok && b.kalla === 'latlng' && b.kvitto.via).toBe('per_markering');
+      expect(b.ok && b.kalla === 'latlng' && b.kvitto.andelInom).toBe(1);
+    });
+
+    it('reserven räddar INTE en felplacerad trakt: alla markeringar förskjutna åt samma håll faller ändå', () => {
+      // Det kontrollen finns för (PR 278/322 flyttade punkter flera mil). Varje markering ligger helt utanför.
+      const fel = Array.from({ length: 20 }, () => ({ data: { symbol: 'eternitytree', x: ute.x, y: 0 } }));
+      const b = beslutaOrigo({ objekt, punkter: punkter(fel), granser: [], vida, rader: fel });
+      expect(b.ok).toBe(false);
+      expect(!b.ok && b.detalj).toContain('0 av 20 markeringar');
+    });
+
+    it('reserven kan bara godkänna, aldrig underkänna: en trakt som punktkontrollen klarar påverkas inte', () => {
+      const bra = Array.from({ length: 10 }, () => ({ data: { symbol: 'eternitytree', x: 0, y: 0 } }));
+      const utan = beslutaOrigo({ objekt, punkter: punkter(bra), granser: [], vida });
+      const med = beslutaOrigo({ objekt, punkter: punkter(bra), granser: [], vida, rader: bra });
+      expect(med).toEqual(utan);
+      expect(med.ok && med.kalla === 'latlng' && med.kvitto.via).toBe(null); // vanlig svag kontroll, inte reserven
+    });
+
+    it('gränsmarkeringar finns: den STARKA kontrollen avgör och reserven körs aldrig', () => {
+      // Har planeraren ritat en traktgräns har den starka kontrollen redan sagt sitt — reserven får inte överpröva den.
+      const grans = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }];
+      const rader = [{ data: { lineType: 'boundary', path: grans } }, ...bondeskog];
+      const b = beslutaOrigo({ objekt, punkter: punkter(rader), granser: [grans], vida, rader });
+      expect(b.ok && b.kalla === 'latlng' && b.kvitto.via).not.toBe('per_markering');
+    });
+  });
+
   it('svagt: marginalen är 15 % av längsta sidan (150 m här): en punkt 145 m utanför kanten ligger inom, 155 m utanför gör det inte', () => {
     const innanfor = ((W / 2 + 145) / M);
     const utanfor = ((W / 2 + 155) / M);
