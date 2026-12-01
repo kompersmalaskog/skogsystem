@@ -112,6 +112,7 @@ import { arForstaLassetPaTrakten } from '../../lib/malbildSett'
 import { malbildNyckel, type Maskinroll } from '../../lib/malbilder'
 import { VidaSaknasRad, VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
 import { NyttFranRad, NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
+import { FaraYtaKant } from '../../components/planering/FaraYtaKant'
 import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren'
 import { andradAvNamn, markeringPlats as nyttMarkeringPlats, NYTT_KAMERA_PADDING, NYTT_PULS_MS, type NyttPost } from '../../lib/nyttFranPlaneraren'
 import { useMaskinKonto } from '@/components/maskinkonto/MaskinKontoProvider'
@@ -10172,6 +10173,7 @@ export default function PlannerPage() {
     db: supabase,
     ljudCtx: () => korvyAudioCtxRef.current,
     torr: !!testlage,   // testläget skriver inga kvittenser
+    maskinId: testlage?.maskinId ?? enhetMaskinId,   // sparas på varje visat larm (larm_visat)
   });
   // Vidas objekts stabila nycklar (samma index som larmets `vida:<lager>:<index>`): fotona i larmkortet hämtas under dem.
   const vidaNyckelLarm = useMemo(() => vidaNycklar((vidaLarm as any)?.features ?? []), [vidaLarm]);
@@ -14319,7 +14321,7 @@ export default function PlannerPage() {
         />, mini.handtag.rad)}
       {mini.kartaIMini && mini.handtag && createPortal(
         <>
-          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar} />
+          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
           {!korvyEffectivePos && <MiniIngenPosition />}
           <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
           <MiniLarm
@@ -15524,6 +15526,7 @@ export default function PlannerPage() {
           top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px)`}
         />
       )}
+      {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
       {korvyActive && larm.kort && !inst.kort && (   // instruktionen har platsen (larmet är då sett och ingen Fara): larmkortet kommer tillbaka efter dess Sett
         <LarmKortVy
           kort={larm.kort}

@@ -17,7 +17,8 @@ import { larmarInte } from '../egenYtaLarm';
 import { sammaMur, SAMMA_MUR_TYPER, type MurBit } from '../larm/sammaMur';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { lasVisat, sparaVisat, visadeNu, VISAT_EFTER_MS, type VisatKarta } from '../larm/visat';
-import { arFara } from '../larm/larm';
+import { arFara, type FaraYtaMinne } from '../larm/larm';
+import { laggSett, laggVisad, nyttVisatId, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
 
 type LL = { lat: number; lon: number };
 type Geometri = { type: 'Point' | 'LineString' | 'Polygon' | 'MultiPolygon' | 'MultiLineString' | 'MultiPoint'; coordinates: any };
@@ -50,6 +51,8 @@ export interface KorvyLarmIn {
   ljudCtx: () => AudioContext | null;
   /** Testläget (/maskin?som=): kvitteringen gäller bara i minnet, ingenting skrivs i databasen. */
   torr?: boolean;
+  /** Maskinen som kör (enhetens maskin): sparas på varje visat larm, så uppföljningen kan visa maskinen också när föraren inte är inloggad som sig själv. */
+  maskinId?: string | null;
 }
 
 export interface KorvyLarmUt {
@@ -65,6 +68,8 @@ export interface KorvyLarmUt {
   /** Larmets senaste objektlista (avstånd, "inne", geometri) — minikartans varningar läser SAMMA lista som larmet. Ingen omrendering: läs vid behov. */
   larmNu: () => { objekt: ReadonlyMap<string, LarmObjekt>; geom: ReadonlyMap<string, Geometri> };
   kvittera: () => void;
+  /** Maskinen är inne i en fara-yta (brant, ej framkomlig): en fast röd kant ligger kvar så länge (kortet visas bara en gång per inkörning, lib/larm/larm). */
+  faraYtaInne: boolean;
 }
 
 const punkt = (ll: LL): [number, number] => [ll.lon, ll.lat];
@@ -78,7 +83,7 @@ function loggaLarm(handelse: 'visat' | 'sett', detalj: Record<string, string | n
 }
 
 export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
-  const [ut, setUt] = useState<{ kort: LarmKort | null; fler: LarmNasta[]; puls: Puls | null; settRad: KorvyLarmUt['settRad']; ringar: RingMedGeometri[]; passage: LarmPassage | null }>({ kort: null, fler: [], puls: null, settRad: null, ringar: [], passage: null });
+  const [ut, setUt] = useState<{ kort: LarmKort | null; fler: LarmNasta[]; puls: Puls | null; settRad: KorvyLarmUt['settRad']; ringar: RingMedGeometri[]; passage: LarmPassage | null; faraYtaInne: boolean }>({ kort: null, fler: [], puls: null, settRad: null, ringar: [], passage: null, faraYtaInne: false });
   const senastLjudRef = useRef<SenastLjud | null>(null);
   // "Sett" ska ge nästa larm direkt, inte först vid nästa GPS-punkt.
   const [settVersion, setSettVersion] = useState(0);
@@ -91,12 +96,20 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   // Stenmursbitar som hänger ihop är EN mur (lib/larm/sammaMur): ett Sett gäller hela kedjan.
   const kedjorRef = useRef<Map<string, string[]>>(new Map());
   const visatKortRef = useRef<string | null>(null);
+  // FARA-YTOR: ett kort per inkörning (lib/larm/larm). Minnet följer objektet och föraren, inte GPS-tappet.
+  const faraYtaRef = useRef<FaraYtaMinne>({});
+  // "Larm visade": id på den senaste sparade visningen per markör (Sett hamnar på den) och när markören senast loggades (dubblettskydd).
+  const visadIdRef = useRef<Map<string, string>>(new Map());
+  const visadTidRef = useRef<Map<string, number>>(new Map());
   // EN VARNING PER HINDER (lib/larm/visat): hinder föraren redan varnats för, och korten som visas just nu (id → när de kom upp).
   const visatRef = useRef<VisatKarta>({});
   const uppeRef = useRef<Map<string, { hash: string; sedan: number; forbjuden: boolean }>>(new Map());
   const visatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     uppeRef.current = new Map();
+    faraYtaRef.current = {};
+    visadIdRef.current = new Map();
+    visadTidRef.current = new Map();
     visatRef.current = inp.objektId && inp.forare?.id && !inp.torr ? lasVisat(inp.objektId, inp.forare.id) : {};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inp.objektId, inp.forare?.id]);
@@ -111,6 +124,36 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   }, []);
   const inpRef = useRef(inp);
   inpRef.current = inp;
+
+  /** Sparar att ett larmkort visades (förare, maskin, objekt, markör, typ, avstånd, tid) — med eller utan Sett. Ett fel här rör aldrig larmet. */
+  const sparaVisad = useCallback((kort: LarmKort, ko: LarmObjekt | undefined, nuMs: number) => {
+    const i = inpRef.current;
+    if (i.torr || !i.forare?.id || !i.objektId) return;
+    const sist = visadTidRef.current.get(kort.id);
+    if (sist != null && nuMs - sist < VISAT_DUBBLETT_MS) return;
+    visadTidRef.current.set(kort.id, nuMs);
+    try {
+      const id = nyttVisatId();
+      visadIdRef.current.set(kort.id, id);
+      laggVisad({
+        id, objekt_id: i.objektId, marker_id: kort.id, forare_id: i.forare.id, forare_namn: i.forare.namn ?? null, maskin_id: i.maskinId ?? null,
+        marker_type: ko?.typ ?? kort.typ ?? null, marker_name: kort.namn, grupp: kort.grupp,
+        avstand_m: kort.avstandM != null ? Math.round(kort.avstandM) : null, okvitterad: kort.okvitterad, visad_at: new Date(nuMs).toISOString(),
+      });
+      setTimeout(() => { void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ }); }, 1500);
+    } catch { /* */ }
+  }, []);
+
+  // Kön med visade larm skickas när appen öppnas, när nätet kommer tillbaka och med jämna mellanrum (testläget skriver ingenting).
+  useEffect(() => {
+    if (inp.torr) return;
+    const skicka = () => { void skickaVisatKo(inpRef.current.db).catch(() => { /* kön ligger kvar */ }); };
+    skicka();
+    const t = setInterval(skicka, 60_000);
+    if (typeof window !== 'undefined') window.addEventListener('online', skicka);
+    return () => { clearInterval(t); if (typeof window !== 'undefined') window.removeEventListener('online', skicka); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inp.torr]);
 
   // Förarens kvitteringar på objektet. Ett läsfel ger fullt larm (hellre för mycket än för lite).
   const [kvittVersion, setKvittVersion] = useState(0);
@@ -133,7 +176,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       stateRef.current = TOMT_LARM;
       risaInneRef.current = new Set();
       paVagRef.current = false;
-      setUt((u) => (u.kort || u.settRad || u.ringar.length || u.puls || u.passage ? { kort: null, fler: [], puls: null, settRad: null, ringar: [], passage: null } : u));
+      setUt((u) => (u.kort || u.settRad || u.ringar.length || u.puls || u.passage || u.faraYtaInne ? { kort: null, fler: [], puls: null, settRad: null, ringar: [], passage: null, faraYtaInne: false } : u));
       return;
     }
     const pos = inp.pos;
@@ -197,8 +240,9 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       // En förbjuden yta står kvar som kort så länge maskinen är inne första gången; övriga hinder släpper efter en halv minut.
       if (!kvar || (!u.forbjuden && nuMs - u.sedan >= VISAT_EFTER_MS)) { markeraVisat(id); uppeRef.current.delete(id); }
     }
-    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeNu(visatRef.current, objekt) });
+    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeNu(visatRef.current, objekt), nuMs, faraYta: faraYtaRef.current });
     stateRef.current = r.state;
+    faraYtaRef.current = r.faraYta;
     // Det stora kortet har nu visats: börja räkna. (Fara räknas aldrig — den larmar alltid.)
     if (r.kort && r.kort.okvitterad && r.kort.grupp !== 'fara' && !uppeRef.current.has(r.kort.id)) {
       const ko = objekt.find((x) => x.id === r.kort!.id);
@@ -217,7 +261,11 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     }
     if ((r.kort?.id ?? null) !== visatKortRef.current) {
       visatKortRef.current = r.kort?.id ?? null;
-      if (r.kort) { const ko = senastRef.current.objekt.get(r.kort.id); loggaLarm('visat', { id: r.kort.id, typ: ko?.typ ?? null, grupp: ko?.grupp ?? null, okvitterad: r.kort.okvitterad ? 1 : 0, avstand: ko?.avstandM != null ? Math.round(ko.avstandM) : null }); }
+      if (r.kort) {
+        const ko = senastRef.current.objekt.get(r.kort.id);
+        loggaLarm('visat', { id: r.kort.id, typ: ko?.typ ?? null, grupp: ko?.grupp ?? null, okvitterad: r.kort.okvitterad ? 1 : 0, avstand: ko?.avstandM != null ? Math.round(ko.avstandM) : null });
+        sparaVisad(r.kort, ko, nuMs);
+      }
     }
     const stor = r.kort ? geom.get(r.kort.id) : null;
     setUt({
@@ -225,6 +273,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       puls: r.kort && stor ? { id: r.kort.id, farg: r.kort.farg, geometri: stor } : null,
       ringar: r.ringar.map((x) => ({ ...x, geometri: geom.get(x.id) ?? null })),
       passage: r.passage,
+      faraYtaInne: r.faraYtaInne,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inp.aktiv, inp.pos?.lat, inp.pos?.lon, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
@@ -243,6 +292,8 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     setUt((u) => (u.settRad?.id === rad.id ? { ...u, settRad: null } : u));
     setSettVersion((v) => v + 1);
     loggaLarm('sett', { id: rad.id, typ: o.typ ?? null, grupp: o.grupp, bitar: kedja.length });
+    const visadId = visadIdRef.current.get(rad.id);
+    if (visadId && !i.torr) { try { laggSett(visadId, tid); void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ }); } catch { /* */ } }
     if (!i.forare || !i.objektId) return;
     for (const x of kedja) kvittRef.current = medKvittens(kvittRef.current, x.id, { hash: x.hash, forareId: i.forare.id, tid });
     if (i.torr) return;   // testläget skriver inget i databasen
@@ -255,6 +306,6 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   }, [ut.settRad, markeraVisat]);
 
   const larmNu = useCallback(() => senastRef.current, []);
-  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, kvittera, larmNu };
+  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, faraYtaInne: ut.faraYtaInne, kvittera, larmNu };
 }
 

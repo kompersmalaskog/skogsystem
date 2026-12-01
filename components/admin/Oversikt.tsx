@@ -61,6 +61,13 @@ export default function Oversikt({ att }: { att: AttGora }) {
         </>
       )}
 
+      {/* Larm som visats i körvyn: bara admin ser sidan (samma skydd som resten av Admin, och databasen släpper bara admin till larm_visat). */}
+      <Sektion>Mer</Sektion>
+      <Lista>
+        <Rad attr={{ "data-larm-visade": "" }} rubrik="Larm visade" detalj="Vad som visats i körvyn, per trakt och förare" chevron sista
+          onClick={() => window.location.assign("/admin/larm-visade")} />
+      </Lista>
+
       {vilaId === "alla" && personer.length > 0 && (
         <VilobrottLista personer={personer} onPerson={id => sattParam("vila", id)} onStang={() => sattParam("vila", null)} />
       )}
