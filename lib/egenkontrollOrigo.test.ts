@@ -476,6 +476,12 @@ describe('lasVidaGrans', () => {
       ringar: [[[14.0, 56.0], [14.1, 56.0], [14.1, 56.1], [14.0, 56.1], [14.0, 56.0]]],
       linjer: [], punkter: [],
       ytor: [fc('SV_FASTIGHET', [[[10, 50], [20, 50], [20, 60], [10, 60], [10, 50]]])],
+      // features = leveransen ORORD, i leveransens ordning: den som ska RITA Vidas lager (egenkontrollens rundvy) behover
+      // hela listan, inte de klassade hogarna - och ska inte behova en andra fraga mot objekt_geometri for den.
+      features: [
+        fc('L_TRAKTDEL', [[[14.0, 56.0], [14.1, 56.0], [14.1, 56.1], [14.0, 56.1], [14.0, 56.0]]]),
+        fc('SV_FASTIGHET', [[[10, 50], [20, 50], [20, 60], [10, 60], [10, 50]]]),
+      ],
     });
     expect(t).toEqual(['objekt_geometri']);
   });
@@ -508,6 +514,11 @@ describe('lasVidaGrans', () => {
       typ: 'ok', gran: [[14.0, 56.0], [14.3, 56.3]],
       ringar: [[[14.0, 56.0], [14.1, 56.0], [14.1, 56.1], [14.0, 56.0]], [[14.2, 56.2], [14.3, 56.2], [14.3, 56.3], [14.2, 56.2]]],
       linjer: [], ytor: [], punkter: [],
+      // Bada raderna ligger i features, i ordning - flera geometrirader ar EN leverans ocksa for den som ritar.
+      features: [
+        fc('L_TRAKTDEL', [[[14.0, 56.0], [14.1, 56.0], [14.1, 56.1], [14.0, 56.0]]]),
+        fc('L_TRAKTDEL', [[[14.2, 56.2], [14.3, 56.2], [14.3, 56.3], [14.2, 56.2]]]),
+      ],
     });
   });
 

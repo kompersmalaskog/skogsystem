@@ -1,0 +1,15 @@
+{
+  "_om": "Planerarens pilar som INTE ritades i egenkontrollens rundvy (prod 2026-12-01, bara SELECT). Bondeskog AU 2026 är den trakt Martin tittade på i previewn: sex kör-upp-pilar, fyra med skälet 'blott'. Fällträden är Arvidstorps två (den enda trakten som har några). Koordinaterna är avrundade till 6 decimaler (~0,1 m).",
+  "koruppbacka_bondeskog": [
+    { "id": "1793607896814", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.356492, "lat": 56.659212, "lng2": 15.356859, "lat2": 56.659371, "skal": "blott" },
+    { "id": "1793607917278", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.356953, "lat": 56.65898, "lng2": 15.357374, "lat2": 56.659225, "skal": "blott" },
+    { "id": "1793607941518", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.358262, "lat": 56.659697, "lng2": 15.357967, "lat2": 56.659577, "skal": "blott" },
+    { "id": "1793607958363", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.358685, "lat": 56.659597, "lng2": 15.358079, "lat2": 56.659417, "skal": "blott", "vagId": "1793607788702" },
+    { "id": "1793609080311", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.355955, "lat": 56.659126, "lng2": 15.355542, "lat2": 56.658988, "skal": "inget" },
+    { "id": "1793609113280", "isArrow": true, "arrowType": "koruppbacka", "lng": 15.356532, "lat": 56.658858, "lng2": 15.356076, "lat2": 56.658708, "skal": "inget" }
+  ],
+  "fellingtree_arvidstorp": [
+    { "id": "1792929583494", "isArrow": true, "arrowType": "fellingtree", "lng": 15.361832, "lat": 56.288132, "x": -77.78128063622243, "y": -7.922689501120075, "angle": 135, "rotation": 135 },
+    { "id": "1792929583495", "isArrow": true, "arrowType": "fellingtree", "lng": 15.361714, "lat": 56.287914, "x": -83.28130579505513, "y": 10.32740081722335, "angle": 135, "rotation": 135 }
+  ]
+}

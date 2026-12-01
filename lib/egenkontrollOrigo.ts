@@ -58,7 +58,9 @@ export type VidaGrans =
   // ytor/punkter: Vidas ÖVRIGA features — hänsynsytor, nyckelbiotoper, fornlämningar (ytor) och tilläggspunkter (avlägg, larmkoordinat).
   //   Läsningen av objekt_geometri är gjord ändå (6,8 MB för hela tabellen), så en anropare som behöver dem ska slippa läsa om.
   //   De klassas av anroparen med `klassaTraktFeature` (lib/traktGeometri) — den här filen känner inga kategorier.
-  | { typ: 'ok'; gran: Gran; ringar?: [number, number][][]; linjer?: unknown[]; ytor?: unknown[]; punkter?: unknown[] };
+  // features: HELA Vidas geometri, orörd, i leveransens ordning — för den som ska RITA den (egenkontrollens rundvy, 2026-12-01).
+  //   Samma läsning som ringar/linjer/ytor/punkter kommer ur, så ingen behöver läsa objekt_geometri en andra gång.
+  | { typ: 'ok'; gran: Gran; ringar?: [number, number][][]; linjer?: unknown[]; ytor?: unknown[]; punkter?: unknown[]; features?: unknown[] };
 
 export type OrigoSkal =
   | 'saknar_position'   // varken kartbild_bounds eller lat/lng
@@ -368,5 +370,5 @@ export async function lasVidaGrans(klient: SupabaseClient, objektId: string): Pr
   const ytor = features.filter(
     (f) => typAv(f) !== 'linje' && typAv(f) !== 'punkt' && lagerAv(f) !== 'L_TRAKTDEL',
   );
-  return gran ? { typ: 'ok', gran, ringar: traktgransRingar({ features: features as never }), linjer, ytor, punkter } : { typ: 'saknas' };
+  return gran ? { typ: 'ok', gran, ringar: traktgransRingar({ features: features as never }), linjer, ytor, punkter, features } : { typ: 'saknas' };
 }

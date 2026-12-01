@@ -57,6 +57,7 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     hamtaNoteringar: () => hamtaNoteringar(),
     skapaNotering: (i: any) => skapaNotering(i),
     andraNotering: (id: string, n: any) => andraNotering(id, n),
+    hamtaKartkommentarer: async () => [],
     hamtaKontextmarkeringar: async () => [],
     hamtaVidaGrans: async () => ({ typ: 'ok' as const, gran: [[56.0, 14.0], [56.1, 14.1]] }),
     hamtaStammoln: async () => ({ punkter: [{ lat: 56.05, lng: 14.05 }], antal: 1 }),

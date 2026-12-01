@@ -124,10 +124,16 @@ export function teckenPunkter(k: TeckenKalla) {
 }
 
 // ── Lagren ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-/** Tecknet i symbolens hörn ligger på symbolernas egen källa (markers-source) och följer symbolens storlek och styrka. */
-export function teckenHornLager(iconSize: any): any {
+/**
+ * Tecknet i symbolens hörn ligger på symbolernas egen källa och följer symbolens storlek och styrka.
+ *
+ * `kalla` och `id` har planeringsvyns värden som standard, så den är byte för byte oförändrad. Egenkontrollens rundvy ritar sina
+ * symboler ur TVÅ källor (kontexten och kontrollpunkterna — en markering som ÄR en kontrollpunkt dras bort ur kontexten), så den
+ * lägger ett hörnlager per källa (lib/egenkontrollKommentar). Utan parametrarna hade 50 av 87 kommentarer i prod saknat bubbla.
+ */
+export function teckenHornLager(iconSize: any, kalla = 'markers-source', id = TECKEN_HORN_LAGER): any {
   return {
-    id: TECKEN_HORN_LAGER, type: 'symbol', source: 'markers-source',
+    id, type: 'symbol', source: kalla,
     filter: ['all', ['has', 'kommentar'], ['!=', ['get', 'kommentar'], null], ['!=', ['get', 'prick'], true]],
     layout: {
       'icon-image': ['concat', 'kommentar-', ['get', 'kommentar']], 'icon-size': iconSize,
@@ -138,9 +144,10 @@ export function teckenHornLager(iconSize: any): any {
   };
 }
 
-export function teckenFriLager(): any {
+/** Den fristående bubblan (linjens mitt, ytans namn). Källa och id som ovan: standardvärdena är planeringsvyns. */
+export function teckenFriLager(kalla = TECKEN_KALLA, id = TECKEN_FRI_LAGER): any {
   return {
-    id: TECKEN_FRI_LAGER, type: 'symbol', source: TECKEN_KALLA,
+    id, type: 'symbol', source: kalla,
     layout: {
       'icon-image': ['concat', 'kommentar-fri-', ['get', 'kommentar']], 'icon-size': 1,
       // Över ytans namn (namnet står i punkten), annars rakt på linjen.
@@ -166,13 +173,13 @@ export const TRAFF_RADIE_MED_KOMMENTAR_PX = 44;
 /** Samma lyft som `icon-offset` i `teckenFriLager`: bubblan över en yta står 22 px över ytans namn. */
 export const TECKEN_OVAN_LYFT_PX = 22;
 
-export function teckenTraffLager(): any[] {
+export function teckenTraffLager(kalla = TECKEN_KALLA, idn: readonly string[] = TECKEN_TRAFF_LAGERLISTA): any[] {
   const bas = (id: string, ovan: boolean) => ({
-    id, type: 'circle', source: TECKEN_KALLA,
+    id, type: 'circle', source: kalla,
     filter: ['==', ['coalesce', ['get', 'ovanNamn'], false], ovan],
     paint: { 'circle-radius': TECKEN_TRAFF_PX, 'circle-color': 'rgba(0,0,0,0)', 'circle-translate': [0, ovan ? -TECKEN_OVAN_LYFT_PX : 0], 'circle-translate-anchor': 'viewport', 'circle-pitch-alignment': 'viewport' },
   });
-  return [bas(TECKEN_TRAFF_LAGER, false), bas(TECKEN_TRAFF_OVAN_LAGER, true)];
+  return [bas(idn[0], false), bas(idn[1], true)];
 }
 
 // ── Bilderna (webbläsaren) ────────────────────────────────────────────────────────────────────────────────────────────

@@ -37,6 +37,11 @@ const SPAR_BEGGE = [
   { roll: 'skotare', linjer: [[{ lat: 56.05, lng: 14.05 }, { lat: 56.06, lng: 14.06 }]], dagar: 1 },
 ];
 const RINGAR = [[[14.0, 56.0], [14.1, 56.0], [14.1, 56.1], [14.0, 56.0]]];
+// Hela Vidas leverans, som kartan ritar den: traktdelen OCH en hansynsyta - inte bara gransens ringar.
+const VIDA_FEATURES = [
+  { type: 'Feature', properties: { _lager: 'L_TRAKTDEL', TRDEL_ID: 1 }, geometry: { type: 'Polygon', coordinates: RINGAR } },
+  { type: 'Feature', properties: { _lager: 'L_TILLAGGSYTOR', TYP: '24', LOPNR: 1, FLBESKR: 'Kant mot vatten O' }, geometry: { type: 'Polygon', coordinates: [[[14.02, 56.02], [14.03, 56.02], [14.03, 56.03], [14.02, 56.02]]] } },
+];
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));
@@ -53,6 +58,7 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     hamtaFoton: async () => [],
     hamtaProvytor: async () => [],
     hamtaNoteringar: async () => [],
+    hamtaKartkommentarer: async () => [],
     hamtaKontextmarkeringar: async () => kontext,
     hamtaVidaGrans: async () => vida,
     hamtaAvverkadeStammar: async () => [],
@@ -72,7 +78,7 @@ vi.mock('../useMinPosition', () => ({ useLevandePosition: () => ({ status: 'ok',
 vi.mock('../RundKarta', () => ({
   default: (p: any) => createElement('div', {
     'data-testid': 'karta', 'data-egna': JSON.stringify(p.egnaVarden), 'data-spar': JSON.stringify((p.spar ?? []).map((s: any) => s.roll)),
-    'data-vida': String((p.vidaRingar ?? []).length), 'data-origo': p.origo ? '1' : '',
+    'data-vida': String((p.vidaFeatures ?? []).length), 'data-origo': p.origo ? '1' : '',
   }, p.punkter.filter((q: any) => q.del === 'plan').map((q: any) => createElement('button', { key: q.id, 'data-testid': `karta-punkt-${q.id}`, onClick: () => p.onValjPunkt?.(q.id) }, `karta:${q.id}`))),
 }));
 vi.mock('../AvvikelseSheet', () => ({ default: () => null }));
@@ -118,7 +124,7 @@ beforeEach(() => {
   localStorage.clear();
   hamtaHyttspar.mockReset();
   hamtaHyttspar.mockImplementation(async () => SPAR_BEGGE);
-  vida = { typ: 'ok', gran: [[14, 56], [14.1, 56.1]], ringar: RINGAR };
+  vida = { typ: 'ok', gran: [[14, 56], [14.1, 56.1]], ringar: RINGAR, ytor: [VIDA_FEATURES[1]], linjer: [], punkter: [], features: VIDA_FEATURES };
   kontext = [
     { marker_id: 'm2', data: { lineType: 'sideRoadRed', path: [{ x: 0, y: 0 }, { x: 5, y: 5 }] } },
     { marker_id: 'm3', data: { lineType: 'mainRoad', path: [{ x: 1, y: 1 }, { x: 6, y: 6 }] } },
@@ -145,9 +151,10 @@ describe('STANDARDEN ar planeringsvyns karta - men stammolnet hamtas inte i onod
     await vantaTills(() => sparRoller().length > 0);
   });
 
-  it('Vidas gräns når kartan som ringar när den läst dem (men ritas först när lagret är tänt - det avgör kartan)', async () => {
+  it('HELA Vidas leverans når kartan, inte bara gränsens ringar (men ritas först när lagret är tänt - det avgör kartan)', async () => {
     await montera();
-    await vantaTills(() => document.querySelector('[data-testid=karta]')!.getAttribute('data-vida') === '1');
+    // 2 = traktdelen OCH hansynsytan. Stod det 1 har skulle kartan bara fa gransen igen, som fore 2026-12-01.
+    await vantaTills(() => document.querySelector('[data-testid=karta]')!.getAttribute('data-vida') === '2');
   });
 });
 

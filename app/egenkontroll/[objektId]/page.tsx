@@ -47,6 +47,7 @@ import {
   kompletteraVader,
   saknadeUtforandepunkter,
   hamtaFoton,
+  hamtaKartkommentarer,
   hamtaKontextmarkeringar,
   hamtaVidaGrans,
   hamtaProvytor,
@@ -67,6 +68,9 @@ import {
 import { signeraFoto } from '@/lib/egenkontrollfoto';
 import AvvikelseSheet, { type SheetLage } from '../AvvikelseSheet';
 import RundKarta from '../RundKarta';
+import KommentarKort from '../KommentarKort';
+import { kommentarKortVy, kommentarNyckel as kommentarNyckelFor } from '@/lib/egenkontrollKommentar';
+import { forfattarText, viktigtPerNyckel, type KommentarVy } from '@/lib/kartkommentar';
 import StubbeSheet from '../StubbeSheet';
 import ProvytaSheet from '../ProvytaSheet';
 import ObservationSheet from '../ObservationSheet';
@@ -86,7 +90,7 @@ import {
   arBasvagPunkt, lagerRader, raknaPlanVagar, sparKnapp, sparLasningUr, tillampaSparKnapp,
   type LagerIndata, type SparLasning,
 } from '@/lib/egenkontrollLager';
-import { ROLLFARG_SKORDARE, ROLLFARG_SKOTARE } from '@/lib/sparStil';
+import { STRAK_FARG, UTE_FARG } from '@/lib/sparStil';
 import ProvyteSammanstallning from '../ProvyteSammanstallning';
 import RundKommentarSheet, { KOMMENTAR_FALT, KOMMENTAR_PLATSHALLARE } from '../RundKommentarSheet';
 import RapportDela from '../RapportDela';
@@ -397,11 +401,15 @@ export default function EgenkontrollRundaPage() {
   const [stammar, setStammar] = useState<LatLng[] | null>(null);
   const [stamFel, setStamFel] = useState(false);
   // Kontextlagret - orientering, aldrig dokumentets innehall.
-  const [kontext, setKontext] = useState<{ data: any }[]>([]);
+  const [kontext, setKontext] = useState<{ data: any; marker_id?: string | null }[]>([]);
   // Kontexten och Vidas traktgrans ar UNDERLAGET till origobeslutet (beslutaOrigo). Medan de laddas, eller om de inte gick att lasa, ar origot
   // inte beslutat - det far aldrig tolkas som "inga markeringar" (da hade en strikt kontroll tyst blivit en svag).
   const [kontextStatus, setKontextStatus] = useState<'laddar' | 'ok' | 'fel'>('laddar');
   const [vida, setVida] = useState<VidaGrans>({ typ: 'laddar' });
+  const [kommentarer, setKommentarer] = useState<KommentarVy[]>([]);
+  const [kommentarFel, setKommentarFel] = useState(false);
+  /** Nyckeln for den kommentar besiktaren tryckt pa (bubblan pa kartan). null = inget kort. */
+  const [kommentarNyckel, setKommentarNyckel] = useState<string | null>(null);
   const [avslutar, setAvslutar] = useState(false);
   // Rundans kommentar: utkastet (null = inget utkast, det sparade galler) och arket. Samma falt skrivs i arket och i avslutsdialogen.
   const [kommentarUtkast, setKommentarUtkast] = useState<string | null>(null);
@@ -490,8 +498,19 @@ export default function EgenkontrollRundaPage() {
     let avbruten = false;
     setKontextStatus('laddar');
     hamtaKontextmarkeringar(objektId)
-      .then((m) => { if (!avbruten) { setKontext(m as { data: any }[]); setKontextStatus('ok'); } })
+      .then((m) => { if (!avbruten) { setKontext(m); setKontextStatus('ok'); } })
       .catch(() => { if (!avbruten) { setKontext([]); setKontextStatus('fel'); } });
+    return () => { avbruten = true; };
+  }, [objektId]);
+
+  // PLANERARENS KOMMENTARER PA KARTAN (2026-12-01). Egen lasning som aldrig far falla kartan: gar de inte att lasa ritas
+  // inga pratbubblor och raden under kartan sager det - punkterna, kontexten och Vidas lager ritas som forut.
+  useEffect(() => {
+    let avbruten = false;
+    setKommentarFel(false);
+    hamtaKartkommentarer(objektId)
+      .then((r) => { if (!avbruten) setKommentarer(r); })
+      .catch(() => { if (!avbruten) { setKommentarer([]); setKommentarFel(true); } });
     return () => { avbruten = true; };
   }, [objektId]);
 
@@ -771,11 +790,28 @@ export default function EgenkontrollRundaPage() {
   };
 
   const planVagar = useMemo(() => raknaPlanVagar(kontext, vy?.punkter ?? []), [kontext, vy?.punkter]);
-  const vidaRingar = useMemo(() => (vida.typ === 'ok' ? vida.ringar ?? [] : []), [vida]);
+  // HELA Vidas leverans till kartan - inte bara traktgransens ringar (2026-12-01). Lases EN gang med origokvittot
+  // (lasVidaGrans), aldrig en andra fraga mot objekt_geometri.
+  const vidaLagerData = useMemo(() => (vida.typ === 'ok' ? vida.features ?? [] : []), [vida]);
+  // Nycklarna som HAR en kommentar, och de som har en Viktigt-rad (orange bubbla). Kartan far bara mangderna - texten
+  // laser kortet upp ur samma rader.
+  const kommentarNycklar = useMemo(() => new Set(kommentarer.map((r) => r.yta_nyckel)), [kommentarer]);
+  const viktigtNycklar = useMemo(() => new Set(viktigtPerNyckel(kommentarer).keys()), [kommentarer]);
+  /** Kortet for den tryckta bubblan. Markeringen slas upp pa nyckeln (var egen) - Vidas objekt har ingen markering. */
+  const kommentarKort = useMemo(() => {
+    if (!kommentarNyckel) return null;
+    const markering = kontext.find((m) => kommentarNyckelFor(m.data, m.marker_id) === kommentarNyckel)
+      ?? vy?.punkter.map((p) => ({ data: p.geometri_snapshot, marker_id: p.markering_marker_id }))
+        .find((m) => kommentarNyckelFor(m.data, m.marker_id) === kommentarNyckel)
+      ?? null;
+    return kommentarKortVy({ nyckel: kommentarNyckel, kommentarer, markering, forfattare: forfattarText });
+  }, [kommentarNyckel, kommentarer, kontext, vy?.punkter]);
   const lagerIndata = useMemo<LagerIndata>(() => ({
     origoOk: !!origo, kontextStatus, planVagar, spar, vida,
     stammarText: stamBeskrivning(stammar, stamFel),
-    rollFarg: { skordare: ROLLFARG_SKORDARE, skotare: ROLLFARG_SKOTARE },
+    // Pricken i lagermenyn ar den farg kartan FAKTISKT ritar (lib/sparStil kartSpar): skordarens strak lila, och skotarens EGET band
+    // ljust/vitt - det ar bara dar skordaren inte kort. En gron prick vore en lognaktig teckenforklaring.
+    rollFarg: { skordare: STRAK_FARG, skotare: UTE_FARG },
   }), [origo, kontextStatus, planVagar, spar, vida, stammar, stamFel]);
   const lagerRaderLista = useMemo(() => lagerRader(lagerIndata), [lagerIndata]);
   // Knappen "Visa hyttspåret" (Basvag-brickan): skriver SAMMA varden som menyn, sa menyn aldrig star pa "av" medan lagret ar pa.
@@ -1143,7 +1179,10 @@ export default function EgenkontrollRundaPage() {
               overlays={overlays}
               egnaVarden={egnaVarden}
               spar={sparData}
-              vidaRingar={vidaRingar}
+              vidaFeatures={vidaLagerData}
+              kommentarNycklar={kommentarNycklar}
+              viktigtNycklar={viktigtNycklar}
+              onValjKommentar={setKommentarNyckel}
               position={pos.position}
               noteringar={noteringar}
               rita={rita && rita.verktyg !== null && !noteringSheet ? { verktyg: rita.verktyg, tryck: rita.tryck } : null}
@@ -1164,6 +1203,22 @@ export default function EgenkontrollRundaPage() {
                 if (o) setObservationSheet({ lage: 'andra', observation: o });
               }}
             />
+            {/* PLANERARENS KOMMENTAR: ett tryck pa en pratbubbla pa kartan oppnar texten. Bara lasning. */}
+            {kommentarKort ? (
+              <KommentarKort vy={kommentarKort} bottenPx={mat.bottom} onStang={() => setKommentarNyckel(null)} />
+            ) : null}
+            {/* Gick kommentarerna inte att lasa SAGS det - inga bubblor ser ut som "planeraren skrev ingenting". */}
+            {kommentarFel && (
+              <div
+                data-testid="ek-kommentar-fel"
+                style={{
+                  position: 'absolute', bottom: `calc(${mat.bottom}px + ${AVSTAND.m}px)`, left: AVSTAND.l, right: AVSTAND.l, zIndex: 5, pointerEvents: 'none',
+                  padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.kort, background: FARG.kort, ...TYP.meta, color: FARG.orange,
+                }}
+              >
+                Planerarens kommentarer kunde inte läsas — kartan visar inga pratbubblor.
+              </div>
+            )}
             {/* Sag varfor stammolnet ar tomt - tyst avstangt ser ut som trasigt. */}
             {visaStammar && stammar !== null && stammar.length === 0 && (
               <div

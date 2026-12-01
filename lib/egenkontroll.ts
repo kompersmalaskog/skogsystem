@@ -32,13 +32,15 @@ import type { Stickprov } from './egenkontrollStickprov';
 import { svgToLatLon, type Origo } from './kartkoordinater';
 import { beslutaOrigo, lasVidaGrans, markeringsPunkter, type VidaGrans } from './egenkontrollOrigo';
 import { lottaProvytor, PROVYTA_RADIE_M, type LatLng } from './provytor';
-import { hyttsparRitadeLinjer } from './sparJamning';
+import { korsparLinjer } from './korspar';
 import { hamtaVader, type Arbetsfonster, type VaderSnapshot } from './egenkontrollvader';
 import {
   NOTERING_ETIKETT_MAX, arAvsikt, kartaKoordinaterGiltiga, klamEtikett, rensaEtikett, verktygTillForm,
   type EtikettRuta, type Notering, type NoteringAvsikt, type NoteringVerktyg,
 } from './egenkontrollNotering';
 import { fotoAnkare, fotoKoordinaterGiltiga } from './egenkontrollFotoEtikett';
+import { arViktigtKolumnSaknas, type KommentarVy } from './kartkommentar';
+import { kompletteraNamn } from './medarbetarNamn';
 import {
   OBSERVATION_ORDNING, OBSERVATION_RUBRIK, arObservationTon, arObservationTyp, delaObservationer,
   giltigPosition, type ObservationTon, type ObservationTyp,
@@ -1863,6 +1865,39 @@ export async function hamtaKontextmarkeringar(
 }
 
 /**
+ * PLANERARENS KOMMENTARER PA KARTAN (2026-12-01, Martin: "och kommentaren ocksa allt hur ska vi annars kunna kolla sa det
+ * stammer"). Samma rader som planeringsvyn och korvyn laser: `kartkommentar` for objektet, nycklade pa markeringen
+ * (`marker:<id>`, `omrade:<id>`), Vidas objekt (`hansyn:<LOPNR>`, `traktdel:<partKey>`, `linje:<hash>`) eller ett avlagg.
+ *
+ * Rundvyn behover dem for att (1) rita en pratbubbla pa det som har en kommentar och (2) visa texten nar man trycker pa den.
+ * Namnen: `medarbetare` ar stangd for en forare, sa den inbaddade lasningen ger null for ANDRAS rader - `kompletteraNamn`
+ * fyller i dem via medarbetare_visning. En kommentar utan namn visas som "Okand", aldrig med ett gissat namn.
+ *
+ * Saknas kolumnen `viktigt` (migrationen inte kord) lases raderna utan den - en kommentar far aldrig forsvinna for att en
+ * kolumn saknas. Ett LASFEL kastar: rundvyn sager da att kommentarerna inte gick att lasa, aldrig "inga kommentarer".
+ */
+export async function hamtaKartkommentarer(objektId: string, options: KlientOptions = {}): Promise<KommentarVy[]> {
+  const { klient } = await kravSession(options);
+  const fraga = (kolumner: string) => klient
+    .from('kartkommentar')
+    .select(kolumner)
+    .eq('objekt_id', objektId)
+    .order('skapad_at', { ascending: true });
+  let { data, error } = await fraga('id, objekt_id, yta_nyckel, text, viktigt, skapad_av, skapad_at, andrad_at, medarbetare:skapad_av(namn)');
+  if (error && arViktigtKolumnSaknas(error)) {
+    ({ data, error } = await fraga('id, objekt_id, yta_nyckel, text, skapad_av, skapad_at, andrad_at, medarbetare:skapad_av(namn)'));
+  }
+  if (error) throw new Error(`Kunde inte läsa kommentarerna: ${error.message}`);
+  const rader: KommentarVy[] = ((data ?? []) as any[]).map((r) => ({
+    id: String(r.id), objekt_id: String(r.objekt_id), yta_nyckel: String(r.yta_nyckel),
+    text: String(r.text ?? ''), viktigt: r.viktigt ?? null,
+    skapad_av: r.skapad_av ?? null, namn: (r.medarbetare?.namn as string | undefined) ?? null,
+    skapad_at: String(r.skapad_at), andrad_at: String(r.andrad_at ?? r.skapad_at), vantar: false,
+  }));
+  return kompletteraNamn(rader, (r) => r.skapad_av, (r) => r.namn, (r, n) => ({ ...r, namn: n }), klient as any);
+}
+
+/**
  * Vidas traktgrans (L_TRAKTDEL) som ruta, for kvittot i beslutaOrigo. Ett lasfel ar 'fel', aldrig 'saknas'.
  * Bara objekt UTAN kartbild_bounds behover den (de med bounds har inget kvitto).
  */
@@ -2575,9 +2610,11 @@ export async function hamtaStammoln(
 /**
  * Hyttsparet for ett objekt: skordarens och skotarens spar, EN lista linjer per roll, redo att ritas.
  *
- * ENDAST RITNING (hyttsparRitadeLinjer - utjamnat). Anvand aldrig harifran till en berakning: CLAUDE.md, "Hyttspar: RITNINGEN ar
- * utjamnad, DATAN ar ra". Noll rader = inget spar finns (nya objekt far det; de klara rundorna fran fore sparningen har inget) -
- * tom lista, och kartan sager inget om hyttspar. Ett LASFEL kastas: det ar inte "inget spar".
+ * ENDAST RITNING: EN linje per dag och roll ur `korsparLinjer` - SAMMA kedja som planeringsvyn, korvyn och maskinlaget ritar med
+ * (lib/korspar, 2026-11-21). Den gamla `hyttsparRitadeLinjer` kortade sparet 40-47 % och ar ersatt overallt utom i de egna testerna.
+ * Anvand aldrig harifran till en berakning: CLAUDE.md, "Hyttspar: RITNINGEN ar utjamnad, DATAN ar ra". Noll rader = inget spar finns
+ * (nya objekt far det; de klara rundorna fran fore sparningen har inget) - tom lista, och kartan sager inget om hyttspar. Ett LASFEL
+ * kastas: det ar inte "inget spar".
  */
 export async function hamtaHyttspar(
   objektId: string,
@@ -2601,7 +2638,7 @@ export async function hamtaHyttspar(
       .filter((p) => typeof p?.lat === 'number' && typeof p?.lng === 'number')
       .map((p) => ({ lat: p.lat as number, lng: p.lng as number, tid: typeof p.tid === 'string' ? p.tid : '' }));
     let gavLinje = false;
-    for (const linje of hyttsparRitadeLinjer(punkter)) {
+    for (const linje of korsparLinjer(punkter)) {
       per[rad.roll].push(linje.map(([lng, lat]) => ({ lat, lng })));
       gavLinje = true;
     }

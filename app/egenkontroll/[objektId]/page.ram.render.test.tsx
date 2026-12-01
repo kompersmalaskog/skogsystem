@@ -61,6 +61,7 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     hamtaFoton: async () => foton,
     hamtaProvytor: async () => [],
     hamtaNoteringar: async () => [],
+    hamtaKartkommentarer: async () => [],
     hamtaKontextmarkeringar: async () => [],
     hamtaVidaGrans: async () => ({ typ: 'saknas' }),
     hamtaAvverkadeStammar: async () => [],

@@ -19,7 +19,8 @@ import {
 import { markerIconDefs } from './marker-icons';
 import { arBasvagFarg } from './basvag';
 import { backvagFeature, VAG_LINJETYPER } from './backvag';
-import { sparStil, type SparRoll } from './sparStil';
+import { type SparRoll } from './sparStil';
+import { korsparKallor, korsparLager, korsparLagerId } from './korsparLager';
 import { backvagStreckLager } from './kartstil';
 import { ZONE_COLORS } from './zone-colors';
 import { avstandM, provytaStatus, type ProvytaStatus } from './provytor';
@@ -569,11 +570,33 @@ export function planVagLagerIdn(): string[] {
   return planVagLager().map((l) => l.id as string);
 }
 
+export const SPAR_PREFIX = 'ek-spar';
 export const SPAR_KALLA: Record<SparRoll, string> = { skordare: 'ek-spar-skordare', skotare: 'ek-spar-skotare' };
 export const SPAR_LAGER_ID: Record<SparRoll, string> = { skordare: 'ek-spar-skordare', skotare: 'ek-spar-skotare' };
 export const SPAR_KANT_LAGER_ID: Record<SparRoll, string> = { skordare: 'ek-spar-skordare-kant', skotare: 'ek-spar-skotare-kant' };
+/** Den vita mittlinjen i skordarens band (dar skotaren kort). Finns bara pa skordarens kalla. */
+export const SPAR_MITT_LAGER_ID = korsparLagerId(SPAR_PREFIX, 'skordare').mitt;
 
-/** Hyttsparets linjer (utjamnade for RITNING - lib/sparJamning - aldrig for berakning) -> features, en per linje. */
+/**
+ * BADA rollernas spar -> features per kalla, med klar/ute-delningen (lib/korsparLager, samma som planeringen): skordarens linjer delas
+ * i bitar dar skotaren varit (`klar` -> vit mittlinje), och skotarens linjer ar BARA de bitar som ligger utanfor skordarens stråk
+ * (`ute` -> eget ljust band). Darfor racker det inte att bygga en roll i taget: delningen kraver den ANDRA rollens linjer.
+ *
+ * Saknas en roll helt blir den andra oforandrad (bara lila band / helt "ute") - exakt som i hytten.
+ */
+export function sparKallor(
+  spar: { roll: SparRoll; linjer: { lat: number; lng: number }[][] }[],
+): Record<SparRoll, Feature[]> {
+  const koord = (roll: SparRoll): Koord[][] => spar
+    .filter((s) => s.roll === roll)
+    .flatMap((s) => s.linjer)
+    .filter((l) => l.length >= 2)
+    .map((l) => l.map((p) => [p.lng, p.lat] as Koord));
+  const k = korsparKallor(koord('skordare'), koord('skotare'));
+  return { skordare: k.skordare as unknown as Feature[], skotare: k.skotare as unknown as Feature[] };
+}
+
+/** Hyttsparets linjer -> features, en per linje, UTAN klar/ute-delningen. Skotarlanken har bara skordarens spar och behover ingen delning. */
 export function sparFeatures(linjer: { lat: number; lng: number }[][]): Feature[] {
   return linjer
     .filter((l) => l.length >= 2)
@@ -584,31 +607,26 @@ export function sparFeatures(linjer: { lat: number; lng: number }[][]): Feature[
 }
 
 /**
- * Hyttsparet for en roll: ljus kant + linje i rollens farg, samma stil som resten av appen (lib/sparStil: skordare lila 3 px full farg, skotare gron).
- * SKOTARENS LINJE AR STRECKAD: farg ar aldrig ensam (samma som A4-rapporten: skordare heldragen, skotare streckad). Ligger OVER alla linjer men UNDER
- * symbolerna (RundKarta lagger den fore kontrollpunkternas nummer och symboler), sa en kontrollpunkt aldrig doljs av ett spar man tryckt fram.
+ * Hyttsparet for en roll: EXAKT planeringsvyns korspar (lib/korsparLager, Martin 2026-12-01: "det ska se ut som i planeringsvyn inget
+ * annat"). Skordaren ett LILA band i meter med mjuk ytterkant, en VIT mittlinje dar skotaren kort i bandet, och skotarens eget LJUSA
+ * band dar skordaren inte kort. Utseendet bor i lib/sparStil (kartSpar) - andra det aldrig har.
+ *
+ * Fore 2026-12-01 ritade rundvyn en egen stil (sparStil 'plan': tunn linje med vit kant, skotaren streckad gron) - samma data sag
+ * annorlunda ut an i hytten, och spar som bara har fanns i den gamla utjamningen (40-47 % for kort).
+ *
+ * Ligger OVER alla linjer men UNDER symbolerna (RundKarta lagger dem fore kontrollpunkternas nummer och symboler), sa en kontrollpunkt
+ * aldrig doljs av ett spar man tryckt fram.
  */
 export function sparLager(roll: SparRoll): any[] {
-  const st = sparStil(roll, 'plan');
-  const streckad = roll === 'skotare';
-  return [
-    slackt({
-      id: SPAR_KANT_LAGER_ID[roll], type: 'line', source: SPAR_KALLA[roll],
-      layout: { 'line-cap': streckad ? 'butt' : 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': st.casingBredd, 'line-opacity': st.casingOpacitet },
-    }),
-    slackt({
-      id: SPAR_LAGER_ID[roll], type: 'line', source: SPAR_KALLA[roll],
-      layout: { 'line-cap': streckad ? 'butt' : 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': st.farg, 'line-width': st.linjeBredd, 'line-opacity': st.linjeOpacitet,
-        ...(streckad ? { 'line-dasharray': [2, 1.5] } : {}),
-      },
-    }),
-  ];
+  return korsparLager(SPAR_PREFIX, roll, SPAR_KALLA[roll], false);
 }
+/**
+ * Rollens EGNA lager (kant + band) - det lagermenyns rad slar av och pa. Mittlinjen ar UNDANTAGEN: den sager "skotaren har kort i
+ * skordarens band" och syns darfor bara nar BADA rollerna ar pa (som i planeringen) - RundKarta satter den med SPAR_MITT_LAGER_ID.
+ */
 export function sparLagerIdn(roll: SparRoll): string[] {
-  return sparLager(roll).map((l) => l.id as string);
+  const id = korsparLagerId(SPAR_PREFIX, roll);
+  return [id.kant, id.band];
 }
 
 export const VIDA_GRANS_KALLA = 'ek-vida-grans';

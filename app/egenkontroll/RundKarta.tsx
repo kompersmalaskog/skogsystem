@@ -29,6 +29,13 @@ import type { MapLayers } from '@/lib/hooks/useMapLayers';
 import { signeraKartfil } from '@/lib/kartfiler';
 import type { Origo } from '@/lib/kartkoordinater';
 import {
+  KOMMENTAR_KALLA, KOMMENTAR_HORN_KONTROLL, KOMMENTAR_TRAFF_LAGERLISTA,
+  kommentarFriLager, kommentarHornLager, kommentarNyckel,
+  harFoto as markeringHarFoto, harGammalText, teckenEgna, teckenForNyckel,
+} from '@/lib/egenkontrollKommentar';
+import { laggTillTeckenBilder, teckenPunkter, TECKEN_TRAFF_PX } from '@/lib/kommentarTecken';
+import { traktdelDelytor } from '@/lib/traktGeometri';
+import {
   BACKVAG_KALLA, KONTEXT_KALLA, KONTROLL_KALLA, NUMMER_KALLA, OBSERVATION_KALLA, PROVYTA_KALLA, VALD_LINJE_ID, VALD_SYMBOL_ID,
   geometriKoordinater, kontextFeature, kontextLager, kontextUtanKontrollpunkter,
   kontrollFeatures, kontrollLager, kontrollLagerIdn, observationFeatures, observationLager,
@@ -37,21 +44,25 @@ import {
 } from '@/lib/egenkontrollkarta';
 import { backvagFeatureUrData, backvagLager, klassaPunkt } from '@/lib/egenkontrollkarta';
 import {
-  BACKVAG_LAGER_ID, BACKVAG_OPACITET, SPAR_KALLA, VIDA_GRANS_KALLA,
-  planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn, vidaGransFeatures, vidaGransLager, vidaGransLagerIdn,
+  BACKVAG_LAGER_ID, BACKVAG_OPACITET, SPAR_KALLA,
+  planVagLager, planVagLagerIdn, sparKallor, sparLager, sparLagerIdn, SPAR_MITT_LAGER_ID,
 } from '@/lib/egenkontrollkarta';
+import { VIDA_KALLA, vidaFeatures as byggVidaFeatures, vidaKartLager, vidaKartLagerIdn } from '@/lib/egenkontrollVidaLager';
+import { PIL_BILDER, PIL_KORUPP_KALLA, PIL_TRAD_KALLA, pilKallor, pilLager, pilarUr } from '@/lib/egenkontrollPilar';
+import { svgTillGeoJson } from '@/lib/kartkoordinater';
+import { RAA_BILDER, ritaRaaIkon } from '@/lib/raaIkon';
 import { IKON_PIXELRATIO, provytaBildNamn, ritaProvytaIkon } from '@/lib/provytaIkon';
 import { OBS_PIXELRATIO, observationBildNamn, ritaObservationIkon } from '@/lib/observationIkon';
 import { OBSERVATION_TONER } from '@/lib/egenkontrollObservation';
 import type { ProvytaStatus } from '@/lib/provytor';
 import { snedstreckBild, snedstreckId, SNEDSTRECK_GRUPPER } from '@/lib/ytaStil';
-import { PIL_STIL, backvagIkonNamn, ritaBackvagStreck, ritaNummerIkon, ritaPilIkon } from '@/lib/kartstil';
+import { KRAFTLEDNING_STOLPE_BILD, PIL_STIL, backvagIkonNamn, ritaBackvagStreck, ritaNummerIkon, ritaPilIkon, ritaStolpeIkon } from '@/lib/kartstil';
 import { BACKVAG_STRECK_FARGER } from '@/lib/backvag';
 import {
   TRAFF_RADIE_PX, avstandTillGeometriPx, traffIdFranEgenskaper, traffKindFranEgenskaper, valjTraff,
   type Kandidat,
 } from '@/lib/egenkontrollTryck';
-import { canvasToMapLibreImage, loadMarkerImageForMaplibre, markerIconDefs } from '@/lib/marker-icons';
+import { canvasToMapLibreImage, loadMarkerCanvas, loadMarkerImageForMaplibre, markerIconDefs } from '@/lib/marker-icons';
 import { T } from '@/lib/listTema';
 import { AVSTAND, FARG, KOLUMN, RADIE, TRAFFYTA, TYP } from '@/lib/design/tokens';
 import type { EgenkontrollPunkt, EgenkontrollProvyta } from '@/lib/egenkontroll';
@@ -84,7 +95,8 @@ const TOM: Geo = { type: 'FeatureCollection', features: [] };
 /** Stabil tom lista: en ny [] vid varje rendering skulle starta om varje effekt som beror pa den. */
 const INGA_OBSERVATIONER: EgenkontrollPunkt[] = [];
 const INGET_SPAR: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[] = [];
-const INGA_RINGAR: [number, number][][] = [];
+const INGA_VIDA: unknown[] = [];
+const INGA_NYCKLAR: ReadonlySet<string> = new Set();
 const INGA_NOTERINGAR: Notering[] = [];
 
 /**
@@ -245,7 +257,10 @@ export default function RundKarta({
   overlays,
   egnaVarden,
   spar = INGET_SPAR,
-  vidaRingar = INGA_RINGAR,
+  vidaFeatures: vidaRaa = INGA_VIDA,
+  kommentarNycklar = INGA_NYCKLAR,
+  viktigtNycklar = INGA_NYCKLAR,
+  onValjKommentar,
 }: {
   objekt: KartObjektData | null;
   /**
@@ -318,7 +333,21 @@ export default function RundKarta({
    * Basvag-brickan markeras, ett lager ar tant) och skickar dem hit; utan data (eller utan att lagret ar tant) ritas ingenting. Aldrig tom ruta.
    */
   spar?: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[];
-  vidaRingar?: [number, number][][];
+  /**
+   * HELA Vidas geometri, oford och i leveransens ordning (lasVidaGrans().features). Ritas av lib/egenkontrollVidaLager:
+   * hansynsytor, nyckelbiotoper, fornlamningar, RAA-lamningar, kraftledningen, avlagg, basvagar och traktdelens snitselgrans.
+   * Tom lista = inga Vida-lager. Sidan hamtar den en gang och skickar den hit - kartan laser aldrig databasen sjalv.
+   */
+  vidaFeatures?: unknown[];
+  /**
+   * PLANERARENS KOMMENTARER (2026-12-01): nycklarna som HAR en kommentar (`marker:<id>`, `omrade:<id>`, `traktdel:<partKey>`,
+   * Vidas `hansyn:…`/`linje:…`) och de som har en Viktigt-rad. Rundvyn ritar bara TECKNET — texten läser sidan upp i kortet.
+   * Tomma mängder = inga bubblor (som förut).
+   */
+  kommentarNycklar?: ReadonlySet<string>;
+  viktigtNycklar?: ReadonlySet<string>;
+  /** Tryck på en bubbla (nyckeln). Utelämnad = bubblorna ritas men går inte att trycka på. */
+  onValjKommentar?: (nyckel: string) => void;
 }) {
   // Lases i map.on('load') som kor asynkront - da ar props ur forsta rendret
   // inte langre sanningen. Ref:en ger det som galler NAR lagret laggs pa.
@@ -364,6 +393,8 @@ export default function RundKarta({
   onValjObservationRef.current = onValjObservation;
   const onValjNoteringRef = useRef(onValjNotering);
   onValjNoteringRef.current = onValjNotering;
+  const onValjKommentarRef = useRef(onValjKommentar);
+  onValjKommentarRef.current = onValjKommentar;
   const onRitaTryckRef = useRef(onRitaTryck);
   onRitaTryckRef.current = onRitaTryck;
   const ritaAktivRef = useRef(rita !== null);
@@ -378,10 +409,22 @@ export default function RundKarta({
   const kontroll = useMemo(() => {
     const punktFeatures: any[] = [];
     const nummerFeatures: any[] = [];
+    // Linjer och ytor som ska fa en fristaende kommentarbubbla (symboler far sin i hornet, nedan).
+    const kommentarEgna: { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] = [];
     if (origo) {
       for (const p of punkter) {
         const r = kontrollFeatures(p, origo);
-        if (r.feature) punktFeatures.push(r.feature);
+        if (r.feature) {
+          // KOMMENTARTECKNET pa en kontrollpunkt: planerarens kommentar ligger i snapshoten (plan_kommentar), och
+          // kartkommentarerna pa markeringens egen nyckel - samma nyckel som planeringsvyn och kortet skriver under.
+          const nyckel = kommentarNyckel(p.geometri_snapshot, p.markering_marker_id);
+          const harText = !!String(p.plan_kommentar ?? '').trim() || harGammalText(p.geometri_snapshot);
+          const foto = markeringHarFoto(p.geometri_snapshot);
+          const tecken = teckenForNyckel(nyckel, { nycklar: kommentarNycklar, viktigt: viktigtNycklar, harText, harFoto: foto });
+          if (tecken && r.feature.properties.kind === 'symbol') { r.feature.properties.kommentar = tecken; r.feature.properties.kommentarNyckel = nyckel; }
+          if (tecken) kommentarEgna.push({ nyckel, feature: r.feature, harText, harFoto: foto });
+          punktFeatures.push(r.feature);
+        }
         if (r.nummer) nummerFeatures.push(r.nummer);
       }
     }
@@ -389,8 +432,9 @@ export default function RundKarta({
       punktGeo: { type: 'FeatureCollection', features: punktFeatures } as Geo,
       nummerGeo: { type: 'FeatureCollection', features: nummerFeatures } as Geo,
       nummer: Array.from(new Set(nummerFeatures.map((f) => f.properties.nr as number))),
+      kommentarEgna,
     };
-  }, [punkter, origo]);
+  }, [punkter, origo, kommentarNycklar, viktigtNycklar]);
   const punktGeo = kontroll.punktGeo;
   const nummerGeo = kontroll.nummerGeo;
   // Latest-varden for init-effekten, som bara kor vid mount.
@@ -399,13 +443,51 @@ export default function RundKarta({
 
   // KONTEXTEN: markeringar som INTE ar kontrollpunkter. De som redan ar det
   // dras bort - annars ritas varje kontrollpunkt tva ganger.
-  const kontextGeo = useMemo<Geo>(() => {
+  const kontextMed = useMemo(() => {
+    if (!origo) return { geo: TOM, kommentarEgna: [] as { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] };
+    const features: any[] = [];
+    const kommentarEgna: { nyckel: string | null; feature: any; harText: boolean; harFoto: boolean }[] = [];
+    for (const m of kontextUtanKontrollpunkter(kontext, punkter)) {
+      const f = kontextFeature(m?.data, origo);
+      if (!f) continue;
+      // KOMMENTARTECKNET: nyckeln ar markeringens egen (`marker:<id>`, eget omrade `omrade:<id>`), samma som kortet laser.
+      const nyckel = kommentarNyckel(m?.data, m?.marker_id);
+      const harText = harGammalText(m?.data);
+      const foto = markeringHarFoto(m?.data);
+      const tecken = teckenForNyckel(nyckel, { nycklar: kommentarNycklar, viktigt: viktigtNycklar, harText, harFoto: foto });
+      if (tecken && f.properties.kind === 'symbol') { f.properties.kommentar = tecken; f.properties.kommentarNyckel = nyckel; }
+      if (tecken) kommentarEgna.push({ nyckel, feature: f, harText, harFoto: foto });
+      features.push(f);
+    }
+    return { geo: { type: 'FeatureCollection', features } as Geo, kommentarEgna };
+  }, [kontext, punkter, origo, kommentarNycklar, viktigtNycklar]);
+  const kontextGeo = kontextMed.geo;
+
+  // PLANERARENS PILAR: fällträdet och "kör upp och backa". `kontextFeature` känner bara de två gamla pilsorterna
+  // (PIL_STIL) och släppte dessa TYST — Bondeskog har sex kör-upp-pilar som aldrig ritades. Samma bild, bredd och
+  // ord som i hytten (lib/fallTrad, lib/korUpp); urvalet i lib/egenkontrollPilar.
+  const pilGeo = useMemo(() => {
+    if (!origo) return { trad: TOM, korUpp: TOM };
+    const svg = (x: number, y: number) => { const [lon, lat] = svgTillGeoJson(x, y, origo); return { lat, lon }; };
+    const p = pilKallor(pilarUr(kontext.map((m) => m?.data), svg));
+    return { trad: p.trad as unknown as Geo, korUpp: p.korUpp as unknown as Geo };
+  }, [kontext, origo]);
+
+  /**
+   * KOMMENTARBUBBLORNA som star for sig sjalva: linjer och ytor (planens och kontrollpunkternas), Vidas traktdelar och
+   * Vidas egna objekt. Samma funktion som planeringsvyn och korvyn (lib/kommentarTecken `teckenPunkter`), sa ett tecken
+   * star pa exakt den nyckel kortet laser. Symbolerna far sin bubbla i hornet (ovan) och ar inte med har.
+   */
+  const kommentarGeo = useMemo<Geo>(() => {
     if (!origo) return TOM;
-    const features = kontextUtanKontrollpunkter(kontext, punkter)
-      .map((m) => kontextFeature(m?.data, origo))
-      .filter(Boolean) as any[];
-    return { type: 'FeatureCollection', features };
-  }, [kontext, punkter, origo]);
+    return teckenPunkter({
+      nycklar: kommentarNycklar,
+      viktigt: viktigtNycklar,
+      egna: teckenEgna([...kontextMed.kommentarEgna, ...kontroll.kommentarEgna]),
+      traktdelar: traktdelDelytor(vidaRaa as any[]).map((d) => ({ partKey: d.partKey, ring: d.ringLngLat as [number, number][] })),
+      vida: { features: vidaRaa as any[] },
+    }) as unknown as Geo;
+  }, [origo, kommentarNycklar, viktigtNycklar, kontextMed.kommentarEgna, kontroll.kommentarEgna, vidaRaa]);
 
   // BACKVAG: tvarstreck i hinderanden av en vag. Kontrollpunkternas ur sin snapshot, kontextens ur planeringens markering (nedtonade).
   const backvagGeo = useMemo<Geo>(() => {
@@ -461,12 +543,18 @@ export default function RundKarta({
     })),
   }), [stammar]);
 
-  /** Hyttsparet per roll (WGS84, ingen konvertering) och Vidas traktgrans. Tomma tills sidan ger dem. */
-  const sparGeo = useMemo(() => ({
-    skordare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skordare').flatMap((s2) => s2.linjer)) } as Geo,
-    skotare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skotare').flatMap((s2) => s2.linjer)) } as Geo,
-  }), [spar]);
-  const vidaGeo = useMemo<Geo>(() => ({ type: 'FeatureCollection', features: vidaGransFeatures(vidaRingar) }), [vidaRingar]);
+  /**
+   * Hyttsparet per roll (WGS84, ingen konvertering) och Vidas traktgrans. Tomma tills sidan ger dem.
+   * `sparKallor` delar bada rollerna i ETT svep (klar/ute) - skordarens band maste veta var skotaren kort, och tvartom.
+   */
+  const sparGeo = useMemo(() => {
+    const k = sparKallor(spar);
+    return {
+      skordare: { type: 'FeatureCollection', features: k.skordare } as Geo,
+      skotare: { type: 'FeatureCollection', features: k.skotare } as Geo,
+    };
+  }, [spar]);
+  const vidaData = useMemo(() => byggVidaFeatures(vidaRaa), [vidaRaa]);
 
   /** Avvikelsernas EGNA positioner - redan WGS84, ingen konvertering. */
   const avvikelseGeo = useMemo<Geo>(() => ({
@@ -547,6 +635,21 @@ export default function RundKarta({
       customAttribution: FORARKARTA_ATTRIBUTION, compact: true,
     }), 'bottom-left');
 
+    /**
+     * En KONTEXTSYMBOL med kommentar (kontexten ar annars bara orientering och inte tryckbar). Oppnar kortet med texten.
+     * Nyckeln star pa featuren (`kommentarNyckel`), sa kortet laser exakt den rad som gav bubblan.
+     */
+    const kontextKommentar = (karta: any, punkt: { x: number; y: number }) => {
+      if (!onValjKommentarRef.current || !karta.getLayer('ek-k-sym')) return;
+      const r = TRAFF_RADIE_PX;
+      const traffar = karta.queryRenderedFeatures(
+        [[punkt.x - r, punkt.y - r], [punkt.x + r, punkt.y + r]],
+        { layers: ['ek-k-sym'] },
+      ) as { properties: Record<string, unknown> }[];
+      const n = traffar.map((f) => String(f.properties?.kommentarNyckel ?? '')).find((x) => x !== '');
+      if (n) onValjKommentarRef.current(n);
+    };
+
     // TRYCK. En ruta runt fingret (TRAFF_RADIE_PX per sida = 44 pt) i stallet for
     // en punkt: en basvag ar nagra pixlar bred och en tum ar det inte. Bara
     // kontrollpunkternas och provytornas lager fragas - KONTEXTEN (ek-k-*) ar
@@ -558,7 +661,25 @@ export default function RundKarta({
         onRitaTryckRef.current?.([e.lngLat.lng, e.lngLat.lat], Date.now(), { x: e.point.x, y: e.point.y });
         return;
       }
-      if (!onValjPunktRef.current && !onValjProvytaRef.current && !onValjObservationRef.current && !onValjNoteringRef.current) return;
+      // EN KOMMENTARBUBBLA GAR FORE ALLT UNDER SIG (samma regel som planeringsvyn): den star ofta UTANFOR det den hor till
+      // (22 px over ytans namn), sa ett tryck pa den oppnade annars ytan eller traktdelen under. Hornbubblan hor till sin
+      // symbol och fragas inte har - den foljer symbolens eget tryck.
+      if (onValjKommentarRef.current) {
+        const bubbelIdn = KOMMENTAR_TRAFF_LAGERLISTA.filter((id) => map.getLayer(id));
+        if (bubbelIdn.length > 0) {
+          const tr = TECKEN_TRAFF_PX;
+          const bubblor = map.queryRenderedFeatures(
+            [[e.point.x - tr, e.point.y - tr], [e.point.x + tr, e.point.y + tr]],
+            { layers: bubbelIdn },
+          ) as { properties: Record<string, unknown> }[];
+          const n = bubblor.map((f) => String(f.properties?.id ?? '')).find((x) => x !== '');
+          if (n) { onValjKommentarRef.current(n); return; }
+        }
+      }
+      if (!onValjPunktRef.current && !onValjProvytaRef.current && !onValjObservationRef.current && !onValjNoteringRef.current) {
+        kontextKommentar(map, e.point);
+        return;
+      }
       const noteringIdn = noteringLagerIdn();
       const lagerIdn = ((map.getStyle()?.layers ?? []) as { id: string }[])
         .map((l) => l.id)
@@ -578,11 +699,21 @@ export default function RundKarta({
         kandidater.push({ id, kind, dPx: avstandTillGeometriPx(f.geometry, e.point, (c) => map.project(c)) });
       }
       const traff = valjTraff(kandidater);
-      if (!traff) return;
+      // Ingen kontrollpunkt, provyta, observation eller notering under fingret: en KONTEXTSYMBOL med kommentar gar anda att
+      // oppna (kontexten ar annars bara orientering). En kontrollpunkt vinner alltid - trycket ska aldrig stjalas fran uppgiften.
+      if (!traff) { kontextKommentar(map, e.point); return; }
       if (traff.kind === 'provyta') onValjProvytaRef.current?.(Number(traff.id));
       else if (traff.kind === 'observation') onValjObservationRef.current?.(traff.id);
       else if (traff.kind === 'notering') onValjNoteringRef.current?.(traff.id);
-      else onValjPunktRef.current?.(traff.id);
+      else {
+        onValjPunktRef.current?.(traff.id);
+        // En KONTROLLPUNKT med kommentar: punkten markeras som vanligt (trycket stjals aldrig fran uppgiften) OCH kortet
+        // oppnas, for dockans rad visar bara snapshotens `plan_kommentar` — en kartkommentar skriven efteråt star inte dar,
+        // och da vore bubblan ett lofte vi inte haller.
+        const n = traffar.map((f) => (traffIdFranEgenskaper(f.properties) === traff.id ? String(f.properties?.kommentarNyckel ?? '') : ''))
+          .find((x) => x !== '');
+        if (n) onValjKommentarRef.current?.(n);
+      }
     });
 
     // Kortet under kartan andrar hojd (kommentar, avvikelse) - da andras kartans
@@ -654,16 +785,37 @@ export default function RundKarta({
         },
       });
 
-      // VIDAS TRAKTGRANS ovanpa stammolnet, under allt annat: underlag att jamfora mot. Slackt tills menyn tander det.
-      map.addSource(VIDA_GRANS_KALLA, { type: 'geojson', data: vidaGeo });
-      for (const spec of vidaGransLager()) laggTillLager(map, spec);
-
-      // BILDERNA FORE LAGREN: symboler, pilar och basvagsnummer.
+      // BILDERNA FORE LAGREN: symboler, pilar och basvagsnummer - och kraftledningens stolpe, som bara Vidas lager behover.
+      try {
+        if (!map.hasImage(KRAFTLEDNING_STOLPE_BILD)) {
+          const b = canvasToMapLibreImage(ritaStolpeIkon());
+          if (b) map.addImage(KRAFTLEDNING_STOLPE_BILD, b);
+        }
+      } catch (e) { console.error('[egenkontroll] kraftledning-stolpe:', e); }
       await laggTillBilder(map, nummerRef.current);
       // Kartan kan ha tagits bort medan bilderna laddades (komponenten
       // avmonterades). Da finns inget att lagga lager pa - och addSource pa en
       // borttagen karta kastar.
       if (mapRef.current !== map) return;
+
+      // VIDAS EGNA LAGER ovanpa stammolnet, under kontexten: hansynsytor, nyckelbiotoper, fornlamningar, RAA-lamningar,
+      // kraftledningen, avlaggen, Vidas basvagar och traktdelens snitselgrans (lib/egenkontrollVidaLager, 2026-12-01).
+      // Till 2026-12-01 ritades BARA traktgransen har, som en vit streckad linje - resten av Vidas leverans fanns inte pa kartan.
+      map.addSource(VIDA_KALLA.geo, { type: 'geojson', data: vidaData.geo });
+      map.addSource(VIDA_KALLA.delar, { type: 'geojson', data: vidaData.delar });
+      map.addSource(VIDA_KALLA.etikett, { type: 'geojson', data: vidaData.etikett });
+      // RAA-ikonerna ritas ur appens EGEN kulturlamningsbild (samma som planeringsvyn, lib/raaIkon). Hamtningen far ta tid:
+      // lagren ritar inget forran bilden finns, och kartan ska inte vanta pa den. Ingen kultursymbol = inget R-marke, men
+      // lamningarnas linjer och ytor ritas anda.
+      loadMarkerCanvas('culturemonument').then((bas) => {
+        if (mapRef.current !== map) return;
+        for (const [namn, slag] of RAA_BILDER) {
+          try {
+            if (!map.hasImage(namn)) { const b = canvasToMapLibreImage(ritaRaaIkon(slag, bas)); if (b) map.addImage(namn, b); }
+          } catch (e) { console.error('[egenkontroll] raa-ikon:', namn, e); }
+        }
+      }).catch(() => { /* se ovan */ });
+      for (const spec of vidaKartLager()) laggTillLager(map, spec);
 
       // KONTEXT underst: nedtonat, tunt, ej tryckbart. Typens utseende behalls.
       map.addSource(KONTEXT_KALLA, { type: 'geojson', data: kontextGeo });
@@ -684,6 +836,20 @@ export default function RundKarta({
         map.addSource(SPAR_KALLA[roll], { type: 'geojson', data: sparGeo[roll] });
         for (const spec of sparLager(roll)) laggTillLager(map, spec, 'ek-p-nummer');
       }
+
+      // PLANERARENS PILAR: fallträdet och "kor upp och backa", over sparen (en pil ska inte doljas av ett band) men FORE
+      // kontrollpunkternas nummer och symboler. Alltid pa: det ar planerarens egna markeringar, och besiktaren ska kunna
+      // kontrollera att det blev som planeraren sa. Samma bilder och lager som i hytten (lib/fallTrad, lib/korUpp).
+      try {
+        for (const b of PIL_BILDER) {
+          if (map.hasImage(b.namn)) continue;
+          const bild = canvasToMapLibreImage(b.rita());
+          if (bild) map.addImage(b.namn, bild, { pixelRatio: b.pixelRatio });
+        }
+        map.addSource(PIL_KORUPP_KALLA, { type: 'geojson', data: pilGeo.korUpp });
+        map.addSource(PIL_TRAD_KALLA, { type: 'geojson', data: pilGeo.trad });
+        for (const spec of pilLager()) laggTillLager(map, spec, 'ek-p-nummer');
+      } catch (e) { console.error('[egenkontroll] pilarna kunde inte laggas till:', e); }
 
       // NOTERINGARNA: linjer, punkter och pilspetsar over planens vagar och hyttsparet (8a) men FORE kontrollpunkternas nummer och symboler -
       // en rattelse ligger over det uppmatta, och doljer aldrig vilken punkt det galler. Etiketterna lagger sig overst, nedan.
@@ -713,6 +879,13 @@ export default function RundKarta({
       // doljas av en kontrollpunkt som hamnar pa samma plats.
       map.addSource(OBSERVATION_KALLA, { type: 'geojson', data: observationGeo });
       for (const spec of observationLager()) laggTillLager(map, spec);
+
+      // KOMMENTARBUBBLORNA: hornbubblan pa symbolerna (en per symbolkalla - kontexten och kontrollpunkterna) och den
+      // fristaende pa linjer, ytor, traktdelar och Vidas objekt, med sin osynliga traffyta. Overst bland markeringarna:
+      // en bubbla som doljs av nasta symbol sager inget. Texten star aldrig pa kartan - kortet laser upp den.
+      laggTillTeckenBilder(map);
+      map.addSource(KOMMENTAR_KALLA, { type: 'geojson', data: kommentarGeo });
+      for (const spec of [...kommentarHornLager(), ...kommentarFriLager()]) laggTillLager(map, spec);
 
       // ETIKETTERNA overst (de ska kunna lasas), och sedan ritningen medan man ritar. Din position ligger over allt.
       for (const spec of noteringEtikettLager()) laggTillLager(map, spec);
@@ -772,6 +945,10 @@ export default function RundKarta({
     map.getSource(KONTROLL_KALLA)?.setData(punktGeo);
     map.getSource(NUMMER_KALLA)?.setData(nummerGeo);
     map.getSource(KONTEXT_KALLA)?.setData(kontextGeo);
+    map.getSource(PIL_KORUPP_KALLA)?.setData(pilGeo.korUpp);
+    map.getSource(PIL_TRAD_KALLA)?.setData(pilGeo.trad);
+    laggTillTeckenBilder(map);                      // nya slag (orange Viktigt) behover sin bild FORE datan
+    map.getSource(KOMMENTAR_KALLA)?.setData(kommentarGeo);
     map.getSource(BACKVAG_KALLA)?.setData(backvagGeo);
     map.getSource('ek-avvikelser')?.setData(avvikelseGeo);
     map.getSource(PROVYTA_KALLA)?.setData(provyteGeo);
@@ -782,8 +959,10 @@ export default function RundKarta({
     map.getSource('ek-stammar')?.setData(stamGeo);
     map.getSource(SPAR_KALLA.skordare)?.setData(sparGeo.skordare);
     map.getSource(SPAR_KALLA.skotare)?.setData(sparGeo.skotare);
-    map.getSource(VIDA_GRANS_KALLA)?.setData(vidaGeo);
-  }, [punktGeo, nummerGeo, kontextGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaGeo, laddad]);
+    map.getSource(VIDA_KALLA.geo)?.setData(vidaData.geo);
+    map.getSource(VIDA_KALLA.delar)?.setData(vidaData.delar);
+    map.getSource(VIDA_KALLA.etikett)?.setData(vidaData.etikett);
+  }, [punktGeo, nummerGeo, kontextGeo, pilGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaData, laddad]);
 
   // --- Bakgrundskartan ------------------------------------------------------
   // Alla fyra ligger redan i stilen; vi tander en och slacker de andra. Att
@@ -826,7 +1005,8 @@ export default function RundKarta({
       if (map.getLayer(lagerId)) map.setLayoutProperty(lagerId, 'visibility', pa ? 'visible' : 'none');
     };
     const punkterPa = egnaVarden.ekPunkter !== false;
-    for (const id of [...kontrollLagerIdn(), 'ek-avvikelse']) satt(id, punkterPa);
+    // Hornbubblan pa en kontrollpunkt foljer punkterna - en bubbla utan sin symbol sager ingenting.
+    for (const id of [...kontrollLagerIdn(), 'ek-avvikelse', KOMMENTAR_HORN_KONTROLL]) satt(id, punkterPa);
     const ytorPa = egnaVarden.ekProvytor !== false;
     for (const id of provytaLagerIdn()) satt(id, ytorPa);
     const observationerPa = egnaVarden.ekObservationer !== false;
@@ -843,7 +1023,9 @@ export default function RundKarta({
       const nyckel = roll === 'skordare' ? 'ekSparSkordare' : 'ekSparSkotare';
       for (const id of sparLagerIdn(roll)) satt(id, egnaVarden[nyckel] === true);
     }
-    for (const id of vidaGransLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
+    // Den vita mittlinjen = skotaren har kort i skordarens band: den syns bara nar BADA sparen ar pa (som i planeringen).
+    satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true);
+    for (const id of vidaKartLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
   }, [egnaVarden, laddad]);
 
   // RITAR man: hårkors som pekare (som planeringens ritlage), annars MapLibres egen.
