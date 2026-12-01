@@ -11,7 +11,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
     <MachineKey>PONS20SDJAA270231</MachineKey>
     <OperatorDefinition><OperatorKey>3</OperatorKey><OperatorUserID>stefan</OperatorUserID><FirstName>Stefan</FirstName></OperatorDefinition>
     <ObjectDefinition><ObjectKey>117</ObjectKey><ObjectName>400763 Akelius Tåget SA -26</ObjectName><StartDate>2026-08-11T05:02:00+02:00</StartDate></ObjectDefinition>
-    <ProductDefinition><ProductKey>315</ProductKey></ProductDefinition>
+    <ProductDefinition><ProductKey>315</ProductKey><ModificationDate modificationAuthor="Stefan Karlsson">2026-02-03T09:10:00+01:00</ModificationDate><ProductAuthor>Stefan Karlsson</ProductAuthor></ProductDefinition>
     <Stem>
       <StemKey>1</StemKey>
       <HarvestDate>2026-08-11T06:12:43+02:00</HarvestDate>
@@ -84,6 +84,20 @@ describe('rensaHpr — virket kvar, produktionen borta', () => {
 
   it('sistaDag tar den senaste', () => {
     expect(sistaDag('2026-08-11T06:00 2026-09-04T14:55')).toBe('2026-09-04');
+  });
+});
+
+describe('namn i Author-fält (Tåget: modificationAuthor="Stefan Karlsson")', () => {
+  it('attribut och element blir "unknown", dagen blir slutdagen', () => {
+    const x = rensaHpr(XML).xml;
+    expect(x).not.toContain('Stefan');
+    expect(x).toContain('<ModificationDate modificationAuthor="unknown">2026-09-08T00:00:00+01:00</ModificationDate>');
+    expect(x).toContain('<ProductAuthor>unknown</ProductAuthor>');
+  });
+  it('kontrollen stoppar en fil där ett namn finns kvar', () => {
+    expect(() => kontrollera('<A modificationAuthor="Stefan Karlsson"/>', '2026-09-04')).toThrow(/namn/);
+    expect(() => kontrollera('<ProductAuthor>Stefan</ProductAuthor>', '2026-09-04')).toThrow(/namn/);
+    expect(() => kontrollera('<A modificationAuthor="unknown"/>', '2026-09-04')).not.toThrow();
   });
 });
 

@@ -12,6 +12,8 @@
 //  3. Varje tidpunkt någon annanstans i filen (text eller attribut) får samma värde.
 //  3b. Datum utan klockslag får också slutdagen.
 //  4. Element vars namn slutar på "Duration" tas bort.
+//  4b. Vem som ändrat något i maskinen (attribut eller element med "Author" i namnet, t.ex.
+//      modificationAuthor="Stefan Karlsson" på sortimentsinställningarna) blir "unknown".
 //  5. En kommentar överst säger vad som ändrats — ingen ska tro att tiderna är riktiga.
 // Efteråt kontrolleras filen: finns det kvar en tidpunkt med klockslag, eller en förare, kastas ett
 // fel. Hellre ingen fil än en fil som visar produktionen.
@@ -46,6 +48,12 @@ export function rensaHpr(xml: string, slutdagForAlla?: string): RensadHpr {
   let ut = xml.replace(
     /<((?:[\w.-]+:)?)((?:Operator[\w.-]*)|(?:[\w.-]*Duration))\b[^>]*?(?:\/>|>[\s\S]*?<\/\1\2\s*>)/g,
     () => { bortOperator++; return ''; },
+  );
+  // 4b. Personnamn i Author-fält (attribut och element).
+  ut = ut.replace(/\b([\w.-]*Author[\w.-]*)="[^"]*"/gi, (_m, a: string) => `${a}="unknown"`);
+  ut = ut.replace(
+    /<((?:[\w.-]+:)?)([\w.-]*Author[\w.-]*)(\b[^>]*)>[^<]*<\/\1\2\s*>/gi,
+    (_m, p: string, namn: string, attr: string) => `<${p}${namn}${attr}>unknown</${p}${namn}>`,
   );
   // 2. Element som slutar på Date/Time: hela innehållet blir slutdagen.
   ut = ut.replace(
@@ -89,4 +97,7 @@ export function kontrollera(xml: string, slutdag: string): void {
     if (m[0] !== slutdag) throw new Error(`Ett datum finns kvar i filen (${m[0]}) — filen lämnas inte ut.`);
   }
   if (/<(?:[\w.-]+:)?Operator/.test(xml)) throw new Error('Förare finns kvar i filen — filen lämnas inte ut.');
+  for (const m of xml.matchAll(/\b[\w.-]*Author[\w.-]*="([^"]*)"|<(?:[\w.-]+:)?[\w.-]*Author[\w.-]*\b[^>]*>([^<]*)</gi)) {
+    if ((m[1] ?? m[2] ?? '').trim() !== 'unknown') throw new Error('Ett namn finns kvar i filen — filen lämnas inte ut.');
+  }
 }
