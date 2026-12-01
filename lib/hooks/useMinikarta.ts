@@ -105,7 +105,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
   if (!loggRef.current && typeof window !== 'undefined') {
     let minne: Storage | null = null; try { minne = localStorage; } catch { /* */ }
     const l = new Logg(minne);
-    l.start([...l.laddaFran(), { t: Date.now(), text: '── appen startad ──' }]);   // samma logg som testsidan (/minikarta-test) läser
+    l.start([...l.laddaFran(), { t: Date.now(), text: '── appen startad ──' }]);   // loggen överlever en omladdning; nyckelraderna går också till fart_logg (minikarta:*)
     loggRef.current = l;
   }
   const fartLogg = useCallback((h: string, ms: number, d?: Record<string, number | string | null>) => {
