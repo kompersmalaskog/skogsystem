@@ -257,6 +257,14 @@ describe('fallen runt', () => {
   });
 });
 
+describe('kommentarer kommer aldrig med (Martin 2026-12-01)', () => {
+  it('fotot får bara sorten, aldrig kommentaren', () => {
+    const v = byggRapportVy(husjonas({ slut: { ...TAGET_SLUT, foton: [{ url: 'https://x/f.jpg', typ: 'Kulturstubbe', kommentar: 'gör en k stubbe här' }] } }));
+    expect(v.hansyn?.foton).toEqual([{ url: 'https://x/f.jpg', text: 'Kulturstubbe' }]);
+    expect(JSON.stringify(v)).not.toContain('stubbe här');
+  });
+});
+
 describe('format', () => {
   it('heltal med mellanslag och riktigt minustecken', () => {
     expect(heltal(433163.2)).toBe('433 163');

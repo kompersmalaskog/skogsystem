@@ -339,7 +339,8 @@ function byggHansyn(d: MarkagarRapport): RapportVy['hansyn'] {
   if (!s || s.hansyn.length === 0) return null;
   return {
     rader: s.hansyn.map(h => ({ nyckel: h.typ, namn: h.typ, hoger: `${heltal(h.antal)} st` })),
-    foton: s.foton.map(f => ({ url: f.url, text: f.kommentar ? `${f.typ} · ${f.kommentar}` : f.typ })),
+    // Inga kommentarer i rapporten (Martin 2026-12-01): de är skrivna till föraren.
+    foton: s.foton.map(f => ({ url: f.url, text: f.typ })),
   };
 }
 
