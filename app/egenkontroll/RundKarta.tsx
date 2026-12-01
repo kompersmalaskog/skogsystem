@@ -48,6 +48,8 @@ import {
   planVagLager, planVagLagerIdn, sparKallor, sparLager, sparLagerIdn, SPAR_MITT_LAGER_ID,
 } from '@/lib/egenkontrollkarta';
 import { VIDA_KALLA, vidaFeatures as byggVidaFeatures, vidaKartLager, vidaKartLagerIdn } from '@/lib/egenkontrollVidaLager';
+import { PIL_BILDER, PIL_KORUPP_KALLA, PIL_TRAD_KALLA, pilKallor, pilLager, pilarUr } from '@/lib/egenkontrollPilar';
+import { svgTillGeoJson } from '@/lib/kartkoordinater';
 import { RAA_BILDER, ritaRaaIkon } from '@/lib/raaIkon';
 import { IKON_PIXELRATIO, provytaBildNamn, ritaProvytaIkon } from '@/lib/provytaIkon';
 import { OBS_PIXELRATIO, observationBildNamn, ritaObservationIkon } from '@/lib/observationIkon';
@@ -461,6 +463,16 @@ export default function RundKarta({
   }, [kontext, punkter, origo, kommentarNycklar, viktigtNycklar]);
   const kontextGeo = kontextMed.geo;
 
+  // PLANERARENS PILAR: fällträdet och "kör upp och backa". `kontextFeature` känner bara de två gamla pilsorterna
+  // (PIL_STIL) och släppte dessa TYST — Bondeskog har sex kör-upp-pilar som aldrig ritades. Samma bild, bredd och
+  // ord som i hytten (lib/fallTrad, lib/korUpp); urvalet i lib/egenkontrollPilar.
+  const pilGeo = useMemo(() => {
+    if (!origo) return { trad: TOM, korUpp: TOM };
+    const svg = (x: number, y: number) => { const [lon, lat] = svgTillGeoJson(x, y, origo); return { lat, lon }; };
+    const p = pilKallor(pilarUr(kontext.map((m) => m?.data), svg));
+    return { trad: p.trad as unknown as Geo, korUpp: p.korUpp as unknown as Geo };
+  }, [kontext, origo]);
+
   /**
    * KOMMENTARBUBBLORNA som star for sig sjalva: linjer och ytor (planens och kontrollpunkternas), Vidas traktdelar och
    * Vidas egna objekt. Samma funktion som planeringsvyn och korvyn (lib/kommentarTecken `teckenPunkter`), sa ett tecken
@@ -825,6 +837,20 @@ export default function RundKarta({
         for (const spec of sparLager(roll)) laggTillLager(map, spec, 'ek-p-nummer');
       }
 
+      // PLANERARENS PILAR: fallträdet och "kor upp och backa", over sparen (en pil ska inte doljas av ett band) men FORE
+      // kontrollpunkternas nummer och symboler. Alltid pa: det ar planerarens egna markeringar, och besiktaren ska kunna
+      // kontrollera att det blev som planeraren sa. Samma bilder och lager som i hytten (lib/fallTrad, lib/korUpp).
+      try {
+        for (const b of PIL_BILDER) {
+          if (map.hasImage(b.namn)) continue;
+          const bild = canvasToMapLibreImage(b.rita());
+          if (bild) map.addImage(b.namn, bild, { pixelRatio: b.pixelRatio });
+        }
+        map.addSource(PIL_KORUPP_KALLA, { type: 'geojson', data: pilGeo.korUpp });
+        map.addSource(PIL_TRAD_KALLA, { type: 'geojson', data: pilGeo.trad });
+        for (const spec of pilLager()) laggTillLager(map, spec, 'ek-p-nummer');
+      } catch (e) { console.error('[egenkontroll] pilarna kunde inte laggas till:', e); }
+
       // NOTERINGARNA: linjer, punkter och pilspetsar over planens vagar och hyttsparet (8a) men FORE kontrollpunkternas nummer och symboler -
       // en rattelse ligger over det uppmatta, och doljer aldrig vilken punkt det galler. Etiketterna lagger sig overst, nedan.
       sakraNoteringBilder(map, noteringarRef.current);
@@ -919,6 +945,8 @@ export default function RundKarta({
     map.getSource(KONTROLL_KALLA)?.setData(punktGeo);
     map.getSource(NUMMER_KALLA)?.setData(nummerGeo);
     map.getSource(KONTEXT_KALLA)?.setData(kontextGeo);
+    map.getSource(PIL_KORUPP_KALLA)?.setData(pilGeo.korUpp);
+    map.getSource(PIL_TRAD_KALLA)?.setData(pilGeo.trad);
     laggTillTeckenBilder(map);                      // nya slag (orange Viktigt) behover sin bild FORE datan
     map.getSource(KOMMENTAR_KALLA)?.setData(kommentarGeo);
     map.getSource(BACKVAG_KALLA)?.setData(backvagGeo);
@@ -934,7 +962,7 @@ export default function RundKarta({
     map.getSource(VIDA_KALLA.geo)?.setData(vidaData.geo);
     map.getSource(VIDA_KALLA.delar)?.setData(vidaData.delar);
     map.getSource(VIDA_KALLA.etikett)?.setData(vidaData.etikett);
-  }, [punktGeo, nummerGeo, kontextGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaData, laddad]);
+  }, [punktGeo, nummerGeo, kontextGeo, pilGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaData, laddad]);
 
   // --- Bakgrundskartan ------------------------------------------------------
   // Alla fyra ligger redan i stilen; vi tander en och slacker de andra. Att
