@@ -28,7 +28,7 @@ export function sparaMiniLage(maskin: string | null | undefined, lage: MiniLage,
   try { m?.setItem(LAGE_NYCKEL(maskin ?? 'okand'), lage); } catch { /* */ }
 }
 
-// ── Fönstrets storlek: vi minns den och ber Chrome om den nästa gång (Chrome minns oftast platsen själv; det går inte att flytta ett fönster från koden) ──
+// ── Fönstrets storlek: vi minns den och ber Chrome om den nästa gång (platsen: se nästa avsnitt) ──
 export const PIP_STANDARD = { b: 360, h: 300 };
 export const PIP_MIN = { b: 240, h: 200 };
 export const PIP_MAX = { b: 720, h: 640 };
@@ -49,6 +49,25 @@ export function sparaPipStorlek(maskin: string | null | undefined, s: { b: numbe
   // En krympt rad (Följer maskinen) är inte förarens val av storlek: under minimihöjden sparas ingenting.
   if (!(s.b >= PIP_MIN.b && s.h >= PIP_MIN.h)) return;
   try { m?.setItem(STORLEK_NYCKEL(maskin ?? 'okand'), JSON.stringify(klamStorlek(s))); } catch { /* */ }
+}
+
+// ── Fönstrets plats (screenX/screenY): vi minns den per maskin och försöker lägga tillbaka fönstret dit (lib/minikarta/plats.ts) ──
+export interface PipPlats { x: number; y: number }
+const PLATS_NYCKEL = (maskin: string) => `minikarta_plats_v1:${maskin}`;
+/** En plats som går att tro på: ändliga tal, inte Windows "minimerad" (−32000) och inte långt utanför varje tänkbar skärm. */
+export const arRimligPlats = (p: { x: number; y: number } | null | undefined): p is PipPlats =>
+  !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x > -20000 && p.x < 40000 && p.y > -20000 && p.y < 40000;
+export function lasPipPlats(maskin: string | null | undefined, m: Minne | null = lagring()): PipPlats | null {
+  try {
+    const v = JSON.parse(m?.getItem(PLATS_NYCKEL(maskin ?? 'okand')) ?? 'null');
+    const p = v ? { x: Math.round(v.x), y: Math.round(v.y) } : null;
+    return arRimligPlats(p) ? p : null;
+  } catch { return null; }
+}
+export function sparaPipPlats(maskin: string | null | undefined, p: { x: number; y: number }, m: Minne | null = lagring()): void {
+  const r = { x: Math.round(p.x), y: Math.round(p.y) };
+  if (!arRimligPlats(r)) return;
+  try { m?.setItem(PLATS_NYCKEL(maskin ?? 'okand'), JSON.stringify(r)); } catch { /* */ }
 }
 
 // ── "Öppna minikartan igen": fönstret stängs av Chrome när appen laddas om. Flaggan överlever omladdningen (sessionStorage) men inte att fliken stängs. ──

@@ -12,7 +12,8 @@
 
 import type { Logg } from './logg';
 import { MiniStil, kartaLas } from './miniStil';
-import { klamStorlek, lasPipStorlek, markeraVarOppen, sparaPipStorlek, type MiniLage, PIP_MIN } from './pa';
+import { klamStorlek, lasPipPlats, lasPipStorlek, markeraVarOppen, sparaPipPlats, sparaPipStorlek, type MiniLage, PIP_MIN } from './pa';
+import { PlatsMinne } from './plats';
 import { nyRorelse, stegaRorelse, type RorelseState } from './rorelse';
 import { pipApi, type PipApi } from './pipFonster';
 import { setMiniFonster } from './fonster';
@@ -104,6 +105,7 @@ export class MiniFonster {
   // mätning
   private renderAntal = 0; private fixAntal = 0; private langaMs = 0; private langaAntal = 0; private glappMax = 0;
   private storlekTimer: ReturnType<typeof setTimeout> | null = null;
+  private plats: PlatsMinne | null = null;
 
   constructor(private b: MiniBehov) { this.rorelse = nyRorelse('kor', this.nu()); }
 
@@ -138,6 +140,12 @@ export class MiniFonster {
     this.renderAntal = 0; this.fixAntal = 0; this.langaMs = 0; this.langaAntal = 0; this.glappMax = 0;
     markeraVarOppen(true);
     this.bygg(w, karta);
+    // Platsminnet: lägg fönstret där föraren senast lade det (om Chrome låter) och lär in en ny plats när hen flyttar det. Se lib/minikarta/plats.ts.
+    this.plats = new PlatsMinne(w, {
+      las: () => lasPipPlats(this.b.maskinId), spara: (p) => sparaPipPlats(this.b.maskinId, p),
+      logg: (t) => this.loggaRad(t), fart: (h, ms, d) => this.fart(h, ms, d),
+    });
+    try { this.plats.start(); } catch { /* platsminnet får aldrig fälla öppningen */ }
     this.loggaRad(`Öppnad ${w.innerWidth}×${w.innerHeight} på ${w.screenX},${w.screenY} · läge ${lage === 'alltid' ? 'Alltid uppe' : 'Följer maskinen'} · aktivitet ${aktiv === undefined ? '?' : aktiv ? 'ja' : 'nej'}`);
     this.fart('oppnad', 0, { b: w.innerWidth, h: w.innerHeight, x: w.screenX, y: w.screenY, lage });
     return true;
@@ -335,6 +343,8 @@ export class MiniFonster {
     const tid = this.nu() - this.oppnadVid;
     const b = w.innerWidth, h = w.innerHeight, x = w.screenX, y = w.screenY;
     if (!this.krympt) sparaPipStorlek(this.b.maskinId, { b, h });
+    try { this.plats?.stopp(); } catch { /* */ }
+    this.plats = null;
     this.pip = null; this.handtag = null;
     for (const s of this.sonder.splice(0)) { try { s(); } catch { /* */ } }
     if (this.storlekTimer) { clearTimeout(this.storlekTimer); this.storlekTimer = null; }
