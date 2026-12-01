@@ -250,16 +250,34 @@ function sparRader(i: LagerIndata): LagerRad[] {
   });
 }
 
+/**
+ * EN rad for ALLT Vidas (2026-12-01): traktgransen, hansynsytorna, nyckelbiotoperna, fornlamningarna, RAA-lamningarna,
+ * kraftledningen, avlaggen och Vidas basvagar. Nyckeln heter fortfarande `ekVidaGrans` - en sparning fran fore andringen
+ * ska galla - men raden heter och gor nu nagot storre. Till 2026-12-01 ritades BARA traktgransen, och det var felet: en stor
+ * del av hansynen pa en trakt ar Vidas, och det ar just den besiktaren ska granska.
+ */
 function vidaRad(i: LagerIndata): LagerRad {
-  const bas = { id: 'ekVidaGrans' as const, namn: 'Vidas traktgräns', grupp: GRUPP_PLAN };
+  const bas = { id: 'ekVidaGrans' as const, namn: 'Vidas lager', grupp: GRUPP_PLAN };
   const av = (beskrivning: string): LagerRad => ({ ...bas, beskrivning, avstangd: true });
   if (i.vida.typ === 'laddar') return av(LAGER_TEXT.vidaLaddar);
   if (i.vida.typ === 'fel') return av(LAGER_TEXT.vidaFel);
   if (i.vida.typ === 'saknas') return av(LAGER_TEXT.vidaIngen);
   // Ok men inga ytringar (t.ex. bara linjer i lagret): det finns inget att rita, och det sags.
   if (!i.vida.ringar || i.vida.ringar.length === 0) return av(LAGER_TEXT.vidaIngen);
-  const n = i.vida.ringar.length;
-  return { ...bas, beskrivning: n === 1 ? 'Traktgränsen ur Vidas leverans' : `${n} traktdelar ur Vidas leverans` };
+  return { ...bas, beskrivning: vidaBeskrivning(i.vida) };
+}
+
+/** Vad Vidas leverans faktiskt innehaller, i ord: traktdelarna forst, sedan det som finns. Aldrig en uppraknad sort som ar noll. */
+export function vidaBeskrivning(vida: Extract<LagerIndata['vida'], { typ: 'ok' }>): string {
+  const n = vida.ringar?.length ?? 0;
+  const delar = [n === 1 ? 'traktgränsen' : `${n} traktdelar`];
+  const ytor = (vida.ytor ?? []).length;
+  const linjer = (vida.linjer ?? []).length;
+  const punkter = (vida.punkter ?? []).length;
+  if (ytor > 0) delar.push(antal(ytor, 'yta', 'ytor'));
+  if (linjer > 0) delar.push(antal(linjer, 'linje', 'linjer'));
+  if (punkter > 0) delar.push(antal(punkter, 'punkt', 'punkter'));
+  return `Ur Vidas leverans: ${delar.join(', ')}`;
 }
 
 /** Alla rader i menyn, i den ordning de ritas. Gruppen "Egenkontrollen" forst: det rundan handlar om. */

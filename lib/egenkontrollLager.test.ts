@@ -183,7 +183,7 @@ describe('raderna i menyn', () => {
     });
   });
 
-  describe('VIDAS TRAKTGRANS', () => {
+  describe('VIDAS LAGER', () => {
     it('saknas, laddar, fel och "ok men inga ytor" ger varsin forklaring (ok utan ringar = inget att rita, och det sags)', () => {
       expect(rad(indata({ vida: { typ: 'saknas' } }), 'ekVidaGrans')).toMatchObject({ avstangd: true, beskrivning: 'Vida har ingen traktgräns för det här objektet' });
       expect(rad(indata({ vida: { typ: 'laddar' } }), 'ekVidaGrans')).toMatchObject({ avstangd: true, beskrivning: LAGER_TEXT.vidaLaddar });
@@ -192,10 +192,13 @@ describe('raderna i menyn', () => {
       expect(rad(indata({ vida: { typ: 'ok', gran: OK_GRANS.gran } }), 'ekVidaGrans')).toMatchObject({ avstangd: true, beskrivning: LAGER_TEXT.vidaIngen });
     });
 
-    it('flera traktdelar raknas', () => {
+    it('raden sager VAD som ritas, inte bara att gransen finns - ytor, linjer och punkter raknas med (2026-12-01)', () => {
       const tva = [OK_GRANS.ringar![0], OK_GRANS.ringar![0]];
-      expect(rad(indata({ vida: { ...OK_GRANS, ringar: tva } }), 'ekVidaGrans').beskrivning).toBe('2 traktdelar ur Vidas leverans');
-      expect(rad(indata(), 'ekVidaGrans').beskrivning).toBe('Traktgränsen ur Vidas leverans');
+      expect(rad(indata({ vida: { ...OK_GRANS, ringar: tva } }), 'ekVidaGrans').beskrivning).toBe('Ur Vidas leverans: 2 traktdelar');
+      expect(rad(indata(), 'ekVidaGrans').beskrivning).toBe('Ur Vidas leverans: traktgränsen');
+      // Bondeskog-fallet: tre hansynsytor, en kraftledning och tva avlagg ska STA i raden - foraren ska se att de finns innan han tander.
+      const fullt = { ...OK_GRANS, ytor: [1, 2, 3], linjer: [1], punkter: [1, 2] } as any;
+      expect(rad(indata({ vida: fullt }), 'ekVidaGrans').beskrivning).toBe('Ur Vidas leverans: traktgränsen, 3 ytor, 1 linje, 2 punkter');
     });
   });
 

@@ -771,7 +771,9 @@ export default function EgenkontrollRundaPage() {
   };
 
   const planVagar = useMemo(() => raknaPlanVagar(kontext, vy?.punkter ?? []), [kontext, vy?.punkter]);
-  const vidaRingar = useMemo(() => (vida.typ === 'ok' ? vida.ringar ?? [] : []), [vida]);
+  // HELA Vidas leverans till kartan - inte bara traktgransens ringar (2026-12-01). Lases EN gang med origokvittot
+  // (lasVidaGrans), aldrig en andra fraga mot objekt_geometri.
+  const vidaLagerData = useMemo(() => (vida.typ === 'ok' ? vida.features ?? [] : []), [vida]);
   const lagerIndata = useMemo<LagerIndata>(() => ({
     origoOk: !!origo, kontextStatus, planVagar, spar, vida,
     stammarText: stamBeskrivning(stammar, stamFel),
@@ -1143,7 +1145,7 @@ export default function EgenkontrollRundaPage() {
               overlays={overlays}
               egnaVarden={egnaVarden}
               spar={sparData}
-              vidaRingar={vidaRingar}
+              vidaFeatures={vidaLagerData}
               position={pos.position}
               noteringar={noteringar}
               rita={rita && rita.verktyg !== null && !noteringSheet ? { verktyg: rita.verktyg, tryck: rita.tryck } : null}

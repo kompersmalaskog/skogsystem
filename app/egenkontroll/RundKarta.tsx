@@ -37,21 +37,23 @@ import {
 } from '@/lib/egenkontrollkarta';
 import { backvagFeatureUrData, backvagLager, klassaPunkt } from '@/lib/egenkontrollkarta';
 import {
-  BACKVAG_LAGER_ID, BACKVAG_OPACITET, SPAR_KALLA, VIDA_GRANS_KALLA,
-  planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn, vidaGransFeatures, vidaGransLager, vidaGransLagerIdn,
+  BACKVAG_LAGER_ID, BACKVAG_OPACITET, SPAR_KALLA,
+  planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn,
 } from '@/lib/egenkontrollkarta';
+import { VIDA_KALLA, vidaFeatures as byggVidaFeatures, vidaKartLager, vidaKartLagerIdn } from '@/lib/egenkontrollVidaLager';
+import { RAA_BILDER, ritaRaaIkon } from '@/lib/raaIkon';
 import { IKON_PIXELRATIO, provytaBildNamn, ritaProvytaIkon } from '@/lib/provytaIkon';
 import { OBS_PIXELRATIO, observationBildNamn, ritaObservationIkon } from '@/lib/observationIkon';
 import { OBSERVATION_TONER } from '@/lib/egenkontrollObservation';
 import type { ProvytaStatus } from '@/lib/provytor';
 import { snedstreckBild, snedstreckId, SNEDSTRECK_GRUPPER } from '@/lib/ytaStil';
-import { PIL_STIL, backvagIkonNamn, ritaBackvagStreck, ritaNummerIkon, ritaPilIkon } from '@/lib/kartstil';
+import { KRAFTLEDNING_STOLPE_BILD, PIL_STIL, backvagIkonNamn, ritaBackvagStreck, ritaNummerIkon, ritaPilIkon, ritaStolpeIkon } from '@/lib/kartstil';
 import { BACKVAG_STRECK_FARGER } from '@/lib/backvag';
 import {
   TRAFF_RADIE_PX, avstandTillGeometriPx, traffIdFranEgenskaper, traffKindFranEgenskaper, valjTraff,
   type Kandidat,
 } from '@/lib/egenkontrollTryck';
-import { canvasToMapLibreImage, loadMarkerImageForMaplibre, markerIconDefs } from '@/lib/marker-icons';
+import { canvasToMapLibreImage, loadMarkerCanvas, loadMarkerImageForMaplibre, markerIconDefs } from '@/lib/marker-icons';
 import { T } from '@/lib/listTema';
 import { AVSTAND, FARG, KOLUMN, RADIE, TRAFFYTA, TYP } from '@/lib/design/tokens';
 import type { EgenkontrollPunkt, EgenkontrollProvyta } from '@/lib/egenkontroll';
@@ -84,7 +86,7 @@ const TOM: Geo = { type: 'FeatureCollection', features: [] };
 /** Stabil tom lista: en ny [] vid varje rendering skulle starta om varje effekt som beror pa den. */
 const INGA_OBSERVATIONER: EgenkontrollPunkt[] = [];
 const INGET_SPAR: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[] = [];
-const INGA_RINGAR: [number, number][][] = [];
+const INGA_VIDA: unknown[] = [];
 const INGA_NOTERINGAR: Notering[] = [];
 
 /**
@@ -245,7 +247,7 @@ export default function RundKarta({
   overlays,
   egnaVarden,
   spar = INGET_SPAR,
-  vidaRingar = INGA_RINGAR,
+  vidaFeatures: vidaRaa = INGA_VIDA,
 }: {
   objekt: KartObjektData | null;
   /**
@@ -318,7 +320,12 @@ export default function RundKarta({
    * Basvag-brickan markeras, ett lager ar tant) och skickar dem hit; utan data (eller utan att lagret ar tant) ritas ingenting. Aldrig tom ruta.
    */
   spar?: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[];
-  vidaRingar?: [number, number][][];
+  /**
+   * HELA Vidas geometri, oford och i leveransens ordning (lasVidaGrans().features). Ritas av lib/egenkontrollVidaLager:
+   * hansynsytor, nyckelbiotoper, fornlamningar, RAA-lamningar, kraftledningen, avlagg, basvagar och traktdelens snitselgrans.
+   * Tom lista = inga Vida-lager. Sidan hamtar den en gang och skickar den hit - kartan laser aldrig databasen sjalv.
+   */
+  vidaFeatures?: unknown[];
 }) {
   // Lases i map.on('load') som kor asynkront - da ar props ur forsta rendret
   // inte langre sanningen. Ref:en ger det som galler NAR lagret laggs pa.
@@ -466,7 +473,7 @@ export default function RundKarta({
     skordare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skordare').flatMap((s2) => s2.linjer)) } as Geo,
     skotare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skotare').flatMap((s2) => s2.linjer)) } as Geo,
   }), [spar]);
-  const vidaGeo = useMemo<Geo>(() => ({ type: 'FeatureCollection', features: vidaGransFeatures(vidaRingar) }), [vidaRingar]);
+  const vidaData = useMemo(() => byggVidaFeatures(vidaRaa), [vidaRaa]);
 
   /** Avvikelsernas EGNA positioner - redan WGS84, ingen konvertering. */
   const avvikelseGeo = useMemo<Geo>(() => ({
@@ -654,16 +661,37 @@ export default function RundKarta({
         },
       });
 
-      // VIDAS TRAKTGRANS ovanpa stammolnet, under allt annat: underlag att jamfora mot. Slackt tills menyn tander det.
-      map.addSource(VIDA_GRANS_KALLA, { type: 'geojson', data: vidaGeo });
-      for (const spec of vidaGransLager()) laggTillLager(map, spec);
-
-      // BILDERNA FORE LAGREN: symboler, pilar och basvagsnummer.
+      // BILDERNA FORE LAGREN: symboler, pilar och basvagsnummer - och kraftledningens stolpe, som bara Vidas lager behover.
+      try {
+        if (!map.hasImage(KRAFTLEDNING_STOLPE_BILD)) {
+          const b = canvasToMapLibreImage(ritaStolpeIkon());
+          if (b) map.addImage(KRAFTLEDNING_STOLPE_BILD, b);
+        }
+      } catch (e) { console.error('[egenkontroll] kraftledning-stolpe:', e); }
       await laggTillBilder(map, nummerRef.current);
       // Kartan kan ha tagits bort medan bilderna laddades (komponenten
       // avmonterades). Da finns inget att lagga lager pa - och addSource pa en
       // borttagen karta kastar.
       if (mapRef.current !== map) return;
+
+      // VIDAS EGNA LAGER ovanpa stammolnet, under kontexten: hansynsytor, nyckelbiotoper, fornlamningar, RAA-lamningar,
+      // kraftledningen, avlaggen, Vidas basvagar och traktdelens snitselgrans (lib/egenkontrollVidaLager, 2026-12-01).
+      // Till 2026-12-01 ritades BARA traktgransen har, som en vit streckad linje - resten av Vidas leverans fanns inte pa kartan.
+      map.addSource(VIDA_KALLA.geo, { type: 'geojson', data: vidaData.geo });
+      map.addSource(VIDA_KALLA.delar, { type: 'geojson', data: vidaData.delar });
+      map.addSource(VIDA_KALLA.etikett, { type: 'geojson', data: vidaData.etikett });
+      // RAA-ikonerna ritas ur appens EGEN kulturlamningsbild (samma som planeringsvyn, lib/raaIkon). Hamtningen far ta tid:
+      // lagren ritar inget forran bilden finns, och kartan ska inte vanta pa den. Ingen kultursymbol = inget R-marke, men
+      // lamningarnas linjer och ytor ritas anda.
+      loadMarkerCanvas('culturemonument').then((bas) => {
+        if (mapRef.current !== map) return;
+        for (const [namn, slag] of RAA_BILDER) {
+          try {
+            if (!map.hasImage(namn)) { const b = canvasToMapLibreImage(ritaRaaIkon(slag, bas)); if (b) map.addImage(namn, b); }
+          } catch (e) { console.error('[egenkontroll] raa-ikon:', namn, e); }
+        }
+      }).catch(() => { /* se ovan */ });
+      for (const spec of vidaKartLager()) laggTillLager(map, spec);
 
       // KONTEXT underst: nedtonat, tunt, ej tryckbart. Typens utseende behalls.
       map.addSource(KONTEXT_KALLA, { type: 'geojson', data: kontextGeo });
@@ -782,8 +810,10 @@ export default function RundKarta({
     map.getSource('ek-stammar')?.setData(stamGeo);
     map.getSource(SPAR_KALLA.skordare)?.setData(sparGeo.skordare);
     map.getSource(SPAR_KALLA.skotare)?.setData(sparGeo.skotare);
-    map.getSource(VIDA_GRANS_KALLA)?.setData(vidaGeo);
-  }, [punktGeo, nummerGeo, kontextGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaGeo, laddad]);
+    map.getSource(VIDA_KALLA.geo)?.setData(vidaData.geo);
+    map.getSource(VIDA_KALLA.delar)?.setData(vidaData.delar);
+    map.getSource(VIDA_KALLA.etikett)?.setData(vidaData.etikett);
+  }, [punktGeo, nummerGeo, kontextGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaData, laddad]);
 
   // --- Bakgrundskartan ------------------------------------------------------
   // Alla fyra ligger redan i stilen; vi tander en och slacker de andra. Att
@@ -843,7 +873,7 @@ export default function RundKarta({
       const nyckel = roll === 'skordare' ? 'ekSparSkordare' : 'ekSparSkotare';
       for (const id of sparLagerIdn(roll)) satt(id, egnaVarden[nyckel] === true);
     }
-    for (const id of vidaGransLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
+    for (const id of vidaKartLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
   }, [egnaVarden, laddad]);
 
   // RITAR man: hårkors som pekare (som planeringens ritlage), annars MapLibres egen.
