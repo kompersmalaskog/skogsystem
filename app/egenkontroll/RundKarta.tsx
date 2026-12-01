@@ -45,7 +45,7 @@ import {
 import { backvagFeatureUrData, backvagLager, klassaPunkt } from '@/lib/egenkontrollkarta';
 import {
   BACKVAG_LAGER_ID, BACKVAG_OPACITET, SPAR_KALLA,
-  planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn,
+  planVagLager, planVagLagerIdn, sparKallor, sparLager, sparLagerIdn, SPAR_MITT_LAGER_ID,
 } from '@/lib/egenkontrollkarta';
 import { VIDA_KALLA, vidaFeatures as byggVidaFeatures, vidaKartLager, vidaKartLagerIdn } from '@/lib/egenkontrollVidaLager';
 import { RAA_BILDER, ritaRaaIkon } from '@/lib/raaIkon';
@@ -531,11 +531,17 @@ export default function RundKarta({
     })),
   }), [stammar]);
 
-  /** Hyttsparet per roll (WGS84, ingen konvertering) och Vidas traktgrans. Tomma tills sidan ger dem. */
-  const sparGeo = useMemo(() => ({
-    skordare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skordare').flatMap((s2) => s2.linjer)) } as Geo,
-    skotare: { type: 'FeatureCollection', features: sparFeatures(spar.filter((s2) => s2.roll === 'skotare').flatMap((s2) => s2.linjer)) } as Geo,
-  }), [spar]);
+  /**
+   * Hyttsparet per roll (WGS84, ingen konvertering) och Vidas traktgrans. Tomma tills sidan ger dem.
+   * `sparKallor` delar bada rollerna i ETT svep (klar/ute) - skordarens band maste veta var skotaren kort, och tvartom.
+   */
+  const sparGeo = useMemo(() => {
+    const k = sparKallor(spar);
+    return {
+      skordare: { type: 'FeatureCollection', features: k.skordare } as Geo,
+      skotare: { type: 'FeatureCollection', features: k.skotare } as Geo,
+    };
+  }, [spar]);
   const vidaData = useMemo(() => byggVidaFeatures(vidaRaa), [vidaRaa]);
 
   /** Avvikelsernas EGNA positioner - redan WGS84, ingen konvertering. */
@@ -989,6 +995,8 @@ export default function RundKarta({
       const nyckel = roll === 'skordare' ? 'ekSparSkordare' : 'ekSparSkotare';
       for (const id of sparLagerIdn(roll)) satt(id, egnaVarden[nyckel] === true);
     }
+    // Den vita mittlinjen = skotaren har kort i skordarens band: den syns bara nar BADA sparen ar pa (som i planeringen).
+    satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true);
     for (const id of vidaKartLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
   }, [egnaVarden, laddad]);
 

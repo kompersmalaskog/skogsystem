@@ -9,12 +9,13 @@
 import { describe, expect, it } from 'vitest';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import {
-  BACKVAG_LAGER_ID, BACKVAG_OPACITET, KONTEXT_KALLA, SPAR_KALLA, VIDA_GRANS_KALLA,
-  backvagLager, kontextLager, kontrollLager, planVagLager, planVagLagerIdn, sparFeatures, sparLager, sparLagerIdn, vidaGransFeatures,
-  vidaGransLager, vidaGransLagerIdn,
+  BACKVAG_LAGER_ID, BACKVAG_OPACITET, KONTEXT_KALLA, SPAR_KALLA, SPAR_MITT_LAGER_ID, SPAR_PREFIX, VIDA_GRANS_KALLA,
+  backvagLager, kontextLager, kontrollLager, planVagLager, planVagLagerIdn, sparFeatures, sparKallor, sparLager, sparLagerIdn,
+  vidaGransFeatures, vidaGransLager, vidaGransLagerIdn,
 } from './egenkontrollkarta';
 import { VAG_LINJETYPER } from './backvag';
-import { ROLLFARG_SKORDARE, ROLLFARG_SKOTARE } from './sparStil';
+import { korsparLager } from './korsparLager';
+import { MITTLINJE_FARG, MITTLINJE_FILTER } from './sparStil';
 import { LINJE_STIL } from './kartstil';
 
 const kalla = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
@@ -112,27 +113,78 @@ describe('PLANENS VAGAR: bara vagar, full styrka, ur kontextens kalla', () => {
   });
 });
 
-describe('HYTTSPAR', () => {
-  it('rollfargerna: skordare lila, skotare gron - samma som resten av appen (lib/sparStil)', () => {
-    expect(sparLager('skordare')[1].paint['line-color']).toBe(ROLLFARG_SKORDARE);
-    expect(sparLager('skotare')[1].paint['line-color']).toBe(ROLLFARG_SKOTARE);
-  });
-
-  it('farg ar aldrig ensam: skotaren ar STRECKAD, skordaren heldragen - som i A4-rapporten', () => {
-    expect(sparLager('skordare')[1].paint['line-dasharray']).toBeUndefined();
-    expect(sparLager('skotare')[1].paint['line-dasharray']).toBeDefined();
-  });
-
-  it('ljus kant UNDER linjen (lagerordning: kant forst)', () => {
+describe('HYTTSPAR: EXAKT planeringsvyns korspar (Martin 2026-12-01: "det ska se ut som i planeringsvyn inget annat")', () => {
+  it('samma lagerspecar som den delade byggaren ger — ingen egen stil i egenkontrollen', () => {
     for (const roll of ['skordare', 'skotare'] as const) {
-      const [kant, linje] = sparLager(roll);
-      expect(kant.id.endsWith('-kant')).toBe(true);
-      expect(kant.paint['line-color']).toBe('#ffffff');
-      expect(linje.id.endsWith('-kant')).toBe(false);
+      expect(sparLager(roll)).toEqual(korsparLager(SPAR_PREFIX, roll, SPAR_KALLA[roll], false));
     }
   });
 
-  it('features: en linje per linje; en linje med under tva punkter ritas inte; WGS84 [lng,lat]', () => {
+  it('bandet ar i METER (ett zoom-uttryck), inte en fast pixelbredd — en bred vag pa trakten, smalt utzoomat', () => {
+    const band = sparLager('skordare')[1];
+    expect(Array.isArray(band.paint['line-width'])).toBe(true);
+    expect(JSON.stringify(band.paint['line-width'])).toContain('zoom');
+    // Den gamla rundvyn ritade en tunn linje med VIT kant; nu ar kanten bandets egen mjuka ytterkant.
+    expect(band.paint['line-color']).not.toBe('#ffffff');
+    expect(band.paint['line-dasharray'], 'skotarens streckade linje ar borta: bandet ar heldraget som i hytten').toBeUndefined();
+    expect(sparLager('skotare')[1].paint['line-dasharray']).toBeUndefined();
+  });
+
+  it('mjuk ytterkant UNDER bandet (lagerordning: kant forst), och den ar suddad', () => {
+    for (const roll of ['skordare', 'skotare'] as const) {
+      const [kant, band] = sparLager(roll);
+      expect(kant.id.endsWith('-kant'), roll).toBe(true);
+      expect(kant.paint['line-blur'], roll).toBeDefined();
+      expect(band.id.endsWith('-kant'), roll).toBe(false);
+    }
+  });
+
+  it('SKORDAREN har den vita mittlinjen (dar skotaren kort), skotaren har ingen — den ritas pa skordarens kalla', () => {
+    const mitt = sparLager('skordare').find((l) => l.id === SPAR_MITT_LAGER_ID);
+    expect(mitt, 'mittlinjen saknas').toBeTruthy();
+    expect(mitt!.paint['line-color']).toBe(MITTLINJE_FARG);
+    expect(mitt!.filter, 'mittlinjen ritas bara pa bitarna dar skotaren kort').toEqual(MITTLINJE_FILTER);
+    expect(sparLager('skotare').some((l) => l.id.endsWith('-mitt'))).toBe(false);
+  });
+
+  it('...och mittlinjen ligger INTE i rollens lagermenyrad: den syns bara nar bada sparen ar pa', () => {
+    expect(sparLagerIdn('skordare')).not.toContain(SPAR_MITT_LAGER_ID);
+    expect(sparLager('skordare').map((l) => l.id)).toContain(SPAR_MITT_LAGER_ID);
+  });
+
+  it('kallorna: skordarens bitar MARKS dar skotaren kort, skotarens ar BARA bitarna utanfor skordarens strak', () => {
+    const rakt = (n: number) => Array.from({ length: n }, (_, i) => ({ lat: 56.1, lng: 14.2 + i * 0.0002 }));
+    const k = sparKallor([{ roll: 'skordare', linjer: [rakt(6)] }, { roll: 'skotare', linjer: [rakt(6)] }]);
+    expect(k.skordare.some((f) => (f.properties as any)?.klar === true), 'ingen bit markt klar: mittlinjen blir aldrig ritad').toBe(true);
+    // Skotaren kor i exakt samma strak -> ingenting ligger "ute" -> inget eget ljust band (bandet skulle annars ligga over det lila).
+    expect(k.skotare).toHaveLength(0);
+  });
+
+  it('...och en roll UTAN spar lamnar den andra oforandrad (bara lila band / helt "ute")', () => {
+    const rakt = Array.from({ length: 6 }, (_, i) => ({ lat: 56.1, lng: 14.2 + i * 0.0002 }));
+    const bara = sparKallor([{ roll: 'skordare', linjer: [rakt] }]);
+    expect(bara.skordare.length).toBeGreaterThan(0);
+    expect(bara.skordare.every((f) => (f.properties as any)?.klar !== true)).toBe(true);
+    const skot = sparKallor([{ roll: 'skotare', linjer: [rakt] }]);
+    expect(skot.skotare.length).toBeGreaterThan(0);
+    expect(skot.skordare).toHaveLength(0);
+  });
+
+  it('en linje med under tva punkter ritas inte; WGS84 [lng,lat]', () => {
+    const k = sparKallor([{ roll: 'skordare', linjer: [[{ lat: 56.1, lng: 14.2 }, { lat: 56.2, lng: 14.3 }], [{ lat: 56, lng: 14 }], []] }]);
+    expect(k.skordare).toHaveLength(1);
+    expect(k.skordare[0].geometry).toEqual({ type: 'LineString', coordinates: [[14.2, 56.1], [14.3, 56.2]] });
+  });
+
+  it('...och en skotarlinje med EN punkt markerar inget strak som kort (ingen mittlinje pa gissning)', () => {
+    // Bitarna i `k.skordare` sags vara klara efter skotarens punkter — en ensam punkt ar ingen korning, och den skulle
+    // annars rita en vit mittlinje (8 m, KLART_RADIE_M) i skordarens band dar skotaren aldrig kort.
+    const rakt = Array.from({ length: 6 }, (_, i) => ({ lat: 56.1, lng: 14.2 + i * 0.0002 }));
+    const k = sparKallor([{ roll: 'skordare', linjer: [rakt] }, { roll: 'skotare', linjer: [[rakt[0]]] }]);
+    expect(k.skordare.every((f) => (f.properties as any)?.klar !== true), 'en ensam skotarpunkt ger mittlinje').toBe(true);
+  });
+
+  it('sparFeatures (skotarlanken, utan delning) ar oforandrad', () => {
     const f = sparFeatures([[{ lat: 56.1, lng: 14.2 }, { lat: 56.2, lng: 14.3 }], [{ lat: 56, lng: 14 }], []]);
     expect(f).toHaveLength(1);
     expect(f[0].geometry).toEqual({ type: 'LineString', coordinates: [[14.2, 56.1], [14.3, 56.2]] });

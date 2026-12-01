@@ -32,7 +32,7 @@ import type { Stickprov } from './egenkontrollStickprov';
 import { svgToLatLon, type Origo } from './kartkoordinater';
 import { beslutaOrigo, lasVidaGrans, markeringsPunkter, type VidaGrans } from './egenkontrollOrigo';
 import { lottaProvytor, PROVYTA_RADIE_M, type LatLng } from './provytor';
-import { hyttsparRitadeLinjer } from './sparJamning';
+import { korsparLinjer } from './korspar';
 import { hamtaVader, type Arbetsfonster, type VaderSnapshot } from './egenkontrollvader';
 import {
   NOTERING_ETIKETT_MAX, arAvsikt, kartaKoordinaterGiltiga, klamEtikett, rensaEtikett, verktygTillForm,
@@ -2610,9 +2610,11 @@ export async function hamtaStammoln(
 /**
  * Hyttsparet for ett objekt: skordarens och skotarens spar, EN lista linjer per roll, redo att ritas.
  *
- * ENDAST RITNING (hyttsparRitadeLinjer - utjamnat). Anvand aldrig harifran till en berakning: CLAUDE.md, "Hyttspar: RITNINGEN ar
- * utjamnad, DATAN ar ra". Noll rader = inget spar finns (nya objekt far det; de klara rundorna fran fore sparningen har inget) -
- * tom lista, och kartan sager inget om hyttspar. Ett LASFEL kastas: det ar inte "inget spar".
+ * ENDAST RITNING: EN linje per dag och roll ur `korsparLinjer` - SAMMA kedja som planeringsvyn, korvyn och maskinlaget ritar med
+ * (lib/korspar, 2026-11-21). Den gamla `hyttsparRitadeLinjer` kortade sparet 40-47 % och ar ersatt overallt utom i de egna testerna.
+ * Anvand aldrig harifran till en berakning: CLAUDE.md, "Hyttspar: RITNINGEN ar utjamnad, DATAN ar ra". Noll rader = inget spar finns
+ * (nya objekt far det; de klara rundorna fran fore sparningen har inget) - tom lista, och kartan sager inget om hyttspar. Ett LASFEL
+ * kastas: det ar inte "inget spar".
  */
 export async function hamtaHyttspar(
   objektId: string,
@@ -2636,7 +2638,7 @@ export async function hamtaHyttspar(
       .filter((p) => typeof p?.lat === 'number' && typeof p?.lng === 'number')
       .map((p) => ({ lat: p.lat as number, lng: p.lng as number, tid: typeof p.tid === 'string' ? p.tid : '' }));
     let gavLinje = false;
-    for (const linje of hyttsparRitadeLinjer(punkter)) {
+    for (const linje of korsparLinjer(punkter)) {
       per[rad.roll].push(linje.map(([lng, lat]) => ({ lat, lng })));
       gavLinje = true;
     }

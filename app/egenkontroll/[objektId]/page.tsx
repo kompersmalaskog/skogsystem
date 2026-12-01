@@ -90,7 +90,7 @@ import {
   arBasvagPunkt, lagerRader, raknaPlanVagar, sparKnapp, sparLasningUr, tillampaSparKnapp,
   type LagerIndata, type SparLasning,
 } from '@/lib/egenkontrollLager';
-import { ROLLFARG_SKORDARE, ROLLFARG_SKOTARE } from '@/lib/sparStil';
+import { STRAK_FARG, UTE_FARG } from '@/lib/sparStil';
 import ProvyteSammanstallning from '../ProvyteSammanstallning';
 import RundKommentarSheet, { KOMMENTAR_FALT, KOMMENTAR_PLATSHALLARE } from '../RundKommentarSheet';
 import RapportDela from '../RapportDela';
@@ -809,7 +809,9 @@ export default function EgenkontrollRundaPage() {
   const lagerIndata = useMemo<LagerIndata>(() => ({
     origoOk: !!origo, kontextStatus, planVagar, spar, vida,
     stammarText: stamBeskrivning(stammar, stamFel),
-    rollFarg: { skordare: ROLLFARG_SKORDARE, skotare: ROLLFARG_SKOTARE },
+    // Pricken i lagermenyn ar den farg kartan FAKTISKT ritar (lib/sparStil kartSpar): skordarens strak lila, och skotarens EGET band
+    // ljust/vitt - det ar bara dar skordaren inte kort. En gron prick vore en lognaktig teckenforklaring.
+    rollFarg: { skordare: STRAK_FARG, skotare: UTE_FARG },
   }), [origo, kontextStatus, planVagar, spar, vida, stammar, stamFel]);
   const lagerRaderLista = useMemo(() => lagerRader(lagerIndata), [lagerIndata]);
   // Knappen "Visa hyttspåret" (Basvag-brickan): skriver SAMMA varden som menyn, sa menyn aldrig star pa "av" medan lagret ar pa.
