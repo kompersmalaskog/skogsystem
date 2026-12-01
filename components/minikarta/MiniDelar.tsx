@@ -44,9 +44,11 @@ const IKON_KARTA = 'M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20
 
 function KartKnapp({ stora, onTryck }: { stora: boolean; onTryck: () => void }) {
   const namn = stora ? 'Visa karta' : 'Stora kartan';
+  // På den krympta raden (kartan i stora fönstret) är knappen HELA fönstret: hela ytan går att trycka på, hur litet Chrome än låter fönstret bli.
+  const fyll: React.CSSProperties = stora ? { flex: 1, width: '100%', height: '100%', minWidth: 0 } : { flex: `0 0 ${MINI_KARTA_KNAPP_BREDD}px`, width: MINI_KARTA_KNAPP_BREDD, height: MINI_RAD_HOJD };
   return (
     <button type="button" data-testid="mini-karta-knapp" data-lage={stora ? 'stora' : 'mini'} aria-label={namn} title={namn} onClick={onTryck} className="press-dim"
-      style={{ flex: `0 0 ${MINI_KARTA_KNAPP_BREDD}px`, width: MINI_KARTA_KNAPP_BREDD, height: MINI_RAD_HOJD, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', color: FARG.text, cursor: 'pointer', touchAction: 'manipulation', padding: 0 }}>
+      style={{ ...fyll, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: stora ? FARG.kort : 'transparent', color: FARG.text, cursor: 'pointer', touchAction: 'manipulation', padding: 0 }}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width={26} height={26} fill="currentColor"><path d={stora ? IKON_KARTA : IKON_STORA} /></svg>
     </button>
   );
@@ -55,11 +57,19 @@ function KartKnapp({ stora, onTryck }: { stora: boolean; onTryck: () => void }) 
 export function MiniRad({ hogstubbar, evighetstrad, ikonHogstubbe, ikonEvighetstrad, onHogstubbe, onEvighetstrad, angra, kartaStora, onVaxlaKarta }: {
   hogstubbar: RaknareVy; evighetstrad: RaknareVy; ikonHogstubbe: React.ReactNode; ikonEvighetstrad: React.ReactNode;
   onHogstubbe: () => void; onEvighetstrad: () => void;
-  /** Kartan ligger i stora fönstret (och minifönstret är bara den här raden): knappen heter då "Visa karta". */
+  /** Kartan ligger i stora fönstret: minifönstret visar då BARA knappen "Visa karta" (ingen räknare, inget kvitto). */
   kartaStora: boolean; onVaxlaKarta: () => void;
   /** Kvittot efter att något satts ut: texten och Ångra (i några sekunder). null = inget kvitto. */
   angra: { text: string; ton: 'ok' | 'fel'; onAngra?: () => void } | null;
 }) {
+  // Kartan ligger i stora fönstret: minifönstret är bara knappen "Visa karta". Inga räknare (de står i stora kartans rad), inget kvitto.
+  if (kartaStora) {
+    return (
+      <div data-testid="mini-rad" data-bara-knapp="1" style={{ background: FARG.kort, height: '100vh', display: 'flex' }}>
+        <KartKnapp stora onTryck={onVaxlaKarta} />
+      </div>
+    );
+  }
   return (
     <div data-testid="mini-rad" style={{ background: FARG.kort, borderBottom: `1px solid ${FARG.linje}`, position: 'relative' }}>
       <div style={{ display: 'flex', alignItems: 'stretch', height: MINI_RAD_HOJD }}>

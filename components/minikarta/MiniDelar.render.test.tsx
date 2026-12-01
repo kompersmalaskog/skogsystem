@@ -73,13 +73,18 @@ describe('MiniRad — knappen Stora kartan / Visa karta', () => {
     const i = barn.indexOf(q('mini-evighetstrad')!);
     expect(barn.slice(i + 1, i + 4)).toEqual([luft, avskilj, q('mini-karta-knapp')!]);
   });
-  it('på den krympta raden (kartan i stora fönstret) är samma knapp "Visa karta", på samma plats', async () => {
-    await montera(rad(true, () => {}));
+  it('kartan i stora fönstret: minifönstret visar BARA knappen "Visa karta" — inga räknare, ingen avskiljare, inget kvitto — och knappen fyller hela ytan', async () => {
+    let n = 0;
+    await montera(<MiniRad hogstubbar={vy(3, 8)} evighetstrad={vy(8, 26)} ikonHogstubbe={<i />} ikonEvighetstrad={<i />} onHogstubbe={() => {}} onEvighetstrad={() => {}} kartaStora onVaxlaKarta={() => { n++; }} angra={{ text: 'Högstubbe satt', ton: 'ok', onAngra: () => {} }} />);
     const k = q('mini-karta-knapp')!;
     expect(k.getAttribute('aria-label')).toBe('Visa karta');
     expect(k.getAttribute('data-lage')).toBe('stora');
     expect(k.textContent).toBe('');
-    expect(q('mini-rad')!.querySelectorAll('button')).toHaveLength(3);
+    expect(q('mini-rad')!.querySelectorAll('button')).toHaveLength(1);
+    expect(q('mini-hogstubbe')).toBeNull(); expect(q('mini-evighetstrad')).toBeNull(); expect(q('mini-kvitto')).toBeNull(); expect(q('mini-karta-avskiljare')).toBeNull();
+    expect(k.style.width).toBe('100%'); expect(k.style.height).toBe('100%');
+    await act(async () => { k.click(); });
+    expect(n).toBe(1);
   });
   it('trycket på räknarna sätter fortfarande bara ut ett träd — aldrig kartknappens växling', async () => {
     const r: string[] = [];

@@ -47,7 +47,8 @@ export interface MiniBehov {
 }
 
 /** Fönstrets höjd när bara raden är kvar (räknare + knapp). Chrome lägger till sin egen titelrad. */
-export const STORA_RAD_HOJD = 50;
+/** Fönstrets inre storlek när bara knappen "Visa karta" visas: knappens egen storlek. Chrome klämmer det till sitt minsta (loggas som `krymp` med min_b/min_h). */
+export const KNAPP_FONSTER = { b: 56, h: 48 };
 /** Så mycket får fönstret flyttas av vår egen storleksändring innan vi lägger tillbaka det på platsen det hade. */
 export const PLATS_SKJUT_PX = 6;
 /** Tunn rad i "Följer maskinen" när maskinen står still och fönstret inte får ändra storlek. */
@@ -106,6 +107,7 @@ export class MiniFonster {
   private kartYta: HTMLElement | null = null;
   private stillRad: HTMLElement | null = null;
   private storKartaHogd = 0;
+  private storKartaBreddYtter = 0;   // yttre bredden innan fönstret krympte till knappen (Visa karta ger tillbaka både bredd och höjd)
   private storKartaYtter = 0;   // fönstrets yttre höjd innan det krympte till raden (att växa tillbaka mäts på den: en yttre höjd följer alltid med, en inre inte i alla miljöer)
   // mätning
   private renderAntal = 0; private fixAntal = 0; private langaMs = 0; private langaAntal = 0; private glappMax = 0;
@@ -283,6 +285,8 @@ export class MiniFonster {
     if (storHogd > 0) this.storKartaHogd = storHogd;
     const storYtter = this.krympt && this.storKartaYtter ? this.storKartaYtter : w.outerHeight;
     if (storYtter > 0) this.storKartaYtter = storYtter;
+    const storBredd = this.krympt && this.storKartaBreddYtter ? this.storKartaBreddYtter : w.outerWidth;
+    if (storBredd > 0) this.storKartaBreddYtter = storBredd;
     this.kartaStora = true; this.krympt = true;
     // Kartan tillbaka dit den satt, med sidans eget utseende.
     try { this.stil.aterstall(kartaLas(karta)); } catch { /* */ }
@@ -290,16 +294,20 @@ export class MiniFonster {
     try { karta.resize(); if (o.dubbelZoom) karta.doubleClickZoom?.enable?.(); karta.setPitch?.(o.pitch); } catch { /* */ }
     setMiniFonster(null);
     this.b.flaggor(false);
-    ya.style.display = 'none'; st.textContent = 'Kartan visas i stora fönstret'; st.style.display = 'block';
+    ya.style.display = 'none'; st.style.display = 'none';   // bara knappen "Visa karta" syns i fönstret: ingen statustext, inga räknare
     let fel = '';
     const fore_storlek = `${w.innerWidth}×${w.innerHeight}`;
-    try { w.resizeTo(w.outerWidth, STORA_RAD_HOJD + (w.outerHeight - w.innerHeight)); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; }
-    this.loggaRad(`Stora kartan: kartan flyttad till stora fönstret · ${fore_storlek} → krymper till raden${fel}`);
+    // Så smalt och lågt som Chrome tillåter: be om knappens egen storlek (som regel under Chromes minimum) — Chrome klämmer till sitt minsta, och vi mäter vad det blev.
+    const ramB = w.outerWidth - w.innerWidth, ramH = w.outerHeight - w.innerHeight;
+    try { w.resizeTo(KNAPP_FONSTER.b + ramB, KNAPP_FONSTER.h + ramH); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; }
+    this.loggaRad(`Stora kartan: kartan flyttad till stora fönstret · ${fore_storlek} → krymper till knappen (begärt ${KNAPP_FONSTER.b}×${KNAPP_FONSTER.h})${fel}`);
     this.fart('stora-karta', 0, { fore: fore_storlek, fel: fel ? 1 : 0 });
     setTimeout(() => {
-      const gick = this.pip ? this.pip.innerHeight < storHogd - 20 || this.pip.outerHeight < storYtter - 20 : false;
-      this.loggaRad(`Raden: ${this.pip ? `${this.pip.innerWidth}×${this.pip.innerHeight}` : '–'} · ${gick ? 'FÖNSTRET KRYMPTE' : 'fönstret behöll sin storlek (Chrome nekade, kartan ligger ändå i stora fönstret)'}`);
-      this.fart('krymp', gick ? 1 : 0, { fore: fore_storlek, fel: fel ? 1 : 0, vad: 'stora-karta' });
+      const p = this.pip;
+      const gick = p ? p.innerHeight < storHogd - 20 || p.outerHeight < storYtter - 20 || p.outerWidth < storBredd - 20 : false;
+      const min = p ? { b: p.innerWidth, h: p.innerHeight, ob: p.outerWidth, oh: p.outerHeight } : null;
+      this.loggaRad(`Raden: ${min ? `${min.b}×${min.h} (yttre ${min.ob}×${min.oh})` : '–'} · begärt ${KNAPP_FONSTER.b}×${KNAPP_FONSTER.h} · ${gick ? 'FÖNSTRET KRYMPTE – minsta storlek Chrome gav: ' + (min ? `${min.b}×${min.h}` : '–') : 'fönstret behöll sin storlek (Chrome nekade, kartan ligger ändå i stora fönstret)'}`);
+      this.fart('krymp', gick ? 1 : 0, { fore: fore_storlek, fel: fel ? 1 : 0, vad: 'stora-karta', min_b: min?.b ?? null, min_h: min?.h ?? null, min_ob: min?.ob ?? null, min_oh: min?.oh ?? null, bad_b: KNAPP_FONSTER.b, bad_h: KNAPP_FONSTER.h });
     }, 400);
     this.halllPlats(w, fore, 'Stora kartan');
     // Försök ta fram stora fönstret. Chrome tillåter det bara i vissa lägen — resultatet loggas så att det syns i hytten.
@@ -330,8 +338,9 @@ export class MiniFonster {
     try { karta.setPitch?.(0); } catch { /* */ }
     let fel = '';
     const fore_storlek = `${w.innerWidth}×${w.innerHeight}`;
-    const krympt = (this.storKartaYtter && w.outerHeight < this.storKartaYtter - 20) || (this.storKartaHogd && w.innerHeight < this.storKartaHogd - 20);
-    if (krympt) { try { w.resizeTo(w.outerWidth, this.storKartaYtter || this.storKartaHogd + (w.outerHeight - w.innerHeight)); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; } }
+    const krympt = (this.storKartaYtter && w.outerHeight < this.storKartaYtter - 20) || (this.storKartaHogd && w.innerHeight < this.storKartaHogd - 20) || (this.storKartaBreddYtter && w.outerWidth < this.storKartaBreddYtter - 20);
+    if (krympt) { try { w.resizeTo(this.storKartaBreddYtter || w.outerWidth, this.storKartaYtter || this.storKartaHogd + (w.outerHeight - w.innerHeight)); } catch (e) { fel = ` · FEL ${(e as Error)?.name}`; } }
+    this.storKartaBreddYtter = 0;
     const lagg = () => { try { karta.resize(); } catch { /* */ } };
     lagg(); this.stil.tillampa(kartaLas(karta));
     w.setTimeout(lagg, 150); w.setTimeout(lagg, 600);

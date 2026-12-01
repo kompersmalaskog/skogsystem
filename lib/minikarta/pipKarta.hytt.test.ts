@@ -76,7 +76,7 @@ describe.skipIf(!CHROMIUM)('Minifönstret — knappen Stora kartan / Visa karta 
       expect(await behallare(pg)).toBe('popup');
 
       // 2. Knappen: kartan till stora fönstret, minifönstret krymper till raden och ligger kvar på samma plats.
-      const fore = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight }));
+      const fore = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight, b: window.__pip.outerWidth }));
       await popup.mouse.click(30, 20);                                          // knappen sitter överst i raden
       await vanta(1700);
       expect(await pg.evaluate(() => window.__byte)).toEqual([true]);
@@ -84,10 +84,15 @@ describe.skipIf(!CHROMIUM)('Minifönstret — knappen Stora kartan / Visa karta 
       expect(await pg.evaluate(() => window.__flaggor.slice(-1)[0])).toBe(false);
       expect(await pg.evaluate(() => window.__pip.closed)).toBe(false);
       expect(await pg.evaluate(() => window.__stangd)).toEqual([]);
-      const efter = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight }));
+      const efter = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight, b: window.__pip.outerWidth }));
       expect(Math.abs(efter.x - fore.x)).toBeLessThanOrEqual(6); expect(Math.abs(efter.y - fore.y)).toBeLessThanOrEqual(6);
+      expect(efter.b).toBeLessThan(fore.b - 20);                                // krymper också i BREDD (så smalt Chrome tillåter)
       expect(efter.h).toBeLessThan(fore.h - 20);                                // krympte (yttre höjd: ett popup-fönster i xvfb ändrar inte innerHeight, och Chrome klämmer popup-höjden till minst 100 px)
       expect(await pg.evaluate(() => window.__pkLogg.some((l: string) => l.startsWith('Raden:')))).toBe(true);   // utfallet loggas, hur det än gick
+      // Det minsta Chrome gav loggas som siffror (så det går att läsa i fart_logg): begärt 56×48, fått min_b × min_h.
+      const krymp = await pg.evaluate(() => window.__fart.find((f: any) => f.h === 'krymp' && f.d.vad === 'stora-karta'));
+      expect(krymp.d.bad_b).toBe(56); expect(krymp.d.bad_h).toBe(48);
+      expect(typeof krymp.d.min_b).toBe('number'); expect(krymp.d.min_ob).toBe(efter.b);
       // Medan kartan ligger i stora fönstret styr rörelsen ingenting.
       await pg.evaluate(() => { window.__f.paFix(0); window.__f.paFix(30); });
       expect(await behallare(pg)).toBe('forald');
@@ -98,8 +103,10 @@ describe.skipIf(!CHROMIUM)('Minifönstret — knappen Stora kartan / Visa karta 
       expect(await pg.evaluate(() => window.__byte)).toEqual([true, false]);
       expect(await behallare(pg)).toBe('popup');
       expect(await pg.evaluate(() => window.__flaggor.slice(-1)[0])).toBe(true);
-      const tillbaka = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight }));
+      const tillbaka = await pg.evaluate(() => ({ x: window.__pip.screenX, y: window.__pip.screenY, h: window.__pip.outerHeight, b: window.__pip.outerWidth }));
       expect(tillbaka.h).toBeGreaterThan(efter.h + 20);
+      expect(Math.abs(tillbaka.b - fore.b)).toBeLessThanOrEqual(6);           // tillbaka till förra storleken: både bredd och höjd
+      expect(Math.abs(tillbaka.h - fore.h)).toBeLessThanOrEqual(6);
       expect(Math.abs(tillbaka.x - fore.x)).toBeLessThanOrEqual(6); expect(Math.abs(tillbaka.y - fore.y)).toBeLessThanOrEqual(6);
       expect(await pg.evaluate(() => window.__stangd)).toEqual([]);
       await pg.evaluate(() => window.__f.stang('menyn'));
