@@ -67,14 +67,20 @@ describe('MiniVarning — kanten, inget ljud, ingen ruta', () => {
     expect(grans.tjock).toBeLessThan(hansyn.tjock); expect(hansyn.tjock).toBeLessThanOrEqual(kultur.tjock);
     for (const x of [kultur, hansyn, grans]) expect(x.anim).not.toMatch(/infinite/);   // ingen ram som stannar kvar
   });
-  it('faran pulserar tydligt och FORTSÄTTER (infinite, röd, 7 px) så länge faraPagar; ingen annan sort gör det', async () => {
+  it('faran: tydlig puls i ca 10 s (ändligt antal, inte infinite) och sedan en FAST röd kant som ligger kvar medan faraPagar; ingen annan sort gör det', async () => {
     await montera(<MiniVarning handelse={null} nyckel={0} onSlut={() => {}} faraPagar />);
-    const p = document.querySelector('[data-mini-varning-pagar]') as HTMLElement;
-    expect(p.style.animation).toMatch(/infinite/); expect(parseInt(p.style.border)).toBe(7); expect(p.style.pointerEvents).toBe('none');
-    expect(p.style.borderColor.replace(/\s/g, '')).toBe(hexTillRgb(VARN_FARG.fara));
+    const fast = document.querySelector('[data-mini-varning-pagar]') as HTMLElement;
+    const puls = document.querySelector('[data-mini-varning-puls]') as HTMLElement;
+    expect(fast.style.animation).toBe('');                                   // fast: ingen blinkning
+    expect(parseInt(fast.style.border)).toBe(4); expect(fast.style.pointerEvents).toBe('none');
+    expect(fast.style.borderColor.replace(/\s/g, '')).toBe(hexTillRgb(VARN_FARG.fara));
+    expect(puls.style.animation).not.toMatch(/infinite/);
+    const m = puls.style.animation.match(/miniPulsFara ([\d.]+)s .* (\d+) forwards/)!;
+    expect(parseFloat(m[1]) * parseInt(m[2])).toBeGreaterThanOrEqual(9); expect(parseFloat(m[1]) * parseInt(m[2])).toBeLessThanOrEqual(11);   // ca 10 s
+    expect(puls.style.pointerEvents).toBe('none');
     act(() => { rot?.unmount(); }); rot = null;
     await montera(<MiniVarning handelse={null} nyckel={0} onSlut={() => {}} faraPagar={false} />);
-    expect(document.querySelector('[data-mini-varning-pagar]')).toBeNull();
+    expect(document.querySelector('[data-mini-varning-pagar]')).toBeNull(); expect(document.querySelector('[data-mini-varning-puls]')).toBeNull();
     for (const typ of ['kultur', 'hansyn', 'grans'] as const) {
       act(() => { rot?.unmount(); }); rot = null;
       await montera(<MiniVarning handelse={{ id: 'a', typ, niva: 1, farg: VARN_FARG[typ], text: null }} nyckel={1} onSlut={() => {}} />);
