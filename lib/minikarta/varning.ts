@@ -1,5 +1,10 @@
-// MINIKARTAN VARNAR (Martin 2026-11-30): när maskinen närmar sig fara eller kultur/RAÄ, kör in i en hänsynsyta eller närmar sig traktgränsen blinkar fönstrets
-// kant i färgen för vad det är — diskret vid ca 50 m, tydligare vid ca 20 m. Inget ljud, ingen ruta som täcker kartan. EN gång per närmande, aldrig tjat.
+// MINIKARTAN VARNAR (Martin 2026-11-30, vikt efter faran 2026-12-01): kanten pulserar i SAMMA färg som symbolen på kartan, men bara det farliga tar plats:
+//   fara          röd, diskret vid 50 m och sedan tydlig puls som FORTSÄTTER så länge maskinen är inom 20 m (+ hysteres 30 m) — slutar när man passerat
+//                 (Röd har ingen Sett sedan 2026-10-22: en knapp som inte tar bort faran lär föraren att Sett inte fungerar)
+//   kultur / RAÄ  kulturens färg, pulserar TVÅ gånger vid 40 m (då larmraden kommer); larmraden ligger kvar
+//   hänsyn        hänsynens färg, EN mjuk puls vid inkörning
+//   traktgräns    gul, en svag mjuk puls vid 15 m, ingen ram som stannar kvar
+// Inget ljud, ingen ruta som täcker kartan. EN gång per närmande, aldrig tjat (föraren kör nära hänsyn och gräns många gånger om dagen).
 // Ren logik: avstånden kommer in (sidan räknar dem ur larmets objektlista), ett steg per GPS-fix.
 
 import { GRUPPER } from '../larm/grupper';
@@ -15,17 +20,20 @@ export type VarnState = Readonly<Record<string, Niva>>;
 /** Gränserna är FÖRSLAG (diskret 50 m, tydligare 20 m enligt beställningen); traktgränsen och hänsynsytan har egna. `rearm*`: så långt bort måste det vara innan samma sak får varna igen. */
 export const TROSKLAR: Record<VarnTyp, { l1: number; l2: number; rearm1: number; rearm2: number }> = {
   fara: { l1: 50, l2: 20, rearm1: 70, rearm2: 30 },
-  kultur: { l1: 50, l2: 20, rearm1: 70, rearm2: 30 },
-  hansyn: { l1: -1, l2: 0, rearm1: 15, rearm2: 15 },        // bara själva inkörningen
-  grans: { l1: 25, l2: 10, rearm1: 40, rearm2: 15 },
+  kultur: { l1: 40, l2: -1, rearm1: 60, rearm2: 60 },       // en nivå, vid larmradien
+  hansyn: { l1: 0, l2: -1, rearm1: 15, rearm2: 15 },        // bara själva inkörningen, en mjuk puls
+  grans: { l1: 15, l2: -1, rearm1: 30, rearm2: 30 },        // en svag puls
   viktigt: { l1: 50, l2: -1, rearm1: 70, rearm2: 70 },      // orange Viktigt lyfts en gång när man kommer nära
 };
+
+/** Traktgränsens gula streck på kartan (LEGEND.gul i planeringsvyn) — inte FARG.gul (#ffd60a), som är Viktigt-gult i kalendern. */
+export const GRANS_FARG = '#fbbf24';
 
 export const VARN_FARG: Record<VarnTyp, string> = {
   fara: GRUPPER.fara.farg,
   kultur: GRUPPER.kultur.farg,
   hansyn: GRUPPER.natur.farg,
-  grans: FARG.gul,
+  grans: GRANS_FARG,
   viktigt: FARG.orange,
 };
 
@@ -42,9 +50,10 @@ export const nivaFor = (typ: VarnTyp, d: number): Niva => {
  * Ett steg. `state` = högsta nivå som redan har visats i det här närmandet, per källa. En källa som kommer högre än så ger en händelse (en gång); den får visa sig igen
  * först när maskinen varit bortom `rearm` (hysteres, så GPS-brus vid en gräns inte ger nya varningar). Källor som försvunnit ur listan glöms.
  */
-export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { state: VarnState; handelser: VarnHandelse[] } {
+export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { state: VarnState; handelser: VarnHandelse[]; /** En fara är inom den tydliga nivån (20 m, hysteres 30 m): pulsen fortsätter tills den är passerad. */ faraPagar: boolean } {
   const ny: Record<string, Niva> = {};
   const handelser: VarnHandelse[] = [];
+  let faraPagar = false;
   for (const k of kallor) {
     const t = TROSKLAR[k.typ];
     const sett: Niva = state[k.id] ?? 0;
@@ -57,7 +66,8 @@ export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { 
       handelser.push({ id: k.id, typ: k.typ, niva: n as 1 | 2, farg: VARN_FARG[k.typ], text: k.text ?? null });
     }
     if (nu > 0) ny[k.id] = nu;
+    if (k.typ === 'fara' && nu === 2) faraPagar = true;
   }
   handelser.sort((a, b) => b.niva - a.niva || RANG[a.typ] - RANG[b.typ]);
-  return { state: ny, handelser };
+  return { state: ny, handelser, faraPagar };
 }

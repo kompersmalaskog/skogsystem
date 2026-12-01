@@ -4,7 +4,8 @@
 // när man passerat eller lämnat ytan. Inom 15 m (bara Röd) pulserar det. Färgen kommer från larmmodulen (lib/larm/grupper), aldrig härifrån.
 // Kvitteringen ("Sett <Namn>") är en smal rad längst ner (SettRad) — inte en knapp i kortet.
 
-import React, { useState } from 'react';
+import React, { useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import type { LarmKort as Kort, LarmNasta } from '@/lib/larm/larm';
 import { LarmIkon } from '@/components/SymbolIkon';
 import { MalbildLiten } from '@/components/malbild/Malbild';
@@ -55,8 +56,66 @@ export function LarmKommentar({ kommentarer, fullText = false }: { kommentarer: 
   );
 }
 
-export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisaMalbild }: {
+
+/**
+ * Ett foto på objektet som larmet gäller — SAMMA foton som kartkortet visar vid tryck på symbolen (markeringens foto, objektets `objekt_yta_media`), ingen ny lagring.
+ * `visa` ritar bilden med den stil och det tryck anroparen anger: sidan har en komponent per fotokälla (MarkeringFoto hämtar sin signerade URL själv).
+ */
+export interface LarmFoto { id: string; visa: (stil: CSSProperties, onOpen: (src?: string) => void) => React.ReactNode }
+
+/** Kameraikonen (inline-SVG: ritas lika i minifönstret, där ikonfonten inte alltid är laddad). */
+export function KameraIkon({ storlek = 20, farg = FARG.text2 }: { storlek?: number; farg?: string }) {
+  return (
+    <svg data-testid="larm-kamera" width={storlek} height={storlek} viewBox="0 0 24 24" aria-label="Foto finns" role="img" style={{ flexShrink: 0, display: 'block' }}>
+      <path fill={farg} d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />
+    </svg>
+  );
+}
+
+/**
+ * Fotona i larmkortet: en liten bild under kommentaren, tryck = bilden stort. Flera foton: "+N bilder" (öppnar samma stora vy med alla, de ligger under varandra).
+ * Den stora vyn läggs i dokumentets body (kortet ligger i stora fönstret eller i minifönstret — `ownerDocument` ger rätt), ett tryck stänger.
+ */
+export function LarmFoton({ foton }: { foton: readonly LarmFoto[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [stor, setStor] = useState(false);
+  // Miniatyren som redan hämtat sin bild ger adressen vid tryck: den stora vyn visar då samma bild direkt (ingen ny hämtning, ingen "Hämtar foto…").
+  const [adresser, setAdresser] = useState<Record<string, string>>({});
+  if (!foton.length) return null;
+  const [forsta, ...resten] = foton;
+  const doc = ref.current?.ownerDocument ?? null;
+  return (
+    <div ref={ref} data-testid="larm-foton" style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s }}>
+      <div data-testid="larm-foto-liten" style={{ flexShrink: 0, width: 96, height: 72, borderRadius: RADIE.knapp, overflow: 'hidden', fontSize: 11, lineHeight: 1.2, textAlign: 'center' }}>
+        {forsta.visa({ width: 96, height: 72, minHeight: 0, objectFit: 'cover', display: 'block', cursor: 'pointer' }, (src) => { if (src) setAdresser((a) => ({ ...a, [forsta.id]: src })); setStor(true); })}
+      </div>
+      {resten.length > 0 && (
+        <button type="button" data-testid="larm-foto-fler" onClick={() => setStor(true)} className="press-dim"
+          style={{ minHeight: 44, padding: `0 ${AVSTAND.s}px`, border: 'none', background: 'transparent', color: FARG.bla, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.text }}>
+          +{resten.length} {resten.length === 1 ? 'bild' : 'bilder'}
+        </button>
+      )}
+      {stor && doc && createPortal(
+        <div data-testid="larm-foto-stor" role="dialog" aria-label="Foton" onClick={(e) => { e.stopPropagation(); setStor(false); }}
+          style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(0,0,0,0.92)', overflowY: 'auto', padding: AVSTAND.m, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: AVSTAND.m, touchAction: 'pan-y' }}>
+          {foton.map((f) => (
+            <div key={f.id}>{adresser[f.id]
+              ? <img src={adresser[f.id]} alt="Foto" style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
+              : f.visa({ width: '100%', height: 'auto', maxHeight: 'none', minHeight: 0, objectFit: 'contain', display: 'block' }, () => setStor(false))}</div>
+          ))}
+          <div style={{ position: 'sticky', bottom: 0, display: 'flex', justifyContent: 'center' }}>
+            <button type="button" data-testid="larm-foto-stang" onClick={(e) => { e.stopPropagation(); setStor(false); }} className="press-dim"
+              style={{ minHeight: 48, minWidth: 140, border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>Stäng</button>
+          </div>
+        </div>, doc.body)}
+    </div>
+  );
+}
+
+export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisaMalbild, foton }: {
   kort: Kort; riktning: string | null; top: string; fler?: readonly LarmNasta[];
+  /** Fotona på objektet (samma som kartkortet). */
+  foton?: readonly LarmFoto[];
   /** Maskintypen (skördare/skotare): målbilden kan skilja per roll. */
   roll?: Maskinroll | null;
   /** "Visa" på den lilla målbilden. Utan den visas ingen bild. */
@@ -65,14 +124,14 @@ export function LarmKortVy({ kort, riktning, top, fler = [], roll = null, onVisa
   return (
     <div style={{ position: 'fixed', left: AVSTAND.m, right: AVSTAND.m, top, zIndex: 620, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <style>{designCss}</style>
-      <LarmKortInre kort={kort} riktning={riktning} fler={fler} roll={roll} onVisaMalbild={onVisaMalbild} />
+      <LarmKortInre kort={kort} riktning={riktning} fler={fler} roll={roll} onVisaMalbild={onVisaMalbild} foton={foton} />
     </div>
   );
 }
 
 /** Själva kortet (utan placering): används av stora kartans fasta kort och av minifönstrets uppfällda larm. EN komponent = samma larm, samma text. */
-export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMalbild, utanPuls = false, fullKommentar = false }: {
-  kort: Kort; riktning: string | null; fler?: readonly LarmNasta[]; roll?: Maskinroll | null; onVisaMalbild?: (nyckel: string) => void; utanPuls?: boolean; fullKommentar?: boolean;
+export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMalbild, utanPuls = false, fullKommentar = false, foton }: {
+  kort: Kort; riktning: string | null; fler?: readonly LarmNasta[]; roll?: Maskinroll | null; onVisaMalbild?: (nyckel: string) => void; utanPuls?: boolean; fullKommentar?: boolean; foton?: readonly LarmFoto[];
 }) {
   const malbild = onVisaMalbild ? larmMalbild(kort) : null;
   // Kommentaren har egen ruta (före målbilden). På en symbol/linje står den därför inte också som underrad; en yta behåller "Du är inne i ytan".
@@ -110,6 +169,7 @@ export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMal
         )}
         </div>
         {(kort.kommentarer?.length ?? 0) > 0 && <LarmKommentar kommentarer={kort.kommentarer} fullText={fullKommentar} />}
+        {foton && foton.length > 0 && <LarmFoton foton={foton} />}
         {malbild && <MalbildLiten nyckel={malbild} roll={roll} onVisa={onVisaMalbild!} />}
         {fler.length > 0 && <FlerRad fler={fler} />}
       </div>

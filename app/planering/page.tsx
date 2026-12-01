@@ -103,7 +103,7 @@ import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
 import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
-import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX } from '../../components/planering/LarmKort'
+import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX, type LarmFoto } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
 import { LARM_MALBILD_RAD_PX, MalbildBlad, MalbildRad } from '../../components/malbild/Malbild'
 import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
@@ -10144,6 +10144,8 @@ export default function PlannerPage() {
     ljudCtx: () => korvyAudioCtxRef.current,
     torr: !!testlage,   // testläget skriver inga kvittenser
   });
+  // Vidas objekts stabila nycklar (samma index som larmets `vida:<lager>:<index>`): fotona i larmkortet hämtas under dem.
+  const vidaNyckelLarm = useMemo(() => vidaNycklar((vidaLarm as any)?.features ?? []), [vidaLarm]);
   // FÄLLNINGSCIRKELN (30 m = trädlängd): bara skördaren, aldrig skotarläget. Tyst — färg efter vad som ligger inom 30 m (lib/larm/fallning).
   const fall = useFallning({
     aktiv: korvyActive && !skotarKorvy,
@@ -12446,6 +12448,21 @@ export default function PlannerPage() {
     const oid = valtObjekt?.id;
     return oid && fotoVantar.has(fotoNyckel(oid, m.id)) ? { objektId: String(oid), markerId: String(m.id) } : null;
   };
+  // FOTONA I LARMKORTET (stora kartan och minifönstret): SAMMA foton som kartkortet visar vid tryck på symbolen — markeringens foto, eller objektets `objekt_yta_media`
+  // för Vidas objekt. Ingen ny lagring; larmets id leder till rätt källa.
+  const larmFotonFor = (id: string | null | undefined): LarmFoto[] => {
+    if (!id) return [];
+    if (id.startsWith('vida:')) {
+      const nyckel = vidaNyckelLarm[Number(id.split(':').pop())];
+      return (nyckel ? ytaMedia[nyckel] || [] : []).filter((mm) => mm.typ === 'foto')
+        .map((mm) => ({ id: mm.id, visa: (stil, onOpen) => <img src={mm.url} alt="Foto" onClick={() => onOpen(mm.url)} style={stil} /> }));
+    }
+    const m: any = (markers as any[]).find((x) => String(x.id) === id);
+    if (!m || !(harFoto(m) || lokalFotoFor(m))) return [];
+    return [{ id: `foto-${id}`, visa: (stil, onOpen) => (
+      <MarkeringFoto lokal={lokalFotoFor(m)} photoPath={m.photoPath} photoData={m.photoData} photoTs={m.photoTs} onOpen={(src) => onOpen(src)} style={stil} />
+    ) }];
+  };
   // Fotot kom upp: sätt photoPath i minnet (synken skriver raden). Är markeringen i ett annat objekt eller inte inläst patchar kön raden direkt.
   useEffect(() => {
     const h = (ev: Event) => {
@@ -14264,7 +14281,7 @@ export default function PlannerPage() {
         />, mini.handtag.rad)}
       {mini.handtag && createPortal(
         <>
-          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
+          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar} />
           {!korvyEffectivePos && <MiniIngenPosition />}
           <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
           <MiniLarm
@@ -14273,6 +14290,7 @@ export default function PlannerPage() {
             roll={malbildRoll}
             kanSett={!!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id}
             onSett={larm.kvittera} onVisaMalbild={setLarmMalbildOppen}
+            foton={larmFotonFor(larm.kort?.id)}
           />
         </>, mini.handtag.over)}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
@@ -15475,6 +15493,7 @@ export default function PlannerPage() {
           riktning={larm.kort.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
           roll={malbildRoll}
           onVisaMalbild={setLarmMalbildOppen}
+          foton={larmFotonFor(larm.kort.id)}
           top={`calc(${larmTopBas} + ${instruktionerAktiv && besokKortSynligt ? besokKortHojd + AVSTAND.s : 0}px)`}
         />
       )}

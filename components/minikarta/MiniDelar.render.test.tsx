@@ -13,6 +13,7 @@ afterEach(() => { act(() => { rot?.unmount(); }); el?.remove(); rot = null; el =
 const montera = async (n: React.ReactNode) => { rot = createRoot(el!); await act(async () => { rot!.render(<>{n}</>); }); };
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
 
+const hexTillRgb = (h: string) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16},${(n >> 8) & 255},${n & 255})`; };
 const vy = (antal: number, krav: number | null, status: any = 'ok', nu?: number) => ({ antal, krav, status, nu });
 
 describe('MiniRad — det enda som inte är karta', () => {
@@ -51,16 +52,40 @@ describe('MiniVarning — kanten, inget ljud, ingen ruta', () => {
     await montera(<MiniVarning handelse={null} nyckel={0} onSlut={() => {}} />);
     expect(document.querySelector('[data-mini-varning]')).toBeNull();
   });
-  it('färgen följer vad det är; tydligare nivå har tjockare kant; täcker aldrig kartan för tryck', async () => {
-    await montera(<MiniVarning handelse={{ id: 'a', typ: 'fara', niva: 2, farg: VARN_FARG.fara, text: null }} nyckel={1} onSlut={() => {}} />);
-    const e = document.querySelector('[data-mini-varning]') as HTMLElement;
-    expect(e.getAttribute('data-niva')).toBe('2');
-    expect(e.style.pointerEvents).toBe('none');
-    expect(e.getAttribute('aria-hidden')).toBe('true');
-    expect(parseInt(e.style.border)).toBeGreaterThan(5);
+  it('färgen är symbolens och styrkan följer vikten: kultur två pulser, hänsyn en mjuk, gräns en svag (smalast), alla utan ram som stannar', async () => {
+    const stil = async (typ: any, niva: 1 | 2) => {
+      act(() => { rot?.unmount(); }); rot = null;
+      await montera(<MiniVarning handelse={{ id: 'a', typ, niva, farg: VARN_FARG[typ as keyof typeof VARN_FARG], text: null }} nyckel={Math.random()} onSlut={() => {}} />);
+      const e = document.querySelector('[data-mini-varning]') as HTMLElement;
+      expect(e.style.pointerEvents).toBe('none'); expect(e.getAttribute('aria-hidden')).toBe('true');
+      return { tjock: parseInt(e.style.border), anim: e.style.animation, farg: e.style.borderColor };
+    };
+    const kultur = await stil('kultur', 1), hansyn = await stil('hansyn', 1), grans = await stil('grans', 1);
+    expect(kultur.anim).toMatch(/miniPulsTva.*\b2\b/);       // två gånger
+    expect(hansyn.anim).toMatch(/miniPulsMjuk.*\b1\b/);      // en
+    expect(grans.anim).toMatch(/miniPulsSvag.*\b1\b/);       // en, svagast
+    expect(grans.tjock).toBeLessThan(hansyn.tjock); expect(hansyn.tjock).toBeLessThanOrEqual(kultur.tjock);
+    for (const x of [kultur, hansyn, grans]) expect(x.anim).not.toMatch(/infinite/);   // ingen ram som stannar kvar
+  });
+  it('faran: tydlig puls i ca 10 s (ändligt antal, inte infinite) och sedan en FAST röd kant som ligger kvar medan faraPagar; ingen annan sort gör det', async () => {
+    await montera(<MiniVarning handelse={null} nyckel={0} onSlut={() => {}} faraPagar />);
+    const fast = document.querySelector('[data-mini-varning-pagar]') as HTMLElement;
+    const puls = document.querySelector('[data-mini-varning-puls]') as HTMLElement;
+    expect(fast.style.animation).toBe('');                                   // fast: ingen blinkning
+    expect(parseInt(fast.style.border)).toBe(4); expect(fast.style.pointerEvents).toBe('none');
+    expect(fast.style.borderColor.replace(/\s/g, '')).toBe(hexTillRgb(VARN_FARG.fara));
+    expect(puls.style.animation).not.toMatch(/infinite/);
+    const m = puls.style.animation.match(/miniPulsFara ([\d.]+)s .* (\d+) forwards/)!;
+    expect(parseFloat(m[1]) * parseInt(m[2])).toBeGreaterThanOrEqual(9); expect(parseFloat(m[1]) * parseInt(m[2])).toBeLessThanOrEqual(11);   // ca 10 s
+    expect(puls.style.pointerEvents).toBe('none');
     act(() => { rot?.unmount(); }); rot = null;
-    await montera(<MiniVarning handelse={{ id: 'a', typ: 'grans', niva: 1, farg: VARN_FARG.grans, text: null }} nyckel={2} onSlut={() => {}} />);
-    expect(parseInt((document.querySelector('[data-mini-varning]') as HTMLElement).style.border)).toBeLessThan(5);
+    await montera(<MiniVarning handelse={null} nyckel={0} onSlut={() => {}} faraPagar={false} />);
+    expect(document.querySelector('[data-mini-varning-pagar]')).toBeNull(); expect(document.querySelector('[data-mini-varning-puls]')).toBeNull();
+    for (const typ of ['kultur', 'hansyn', 'grans'] as const) {
+      act(() => { rot?.unmount(); }); rot = null;
+      await montera(<MiniVarning handelse={{ id: 'a', typ, niva: 1, farg: VARN_FARG[typ], text: null }} nyckel={1} onSlut={() => {}} />);
+      expect((document.querySelector('[data-mini-varning]') as HTMLElement).style.animation).not.toMatch(/infinite/);
+    }
   });
   it('tar bort sig själv när animationen är klar (ingen timer)', async () => {
     const slut = vi.fn();
