@@ -145,6 +145,7 @@ import { arHansynsyta, arOvrigYta } from '@/lib/vidaYtaTyp';
 
 import { slutRing, ringMitt, ringAvtryck } from '../../lib/ringEdit'
 import { samlaVagvarningar } from '../../lib/tmaVagar'
+import { utanDjupLasning } from '../../lib/kartaMarkor'
 import { byggVagVy, byggVagSymbolElement, vagBandPaint, VAG_BAND_KALLA, VAG_BAND_LAGER } from '../../lib/vagRisk'
 import { byggJusteradeDelar } from '../../lib/justeradGrans'
 import { synkaJusteradGrans, raknaOmEfterGransandring } from '../../lib/justeradGransSynk'
@@ -11185,7 +11186,8 @@ export default function PlannerPage() {
         });
         if (cancelled) return;
         try {
-          const mlMarker = new MarkerClass({ element: el, anchor: 'center' }).setLngLat([sym.pos.lon, sym.pos.lat]).addTo(map);
+          const mlMarker = utanDjupLasning(new MarkerClass({ element: el, anchor: 'center' }).setLngLat([sym.pos.lon, sym.pos.lat]))   // ingen readPixels per kartbild (lib/kartaMarkor)
+          mlMarker.addTo(map);
           tmaWarningMarkersRef.current.push(mlMarker);
         } catch (err) {
           console.error('[TMA ⚠] Marker creation failed:', err);

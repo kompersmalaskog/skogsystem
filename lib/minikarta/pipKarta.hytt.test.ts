@@ -11,7 +11,7 @@ import { hittaChromium } from '../testStod/chromium';
 
 const CHROMIUM = hittaChromium();
 
-declare global { interface Window { __f: any; __h: any; __pkLogg: string[]; __fart: any[]; __stangd: string[]; __byte: boolean[]; __flaggor: boolean[]; __resize: number; __karta: any; __pip: any } }
+declare global { interface Window { __T: any; __f: any; __h: any; __pkLogg: string[]; __fart: any[]; __stangd: string[]; __byte: boolean[]; __flaggor: boolean[]; __resize: number; __karta: any; __pip: any } }
 
 function bunta(): string {
   const mapp = fs.mkdtempSync(path.join(os.tmpdir(), 'pipkarta-'));
@@ -129,4 +129,44 @@ describe.skipIf(!CHROMIUM)('Minifönstret — knappen Stora kartan / Visa karta 
       expect(await pg.evaluate(() => window.__f.oppen())).toBe(false);
     });
   }, 40_000);
+  it('upprepade byten mellan stora och lilla kartan lämnar inga lyssnare, intervall eller observatörer efter sig (H8 2026-12-02: något växte)', async () => {
+    await med(async (pg) => {
+      await pg.evaluate(SATT_UPP);
+      // Räknare i BÅDA fönstren: levande lyssnare (mål × typ × funktion), levande intervall och levande PerformanceObserver. Poppen instrumenteras i samma stund den öppnas.
+      await pg.evaluate(() => {
+        const T: any = { n: 0, lyss: new Map(), iv: new Set(), obs: new Set(), kartaOn: 0 };
+        window.__T = T;
+        const instr = (w: any) => {
+          const ap = w.EventTarget.prototype, add = ap.addEventListener, rem = ap.removeEventListener;
+          ap.addEventListener = function (t: string, f: any, o: any) { if (f) { T.lyss.set(++T.n, [this, t, f]); } return add.call(this, t, f, o); };
+          ap.removeEventListener = function (t: string, f: any, o: any) { for (const [id, k] of T.lyss) { if (k[0] === this && k[1] === t && k[2] === f) { T.lyss.delete(id); break; } } return rem.call(this, t, f, o); };
+          const si = w.setInterval.bind(w), ci = w.clearInterval.bind(w);
+          w.setInterval = (f: any, ms: number, ...a: any[]) => { const id = si(f, ms, ...a); T.iv.add(w.name + ':' + id); return id; };
+          w.clearInterval = (id: any) => { T.iv.delete(w.name + ':' + id); return ci(id); };
+          const PO = w.PerformanceObserver;
+          if (PO) w.PerformanceObserver = class extends PO { constructor(cb: any) { super(cb); T.obs.add(this); } disconnect() { T.obs.delete(this); return super.disconnect(); } };
+        };
+        instr(window);
+        const open = window.open.bind(window);
+        window.open = (...a: any[]) => { const p: any = open(...(a as [any, any, any])); try { p.name = 'pip'; instr(p); } catch { /* */ } return p; };
+        const k = window.__karta; const on = k.on, off = k.off;
+        k.on = (...a: any[]) => { T.kartaOn++; return on(...a); }; k.off = (...a: any[]) => { T.kartaOn--; return off(...a); };
+      });
+      const mat = () => pg.evaluate(() => { const T = window.__T; return { lyss: T.lyss.size, iv: T.iv.size, obs: T.obs.size, kartaOn: T.kartaOn }; });
+      expect(await pg.evaluate(() => window.__f.oppna('alltid'))).toBe(true);
+      await vanta(1300);
+      const vaxla = async () => { await pg.evaluate(() => window.__f.vaxlaKarta()); await vanta(700); };
+      await vaxla(); await vaxla();                                               // uppvärmning: stora → liten, så läget är "kartan i mini" igen
+      const bas = await mat();
+      expect(bas.lyss).toBeGreaterThan(0);                                        // kontrollen: räknarna ser något (annars mäter testet ingenting)
+      for (let i = 0; i < 12; i++) await vaxla();                                 // 6 hela varv stora ↔ liten
+      const slut = await mat();
+      expect(slut).toEqual(bas);                                                  // konstant — växer det finns en läcka
+      await pg.evaluate(() => window.__f.stang('menyn'));
+      await vanta(400);
+      const stangd = await mat();
+      expect(stangd.iv).toBeLessThan(bas.iv);                                     // stängning städar: färre intervall än när fönstret var öppet
+      expect(stangd.obs).toBe(0);
+    });
+  }, 90_000);
 });
