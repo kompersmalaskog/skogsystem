@@ -36,6 +36,7 @@ let kommentarKastar = false;
 let vyn: any;
 let kontext: any[] = [];
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));

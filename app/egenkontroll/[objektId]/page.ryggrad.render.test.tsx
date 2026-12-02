@@ -34,6 +34,7 @@ let lasningar: any[] = [];
 const hamtaRunda = vi.fn(async () => lasningar[Math.min(hamtaRunda.mock.calls.length - 1, lasningar.length - 1)]);
 const kompletteraRunda = vi.fn(async (_id: string) => ({ tillagda: ['naturhansyn_utforande', 'grotuttag'] }));
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));   // vägavståndet hämtas från OSRM; ett test når aldrig nätet
 vi.mock('@/lib/egenkontroll', async (orig) => {

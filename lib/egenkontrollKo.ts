@@ -1,0 +1,308 @@
+// KÖN FÖR EGENKONTROLLEN: svar, avvikelser, kommentarer och foton sparas LOKALT först och skickas när nätet finns — samma sätt som resten av appen
+// (markeringskön, fotokön, kartkommentarerna). En sak räknas som sparad när den ligger i kön, inte när servern svarat.
+//
+// Varför (Martin 2026-12-02, egenkontroll på Edestad och Bågskyttebanan): 19 svar kom fram men inget av fotona och ingen kommentar. Databasen tog
+// emot allt när det provades i efterhand — det var täckningen. Svaren är små och hann fram mellan svackorna; ett foto är 0,3–2 MB och behöver nät
+// hela vägen, och egenkontrollen skickade direkt utan kö: gick det inte, sparades ingenting och inget försökte igen.
+//
+// Den här filen är REN logik: lagret och skrivningarna kommer in utifrån (lib/egenkontrollKoKopplad.ts kopplar Supabase och IndexedDB), så allt
+// går att testa utan webbläsare.
+//
+// REGLER:
+//  - Kön körs i ordning (seq). En sak som inte kom fram BLOCKERAR senare saker på samma punkt (så en gammal kommentar aldrig skriver över en ny),
+//    men aldrig andra punkter: ett stort foto som väntar stoppar inte svaren.
+//  - Senaste vinner LOKALT: ett nytt svar ersätter ett väntande svar på samma punkt, ett Ångra på ett svar som inte nått servern tar bara bort
+//    det, en ny kommentar ersätter en väntande. Det som just nu skickas rörs aldrig (det kan redan ha kommit fram).
+//  - Ett fel som inte blir bättre av ett nytt försök (rundan är avslutad, punkten finns inte) ger upp posten och SÄGS — det ligger kvar med sitt
+//    fel tills någon tar bort det. Allt annat (inget nät, utgången session, serverfel) försöks igen: 5 s, 10 s … högst 2 min.
+//  - Allt är idempotent: fotot har ett id från appen och laddas upp utan överskrivning (finns redan = kom fram förra gången), raden skrivs med
+//    samma id (23505 = finns redan). Uppdateringar sätter samma värden igen.
+
+export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar';
+
+interface KoBas {
+  /** Postens id (också nyckeln i lagret). */
+  nyckel: string;
+  /** Ordning i kön — bara en växande räknare per enhet. */
+  seq: number;
+  rundaId: string;
+  skapad: number;
+  forsok: number;
+  /** Tidigast nästa försök (ms). */
+  nastaForsok: number;
+  /** Satt = gav upp (ett fel som inte blir bättre). Visas, försöks inte igen. */
+  fel: string | null;
+}
+
+export type KoPost =
+  | (KoBas & { typ: 'svar'; punktId: string; del: 'plan' | 'utforande'; status: string; tid: string })
+  | (KoBas & { typ: 'angra'; punktId: string; del: 'plan' | 'utforande'; svar: string })
+  | (KoBas & { typ: 'avvikelse'; punktId: string; avvikelseTyp: string; kommentar: string | null; lat: number | null; lng: number | null; tid: string })
+  | (KoBas & { typ: 'kommentar'; punktId: string; kommentar: string | null })
+  | (KoBas & {
+      typ: 'foto'; fotoId: string; punktId: string; sokvag: string; buf: ArrayBuffer; mime: string;
+      lat: number | null; lng: number | null; tagen: string; uppladdad: boolean;
+    })
+  | (KoBas & { typ: 'rundkommentar'; kommentar: string | null });
+
+/** Det anroparen ger — resten fylls i av kön. */
+export type NyPost = KoPost extends infer P ? (P extends KoPost ? Omit<P, keyof KoBas> & { rundaId: string } : never) : never;
+
+export interface KoLager {
+  put(p: KoPost): Promise<void>;
+  alla(): Promise<KoPost[]>;
+  ta(nyckel: string): Promise<void>;
+}
+
+/** Svaret från en skrivning. `rad` är det servern sparade (en punkt eller en runda) — sidan lägger in det i sitt minne. */
+export type Utfall =
+  | { typ: 'ok'; rad?: unknown }
+  | { typ: 'igen'; orsak?: string; /** Fotot hann upp men raden skrevs inte — ladda inte upp det igen. */ uppladdad?: boolean }
+  | { typ: 'ge_upp'; fel: string };
+
+export interface KoDeps {
+  lager: KoLager;
+  /** Skickar EN post. Kastar aldrig för nätfel — klassar själv (se lib/egenkontrollKoKopplad.ts). */
+  skicka: (p: KoPost) => Promise<Utfall>;
+  /** false = ingen session just nu: vänta, försök inte (annars ger behörighetsfelen upp riktiga saker). */
+  kanSkicka?: () => Promise<boolean>;
+  nu?: () => number;
+  id?: () => string;
+  /** Något i kön ändrades. */
+  paForandring?: () => void;
+  /** En post kom fram — anropas INNAN den tas ur kön, så sidan hinner lägga in serverns rad. */
+  paSkickad?: (p: KoPost, rad: unknown) => void;
+}
+
+/** 5 s, 10 s, 20 s … högst 2 min. Kort: i skogen kommer nätet och går, och en kö som sover i 15 min när det finns täckning är värdelös. */
+/** Tom text eller bara mellanslag = null, annars texten utan mellanslag i ändarna (samma regel som lib/egenkontroll.ts). */
+export function tomtEllerNull(varde: unknown): string | null {
+  if (typeof varde !== 'string') return null;
+  const text = varde.trim();
+  return text === '' ? null : text;
+}
+
+export const backoffMs = (forsok: number) => Math.min(120_000, 5_000 * 2 ** Math.max(0, forsok - 1));
+
+/** Vilken "fil" en post skriver i: posterna i samma fil skickas i ordning, olika filer oberoende av varandra. */
+export function koFil(p: Pick<KoPost, 'typ' | 'rundaId'> & { punktId?: string; fotoId?: string }): string {
+  if (p.typ === 'foto') return `foto:${p.fotoId}`;
+  if (p.typ === 'rundkommentar') return `runda:${p.rundaId}`;
+  return `punkt:${p.punktId}`;
+}
+
+export function skapaEgenkontrollKo(d: KoDeps) {
+  const nu = d.nu ?? (() => Date.now());
+  const nyttId = d.id ?? (() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`));
+  const andrad = () => { try { d.paForandring?.(); } catch { /* */ } };
+  /** Posten som skickas just nu — den ersätts eller tas aldrig bort lokalt (den kan redan ha kommit fram). */
+  let skickas: string | null = null;
+  let pagar: Promise<void> | null = null;
+  /** Ett varv till efter det som pågår ('tvinga' hoppar över väntetiden). */
+  let igen: null | 'ja' | 'tvinga' = null;
+  let seqRaknare = 0;
+
+  async function nastaSeq(): Promise<number> {
+    const alla = await d.lager.alla();
+    const hogst = alla.reduce((m, p) => Math.max(m, p.seq), 0);
+    seqRaknare = Math.max(seqRaknare, hogst) + 1;
+    return seqRaknare;
+  }
+
+  /**
+   * Lägger till en post. SENASTE VINNER LOKALT: väntande poster som den nya gör överflödig tas bort (aldrig den som skickas just nu).
+   * Returnerar false när posten inte behövs (Ångra på ett svar som aldrig lämnade telefonen — båda är borta).
+   */
+  async function laggTill(ny0: NyPost): Promise<boolean> {
+    // Kommentarer sparas som i databasen: tom text eller bara mellanslag = ingen kommentar.
+    const ny = ('kommentar' in ny0 ? { ...ny0, kommentar: tomtEllerNull(ny0.kommentar) } : ny0) as NyPost;
+    const alla = (await d.lager.alla()).filter((p) => p.nyckel !== skickas && !p.fel);
+    const sammaPunkt = (p: KoPost) => 'punktId' in p && 'punktId' in ny && p.typ !== 'foto' && p.punktId === (ny as { punktId: string }).punktId;
+    const bort: KoPost[] = [];
+
+    if (ny.typ === 'angra') {
+      // Svaret som ångras har inte lämnat telefonen: ta bara bort det. Inget Ångra behöver skickas.
+      const ej = alla.filter((p) => sammaPunkt(p) && p.typ === 'svar' && p.status === ny.svar);
+      if (ej.length > 0) {
+        for (const p of ej) await d.lager.ta(p.nyckel);
+        andrad();
+        return false;
+      }
+    }
+    if (ny.typ === 'svar' || ny.typ === 'angra' || ny.typ === 'avvikelse') {
+      bort.push(...alla.filter((p) => sammaPunkt(p) && (p.typ === 'svar' || p.typ === 'angra' || p.typ === 'avvikelse')));
+    }
+    if (ny.typ === 'kommentar') bort.push(...alla.filter((p) => sammaPunkt(p) && p.typ === 'kommentar'));
+    if (ny.typ === 'avvikelse') bort.push(...alla.filter((p) => sammaPunkt(p) && p.typ === 'kommentar'));
+    if (ny.typ === 'rundkommentar') bort.push(...alla.filter((p) => p.typ === 'rundkommentar' && p.rundaId === ny.rundaId));
+
+    for (const p of bort) await d.lager.ta(p.nyckel);
+    const post = { ...ny, nyckel: nyttId(), seq: await nastaSeq(), skapad: nu(), forsok: 0, nastaForsok: 0, fel: null } as KoPost;
+    await d.lager.put(post);
+    andrad();
+    return true;
+  }
+
+  /** Tar bort en post som gett upp (knappen "Släng" i rundan). */
+  async function slang(nyckel: string): Promise<void> {
+    if (nyckel === skickas) return;
+    await d.lager.ta(nyckel);
+    andrad();
+  }
+
+  async function poster(rundaId?: string): Promise<KoPost[]> {
+    const alla = (await d.lager.alla()).sort((a, b) => a.seq - b.seq);
+    return rundaId ? alla.filter((p) => p.rundaId === rundaId) : alla;
+  }
+
+  /** Ett varv över kön. `tvinga` hoppar över väntetiden (nätet kom tillbaka, appen öppnades, man trycker Avsluta). Ett varv i taget. */
+  function kor(tvinga = false): Promise<void> {
+    // Pågår ett varv: be om ett till efteråt, så en post som lades till under varvet skickas direkt och inte först vid nästa trigger.
+    if (pagar) { igen = tvinga || igen === 'tvinga' ? 'tvinga' : 'ja'; return pagar; }
+    pagar = (async () => {
+      do {
+        const tv = tvinga || igen === 'tvinga';
+        igen = null;
+        if (d.kanSkicka && !(await d.kanSkicka())) return;
+        const lista = (await d.lager.alla()).filter((p) => !p.fel).sort((a, b) => a.seq - b.seq);
+        const blockerade = new Set<string>();
+        for (const p0 of lista) {
+          const fil = koFil(p0 as KoPost & { punktId?: string; fotoId?: string });
+          if (blockerade.has(fil)) continue;
+          // Kan ha ersatts eller tagits bort medan vi skickade något annat.
+          const p = (await d.lager.alla()).find((x) => x.nyckel === p0.nyckel);
+          if (!p || p.fel) continue;
+          if (!tv && p.nastaForsok > nu()) { blockerade.add(fil); continue; }
+          skickas = p.nyckel;
+          let utfall: Utfall;
+          try {
+            utfall = await d.skicka(p);
+          } catch (e) {
+            utfall = { typ: 'igen', orsak: e instanceof Error ? e.message : String(e) };
+          } finally {
+            skickas = null;
+          }
+          if (utfall.typ === 'ok') {
+            try { d.paSkickad?.(p, utfall.rad); } catch { /* */ }
+            await d.lager.ta(p.nyckel);
+            andrad();
+          } else if (utfall.typ === 'ge_upp') {
+            await d.lager.put({ ...p, fel: utfall.fel });
+            blockerade.add(fil);
+            andrad();
+          } else {
+            // Fotot kan ha hunnit upp utan att raden skrevs: spara det, så laddas det inte upp igen.
+            const uppe = p.typ === 'foto' && utfall.uppladdad === true;
+            await d.lager.put({ ...p, ...(uppe ? { uppladdad: true } : null), forsok: p.forsok + 1, nastaForsok: nu() + backoffMs(p.forsok + 1) } as KoPost);
+            blockerade.add(fil);
+            andrad();
+          }
+        }
+      } while (igen);
+    })().finally(() => { pagar = null; igen = null; });
+    return pagar;
+  }
+
+  return { laggTill, slang, poster, kor };
+}
+
+export type EgenkontrollKo = ReturnType<typeof skapaEgenkontrollKo>;
+
+// ── Det sidan ritar: serverns rader + det som väntar ──────────────────────────────────────────────────────────────
+
+type PunktFalt = { id: string; status: string | null; avvikelse_typ: string | null; kommentar: string | null; lat: number | null; lng: number | null; besvarad: string | null };
+
+/**
+ * Lägger de väntande posterna ovanpå punkterna ur databasen, i köns ordning — så skärmen visar det man gjort även innan det nått servern, och en
+ * omläsning från servern aldrig "tar tillbaka" ett svar som väntar. Poster som gett upp läggs INTE på (de är inte sparade och ska inte se ut så).
+ */
+export function medVantande<T extends PunktFalt>(punkter: T[], poster: KoPost[]): T[] {
+  const aktiva = poster.filter((p) => !p.fel && p.typ !== 'foto' && p.typ !== 'rundkommentar').sort((a, b) => a.seq - b.seq);
+  if (aktiva.length === 0) return punkter;
+  const perId = new Map<string, KoPost[]>();
+  for (const p of aktiva) { const id = (p as { punktId: string }).punktId; (perId.get(id) ?? perId.set(id, []).get(id)!).push(p); }
+  return punkter.map((punkt) => {
+    const lista = perId.get(punkt.id);
+    if (!lista) return punkt;
+    let r: T = { ...punkt };
+    for (const p of lista) {
+      if (p.typ === 'svar') r = { ...r, status: p.status, avvikelse_typ: p.status === 'avvikelse' ? r.avvikelse_typ : null, besvarad: p.tid };
+      else if (p.typ === 'angra') { if (r.status === p.svar) r = { ...r, status: null, avvikelse_typ: null, besvarad: null }; }
+      else if (p.typ === 'avvikelse') r = { ...r, status: 'avvikelse', avvikelse_typ: p.avvikelseTyp, kommentar: p.kommentar, lat: p.lat, lng: p.lng, besvarad: p.tid };
+      else if (p.typ === 'kommentar') r = { ...r, kommentar: p.kommentar };
+    }
+    return r;
+  });
+}
+
+/** Rundans egen kommentar som den står i kön (den senaste), eller undefined när ingen väntar. */
+export function vantandeRundKommentar(poster: KoPost[]): string | null | undefined {
+  const k = poster.filter((p) => p.typ === 'rundkommentar' && !p.fel).sort((a, b) => a.seq - b.seq).pop();
+  return k ? (k as { kommentar: string | null }).kommentar : undefined;
+}
+
+/** Det rundan säger om kön: hur många som väntar och vilka som gett upp (med texten). */
+export function koLage(poster: KoPost[]): { vantar: number; fotoVantar: number; fel: { nyckel: string; text: string }[] } {
+  const v = poster.filter((p) => !p.fel);
+  return {
+    vantar: v.length,
+    fotoVantar: v.filter((p) => p.typ === 'foto').length,
+    fel: poster.filter((p) => p.fel).map((p) => ({ nyckel: p.nyckel, text: `${KO_ETIKETT[p.typ]}: ${p.fel}` })),
+  };
+}
+
+export const KO_ETIKETT: Record<KoTyp, string> = {
+  svar: 'Ett svar', angra: 'Ett ångrat svar', avvikelse: 'En avvikelse', kommentar: 'En kommentar', foto: 'Ett foto', rundkommentar: 'Rundans kommentar',
+};
+
+/** Raden i rundan när något väntar. null = inget väntar. */
+export function vantarText(vantar: number, fotoVantar: number): string | null {
+  if (vantar === 0) return null;
+  // Bara foton: säg foton. Annars ändringar, och fotona i parentes.
+  const sak = fotoVantar === vantar
+    ? (vantar === 1 ? '1 foto' : `${vantar} foton`)
+    : `${vantar === 1 ? '1 ändring' : `${vantar} ändringar`}${fotoVantar === 0 ? '' : fotoVantar === 1 ? ' (varav 1 foto)' : ` (varav ${fotoVantar} foton)`}`;
+  return `Sparat i telefonen · ${sak} väntar på nät`;
+}
+
+// ── Lager ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Minneslager: tester, och reserv när IndexedDB inte går att öppna. Överlever inte att appen stängs. */
+export function skapaMinnesKoLager(): KoLager {
+  const m = new Map<string, KoPost>();
+  return {
+    async put(p) { m.set(p.nyckel, { ...p }); },
+    async alla() { return Array.from(m.values()).map((p) => ({ ...p })); },
+    async ta(n) { m.delete(n); },
+  };
+}
+
+/** IndexedDB-lager (egen databas). null = IndexedDB saknas eller går inte att öppna. Fotot ligger som ArrayBuffer (Safari är opålitligt med Blob). */
+export async function skapaIndexedDbKoLager(
+  idb: IDBFactory | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB,
+): Promise<KoLager | null> {
+  if (!idb) return null;
+  const STORE = 'ko';
+  let db: IDBDatabase;
+  try {
+    db = await new Promise<IDBDatabase>((klar, fel) => {
+      const r = idb.open('skogsystem-egenkontroll', 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'nyckel' }); };
+      r.onsuccess = () => klar(r.result);
+      r.onerror = () => fel(r.error);
+      r.onblocked = () => fel(new Error('blockerad'));
+    });
+  } catch { return null; }
+  const tx = <T,>(lage: IDBTransactionMode, g: (s: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((klar, fel) => {
+    const t = db.transaction(STORE, lage);
+    const r = g(t.objectStore(STORE));
+    t.oncomplete = () => klar(r.result);
+    t.onerror = () => fel(t.error);
+    t.onabort = () => fel(t.error);
+  });
+  return {
+    put: async (p) => { await tx('readwrite', (s) => s.put(p)); },
+    alla: async () => (await tx('readonly', (s) => s.getAll())) as KoPost[],
+    ta: async (n) => { await tx('readwrite', (s) => s.delete(n)); },
+  };
+}

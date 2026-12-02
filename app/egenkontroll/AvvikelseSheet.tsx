@@ -2,25 +2,21 @@
 
 // Formularet for en avvikelse - och for ett foto pa en utforandepunkt.
 //
-// SPARORDNINGEN AR POANGEN. Bilden laddas upp FORST. Punkten och fotoraden
-// skrivs SIST, nar sokvagen finns. Misslyckas uppladdningen stangs formularet
-// ALDRIG: typvalet, bilden, positionen och kommentaren ligger kvar i minnet
-// och gar att skicka om. I skogen ar tackningen borta ofta, och kastar vi
-// inmatningen nar natet sviker slutar folk registrera avvikelser.
-// Planeraren avgor om det far sparas utan bild - inte appen.
+// TELEFONEN FORST: punkten och fotot laggs i egenkontrollens ko i telefonen
+// (IndexedDB) och skickas nar natet finns - samma satt som kartans markeringar
+// och foton. Formularet stangs direkt; i skogen ar tackningen ofta borta och
+// ingenting far ga forlorat for att natet sviker.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { T } from '@/lib/listTema';
 import {
-  svaraMedAvvikelse,
-  laggTillFoto,
-  sparaPunktKommentar,
   AVVIKELSE_TYPER,
   AVVIKELSE_ETIKETT,
   type AvvikelseTyp,
   type EgenkontrollPunkt,
 } from '@/lib/egenkontroll';
-import { komprimeraBild, byggSokvag, laddaUppFoto } from '@/lib/egenkontrollfoto';
+import { komprimeraBild, byggSokvag } from '@/lib/egenkontrollfoto';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 
 type Position = { lat: number; lng: number; noggrannhet: number | null };
 
@@ -52,8 +48,6 @@ export default function AvvikelseSheet({
   const [hamtarPosition, setHamtarPosition] = useState(false);
   const [sparar, setSparar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
-  /** Rakna misslyckade forsok - "Spara utan foto" visas forst efter ett omforsok. */
-  const [misslyckanden, setMisslyckanden] = useState(0);
 
   const filRef = useRef<HTMLInputElement>(null);
 
@@ -110,54 +104,38 @@ export default function AvvikelseSheet({
     }
   };
 
-  /** utanFoto = planerarens beslut efter att uppladdningen strulat. */
-  const spara = async (utanFoto: boolean) => {
+  // KÖN: allt sparas i telefonen FÖRST och skickas när nätet finns (lib/egenkontrollKoKopplad.ts). Formuläret stängs så fort
+  // telefonen har sparat - ingen väntan på nätet. Bara om TELEFONEN inte kan spara ligger formuläret kvar med allt ifyllt.
+  const spara = async () => {
     setSparar(true);
     setFel(null);
     try {
-      // 1. BILDEN FORST. Punkten skrivs inte forran sokvagen finns.
-      let sokvag: string | null = null;
-      if (bild && !utanFoto) {
-        sokvag = byggSokvag(egenkontrollId, punkt.id);
-        await laddaUppFoto(sokvag, bild);
-      }
-
-      // 2. Punkten.
+      if (arAvvikelse && !typ) throw new Error('Välj vad som är fel innan du sparar.');
+      const lat = position?.lat ?? null;
+      const lng = position?.lng ?? null;
+      const tid = new Date().toISOString();
+      // Punkten först, fotot efter: kön skickar i den ordningen.
       if (arAvvikelse) {
-        if (!typ) throw new Error('Välj vad som är fel innan du sparar.');
-        await svaraMedAvvikelse(punkt.id, {
-          typ,
-          kommentar,
-          lat: position?.lat ?? null,
-          lng: position?.lng ?? null,
-        });
+        await laggIEgenkontrollKo({ typ: 'avvikelse', rundaId: egenkontrollId, punktId: punkt.id, avvikelseTyp: typ!, kommentar, lat, lng, tid });
       } else if (kommentar.trim() !== (punkt.kommentar ?? '')) {
-        await sparaPunktKommentar(punkt.id, kommentar);
+        await laggIEgenkontrollKo({ typ: 'kommentar', rundaId: egenkontrollId, punktId: punkt.id, kommentar });
       }
-
-      // 3. Fotoraden SIST.
-      if (sokvag) {
-        await laggTillFoto({
-          egenkontrollId,
-          punktId: punkt.id,
-          sokvag,
-          lat: position?.lat ?? null,
-          lng: position?.lng ?? null,
+      if (bild) {
+        await laggIEgenkontrollKo({
+          typ: 'foto', rundaId: egenkontrollId, punktId: punkt.id,
+          fotoId: crypto.randomUUID(), sokvag: byggSokvag(egenkontrollId, punkt.id),
+          buf: await bild.arrayBuffer(), mime: 'image/jpeg', lat, lng, tagen: tid, uppladdad: false,
         });
       }
-
       onSparad();
     } catch (err) {
-      // Formularet stangs INTE. Allt inmatat ligger kvar.
-      setMisslyckanden((n) => n + 1);
-      setFel(err instanceof Error ? err.message : 'Kunde inte spara.');
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
     } finally {
       setSparar(false);
     }
   };
 
   const kanSpara = arAvvikelse ? !!typ && !!bild : !!bild || kommentar.trim() !== '';
-  const visaSparaUtanFoto = misslyckanden >= 2 && !!bild;
 
   return (
     <div
@@ -304,20 +282,13 @@ export default function AvvikelseSheet({
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
-            onClick={() => spara(false)}
+            onClick={() => { void spara(); }}
             disabled={sparar || !kanSpara}
             style={knappStil(true, sparar || !kanSpara)}
           >
             {sparar ? 'Sparar…' : fel ? 'Försök igen' : 'Spara'}
           </button>
 
-          {/* Visas forst efter ett misslyckat OMFORSOK - planeraren avgor da
-              om avvikelsen ar mer vard an bilden. */}
-          {visaSparaUtanFoto && (
-            <button onClick={() => spara(true)} disabled={sparar} style={knappStil(false)}>
-              Spara utan foto
-            </button>
-          )}
 
           <button onClick={onStang} disabled={sparar} style={knappStil(false)}>
             Avbryt

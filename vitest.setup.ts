@@ -6,3 +6,6 @@ import { kontrolleraEfterTest } from '@/lib/testStod/supabaseVakt';
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/lib/testStod/supabaseVakt')).byggVaktKlient() }));
 
 afterEach(() => kontrolleraEfterTest());
+
+// Egenkontrollens kö i render-testerna (lib/testStod/egenkontrollKoTest.ts): en ny tom kö efter varje test.
+afterEach(() => { (globalThis as any).__egenkontrollKoNollstall?.(); });
