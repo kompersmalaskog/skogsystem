@@ -12,6 +12,7 @@ import type { LarmObjekt } from '../larm/larm';
 import { vidaNycklar } from '../vidaNycklar';
 import { markerNyckel } from '../kartkommentar';
 import { laggTill, vyNamn } from '../fart/fartLogg';
+import { mt } from '../fart/matt';
 
 type Geom = { type: string; coordinates: any };
 const ll = (c: [number, number]): LatLon => ({ lat: c[1], lon: c[0] });
@@ -179,7 +180,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
 
   // GPS-fixarna: rörelsen (Följer maskinen) och varningarna. Event-drivet — ingen timer, ingen bildruta.
   const pos = inp.pos;
-  useEffect(() => {
+  useEffect(mt('minikartaFix', () => {
     const f = fonsterRef.current;
     if (!f || !f.oppen() || !pos) return;
     const nu = Date.now();
@@ -198,7 +199,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
     const vv = stegaVarning(viktigtStateRef.current, viktigtKallor(pos, larm, inpRef.current.viktigt, inpRef.current.vidaFeatures));
     viktigtStateRef.current = vv.state;
     if (vv.handelser.length && vv.handelser[0].text) { nyckelRef.current++; setViktigtRad({ text: vv.handelser[0].text, nyckel: nyckelRef.current }); }
-  }, [pos?.lat, pos?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [pos?.lat, pos?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ingen automatisk återgång (Martin 2026-11-30): nyp, drag och hjul pausar följet precis som i stora kartan, och Centrera-knappen (i minifönstret)
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.

@@ -9,6 +9,7 @@
 // COM6/COM7 (FL/Opti4G) beviljas aldrig till oss och rörs därför aldrig.
 
 import { laggTill, vyNamn } from './fart/fartLogg';
+import { rakna } from './fart/matt';
 import { SERIAL_FLAGG, harWebSerial, serialGpsVald, glomSerialGps, antalBeviljadeSerialPortar } from './gpsSerialFlagga';
 import { BAUD_PROVORDNING, effektivBaud, hamtaBaudVal, sattBaudVal, sattHittadBaud, type BaudVal } from './gpsBaud';
 import { OKORRIGERAD, klockaKorr, startaKlockSynk, type KlockaKorr } from './serverKlocka';
@@ -345,7 +346,7 @@ function aktuellTyp(): GpsKallaTyp {
   return 'ingen';
 }
 
-function notifiera(fix: GpsFix) { senasteFix = fix; for (const a of Array.from(abonnenter)) { try { a(fix); } catch { /* */ } } }
+function notifiera(fix: GpsFix) { rakna('fixIn'); senasteFix = fix; for (const a of Array.from(abonnenter)) { try { a(fix); } catch { /* */ } } }
 
 // Öppna den underliggande källan EN gång (serial eller geolocation). notifiera() sprider till abonnenter.
 /**

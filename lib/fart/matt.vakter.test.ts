@@ -1,0 +1,52 @@
+// H8-mätningen: räknarna ligger kvar där de gör nytta (2026-12-02). Utan dem är minutraden tom på just det som skulle förklara en låsning — och ingenting annat skulle larma.
+import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sattMatt, taMinut } from './matt';
+import { sattFastGpsPosition, startaFastGpsLage, startaGpsKalla, stoppaFastGpsLage } from '../gpsKalla';
+
+const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+
+afterEach(() => { sattMatt(false); stoppaFastGpsLage(); });
+
+describe('GPS-hubben räknar varje fix som kommer in (`fixIn`)', () => {
+  it('tre fixar → fixIn 3, och ingenting räknas när mätningen är av', async () => {
+    startaFastGpsLage();
+    const h = startaGpsKalla(() => { /* abonnent */ });
+    sattFastGpsPosition(56.1, 14.9); sattFastGpsPosition(56.1, 14.91);   // mätningen är av
+    expect((await taMinut()).n).toEqual({});
+    sattMatt(true);
+    sattFastGpsPosition(56.1, 14.92); sattFastGpsPosition(56.1, 14.93); sattFastGpsPosition(56.1, 14.94);
+    expect((await taMinut()).n.fixIn).toBe(3);
+    h.stop();
+  });
+});
+
+describe('källvakter: instrumenteringen sitter kvar', () => {
+  const page = las('app/planering/page.tsx');
+  it('planeringssidan: renderingar, fixar till sidan, de tunga per-fix-effekterna, spårritningen, avverkat och växer-räknarna', () => {
+    expect(page).toMatch(/export default function PlannerPage\(\) \{\n  rakna\('react'\);/);
+    expect(page).toContain("rakna('fixSida')");
+    for (const namn of ['hyttspar', 'syncMarkers', 'folj', 'gpsPrick', 'fallning', 'maskinPunkt', 'besokRing']) expect(page, namn).toContain(`useEffect(mt('${namn}'`);
+    expect(page).toContain("tid('sparKedja'"); expect(page).toContain("tidKlar('sparRitning'"); expect(page).toContain("rakna('sparRitn')");
+    expect(page).toContain("tid('avverkat'"); expect(page).toContain("tid('avverkatParse'");
+    expect(page).toMatch(/useMattVaxer\(\{[\s\S]*sparPunkter: \(\) => hyttsparPointsRef\.current\.length/);
+  });
+  it('larmet, minikartans fix-effekt och minikartans stilsättning mäts', () => {
+    expect(las('lib/hooks/useKorvyLarm.ts')).toContain("useEffect(mt('larm'");
+    expect(las('lib/hooks/useMinikarta.ts')).toContain("useEffect(mt('minikartaFix'");
+    const pip = las('lib/minikarta/pipKarta.ts');
+    expect((pip.match(/tid\('miniStil'/g) ?? []).length).toBe(2);
+    expect(pip).toContain("rakna('styledata')");
+    expect(pip).toContain('sattMatt(true)'); expect(pip).toContain('sattMatt(false)');
+  });
+  it('mätningen är AV tills minifönstret öppnats: ingen annan fil slår på den', () => {
+    const filer = ['app/planering/page.tsx', 'lib/hooks/useMinikarta.ts', 'lib/gpsKalla.ts', 'lib/hooks/useKorvyLarm.ts', 'lib/hooks/useMattVaxer.ts'];
+    for (const f of filer) expect(las(f), f).not.toMatch(/sattMatt\(\s*true/);
+  });
+  it('minutraden skriver uppdelningen (alla nycklar som läsanvisningen i pipKarta lovar)', () => {
+    const pip = las('lib/minikarta/pipKarta.ts');
+    for (const k of ['kartaHuvud', 'kartaMini', 'styledata', 'react', 'fixIn', 'fixSida', 'fixar', 'hamtDb', 'hamtApi', 'hamtLagring', 'hamtOvr', 'tidSumma', 'loafStod', 'loafMs', 'loafSkript', 'loaf1', 'loaf2', 'loaf3', 'sparRitn']) expect(pip, k).toContain(k);
+    expect(pip).toContain('minneOchDom(document, w.document)');
+  });
+});

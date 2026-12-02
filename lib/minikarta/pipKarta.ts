@@ -19,6 +19,9 @@ import { PlatsMinne } from './plats';
 import { nyRorelse, stegaRorelse, type RorelseState } from './rorelse';
 import { pipApi, type PipApi } from './pipFonster';
 import { setMiniFonster } from './fonster';
+import { rakna, sattMatt, taMinut, tid, tidsText } from '../fart/matt';
+import { LoafSamlare, startaHamtningsRaknare } from '../fart/mattObs';
+import { minneOchDom } from '../fart/mattVaxer';
 
 export type StangOrsak = 'menyn' | 'krysset' | 'omladdning' | 'kartan-borta' | 'okand';
 export const STANG_TEXT: Record<StangOrsak, string> = {
@@ -113,6 +116,9 @@ export class MiniFonster {
   private storKartaYtter = 0;   // fönstrets yttre höjd innan det krympte till raden (att växa tillbaka mäts på den: en yttre höjd följer alltid med, en inre inte i alla miljöer)
   // mätning
   private renderAntal = 0; private fixAntal = 0; private langaMs = 0; private langaAntal = 0; private glappMax = 0;
+  // H8-mätningen (2026-12-02): kartbilder uppdelade på var kartan låg (huvudfönstret = stora, minifönstret), och LoAF-skripten. Resten samlas i lib/fart/matt.
+  private renderHuvud = 0; private renderMini = 0; private loafStod = false;
+  private loaf = new LoafSamlare();
   private storlekTimer: ReturnType<typeof setTimeout> | null = null;
   private plats: PlatsMinne | null = null;
 
@@ -146,7 +152,7 @@ export class MiniFonster {
     this.karta_ = karta; this.pip = w; this.lage = lage; this.krympt = false; this.kartaStora = false;
     this.stangerSjalv = false; this.oppnareLamnar = false; this.oppnadVid = this.nu();
     this.rorelse = nyRorelse('kor', this.nu());
-    this.renderAntal = 0; this.fixAntal = 0; this.langaMs = 0; this.langaAntal = 0; this.glappMax = 0;
+    this.renderAntal = 0; this.fixAntal = 0; this.langaMs = 0; this.langaAntal = 0; this.glappMax = 0; this.renderHuvud = 0; this.renderMini = 0;
     markeraVarOppen(true);
     this.bygg(w, karta);
     // Platsminnet: lägg fönstret där föraren senast lade det (om Chrome låter) och lär in en ny plats när hen flyttar det. Se lib/minikarta/plats.ts.
@@ -200,11 +206,11 @@ export class MiniFonster {
     pa(document, 'visibilitychange', () => { this.loggaRad(`Synlighet: ${this.synText()}`); this.fart('synlighet', 0, { huvud: document.visibilityState, pip: w.document.visibilityState }); });
     pa(window, 'pagehide', () => { this.oppnareLamnar = true; });
     pa(window, 'beforeunload', () => { this.oppnareLamnar = true; });
-    const paRender = () => { this.renderAntal++; };
+    const paRender = () => { this.renderAntal++; if (this.kartaStora) this.renderHuvud++; else this.renderMini++; };
     karta.on?.('render', paRender); this.sonder.push(() => { try { karta.off?.('render', paRender); } catch { /* */ } });
-    const paStyle = () => { if (!this.kartaStora) this.stil.tillampa(kartaLas(karta)); };   // ligger kartan i stora fönstret ska den ha sitt eget utseende
+    const paStyle = () => { rakna('styledata'); if (!this.kartaStora) tid('miniStil', () => this.stil.tillampa(kartaLas(karta))); };   // ligger kartan i stora fönstret ska den ha sitt eget utseende
     karta.on?.('styledata', paStyle); this.sonder.push(() => { try { karta.off?.('styledata', paStyle); } catch { /* */ } });
-    const iv = w.setInterval(() => { try { if (!this.kartaStora) this.stil.tillampa(kartaLas(karta)); } catch { /* */ } }, 2000);
+    const iv = w.setInterval(() => { try { if (!this.kartaStora) tid('miniStil', () => this.stil.tillampa(kartaLas(karta))); } catch { /* */ } }, 2000);
     this.sonder.push(() => w.clearInterval(iv));
     this.mataLangaUppgifter();
     this.startaMinutlogg(w);
@@ -220,6 +226,12 @@ export class MiniFonster {
   private synText(): string { return `huvud ${document.visibilityState}${document.hasFocus() ? '/fokus' : ''} · fönster ${this.pip?.document.visibilityState ?? '–'}${this.pip?.document.hasFocus?.() ? '/fokus' : ''}`; }
 
   private mataLangaUppgifter(): void {
+    // Mätningen (lib/fart/matt) är AV tills det här fönstret öppnats och av igen när det stängts (avsluta städar `sonder`).
+    sattMatt(true);
+    this.sonder.push(() => sattMatt(false));
+    this.sonder.push(startaHamtningsRaknare());
+    this.loafStod = this.loaf.start();
+    this.sonder.push(() => this.loaf.stop());
     try {
       const obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) { this.langaAntal++; this.langaMs += e.duration; } });
       obs.observe({ entryTypes: ['longtask'] });
@@ -231,14 +243,50 @@ export class MiniFonster {
   }
 
   private startaMinutlogg(w: Window): void {
-    const iv = w.setInterval(() => {
-      const m = Math.max(1, Math.round((this.nu() - this.oppnadVid) / 60000));
-      const rad = `MINUT ${m}: ritningar ${this.renderAntal}/min · fixar ${this.fixAntal} · långa uppgifter ${this.langaAntal} (${Math.round(this.langaMs)} ms) · timerglapp max ${Math.round(this.glappMax)} ms · ${this.synText()}`;
-      this.loggaRad(rad);
-      this.fart('minut', this.renderAntal, { fixar: this.fixAntal, lang: this.langaAntal, langMs: Math.round(this.langaMs), glappMs: Math.round(this.glappMax), huvud: document.visibilityState, pip: w.document.visibilityState });
-      this.renderAntal = 0; this.fixAntal = 0; this.langaAntal = 0; this.langaMs = 0; this.glappMax = 0;
-    }, 60_000);
+    const iv = w.setInterval(() => { void this.minutRad(w); }, 60_000);
     this.sonder.push(() => w.clearInterval(iv));
+  }
+
+  /**
+   * EN rad per minut (loggen i fönstret + `fart_logg` `minikarta:minut`). Förut bara hur segt det var; nu också VAD som tog tiden.
+   * Läs så här (alla tal gäller den gångna minuten, utom `v_*` som är storlekar just nu):
+   *   kartaHuvud / kartaMini  kartbilder ritade medan kartan låg i stora (huvud-) fönstret resp. minifönstret — ett dolt huvudfönster ritar inga, så kartaHuvud ska då vara ~0
+   *   styledata               stilhändelser (varje ändring av ett lagers utseende från sidan sätter om miniutseendet — se tid `miniStil`)
+   *   react                   renderingar av planeringssidan (körvyn). Många fler än fixar = något annat än GPS triggar dem
+   *   fixIn / fixSida / fixar GPS-fixar som kom ur hubben / nådde sidan (giltiga) / blev en effekt i minikartan (paFix). fixIn − fixar = sammanslagna eller tappade av en upptagen huvudtråd
+   *   hamtDb/Api/Lagring/Ovr  anrop som slutat (databas, appens /api, lagring, annat)
+   *   tid                     de delar som tog mest tid: "namn summa ms×antal (max ms)" — larm, hyttspar, syncMarkers, sparRitning …
+   *   tidSumma                summan av de mätta delarna (jämför med langMs: skillnaden är sådant som inte mäts)
+   *   loaf*                   Long Animation Frames: antal, tid, skripttid, stil/layout-tid och de tre skript som tog mest (funktion@fil:position). Tom när huvudfönstret är dolt (ingen ritning).
+   *   v_*                     växer något? spårpunkter, kartans källor, köer, lagring, heap, DOM-noder. Går en siffra uppåt timme efter timme är det den som växer.
+   */
+  /** Skriver minutraden nu (annars var 60:e sekund). Exponerad för test och för felsökning i hytten. */
+  async minutNu(): Promise<void> { if (this.pip) await this.minutRad(this.pip); }
+
+  private async minutRad(w: Window): Promise<void> {
+    try {
+      const m = Math.max(1, Math.round((this.nu() - this.oppnadVid) / 60000));
+      const matt = await taMinut();
+      const loaf = this.loaf.taMinut();
+      const n = (k: string): number => matt.n[k] ?? 0;
+      const tidSumma = Object.values(matt.tid).reduce((a, [, ms]) => a + ms, 0);
+      const tidTopp = tidsText(matt.tid, 6);
+      const hamtn = n('hamtDb') + n('hamtApi') + n('hamtLagring') + n('hamtOvr');
+      const rad = `MINUT ${m}: ritningar ${this.renderAntal}/min (huvud ${this.renderHuvud} · mini ${this.renderMini}) · react ${n('react')} · fixar in ${n('fixIn')} → sida ${n('fixSida')} → beh. ${this.fixAntal} · hämtn ${hamtn} (db ${n('hamtDb')}) · långa uppgifter ${this.langaAntal} (${Math.round(this.langaMs)} ms) · timerglapp max ${Math.round(this.glappMax)} ms · tid ${tidSumma} ms: ${tidTopp || '–'} · LoAF ${this.loafStod ? `${loaf.n} (${loaf.ms} ms)` : 'saknas'} · ${this.synText()}`;
+      this.loggaRad(rad);
+      const d: Record<string, number | string | null> = {
+        fixar: this.fixAntal, lang: this.langaAntal, langMs: Math.round(this.langaMs), glappMs: Math.round(this.glappMax), huvud: document.visibilityState, pip: w.document.visibilityState,
+        kartaHuvud: this.renderHuvud, kartaMini: this.renderMini, styledata: n('styledata'), react: n('react'), fixIn: n('fixIn'), fixSida: n('fixSida'), sparRitn: n('sparRitn'),
+        hamtDb: n('hamtDb'), hamtApi: n('hamtApi'), hamtLagring: n('hamtLagring'), hamtOvr: n('hamtOvr'),
+        tidSumma, tid: tidTopp.slice(0, 380),
+        loafStod: this.loafStod ? 1 : 0, loaf: loaf.n, loafMs: loaf.ms, loafBlock: loaf.blockMs, loafSkript: loaf.skriptMs, loafStil: loaf.stilMs, loafMax: loaf.maxMs,
+        loaf1: loaf.topp[0] ?? null, loaf2: loaf.topp[1] ?? null, loaf3: loaf.topp[2] ?? null,
+      };
+      for (const [k, v] of Object.entries(matt.vaxer)) d[`v_${k}`] = v;
+      for (const [k, v] of Object.entries(minneOchDom(document, w.document))) d[`v_${k}`] = v;
+      this.fart('minut', this.renderAntal, d);
+      this.renderAntal = 0; this.fixAntal = 0; this.langaAntal = 0; this.langaMs = 0; this.glappMax = 0; this.renderHuvud = 0; this.renderMini = 0;
+    } catch { /* minutraden får aldrig fälla något */ }
   }
 
   private minnStorlek(): void {
