@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   kartObjekt: {} as Record<string, unknown>,
 }));
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'obj-1' }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => h.vag }));

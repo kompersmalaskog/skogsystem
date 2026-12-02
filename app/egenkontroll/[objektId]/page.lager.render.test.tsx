@@ -43,6 +43,7 @@ const VIDA_FEATURES = [
   { type: 'Feature', properties: { _lager: 'L_TILLAGGSYTOR', TYP: '24', LOPNR: 1, FLBESKR: 'Kant mot vatten O' }, geometry: { type: 'Polygon', coordinates: [[[14.02, 56.02], [14.03, 56.02], [14.03, 56.03], [14.02, 56.02]]] } },
 ];
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));

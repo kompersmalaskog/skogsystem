@@ -39,6 +39,7 @@ let rapportModell: any = null;
 let noteringarFel = false;
 let fotonSvar: any[] = [];
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));
 vi.mock('@/lib/egenkontroll', async (orig) => {

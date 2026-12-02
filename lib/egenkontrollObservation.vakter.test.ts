@@ -27,8 +27,20 @@ describe('ingen laser egenkontroll_punkt forbi lib/egenkontroll.ts', () => {
   it("'egenkontroll_punkt' ar bara en tabell lib/egenkontroll.ts ror - sidor och komponenter gar via funktionerna", () => {
     const traffar = [...alla('app'), ...alla('components'), ...alla('lib')]
       .filter((f) => f !== join('lib', 'egenkontroll.ts'))
+      // Kön (lib/egenkontrollKoKopplad.ts) SKRIVER en enskild punkt (update ... .eq('id')) - den läser aldrig flera. Prövas nedan.
+      .filter((f) => f !== join('lib', 'egenkontrollKoKopplad.ts'))
       .filter((f) => /from\(\s*['"]egenkontroll_punkt['"]\s*\)/.test(las(f)));
     expect(traffar).toEqual([]);
+  });
+
+  it('kön rör bara EN punkt åt gången, och bara med update: varje kedja är .update(...).eq(id, ...)', () => {
+    const kalla = las(join('lib', 'egenkontrollKoKopplad.ts'));
+    const kedjor = Array.from(kalla.matchAll(/\.from\(\s*'egenkontroll_punkt'\s*\)[\s\S]*?;/g)).map((m) => m[0]);
+    expect(kedjor.length).toBeGreaterThanOrEqual(4);
+    for (const k of kedjor) {
+      expect(k).toMatch(/\.update\(/);
+      expect(k).toMatch(/\.eq\(\s*'id'/);
+    }
   });
 });
 

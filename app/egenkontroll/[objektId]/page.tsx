@@ -32,6 +32,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { medVantande, vantandeRundKommentar, koLage, vantarText, tomtEllerNull, type KoPost } from '@/lib/egenkontrollKo';
+import {
+  laggIEgenkontrollKo, egenkontrollKoPoster, prenumereraEgenkontrollKo, korEgenkontrollKo, slangEgenkontrollPost,
+  EGENKONTROLL_KO_SKICKAD, type SkickadDetalj,
+} from '@/lib/egenkontrollKoKopplad';
 import SectionHeader from '@/components/SectionHeader';
 import PageContainer from '@/components/PageContainer';
 import { typLabel } from '@/lib/objekt/typ';
@@ -39,10 +44,7 @@ import { T } from '@/lib/listTema';
 import {
   hamtaRunda,
   generateEgenkontroll,
-  svaraPaPunkt,
-  angraForstaSvaret,
   avslutaRunda,
-  sparaRundKommentar,
   kompletteraRunda,
   kompletteraVader,
   saknadeUtforandepunkter,
@@ -109,7 +111,7 @@ import {
   type VidaGrans,
 } from '@/lib/egenkontrollOrigo';
 import { AVSLUTA_KONSEKVENS, anmarkningsText, gammalRundaNot, kortDatum } from '../format';
-import { AVSTAND, FARG, INAKTIV, KNAPP, KOLUMN, LAYOUT, RADIE, TRAFFYTA, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
+import { AVSTAND, FARG, INAKTIV, KNAPP, KOLUMN, LAYOUT, RADIE, TRAFFYTA, TYP, designCss, FONT, medSafeBotten } from '@/lib/design/tokens';
 import KartHuvud, { underKartHuvud } from '@/components/design/KartHuvud';
 import KartKnapp from '@/components/design/KartKnapp';
 import Ikon from '@/components/design/Ikon';
@@ -314,7 +316,21 @@ export default function EgenkontrollRundaPage() {
   const params = useParams<{ objektId: string }>();
   const objektId = params.objektId;
 
-  const [vy, setVy] = useState<RundVy | null>(null);
+  // Rundan som den står i DATABASEN. Det som visas (vy) är den plus det som väntar i kön - se lib/egenkontrollKo.ts.
+  const [vyServer, setVy] = useState<RundVy | null>(null);
+  // KÖN (2026-12-02): svar, avvikelser, kommentarer och foton sparas i telefonen först och skickas när nätet finns.
+  const [koPoster, setKoPoster] = useState<KoPost[]>([]);
+  const vy = useMemo<RundVy | null>(() => {
+    if (!vyServer) return null;
+    const egna = vyServer.egenkontroll ? koPoster.filter((p) => p.rundaId === vyServer.egenkontroll!.id) : [];
+    if (egna.length === 0) return vyServer;
+    const rk = vantandeRundKommentar(egna);
+    return {
+      ...vyServer,
+      punkter: medVantande(vyServer.punkter, egna),
+      egenkontroll: vyServer.egenkontroll && rk !== undefined ? { ...vyServer.egenkontroll, kommentar: rk } : vyServer.egenkontroll,
+    };
+  }, [vyServer, koPoster]);
   const [laddarRunda, setLaddar] = useState(true);
   const [fel, setFel] = useState<string | null>(null);
   const [startar, setStartar] = useState(false);
@@ -599,6 +615,53 @@ export default function EgenkontrollRundaPage() {
     return () => { tillbehorLopnr.current++; };
   }, [laddaTillbehor]);
 
+  const laddaRef = useRef(ladda);
+  laddaRef.current = ladda;
+
+  // KÖN: läs det som väntar för rundan och följ ändringarna. När en sak kommit fram läggs serverns rad in i rundan INNAN den tas ur kön,
+  // så skärmen aldrig hoppar tillbaka. Ett foto som kommit fram hämtas om (då får det sin riktiga bild och kan öppnas i helskärm).
+  useEffect(() => {
+    if (!rundaId) { setKoPoster([]); return; }
+    let avbruten = false;
+    const lasKo = () => { egenkontrollKoPoster(rundaId).then((p) => { if (!avbruten) setKoPoster(p); }).catch(() => {}); };
+    lasKo();
+    const sluta = prenumereraEgenkontrollKo(lasKo);
+    const skickad = (e: Event) => {
+      const { post, rad } = (e as CustomEvent<SkickadDetalj>).detail;
+      if (post.rundaId !== rundaId) return;
+      if (post.typ === 'foto') { void laddaTillbehor(true); return; }
+      if (post.typ === 'rundkommentar') {
+        const r = rad as { id?: string; kommentar?: string | null } | undefined;
+        if (r?.id) setVy((v) => (v?.egenkontroll ? { ...v, egenkontroll: { ...v.egenkontroll, kommentar: r.kommentar ?? null } } : v));
+        return;
+      }
+      const r = rad as EgenkontrollPunkt | undefined;
+      if (r?.id) setVy((v) => (v ? { ...v, punkter: v.punkter.map((p) => (p.id === r.id ? r : p)) } : v));
+      // Ingen rad tillbaka (t.ex. ett Ångra där svaret redan hade ändrats): läs om rundan, så skärmen visar det som står i databasen.
+      else void laddaRef.current({ tyst: true });
+    };
+    window.addEventListener(EGENKONTROLL_KO_SKICKAD, skickad);
+    void korEgenkontrollKo(true);
+    return () => { avbruten = true; sluta(); window.removeEventListener(EGENKONTROLL_KO_SKICKAD, skickad); };
+  }, [rundaId, laddaTillbehor]);
+
+  // Fotona som väntar i kön visas som miniatyrer direkt (efter de som redan ligger på servern).
+  const vantandeFoton = useMemo(() => {
+    const m: Record<string, string[]> = {};
+    for (const p of koPoster) {
+      if (p.typ !== 'foto' || p.fel) continue;
+      (m[p.punktId] ??= []).push(URL.createObjectURL(new Blob([p.buf], { type: p.mime })));
+    }
+    return m;
+  }, [koPoster]);
+  useEffect(() => () => { for (const l of Object.values(vantandeFoton)) for (const u of l) URL.revokeObjectURL(u); }, [vantandeFoton]);
+  const fotoVisade = useMemo(() => {
+    const m: Record<string, string[]> = { ...fotoPerPunkt };
+    for (const [id, l] of Object.entries(vantandeFoton)) m[id] = [...(m[id] ?? []), ...l];
+    return m;
+  }, [fotoPerPunkt, vantandeFoton]);
+  const ko = useMemo(() => koLage(koPoster), [koPoster]);
+
   const starta = async () => {
     setStartar(true);
     setSparFel(null);
@@ -616,22 +679,18 @@ export default function EgenkontrollRundaPage() {
     // Trycket pa redan valt svar ar en no-op: ingen skrivning, ingen blink. Det raknas
     // som lyckat - serien gar da vidare utan att skriva nagot.
     if (punkt.status === status) return true;
-    setSparStatus((s) => ({ ...s, [punkt.id]: true }));
+    if (!vy?.egenkontroll) return false;
     setSparFel(null);
+    // KÖN: svaret sparas i telefonen och syns direkt; kön skickar det när nätet finns. Ett fel här betyder att TELEFONEN inte kunde spara
+    // (inte att nätet saknas) - och då säger vi det.
     try {
-      // Delen skickas med sa en punkt inte kan fa fel statusklass.
-      const sparad = await svaraPaPunkt(punkt.id, status, punkt.del as PunktDel);
-      // Ersatt raden med den som DB faktiskt returnerade - skarmen visar det
-      // som star i databasen, aldrig det vi hoppades skriva.
-      setVy((v) =>
-        v ? { ...v, punkter: v.punkter.map((p) => (p.id === sparad.id ? sparad : p)) } : v,
-      );
+      await laggIEgenkontrollKo({
+        typ: 'svar', rundaId: vy.egenkontroll.id, punktId: punkt.id, del: punkt.del as PunktDel, status, tid: new Date().toISOString(),
+      });
       return true;
     } catch (e) {
-      setSparFel(e instanceof Error ? e.message : 'Kunde inte spara svaret.');
+      setSparFel(`Svaret kunde inte sparas i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
       return false;
-    } finally {
-      setSparStatus((s) => ({ ...s, [punkt.id]: false }));
     }
   };
 
@@ -644,14 +703,27 @@ export default function EgenkontrollRundaPage() {
       // stannar texten kvar som utkast och rundan ar fortfarande oppen.
       if (arUtkast(kommentarUtkast, vy.egenkontroll.kommentar)) {
         try {
-          await sparaRundKommentar(vy.egenkontroll.id, kommentarUtkast);
+          await laggIEgenkontrollKo({ typ: 'rundkommentar', rundaId: vy.egenkontroll.id, kommentar: tomtEllerNull(kommentarUtkast) });
         } catch (e) {
           setVisaAvslutsdialog(false);
-          setSparFel(`Rundan är inte avslutad — kommentaren sparades inte. ${e instanceof Error ? e.message : ''} Det du skrivit ligger kvar.`.trim());
+          setSparFel(`Rundan är inte avslutad — kommentaren kunde inte sparas i telefonen. ${e instanceof Error ? e.message : ''} Det du skrivit ligger kvar.`.trim());
           return;
         }
         rensaUtkast(vy.egenkontroll.id);
         setKommentarUtkast(null);
+      }
+      // ALLT SOM VÄNTAR MÅSTE FRAM FÖRST: en avslutad runda är låst, och det som inte hunnit fram skulle aldrig komma med i rapporten.
+      await korEgenkontrollKo(true);
+      const kvar = koLage(await egenkontrollKoPoster(vy.egenkontroll.id));
+      if (kvar.fel.length > 0) {
+        setVisaAvslutsdialog(false);
+        setSparFel(`Rundan är inte avslutad — ${kvar.fel.length === 1 ? 'en sak' : `${kvar.fel.length} saker`} kunde inte sparas. Se raden överst.`);
+        return;
+      }
+      if (kvar.vantar > 0) {
+        setVisaAvslutsdialog(false);
+        setSparFel(`Rundan är inte avslutad — ${kvar.vantar === 1 ? '1 ändring väntar' : `${kvar.vantar} ändringar väntar`} på nät. Allt är sparat i telefonen. Avsluta när du har täckning.`);
+        return;
       }
       await avslutaRunda(vy.egenkontroll.id);
       setVisaAvslutsdialog(false);
@@ -914,12 +986,11 @@ export default function EgenkontrollRundaPage() {
     if (!a) return;
     setAngra(null);
     setSparFel(null);
+    if (!vy?.egenkontroll) return;
     try {
-      await angraForstaSvaret(a.punktId, 'utforande', 'bra');
-      await ladda({ tyst: true });
+      await laggIEgenkontrollKo({ typ: 'angra', rundaId: vy.egenkontroll.id, punktId: a.punktId, del: 'utforande', svar: 'bra' });
     } catch (e) {
-      setSparFel(e instanceof Error ? e.message : 'Kunde inte ångra svaret.');
-      await ladda({ tyst: true });
+      setSparFel(`Svaret kunde inte ångras. ${e instanceof Error ? e.message : ''}`.trim());
     }
   };
 
@@ -1098,7 +1169,7 @@ export default function EgenkontrollRundaPage() {
           </div>
           <ObservationLista
             observationer={observationer}
-            fotoPerPunkt={fotoPerPunkt}
+            fotoPerPunkt={fotoVisade}
             onOppna={rundanKlar ? undefined : (o) => setObservationSheet({ lage: 'andra', observation: o })}
           />
         </div>
@@ -1347,7 +1418,7 @@ export default function EgenkontrollRundaPage() {
                   // Raden finns ALLTID (utan markering med avstangda knappar), sa att dockan inte andrar hojd nar man markerar.
                   <BrickaRad
                     punkt={markerad && svarsDel(markerad.del) ? markerad : null}
-                    fotoUrler={markerad ? fotoPerPunkt[markerad.id] ?? [] : []}
+                    fotoUrler={markerad ? fotoVisade[markerad.id] ?? [] : []}
                     sparar={markerad ? !!sparStatus[markerad.id] : false}
                     last={rundanKlar}
                     hjalp={!rundanKlar && brickor.length > 0 && brickor.every((b) => b.status === null)}
@@ -1355,7 +1426,7 @@ export default function EgenkontrollRundaPage() {
                     onSvara={radSvarar}
                     onAvvikelse={() => { if (markerad) setSheet({ lage: 'avvikelse', punkt: markerad }); }}
                     onFotoNot={() => { if (markerad) setSheet({ lage: 'foto', punkt: markerad }); }}
-                    onOppnaFoto={(i) => { if (markerad) setFotoYta({ punktId: markerad.id, index: i, rubrik: markerad.rubrik }); }}
+                    onOppnaFoto={(i) => { if (markerad && i < (fotoMeta[markerad.id]?.length ?? 0)) setFotoYta({ punktId: markerad.id, index: i, rubrik: markerad.rubrik }); }}
                   />
                 }
               />
@@ -1446,7 +1517,7 @@ export default function EgenkontrollRundaPage() {
           <StubbeSheet
             punkt={stubbePunkt}
             egenkontrollId={vy.egenkontroll.id}
-            antalSedanTidigare={(fotoPerPunkt[stubbePunkt.id] ?? []).length}
+            antalSedanTidigare={(fotoVisade[stubbePunkt.id] ?? []).length}
             onStang={() => setStubbePunkt(null)}
             onSparad={() => {
               // Efter en stubbe star kortet kvar ("Fler stubbar" / "Klar"): man tar ofta flera.
@@ -1463,7 +1534,7 @@ export default function EgenkontrollRundaPage() {
             punkt={sheet.punkt}
             egenkontrollId={vy.egenkontroll.id}
             onStang={() => setSheet(null)}
-            onSparad={() => { setSheet(null); ladda({ tyst: true }); laddaTillbehor(true); }}
+            onSparad={() => setSheet(null)}
           />
         )}
 
@@ -1474,7 +1545,7 @@ export default function EgenkontrollRundaPage() {
             lage={observationSheet.lage}
             egenkontrollId={vy.egenkontroll.id}
             observation={observationSheet.lage === 'andra' ? observationSheet.observation : undefined}
-            fotoUrler={observationSheet.lage === 'andra' ? fotoPerPunkt[observationSheet.observation.id] ?? [] : []}
+            fotoUrler={observationSheet.lage === 'andra' ? fotoVisade[observationSheet.observation.id] ?? [] : []}
             startPosition={observationSheet.lage === 'ny' ? observationSheet.start : null}
             pos={pos}
             onStang={() => setObservationSheet(null)}
@@ -1637,8 +1708,37 @@ export default function EgenkontrollRundaPage() {
             text={kommentarText}
             onText={andraKommentar}
             onStang={() => setVisaKommentar(false)}
-            onSparad={() => { setVisaKommentar(false); setKommentarUtkast(null); ladda({ tyst: true }); }}
+            onSparad={() => { setVisaKommentar(false); setKommentarUtkast(null); }}
           />
+        )}
+
+        {/* KÖN: det som väntar på nät sägs lugnt; det som inte gick att spara sägs med vad och en Släng-knapp. Inget visas när allt är framme. */}
+        {!sparFel && (ko.vantar > 0 || ko.fel.length > 0) && (
+          <div
+            role="status"
+            data-testid="ek-ko-rad"
+            style={{
+              position: 'fixed', left: 12, right: 12, zIndex: 890,
+              ...(kartaSynlig ? { top: underKartHuvud(AVSTAND.s) } : { bottom: 88 }),
+              background: ko.fel.length > 0 ? FARG.kort : 'rgba(28,28,30,0.92)',
+              border: ko.fel.length > 0 ? `1px solid ${FARG.orange}` : 'none',
+              borderRadius: 12, padding: '8px 14px', ...TYP.meta, color: FARG.text,
+              display: 'flex', flexDirection: 'column', gap: 6,
+            }}
+          >
+            {ko.vantar > 0 && <span style={{ color: FARG.text2 }}>{vantarText(ko.vantar, ko.fotoVantar)}</span>}
+            {ko.fel.map((f) => (
+              <div key={f.nyckel} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ flex: 1, color: FARG.orange }}>{f.text}</span>
+                <button
+                  onClick={() => { void slangEgenkontrollPost(f.nyckel); }}
+                  style={{ minHeight: 44, minWidth: 44, border: 'none', background: 'transparent', color: FARG.bla, fontFamily: FONT, ...TYP.meta }}
+                >
+                  Släng
+                </button>
+              </div>
+            ))}
+          </div>
         )}
 
         {/* App-egen felruta - aldrig alert(), den blockeras tyst i inbaddade lagen. */}

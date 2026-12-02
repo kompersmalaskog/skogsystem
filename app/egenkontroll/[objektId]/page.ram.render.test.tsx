@@ -45,6 +45,7 @@ const angraForstaSvaret = vi.fn(async (id: string, _del: string, _svar: string) 
 });
 let positionen: any = { status: 'ok', position: { lat: 56.0501, lng: 14.0502, noggrannhet: 6 }, skal: null, senasteNoggrannhet: 6, forsokIgen: () => {} };
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('next/navigation', () => ({ useParams: () => ({ objektId: 'ob1' }) }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => ({}) }));   // vägavståndet hämtas från OSRM; ett test når aldrig nätet
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
@@ -359,13 +360,25 @@ describe('TRYCK MARKERAR, RADEN SVARAR', () => {
     expect(document.querySelector('[data-testid=angra-kvitto]')).toBeNull();
   });
 
-  it('ett misslyckat svar lämnar brickan obesvarad, säger det, och ger ingen Ångra', async () => {
-    svaraPaPunkt.mockRejectedValueOnce(new Error('Kunde inte spara svaret: nät'));
+  it('UTAN NÄT: svaret står kvar på brickan (sparat i telefonen), raden säger att det väntar — och Ångra finns', async () => {
+    svaraPaPunkt.mockRejectedValue(new Error('Kunde inte spara svaret: nät'));
+    await montera();
+    await klick(bricka('u6'));
+    expect(bricka('u6').getAttribute('data-status')).toBe('bra');
+    expect(document.querySelector('[data-testid=ek-ko-rad]')!.textContent).toContain('1 ändring väntar på nät');
+    expect(document.querySelector('[data-testid=angra-kvitto]')).not.toBeNull();
+    svaraPaPunkt.mockReset();
+  });
+
+  it('SERVERN SÄGER NEJ: brickan blir obesvarad igen och raden säger vad som inte sparades, med Släng', async () => {
+    svaraPaPunkt.mockRejectedValueOnce(new Error('Rundan är avslutad och går inte att ändra.'));
     await montera();
     await klick(bricka('u6'));
     expect(bricka('u6').getAttribute('data-status')).toBe('');
-    expect(text()).toContain('Kunde inte spara svaret: nät');
-    expect(document.querySelector('[data-testid=angra-kvitto]')).toBeNull();
+    const rad = document.querySelector('[data-testid=ek-ko-rad]')!;
+    expect(rad.textContent).toContain('Rundan är avslutad');
+    await klick(Array.from(rad.querySelectorAll('button')).find((b) => b.textContent === 'Släng')!);
+    expect(document.querySelector('[data-testid=ek-ko-rad]')).toBeNull();
   });
 });
 
@@ -470,17 +483,17 @@ describe('DOCKVAKTEN: samma tryckyta inom skyddstiden ger ETT svar — en annan 
     expect(svaraPaPunkt).toHaveBeenCalledTimes(2);
   });
 
-  it('en bricka som HÅLLER PÅ ATT SPARAS skrivs inte en gång till — inte ens efter skyddstiden (långsamt nät)', async () => {
+  it('en bricka vars svar fortfarande är på väg (långsamt nät) visar svaret direkt och skrivs inte en gång till — inte ens efter skyddstiden', async () => {
     let klar: (v?: unknown) => void = () => {};
     svaraPaPunkt.mockImplementationOnce(() => new Promise((res) => { klar = res as typeof klar; }));
     await montera();
     await klick(bricka('u3'));
     expect(svaraPaPunkt).toHaveBeenCalledTimes(1);
-    expect(bricka('u3').textContent).toContain('Sparar…');
+    expect(bricka('u3').getAttribute('data-status')).toBe('bra');
     efterSkyddet();
     await klick(bricka('u3'));
     expect(svaraPaPunkt).toHaveBeenCalledTimes(1);
-    await act(async () => { klar(vyn.punkter.find((p: any) => p.id === 'u3')); });
+    await act(async () => { klar({ ...vyn.punkter.find((p: any) => p.id === 'u3'), status: 'bra' }); });
   });
 });
 

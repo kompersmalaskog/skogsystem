@@ -33,6 +33,7 @@ const hamtaStammoln = vi.fn((_vo: string) => stammoln());
 const hamtaHyttspar = vi.fn(async (_objektId: string) => [] as any[]);
 
 let sistaIndata: any = null;
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('@/lib/egenkontrollRapportIndata', async (orig) => {
   const verklig = await orig<typeof import('@/lib/egenkontrollRapportIndata')>();
   return { ...verklig, byggRapportIndata: (a: any) => { sistaIndata = a; return verklig.byggRapportIndata(a); } };
@@ -188,16 +189,27 @@ describe('under hela rundan: knappen pa kartan och arket', () => {
     expect(localStorage.getItem('egenkontroll_kommentar_utkast_runda-1')).toBeNull();
   });
 
-  it('ett sparfel stanger inte arket: texten ligger kvar och felet star i arket', async () => {
-    sparaRundKommentar.mockRejectedValueOnce(new Error('Kunde inte spara kommentaren: nat'));
+  it('UTAN NÄT: arket stängs ändå, texten står i listan direkt och raden säger att den väntar — inget går förlorat', async () => {
+    sparaRundKommentar.mockRejectedValue(new Error('Kunde inte spara kommentaren: nat'));
     await montera();
     await klick(kommentarRad());
     await skriv(ark()!.querySelector('textarea') as HTMLTextAreaElement, 'Text som inte nadde fram');
     await klick(Array.from(ark()!.querySelectorAll('button')).find((b) => b.textContent === 'Spara')!);
-    expect(ark()).not.toBeNull();
-    expect(ark()!.textContent).toContain('Kunde inte spara kommentaren: nat');
-    expect(ark()!.textContent).toContain('Inget är förlorat');
-    expect((ark()!.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Text som inte nadde fram');
+    expect(ark()).toBeNull();
+    expect(text()).toContain('Text som inte nadde fram');
+    expect(document.querySelector('[data-testid=ek-ko-rad]')!.textContent).toMatch(/Sparat i telefonen · 1 ändring väntar på nät/);
+    sparaRundKommentar.mockReset();
+  });
+
+  it('SERVERN SÄGER NEJ (t.ex. rundan avslutad): raden säger vad som inte sparades, med Släng', async () => {
+    sparaRundKommentar.mockRejectedValueOnce(new Error('Rundan är avslutad och går inte att ändra.'));
+    await montera();
+    await klick(kommentarRad());
+    await skriv(ark()!.querySelector('textarea') as HTMLTextAreaElement, 'Sent');
+    await klick(Array.from(ark()!.querySelectorAll('button')).find((b) => b.textContent === 'Spara')!);
+    const rad = document.querySelector('[data-testid=ek-ko-rad]')!;
+    expect(rad.textContent).toContain('Rundan är avslutad');
+    expect(Array.from(rad.querySelectorAll('button')).some((b) => b.textContent === 'Släng')).toBe(true);
   });
 
   it('listan visar den sparade texten pa en rad som oppnar arket', async () => {
@@ -240,15 +252,16 @@ describe('avslutsdialogen: samma falt, sparas FORE avslutet', () => {
     expect(sparaRundKommentar).toHaveBeenCalledWith('runda-1', 'Sista ordet');
   });
 
-  it('GAR KOMMENTAREN INTE ATT SPARA AVSLUTAS INTE RUNDAN - efteraat gar den inte att andra', async () => {
-    sparaRundKommentar.mockRejectedValueOnce(new Error('Kunde inte spara kommentaren: nat'));
+  it('GAR KOMMENTAREN INTE ATT SPARA AVSLUTAS INTE RUNDAN - den väntar i telefonen och rundan avslutas när den kommit fram', async () => {
+    sparaRundKommentar.mockRejectedValue(new Error('Kunde inte spara kommentaren: nat'));
     await montera();
     const dialog = await oppnaDialog();
     await skriv(dialog.querySelector('textarea') as HTMLTextAreaElement, 'Text');
     await klick(Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Avsluta rundan')!);
     expect(avslutaRunda).not.toHaveBeenCalled();
     expect(text()).toContain('Rundan är inte avslutad');
-    expect(localStorage.getItem('egenkontroll_kommentar_utkast_runda-1')).toBe('Text');
+    expect(text()).toContain('Text');
+    sparaRundKommentar.mockReset();
   });
 
   it('ingen andring i kommentaren: ingen onodig skrivning, rundan avslutas', async () => {

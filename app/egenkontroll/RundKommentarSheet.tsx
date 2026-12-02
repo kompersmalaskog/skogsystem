@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import Ark from '@/components/design/Ark';
 import { AVSTAND, FARG, INAKTIV, KNAPP, RADIE, TYP } from '@/lib/design/tokens';
-import { sparaRundKommentar } from '@/lib/egenkontroll';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 import { rensaUtkast } from '@/lib/egenkontrollKommentarUtkast';
 
 /** Textfaltet - delas med avslutsdialogen sa de tva ser lika ut. */
@@ -56,11 +56,11 @@ export default function RundKommentarSheet({
     setSparar(true);
     setFel(null);
     try {
-      await sparaRundKommentar(egenkontrollId, text);
+      await laggIEgenkontrollKo({ typ: 'rundkommentar', rundaId: egenkontrollId, kommentar: text });
       rensaUtkast(egenkontrollId);
       onSparad();
     } catch (e) {
-      setFel(e instanceof Error ? e.message : 'Kunde inte spara kommentaren.');
+      setFel(`Kunde inte spara i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
     } finally {
       setSparar(false);
     }
