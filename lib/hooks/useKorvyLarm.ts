@@ -19,6 +19,7 @@ import { laggTill, vyNamn } from '../fart/fartLogg';
 import { lasVisat, sparaVisat, visadeNu, VISAT_EFTER_MS, type VisatKarta } from '../larm/visat';
 import { arFara, type FaraYtaMinne } from '../larm/larm';
 import { laggSett, laggVisad, nyttVisatId, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
+import { mt } from '../fart/matt';
 
 type LL = { lat: number; lon: number };
 type Geometri = { type: 'Point' | 'LineString' | 'Polygon' | 'MultiPolygon' | 'MultiLineString' | 'MultiPoint'; coordinates: any };
@@ -171,7 +172,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inp.objektId, inp.forare?.id]);
 
-  useEffect(() => {
+  useEffect(mt('larm', () => {
     if (!inp.aktiv || !inp.pos) {
       stateRef.current = TOMT_LARM;
       risaInneRef.current = new Set();
@@ -276,7 +277,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       faraYtaInne: r.faraYtaInne,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inp.aktiv, inp.pos?.lat, inp.pos?.lon, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
+  }), [inp.aktiv, inp.pos?.lat, inp.pos?.lon, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
 
   const kvittera = useCallback(() => {
     const i = inpRef.current;
