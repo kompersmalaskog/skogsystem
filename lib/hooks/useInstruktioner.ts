@@ -10,13 +10,16 @@ import {
 } from '../instruktioner/instruktioner';
 import { attSkicka, hamtaSett, lasLokaltSett, settKarta, skrivLokaltSett, slaIhopSett, sparaSett, type SettLager, type SparaSettPost } from '../instruktioner/sett';
 import type { KommentarVy } from '../kartkommentar';
+import type { GpsLive } from '../gpsLive';
+import { useGpsEffekt } from './useGpsLive';
 
 type LL = { lat: number; lon: number };
 
 export interface InstruktionerIn {
   /** Maskinläge med körvy. Utanför det är hooken helt passiv: ingenting läses, ingenting visas. */
   aktiv: boolean;
-  pos: LL | null;
+  /** GPS-butiken (lib/gpsLive): närvaron i områdena räknas vid varje fix, utan att sidan renderas om — bara när kortet/påminnelsen ändras. */
+  gps: GpsLive;
   markers: readonly any[];
   svgToLatLon: (x: number, y: number) => LL;
   typNamn: (typ?: string) => string;
@@ -71,6 +74,7 @@ export function useInstruktioner(inp: InstruktionerIn): InstruktionerUt {
   // Ladda först när både det lokala och serverns sett är lästa — annars visas en instruktion som redan setts för en stund.
   const [laddad, setLaddad] = useState(false);
   const [state, setState] = useState<InstruktionState>(TOMT_INSTRUKTION);
+  const stateRef = useRef<InstruktionState>(TOMT_INSTRUKTION);
   const inpRef = useRef(inp);
   inpRef.current = inp;
   const settRef = useRef<SettLager>({});
@@ -78,7 +82,7 @@ export function useInstruktioner(inp: InstruktionerIn): InstruktionerUt {
 
   // Förarens sett på objektet: enhetens kopia direkt, sedan servern (den nyaste per kommentar vinner). Det enheten har och servern saknar skickas.
   useEffect(() => {
-    setState(TOMT_INSTRUKTION);
+    stateRef.current = TOMT_INSTRUKTION; setState(TOMT_INSTRUKTION);
     if (!aktiv || !objektId || !forareId) { setSett({}); setLaddad(false); return; }
     let avbruten = false;
     const lokal = torr ? {} : lasLokaltSett(objektId, forareId);
@@ -98,19 +102,29 @@ export function useInstruktioner(inp: InstruktionerIn): InstruktionerUt {
     return () => { avbruten = true; };
   }, [aktiv, objektId, forareId, torr]);
 
+  // Områdena UTAN närvaro: det som visas (kommentarer, listan, antal osedda) beror inte på var maskinen står. Närvaron (inne/ute) räknas per fix i effekten nedan —
+  // annars skulle en ny lista skapas vid varje GPS-fix och dra med sig allt som läser den.
   const omraden = useMemo(() => {
     if (!aktiv || !objektId) return [];
-    return samlaOmraden({ objektId, vida: inp.vida, direktiv: inp.direktiv, markers: inp.markers, svgToLatLon: inp.svgToLatLon, typNamn: inp.typNamn, kommentarer: inp.kommentarer, pos: inp.pos });
-    // typNamn/svgToLatLon byter identitet vid varje rendering; det som påverkar innehållet är markeringarna, geometrin, kommentarerna och positionen.
+    return samlaOmraden({ objektId, vida: inp.vida, direktiv: inp.direktiv, markers: inp.markers, svgToLatLon: inp.svgToLatLon, typNamn: inp.typNamn, kommentarer: inp.kommentarer, pos: null });
+    // typNamn/svgToLatLon byter identitet vid varje rendering; det som påverkar innehållet är markeringarna, geometrin och kommentarerna.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktiv, objektId, inp.vida, inp.direktiv, inp.markers, inp.kommentarer, inp.pos?.lat, inp.pos?.lon]);
+  }, [aktiv, objektId, inp.vida, inp.direktiv, inp.markers, inp.kommentarer]);
 
   const karta = useMemo(() => settKarta(sett), [sett]);
 
-  useEffect(() => {
-    if (!aktiv || !laddad) return;
-    setState((prev) => { const n = stegaInstruktion(prev, omraden, karta); return samma(prev, n) ? prev : n; });
-  }, [aktiv, laddad, omraden, karta]);
+  // Varje fix (och varje ändring av områden/sett): räkna närvaron med positionen ur butiken och stega. setState bara när något ändrats (inkörning/utkörning, ny väntande, påminnelsen).
+  useGpsEffekt(inp.gps, () => {
+    if (!aktiv || !laddad || !objektId) return;
+    const i = inpRef.current;
+    const medNarvaro = samlaOmraden({ objektId, vida: i.vida, direktiv: i.direktiv, markers: i.markers, svgToLatLon: i.svgToLatLon, typNamn: i.typNamn, kommentarer: i.kommentarer, pos: i.gps.pos() });
+    // Refen först: ett setState med samma värde kan ändå få sidan att anropas en gång (React bailar ut efter renderingen), och det är precis vad en fix inte ska göra.
+    const prev = stateRef.current;
+    const n = stegaInstruktion(prev, medNarvaro, karta);
+    if (samma(prev, n)) return;
+    stateRef.current = n;
+    setState(n);
+  }, [aktiv, laddad, objektId, omraden, karta]);
 
   // Kön fylls bara när sett är läst (effekten ovan), så kortet behöver ingen egen spärr: det finns inget att visa innan dess.
   const kort = useMemo(() => (aktiv ? kortAttVisa(state, omraden, karta, inp.blockerad) : null), [aktiv, state, omraden, karta, inp.blockerad]);

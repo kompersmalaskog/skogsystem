@@ -57,9 +57,11 @@ describe('sidans koppling (källvakt)', () => {
     expect(sida).toContain('return kopplaFlyttaMig(map, flyttaTestPosition);');
   });
   it('varje positionsskrivning från GPS-hubben är spärrad i testläget — bara "Flytta mig hit" sätter positionen där', () => {
-    const rader = sida.split('\n').filter((l) => /setCurrentPosition\(/.test(l) && !/useState/.test(l));
-    const ovakta = rader.filter((l) => !l.includes('if (!testlageAktivRef.current) setCurrentPosition('));
-    expect(ovakta.map((l) => l.trim())).toEqual(['setCurrentPosition({ lat, lon });']);   // flyttaTestPosition
+    // Positionen bor i lib/gpsLive (gps.satt). Varje gps.satt-anrop som sätter pos ska vara spärrat i testläget — utom flyttaTestPosition.
+    const rader = sida.split('\n').filter((l) => /gps\.satt\(\{[^}]*\bpos:/.test(l) || /^\s*pos: (?!gpsNuPos)/.test(l));
+    const ovakta = rader.filter((l) => !l.includes('testlageAktivRef.current ? undefined'));
+    expect(ovakta.map((l) => l.trim())).toEqual(['gps.satt({ pos: { lat, lon }, noggrannhet: 5, kurs, fixAt: Date.now() });']);   // flyttaTestPosition
+    expect(sida).not.toMatch(/setCurrentPosition/);
     expect(sida).toContain('torr: !!testlage,');                                         // kvittenser skrivs inte i testläget
   });
 });

@@ -22,14 +22,14 @@ describe('ingen nollställning till standardzoomen kvar i körvyn', () => {
 
   it('de fyra ställena som förut satte baszoomen startar nu från förarens grundzoom', () => {
     expect(page).toMatch(/korvyZoomRef\.current = korvyGrundzoomRef\.current;   \/\/ närhets-zoomen startar från förarens grundzoom/);
-    expect(page).toMatch(/zoom: korvyGrundzoomRef\.current,\n        pitch: 28,\n        bearing: kartBearing,\n        padding: \{ top: topPad, bottom: 0, left: 0, right: 0 \},\n        duration: FLY_MS,/);   // startflygningen
+    expect(page).toMatch(/zoom: korvyGrundzoomRef\.current,\n        pitch: 28,\n        bearing: liveKartBearing\(\),\n        padding: \{ top: topPad, bottom: 0, left: 0, right: 0 \},\n        duration: FLY_MS,/);   // startflygningen
     expect(page).toMatch(/korvyZoomRef\.current = korvyGrundzoomRef\.current;  \/\/ starta närhets-zoomen från förarens grundzoom/);
     expect(page).toMatch(/center: targetCenter,\n        zoom: korvyGrundzoomRef\.current,/);   // körvyns egen setup
     expect(page).toMatch(/korvyZoomRef\.current = korvyGrundzoomRef\.current;\n    const topPad[\s\S]{0,300}zoom: korvyGrundzoomRef\.current, pitch: 28/);   // kameran landar rätt
   });
 
   it('följ-ticken räknar närhets-zoomen från grundzoomen (samma tillägg, förarens nivå)', () => {
-    expect(page).toContain('const rawZoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);');
+    expect(page).toContain('const rawZoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);');
     expect(page).toContain('const korvyProximityZoom = (dist: number | null, grund: number): number => narhetsZoom(dist, grund, FALLNINGSRADIE_M);');
   });
 });
@@ -44,8 +44,8 @@ describe('nyp, hjul och drag pausar följet; Centrera går tillbaka till den spa
   });
 
   it('Centrera i körvyn: följet igen, grundzoomen (+ närhets-tillägg om något är nära), och följet fortsätter från samma zoom', () => {
-    expect(page).toContain('const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);');
-    expect(page).toMatch(/korvyZoomRef\.current = zoom;[^\n]*\n[^\n]*const topPad[^\n]*\n\s*map\.easeTo\(\{ center: \[pos\.lon, pos\.lat\], zoom, bearing: kartBearing/);
+    expect(page).toContain('const zoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);');
+    expect(page).toMatch(/korvyZoomRef\.current = zoom;[^\n]*\n[^\n]*const topPad[^\n]*\n\s*map\.easeTo\(\{ center: \[pos\.lon, pos\.lat\], zoom, bearing: liveKartBearing\(\)/);
   });
 
   it('planeringsvyns Centrera är oförändrad: centrera EN gång, ingen grundzoom', () => {

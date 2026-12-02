@@ -30,7 +30,7 @@ describe('föraren registrerar själv — appen frågar aldrig (Martin 2026-10-2
   it('zonen skapar ALDRIG ett lass: den sätter bara iZon (knappens mål); skapaLass anropas bara från startaUtkast, som bara ett tryck når', () => {
     expect(zon).not.toMatch(/skapaLass|sparaLass|setTimeout|setInterval|Date\.now/);
     expect(hook.match(/skapaLass\(/g)).toHaveLength(1);
-    const raknaZon = hook.slice(hook.indexOf('const raknaZon = useCallback'), hook.indexOf('useEffect(() => {\n    if (!aktiv || !objektId || !maskinId || !position) return;'));
+    const raknaZon = hook.slice(hook.indexOf('const raknaZon = useCallback'), hook.indexOf('useGpsEffekt(gps, () => {\n    const position = gps.pos();'));
     expect(raknaZon).not.toMatch(/startaUtkast|skapaLass|spara\(|lossaVidAvlagg|registreraLass/);
     // startaUtkast når man bara via de tre tryck: Lossa-knappen, + › Registrera lass (och Ja på frågan som den ställer) och testlägets Provkör
     expect(hook.match(/startaUtkast\(/g)).toHaveLength(5);   // lossaVidAvlagg, provkorLossning, registreraLass, laggTillLass (ett tryck i efterhand) och svaraNyttAvlagg (Ja på frågan registreraLass ställer)

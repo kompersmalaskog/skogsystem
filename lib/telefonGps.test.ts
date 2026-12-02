@@ -218,11 +218,11 @@ describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', ()
   const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
   it('osäkerhetscirkeln ritas bara för telefonens GPS (uppmätt noggrannhet), i verkliga meter, orange och tydligare när positionen är grov', () => {
     expect(page).toContain("map.addLayer({ id: 'gps-osakerhet-fyll'");
-    expect(page).toContain("gpsKallaTyp === 'geolocation' && gpsAccuracy != null");
-    expect(page).toContain('cirkelPolygon(draw!.lat, draw!.lon, Math.min(gpsAccuracy!, 5000))');
-    expect(page).toContain('gpsAccuracy! > TELEFON_GPS.BRA_M');
+    expect(page).toContain("gpsKallaTyp === 'geolocation' && nogg != null");
+    expect(page).toContain('cirkelPolygon(draw!.lat, draw!.lon, Math.min(nogg!, 5000))');
+    expect(page).toContain('nogg! > TELEFON_GPS.BRA_M');
     expect(page).toContain("map.setPaintProperty('gps-dot', 'circle-color', grov ? FARG.orange : FARG.bla);");
-    expect(page).toContain('}), [currentPosition, mapLibreReady, gpsFixFarsk, gpsAccuracy, gpsKallaTyp, stickvagMode, korvyActive]);');   // effekten är lindad i mt('gpsPrick', …) (H8-mätningen)
+    expect(page).toContain('}), [mapLibreReady, gpsFixFarsk, gpsKallaTyp, stickvagMode, korvyActive]);');   // effekten är lindad i mt('gpsPrick', …) (H8-mätningen)
     // Gå-läget (snitsla stickvägar) har EN prick: den vanliga döljs medan mätpricken visas, och GPS-texten står bara i panelen.
     expect(page).toContain("map.setLayoutProperty(id, 'visibility', stickvagMode || korvyActive ? 'none' : 'visible')");
     expect(page).toContain('{isTracking && !stickvagMode && gpsAccuracy != null && (');

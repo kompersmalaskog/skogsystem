@@ -61,6 +61,6 @@ describe('kartans riktning och kompassen', () => {
   });
   it('maskinens pil vrids efter kursen oavsett kartans riktning (icon-rotate = heading, mot kartan)', () => {
     expect(sida).toContain("'icon-rotate': ['get', 'heading'],\n            'icon-rotation-alignment': 'map',");
-    expect(sida).toContain('properties: { heading: korvyHeading,');
+    expect(sida).toContain('properties: { heading: liveKorvyHeading(),');
   });
 });

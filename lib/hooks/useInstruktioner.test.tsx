@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInstruktioner, type InstruktionerIn, type InstruktionerUt } from './useInstruktioner';
 import { nollstallSett } from '../instruktioner/sett';
 import type { KommentarVy } from '../kartkommentar';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,7 +54,7 @@ afterEach(() => { act(() => { rot?.unmount(); }); ruta?.remove(); rot = null; ru
 
 function Test({ inp }: { inp: InstruktionerIn }) { ut = useInstruktioner(inp); return null; }
 const grund = (db: any, o: Partial<InstruktionerIn> = {}): InstruktionerIn => ({
-  aktiv: true, pos: UTE, markers: [], svgToLatLon: (x, y) => ({ lat: y, lon: x }), typNamn: () => 'Symbol', vida: VIDA, kommentarer: [], objektId: 'o1',
+  aktiv: true, gps: gpsMed(UTE), markers: [], svgToLatLon: (x, y) => ({ lat: y, lon: x }), typNamn: () => 'Symbol', vida: VIDA, kommentarer: [], objektId: 'o1',
   forare: { id: 'f1' }, db, blockerad: false, torr: false, ...o,
 });
 async function montera(inp: InstruktionerIn) {
@@ -68,7 +69,7 @@ describe('useInstruktioner', () => {
     const s = server();
     await montera(grund(s.db));
     expect(ut.kort).toBeNull();
-    await satt(grund(s.db, { pos: INNE }));
+    await satt(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.kort?.namn).toBe('Hänsyn 7 · Naturvårdsyta');   // samma rubrik som kartans etikett + typen
     expect(ut.kort).toMatchObject({ bricka: 'Hänsyn 7', typ: 'Naturvårdsyta', brickaGrupp: 'natur' });
     expect(ut.kort?.instruktioner.map((i) => i.kalla)).toEqual(['vida']);
@@ -76,8 +77,8 @@ describe('useInstruktioner', () => {
 
   it('kortet står kvar tills Sett — också när man kört ut — och Sett sparar per kommentar med hash', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE }));
-    await satt(grund(s.db, { pos: UTE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
+    await satt(grund(s.db, { gps: gpsMed(UTE) }));
     expect(ut.kort).not.toBeNull();
     await act(async () => { ut.settKort(); });
     expect(ut.kort).toBeNull();
@@ -88,38 +89,38 @@ describe('useInstruktioner', () => {
 
   it('en sedd kommentar visas inte igen vid inkörning — inte ens efter omstart av appen (servern minns)', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     await act(async () => { ut.settKort(); });
     act(() => { rot!.unmount(); }); ruta!.remove();
     nollstallSett();   // en annan enhet: bara servern minns
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.kort).toBeNull();
   });
 
   it('en ny kommentar efter Sett räknas som osedd — kortet visar bara den nya', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     await act(async () => { ut.settKort(); });
     expect(ut.kort).toBeNull();
-    await satt(grund(s.db, { pos: INNE, kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
-    await satt(grund(s.db, { pos: UTE, kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
-    await satt(grund(s.db, { pos: INNE, kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
+    await satt(grund(s.db, { gps: gpsMed(INNE), kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
+    await satt(grund(s.db, { gps: gpsMed(UTE), kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
+    await satt(grund(s.db, { gps: gpsMed(INNE), kommentarer: [kk('k1', 'Ny: stolpe lutar')] }));
     expect(ut.kort?.instruktioner.map((i) => i.ref)).toEqual(['k1']);
   });
 
   it('en ändrad kommentar räknas som osedd', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE, kommentarer: [kk('k1', 'Original')] }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), kommentarer: [kk('k1', 'Original')] }));
     await act(async () => { ut.settKort(); });
     expect(ut.kort).toBeNull();
-    await satt(grund(s.db, { pos: UTE, kommentarer: [kk('k1', 'Original, ändrad')] }));
-    await satt(grund(s.db, { pos: INNE, kommentarer: [kk('k1', 'Original, ändrad')] }));
+    await satt(grund(s.db, { gps: gpsMed(UTE), kommentarer: [kk('k1', 'Original, ändrad')] }));
+    await satt(grund(s.db, { gps: gpsMed(INNE), kommentarer: [kk('k1', 'Original, ändrad')] }));
     expect(ut.kort?.instruktioner.map((i) => i.text)).toEqual(['Original, ändrad']);
   });
 
   it('lästes den på annat håll (genomgången / kartkortet) försvinner kortet och kommer inte tillbaka', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.kort).not.toBeNull();
     expect(ut.oseddaPer['hansyn:7']).toBe(1);
     await act(async () => { ut.settOmraden(['hansyn:7']); });
@@ -131,10 +132,10 @@ describe('useInstruktioner', () => {
 
   it('ett annat kort har platsen (larm eller lossning): inget instruktionskort, sedan kommer det — och `vantar` säger att den väntar', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE, blockerad: true }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), blockerad: true }));
     expect(ut.kort).toBeNull();
     expect(ut.vantar).toBe(true);
-    await satt(grund(s.db, { pos: INNE, blockerad: false }));
+    await satt(grund(s.db, { gps: gpsMed(INNE), blockerad: false }));
     expect(ut.kort?.nyckel).toBe('hansyn:7');
     await act(async () => { ut.settKort(); });
     expect(ut.vantar).toBe(false);
@@ -142,17 +143,17 @@ describe('useInstruktioner', () => {
 
   it('"sett" gäller bara den föraren — en annan förare får kortet', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     await act(async () => { ut.settKort(); });
     act(() => { rot!.unmount(); }); ruta!.remove();
-    await montera(grund(s.db, { pos: INNE, forare: { id: 'f2' } }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), forare: { id: 'f2' } }));
     expect(ut.kort).not.toBeNull();
   });
 
   it('inget kort medan serverns sett läses — ingen blixt av en text som redan setts', async () => {
     // Först: ta reda på hashen för Vidas text.
     const t = server();
-    await montera(grund(t.db, { pos: INNE }));
+    await montera(grund(t.db, { gps: gpsMed(INNE) }));
     const hash = ut.kort!.instruktioner[0].hash;
     act(() => { rot!.unmount(); }); ruta!.remove(); nollstallSett();
     // Sedan en server som svarar sent med att texten redan är sedd.
@@ -162,7 +163,7 @@ describe('useInstruktioner', () => {
       upsert: async () => ({ error: null }),
     }) };
     ruta = document.createElement('div'); document.body.appendChild(ruta); rot = createRoot(ruta);
-    await act(async () => { rot!.render(<Test inp={grund(db, { pos: INNE })} />); });
+    await act(async () => { rot!.render(<Test inp={grund(db, { gps: gpsMed(INNE) })} />); });
     expect(ut.kort).toBeNull();   // läsningen pågår
     await act(async () => { slapp({ data: [{ kommentar_ref: 'vida:hansyn:7', innehall_hash: hash, sett_at: 'x' }], error: null }); });
     expect(ut.kort).toBeNull();   // sedd redan — kortet kommer aldrig fram
@@ -170,18 +171,18 @@ describe('useInstruktioner', () => {
 
   it('tabellen saknas i databasen: "sett" fungerar ändå på enheten, utan att kasta', async () => {
     const s = server(true);
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.kort).not.toBeNull();
     await act(async () => { ut.settKort(); });
     expect(ut.kort).toBeNull();
     act(() => { rot!.unmount(); }); ruta!.remove();
-    await montera(grund(s.db, { pos: INNE }));
+    await montera(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.kort).toBeNull();   // enhetens kopia minns
   });
 
   it('passiv utanför maskinläget: inga anrop, inget kort, ingen lista', async () => {
     const s = server();
-    await montera(grund(s.db, { aktiv: false, pos: INNE }));
+    await montera(grund(s.db, { aktiv: false, gps: gpsMed(INNE) }));
     expect(ut.kort).toBeNull();
     expect(ut.paTrakten.antal).toBe(0);
     expect(s.anrop).toEqual({ select: 0, upsert: 0 });
@@ -189,7 +190,7 @@ describe('useInstruktioner', () => {
 
   it('testläget skriver inget — varken i databasen eller på enheten', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE, torr: true }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), torr: true }));
     await act(async () => { ut.settKort(); });
     expect(ut.kort).toBeNull();   // i minnet
     expect(s.anrop.upsert).toBe(0);
@@ -198,13 +199,13 @@ describe('useInstruktioner', () => {
 
   it('utan inloggad förare visas inget kort (det går inte att kvittera under något id)', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: INNE, forare: null }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), forare: null }));
     expect(ut.kort).toBeNull();
   });
 
   it('genomgången: listan har allt på trakten, sedda och osedda', async () => {
     const s = server();
-    await montera(grund(s.db, { pos: UTE, kommentarer: [kk('k1', 'a'), kk('k2', 'b')] }));
+    await montera(grund(s.db, { gps: gpsMed(UTE), kommentarer: [kk('k1', 'a'), kk('k2', 'b')] }));
     expect(ut.paTrakten.antal).toBe(3);
     expect(ut.paTrakten.nya).toBe(3);
     await act(async () => { ut.settOmraden(['hansyn:7']); });
@@ -214,7 +215,7 @@ describe('useInstruktioner', () => {
   it('Vidas ATGARD på ett avlägg ("skbv betet") ger aldrig kort — inte ens inne vid avlägget', async () => {
     const s = server();
     const avl = { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [15, 56] }, properties: { _lager: 'L_TILLAGGSPUNKTER', _typ: 'punkt', EXTRA_LABE: '01-1', FLBESKR: 'Virkesavlägg', ATGARD: 'skbv betet' } }] };
-    await montera(grund(s.db, { pos: INNE, vida: avl }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), vida: avl }));
     expect(ut.kort).toBeNull();
     expect(ut.vantar).toBe(false);
     expect(ut.paTrakten.antal).toBe(0);
@@ -224,7 +225,7 @@ describe('useInstruktioner', () => {
     const s = server();
     const avl = { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [15, 56] }, properties: { _lager: 'L_TILLAGGSPUNKTER', _typ: 'punkt', EXTRA_LABE: '01-1', FLBESKR: 'Virkesavlägg', ATGARD: 'skbv betet' } }] };
     const k: KommentarVy = { ...kk('k9', 'Lägg max 3 högar'), yta_nyckel: 'punkt:01-1' };
-    await montera(grund(s.db, { pos: INNE, vida: avl, kommentarer: [k] }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), vida: avl, kommentarer: [k] }));
     expect(ut.kort?.avlagg).toBe(true);
     expect(ut.kort?.namn).toBe('Virkesavlägg');
     expect(ut.kort?.instruktioner.map((i) => i.kalla)).toEqual(['egen']);
@@ -233,7 +234,7 @@ describe('useInstruktioner', () => {
   it('en hänsynsyta vars ATGARD bara är typnamnet ("hänsynsyta") ger inget kort', async () => {
     const s = server();
     const yta = { features: [{ type: 'Feature', geometry: kvadrat(15, 56), properties: { _lager: 'L_TILLAGGSYTOR', _typ: 'hänsynsyta', LOPNR: '2', FLBESKR: 'Sumpskog O', ATGARD: 'hänsynsyta' } }] };
-    await montera(grund(s.db, { pos: INNE, vida: yta }));
+    await montera(grund(s.db, { gps: gpsMed(INNE), vida: yta }));
     expect(ut.kort).toBeNull();
     expect(ut.paTrakten.antal).toBe(0);
   });
@@ -248,14 +249,14 @@ describe('useInstruktioner — påminnelsen i ytan (redan sedd + inne)', () => {
   it('sedd yta: hela pillen i 10 s, sedan bara brickan (timern väcker hooken, inget polling); kör ut → borta; in igen → hela pillen igen', async () => {
     const s = server();
     ruta = document.createElement('div'); document.body.appendChild(ruta); rot = createRoot(ruta);
-    await rendera(grund(s.db, { pos: INNE }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE) }));
     await act(async () => { ut.settKort(); });                      // föraren har sett instruktionen (kortet vid första inkörningen)
     await tomt();
     expect(ut.kort).toBeNull();
     expect(ut.paminnelse).toMatchObject({ fas: 'bricka', bricka: 'Hänsyn 7', typ: 'Naturvårdsyta', text: 'Spara aspar' });   // Sett inne i ytan: direkt bricka
-    await rendera(grund(s.db, { pos: UTE }));
+    await rendera(grund(s.db, { gps: gpsMed(UTE) }));
     expect(ut.paminnelse).toBeNull();
-    await rendera(grund(s.db, { pos: INNE }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE) }));
     expect(ut.paminnelse).toMatchObject({ fas: 'full', kvarMs: 10000 });
     await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     expect(ut.paminnelse).toMatchObject({ fas: 'full' });
@@ -263,30 +264,30 @@ describe('useInstruktioner — påminnelsen i ytan (redan sedd + inne)', () => {
     expect(ut.paminnelse).toMatchObject({ fas: 'bricka', kvarMs: 0 });
     await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
     expect(ut.paminnelse).toMatchObject({ fas: 'bricka' });          // ligger kvar så länge man är i ytan
-    await rendera(grund(s.db, { pos: UTE }));
+    await rendera(grund(s.db, { gps: gpsMed(UTE) }));
     expect(ut.paminnelse).toBeNull();
   });
 
   it('larm/lossning (blockeradPaminnelse) göms och kommer tillbaka; osedd yta ger kortet, inte påminnelsen; testläget skriver inget', async () => {
     const s = server();
     ruta = document.createElement('div'); document.body.appendChild(ruta); rot = createRoot(ruta);
-    await rendera(grund(s.db, { pos: INNE, torr: true }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE), torr: true }));
     expect(ut.kort).not.toBeNull(); expect(ut.paminnelse).toBeNull();   // osedd: stora kortet
     await act(async () => { ut.settKort(); }); await tomt();
     expect(s.rader).toHaveLength(0);                                    // torr: inget i databasen
-    await rendera(grund(s.db, { pos: INNE, torr: true, blockeradPaminnelse: true }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE), torr: true, blockeradPaminnelse: true }));
     expect(ut.paminnelse).toBeNull();
-    await rendera(grund(s.db, { pos: INNE, torr: true, blockeradPaminnelse: false }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE), torr: true, blockeradPaminnelse: false }));
     expect(ut.paminnelse).toMatchObject({ bricka: 'Hänsyn 7' });
   });
 
   it('en ny kommentar medan man är inne: osedd → ingen påminnelse för ytan (den får sitt kort vid nästa inkörning)', async () => {
     const s = server();
     ruta = document.createElement('div'); document.body.appendChild(ruta); rot = createRoot(ruta);
-    await rendera(grund(s.db, { pos: INNE }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE) }));
     await act(async () => { ut.settKort(); }); await tomt();
     expect(ut.paminnelse).not.toBeNull();
-    await rendera(grund(s.db, { pos: INNE, kommentarer: [kk('c1', 'Ny: stolpe lutar')] }));
+    await rendera(grund(s.db, { gps: gpsMed(INNE), kommentarer: [kk('c1', 'Ny: stolpe lutar')] }));
     expect(ut.paminnelse).toBeNull();
   });
 });

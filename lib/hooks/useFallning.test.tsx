@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { describe, expect, it, afterEach } from 'vitest';
 import { useFallning, type UseFallningIn } from './useFallning';
 import { NEUTRAL, type FallningUtfall } from '../larm/fallning';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,7 +19,7 @@ afterEach(() => { act(() => { rot?.unmount(); }); ruta?.remove(); rot = null; ru
 
 function kor(inp: Partial<UseFallningIn>): FallningUtfall {
   let ut: FallningUtfall = NEUTRAL;
-  function Probe() { ut = useFallning({ aktiv: true, pos: POS, markers, svgToLatLon, vida: null, ...inp }); return null; }
+  function Probe() { ut = useFallning({ aktiv: true, gps: gpsMed(POS), markers, svgToLatLon, vida: null, ...inp }); return null; }
   ruta = document.createElement('div'); document.body.appendChild(ruta);
   rot = createRoot(ruta);
   act(() => { rot!.render(<Probe />); });
@@ -34,6 +35,6 @@ describe('useFallning', () => {
     expect(kor({ aktiv: false })).toBe(NEUTRAL);
   });
   it('ingen position: neutral', () => {
-    expect(kor({ pos: null })).toBe(NEUTRAL);
+    expect(kor({ gps: gpsMed(null) })).toBe(NEUTRAL);
   });
 });

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useRef, useState } from 'react';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 const net = vi.hoisted(() => ({ rader: new Map<string, { objekt_id: string; marker_id: string; typ: string; data: any }>() }));
 const nyckel = (o: string, m: string) => `${o}/${m}`;
@@ -52,7 +53,7 @@ async function montera(minId: string, forfattare: { id: string; namn: string }):
       hamtaServer: async (id) => Array.from(net.rader.values()).filter((r) => r.objekt_id === id).map((r) => ({ marker_id: r.marker_id, data: r.data })),
       refs, onHamtad: ({ markers: m, farsk }) => { hamtadRef.current(m, farsk); },
     });
-    const nytt = useNyttFranPlaneraren({ objektId: OBJ, aktiv: true, minId, kommentarer: [], kommentarerLaddad: true, markeringPlats: (m) => markeringPlats(m, svg), nyckelPlats: () => null, pos: { lat: 57, lon: 15 }, onVisa: () => {} });
+    const nytt = useNyttFranPlaneraren({ objektId: OBJ, aktiv: true, minId, kommentarer: [], kommentarerLaddad: true, markeringPlats: (m) => markeringPlats(m, svg), nyckelPlats: () => null, gps: gpsMed({ lat: 57, lon: 15 }), onVisa: () => {} });
     hamtadRef.current = nytt.hamtadMarkeringar;
     api.current = { h, nytt, set: (f) => setMarkers((p) => f(p)) };
     return null;

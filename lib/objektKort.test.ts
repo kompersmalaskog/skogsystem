@@ -234,9 +234,9 @@ describe('positionen till kortet och Om trakten (PR 766: ⓘ kraschade på curre
   it('sidan läser aldrig .coords ur currentPosition och går via gpsNu (typen är { lat, lon }, inte GeolocationPosition)', () => {
     const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
     expect(page).not.toMatch(/currentPosition\.coords/);
-    expect(page).toContain('useState<{ lat: number; lon: number } | null>(null);   // {lat, lon}');
+    expect(page).toContain('const [gps] = useState(() => skapaGpsLive());');   // positionen bor i lib/gpsLive som {lat, lon}
     expect(page).not.toContain('setCurrentPosition({ lat: fix.lat, lon: fix.lng } as any)');
-    expect(page).toContain('gpsNu({ korvyAktiv: korvyActive, korvyPos: korvyEffectivePos, position: currentPosition })');
+    expect(page).toContain('gpsNu({ korvyAktiv: korvyActive, korvyPos: gps.pos(), position: gps.pos() })');
     expect(page).toContain('pos: gpsNuPos,');
   });
 });

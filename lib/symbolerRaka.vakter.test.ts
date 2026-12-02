@@ -11,6 +11,6 @@ describe('markers-layer: raka symboler', () => {
     expect(page).not.toMatch(/const align = korvyActive \? 'map'/);
   });
   it('maskinens position blir orange (inte gul) när positionen är osäker, också för maskin-GPS', () => {
-    expect(page).toContain('noggrannhetM: testlage ? null : gpsAccuracy');
+    expect(page).toContain('noggrannhetM: testlage ? null : gps.noggrannhet()');
   });
 });

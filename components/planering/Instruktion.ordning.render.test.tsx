@@ -9,6 +9,7 @@ import { avlaggsradLedig, instruktionBlockerad } from '@/lib/instruktioner/ordni
 import { nollstallSett } from '@/lib/instruktioner/sett';
 import { InstruktionKortVy } from './InstruktionKort';
 import { AvlaggForstaLasset } from '@/components/malbild/AvlaggForstaLasset';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,7 +23,7 @@ const db: any = { from: () => ({ select: () => ({ eq: () => ({ eq: async () => (
 interface P { pos: { lat: number; lon: number }; larm: boolean; lossning: boolean }
 function Harness({ pos, larm, lossning }: P) {
   const inst = useInstruktioner({
-    aktiv: true, pos, markers: [], svgToLatLon: (x, y) => ({ lat: y, lon: x }), typNamn: () => 'Symbol', vida: VIDA, kommentarer: [KOMMENTAR], objektId: 'o1', forare: { id: 'f1' }, db,
+    aktiv: true, gps: gpsMed(pos), markers: [], svgToLatLon: (x, y) => ({ lat: y, lon: x }), typNamn: () => 'Symbol', vida: VIDA, kommentarer: [KOMMENTAR], objektId: 'o1', forare: { id: 'f1' }, db,
     blockerad: instruktionBlockerad({ larmVisas: larm, lossningVisas: lossning }),
   });
   return (
@@ -31,7 +32,7 @@ function Harness({ pos, larm, lossning }: P) {
       {lossning && <div data-testid="lossningskort" />}
       {inst.kort && <InstruktionKortVy kort={inst.kort} top="10px" onSett={inst.settKort} />}
       <AvlaggForstaLasset
-        objektId="o1" kortVisas={lossning} forstaLasset position={pos} avlagg={AVL}
+        objektId="o1" kortVisas={lossning} forstaLasset gps={gpsMed(pos)} avlagg={AVL}
         ledigt={avlaggsradLedig({ ledigtUtanInstruktion: !lossning, instruktionVantar: inst.vantar })}
       />
     </>

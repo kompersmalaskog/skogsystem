@@ -19,7 +19,7 @@ describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd'
   it('räknarna sätter en markering vid maskinen (aldrig en gammal/saknad position)', () => {
     expect(page).toContain("onHogstubbe={() => placeraVidMaskinen('highstump')}");
     expect(page).toContain("onEvighetstrad={() => placeraVidMaskinen('eternitytree')}");
-    expect(page).toContain('const kan = kanPlaceraPaPosition(korvyEffectivePos, gpsFixFarsk);');
+    expect(page).toContain('const kan = kanPlaceraPaPosition(gps.pos(), gpsFixFarsk);');
     expect(page).toContain("if (!kan.ok) { visaKvitto(placeringsFelText(kan.skal), 'fel'); return; }");
   });
   it('"efter" och objektinfons avverkat räknas ur SAMMA beräkning (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen)', () => {

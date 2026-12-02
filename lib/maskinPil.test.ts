@@ -33,7 +33,7 @@ describe('körvyn ritar EN sak för maskinen', () => {
   })
   it('pilen är lika stor vid varje zoom, läget bärs av pilen och ingen osäkerhetscirkel ritas', () => {
     expect(page).toContain("'icon-size': 1,")
-    expect(page).toContain("lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gpsAccuracy })")
+    expect(page).toContain("lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gps.noggrannhet() })")
     expect(page).toContain("const visaCirkel = draw && !korvyActive && gpsKallaTyp === 'geolocation'")   // ingen osäkerhetscirkel i körvyn
   })
   it('cirkeln runt skördaren ritas bara när något gäller', () => {

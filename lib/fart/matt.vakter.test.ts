@@ -27,14 +27,14 @@ describe('källvakter: instrumenteringen sitter kvar', () => {
   it('planeringssidan: renderingar, fixar till sidan, de tunga per-fix-effekterna, spårritningen, avverkat och växer-räknarna', () => {
     expect(page).toMatch(/export default function PlannerPage\(\) \{\n  rakna\('react'\);/);
     expect(page).toContain("rakna('fixSida')");
-    for (const namn of ['hyttspar', 'syncMarkers', 'folj', 'gpsPrick', 'fallning', 'maskinPunkt', 'besokRing']) expect(page, namn).toContain(`useEffect(mt('${namn}'`);
+    for (const namn of ['hyttspar', 'syncMarkers', 'folj', 'gpsPrick', 'fallning', 'maskinPunkt', 'besokRing']) expect(page, namn).toContain(`useGpsEffekt(gps, mt('${namn}'`);
     expect(page).toContain("tid('sparKedja'"); expect(page).toContain("tidKlar('sparRitning'"); expect(page).toContain("rakna('sparRitn')");
     expect(page).toContain("tid('avverkat'"); expect(page).toContain("tid('avverkatParse'");
     expect(page).toMatch(/useMattVaxer\(\{[\s\S]*sparPunkter: \(\) => hyttsparPointsRef\.current\.length/);
   });
   it('larmet, minikartans fix-effekt och minikartans stilsättning mäts', () => {
-    expect(las('lib/hooks/useKorvyLarm.ts')).toContain("useEffect(mt('larm'");
-    expect(las('lib/hooks/useMinikarta.ts')).toContain("useEffect(mt('minikartaFix'");
+    expect(las('lib/hooks/useKorvyLarm.ts')).toContain("useGpsEffekt(inp.gps, mt('larm'");
+    expect(las('lib/hooks/useMinikarta.ts')).toContain("useGpsEffekt(inp.gps, mt('minikartaFix'");
     const pip = las('lib/minikarta/pipKarta.ts');
     expect((pip.match(/tid\('miniStil'/g) ?? []).length).toBe(2);
     expect(pip).toContain("rakna('styledata')");

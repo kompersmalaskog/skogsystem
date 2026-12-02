@@ -18,6 +18,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NyttFranRad, NYTT_RAD_HOJD_PX } from '@/components/planering/NyttFranRad';
 import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 import { markeringPlats, NYTT_PULS_MS } from '@/lib/nyttFranPlaneraren';
 import { PULS_KALLA, pulsData, pulsLagerSpecar, pulsPaint } from '@/lib/larm/pulsKarta';
 import { FARG } from '@/lib/design/tokens';
@@ -64,7 +65,7 @@ function App() {
     objektId: 'o1', aktiv: true, minId: 'jag', kommentarer: komm, kommentarerLaddad: true,
     markeringPlats: (m) => markeringPlats(m, svg),
     nyckelPlats: (nyckel) => (nyckel === 'marker:77' ? markeringPlats({ id: 77, isMarker: true, x: 0, y: 300 }, svg) : null),
-    pos: { lat: 57, lon: 15 }, onVisa: nyttVisa,
+    gps: gpsMed({ lat: 57, lon: 15 }), onVisa: nyttVisa,
   });
   W.__hamta = nytt.hamtadMarkeringar;
 

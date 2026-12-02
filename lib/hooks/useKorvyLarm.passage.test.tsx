@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { useKorvyLarm, type KorvyLarmIn, type KorvyLarmUt } from './useKorvyLarm';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,7 +50,7 @@ const tom = async () => { await act(async () => { await new Promise((r) => setTi
 // svgToLatLon: x → lat, y → lon. Ytan 100 × 100 m runt POS; vägen nord–syd `vagOst` meter öster om POS.
 function bas(over: Partial<KorvyLarmIn> = {}): KorvyLarmIn {
   return {
-    aktiv: true, pos: POS, markers: [], svgToLatLon: (x, y) => ({ lat: x, lon: y }), typNamn: () => 'Markering',
+    aktiv: true, gps: gpsMed(POS), markers: [], svgToLatLon: (x, y) => ({ lat: x, lon: y }), typNamn: () => 'Markering',
     egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Martin' }, db: fakeDb(), ljudCtx: () => null, ...over,
   };
 }
@@ -87,11 +88,11 @@ describe('useKorvyLarm — passage på planerad väg genom en förbjuden yta', (
     const m = [vag(3), zon('protected')];
     const rerender = mount(bas({ markers: m, ljudCtx: () => l.ctx })); await tom();
     expect(ut.passage?.namn).toBe('Hänsyn');
-    rerender(bas({ pos: { lat: POS.lat, lon: ost(-6) }, markers: m, ljudCtx: () => l.ctx })); await tom();
+    rerender(bas({ gps: gpsMed({ lat: POS.lat, lon: ost(-6) }), markers: m, ljudCtx: () => l.ctx })); await tom();
     expect(ut.kort).toBeNull();
     expect(ut.passage).not.toBeNull();
     expect(l.toner).toHaveLength(0);
-    rerender(bas({ pos: { lat: POS.lat, lon: ost(-12) }, markers: m, ljudCtx: () => l.ctx })); await tom();
+    rerender(bas({ gps: gpsMed({ lat: POS.lat, lon: ost(-12) }), markers: m, ljudCtx: () => l.ctx })); await tom();
     expect(ut.kort).toMatchObject({ forbjuden: true });
     expect(ut.passage).toBeNull();
     expect(l.toner.length).toBeGreaterThan(0);
@@ -100,9 +101,9 @@ describe('useKorvyLarm — passage på planerad väg genom en förbjuden yta', (
   it('kör in i ytan PÅ vägen från utsidan: inget ljud vid inkörningen', async () => {
     const l = ljudCtx();
     const m = [vag(3), zon('protected')];
-    const rerender = mount(bas({ pos: { lat: norr(-70), lon: ost(3) }, markers: m, ljudCtx: () => l.ctx })); await tom();
+    const rerender = mount(bas({ gps: gpsMed({ lat: norr(-70), lon: ost(3) }), markers: m, ljudCtx: () => l.ctx })); await tom();
     expect(ut.passage).toBeNull();
-    rerender(bas({ pos: { lat: norr(-40), lon: ost(3) }, markers: m, ljudCtx: () => l.ctx })); await tom();
+    rerender(bas({ gps: gpsMed({ lat: norr(-40), lon: ost(3) }), markers: m, ljudCtx: () => l.ctx })); await tom();
     expect(ut.kort).toBeNull();
     expect(ut.passage).not.toBeNull();
     expect(l.toner).toHaveLength(0);

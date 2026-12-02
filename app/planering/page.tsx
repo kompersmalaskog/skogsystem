@@ -307,6 +307,8 @@ import { wmsLayerGroups, wmsLayers, LAGER_UTAN_RAD, lagerUtanDubbletter } from '
 import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
+import { skapaGpsLive } from '@/lib/gpsLive'
+import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
 import { FartMatare } from '@/components/planering/FartMatare'
 import { SnitselPanel } from '@/components/planering/SnitselPanel'
@@ -3260,11 +3262,11 @@ export default function PlannerPage() {
     gpsPausedRef.current = gpsPaused;
   }, [gpsPaused]);
   
-  const [currentPosition, setCurrentPosition] = useState<{ lat: number; lon: number } | null>(null);   // {lat, lon} — INTE GeolocationPosition (ingen .coords)
+  // GPS-POSITIONEN bor UTANFÖR React (lib/gpsLive): position {lat, lon}, noggrannhet (m), kurs (lugn GPS-kurs) och tid för senaste fix. En fix (~1 Hz) får därför inte sidan att
+  // rendera om — det som beror på positionen prenumererar (`useGpsEffekt`, `useGpsAvledd`, hooks som får `gps`). Läs ALLTID `gps.pos()` när det behövs, aldrig en kopia från en rendering.
+  const [gps] = useState(() => skapaGpsLive());
   const [gpsMapPosition, setGpsMapPosition] = useState<Point>({ x: 200, y: 300 }); // Var på kartan GPS-punkten är
-  const [gpsPosition, setGpsPosition] = useState<{lat: number, lng: number} | null>(null); // GPS lat/lng
-  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null); // GPS accuracy i meter
-  // Senast kända GPS-fix — pricken ritar ALLTID denna → blankar aldrig när currentPosition
+  // Senast kända GPS-fix — pricken ritar ALLTID denna → blankar aldrig när gps.pos()
   // tillfälligt är null (mellan fixar / precis efter en reload). Uppdateras vid varje giltig fix.
   const lastKnownPositionRef = useRef<{ lat: number; lon: number } | null>(null);
   // GPS-status som SURFAS till UI (aldrig sväljs) + tidsstämpel på senaste fix.
@@ -3275,10 +3277,15 @@ export default function PlannerPage() {
   const [platsAktiverad, setPlatsAktiverad] = useState<boolean>(() => { try { return typeof localStorage !== 'undefined' && localStorage.getItem('gps-aktiverad') === '1'; } catch { return false; } });
   // GPS-KÄLLA (lib/gpsKalla): Web Serial (maskindator) eller geolocation (telefon). gpsFixFarsk=false →
   // fix tappad (serial: ingen giltig RMC på 5 s) → pricken dämpas och inga punkter loggas. Ingen text förrän "GPS saknas" (60 s, lib/gpsSaknas).
-  const [gpsFixFarsk, setGpsFixFarsk] = useState(true);
+  const [gpsFixFarsk, setGpsFixFarskRaw] = useState(true);
+  // Refen följer setters direkt (inte först vid nästa rendering): GPS-hanteraren avstår från ett setState som inte ändrar något, så en fix aldrig väcker sidan i onödan.
+  const gpsFixFarskRef = useRef(true);
+  const setGpsFixFarsk = useCallback((v: boolean) => { gpsFixFarskRef.current = v; setGpsFixFarskRaw(v); }, []);
   // "GPS saknas": ingen giltig fix på över en minut medan körvyn är öppen (lib/gpsSaknas). Ingen text alls med bra fix.
   const senasteGiltigFixRef = useRef<number | null>(null);
-  const [gpsSaknasNu, setGpsSaknasNu] = useState(false);
+  const [gpsSaknasNu, setGpsSaknasNuRaw] = useState(false);
+  const gpsSaknasNuRef = useRef(false);
+  const setGpsSaknasNu = useCallback((v: boolean) => { gpsSaknasNuRef.current = v; setGpsSaknasNuRaw(v); }, []);
   const gpsLangVidFixRef = useRef<() => void>(() => {});
   const [gpsKallaTyp, setGpsKallaTyp] = useState<'serial' | 'geolocation' | 'ingen'>('ingen');
   const [serialGpsAktiv, setSerialGpsAktiv] = useState<boolean>(() => serialGpsVald());   // användaren har valt serial-GPS
@@ -3289,7 +3296,9 @@ export default function PlannerPage() {
   const [gpsBaudHittad, setGpsBaudHittad] = useState<number | null>(null);   // baudrate Auto hittade vid senaste portval
   const [provarBaud, setProvarBaud] = useState<number | null>(null);          // portval/Auto provar just nu den här baudraten
   // GPS-data är fördröjd: NMEA-tiden (GGA/RMC) ligger så här många ms EFTER datorns klocka (lib/gpsKalla, > 30 s). null = inte fördröjd.
-  const [gpsFordrojdMs, setGpsFordrojdMs] = useState<number | null>(null);
+  const [gpsFordrojdMs, setGpsFordrojdMsRaw] = useState<number | null>(null);
+  const gpsFordrojdRef = useRef<number | null>(null);
+  const setGpsFordrojdMs = useCallback((v: number | null) => { gpsFordrojdRef.current = v; setGpsFordrojdMsRaw(v); }, []);
   useEffect(() => { setGpsBaudValState(hamtaBaudVal()); setGpsBaudHittad(hamtaHittadBaud()); }, []);
   const [webSerialStott, setWebSerialStott] = useState(false);   // client-only → undvik hydration-mismatch
   useEffect(() => { setWebSerialStott(harWebSerial()); }, []);
@@ -3433,7 +3442,7 @@ export default function PlannerPage() {
   const flygVantarSedanRef = useRef<number | null>(null);                                           // flygningen är gjord (EN flyTo)
   const startRadSenasteRef = useRef<string | null>(null);
   const startKameraLasRef = useRef(false);                                           // true → sekvensen äger kameran (läses av async-kod)
-  const startPosRef = useRef<{ lat: number; lon: number } | null>(null);             // flygmålet när ingen riktig fix finns (SENAST KÄNDA position, aldrig i currentPosition)
+  const startPosRef = useRef<{ lat: number; lon: number } | null>(null);             // flygmålet när ingen riktig fix finns (SENAST KÄNDA position, aldrig i gps)
   const startFasRef = useRef<string | null>(null);                                   // aktuell fas (läses av kameraloggen)
   const startKameraAssertGjordRef = useRef(false);                                   // körvyns kameralage lagt EN gång när låset släppts
   const traktTonatForRef = useRef<string | null>(null);                              // objekt vars traktgräns redan tonat in
@@ -3603,7 +3612,7 @@ export default function PlannerPage() {
   }, []);
   const kopplaBortGpsPort = useCallback(() => { glomSerialGps(); setSerialGpsAktiv(false); setPortFel(null); setGpsFixFarsk(true); setGpsFordrojdMs(null); }, []);
 
-  // === PASSIV GPS-WATCHER (sätter currentPosition automatiskt vid mount) ===
+  // === PASSIV GPS-WATCHER (sätter positionen (gps) automatiskt vid mount) ===
   // Befintliga toggleTracking/startGpsTracking startar SINA EGNA watchers för
   // körspår-inspelning — denna är bara för passiv positionsuppdatering så att
   // GPS-pricken, Körvy och proximity-systemet alltid har en position att jobba med.
@@ -3616,29 +3625,35 @@ export default function PlannerPage() {
     // (Serial-GPS behöver ingen geolocation-behörighet, men gejten är ofarlig — den släpper igenom desktop.)
     if (isIOSStandalonePWA() && !platsAktiverad && !serialGpsAktiv) return;
     // GPS-KÄLLAN väljer Web Serial (maskindator) eller geolocation (telefon) internt. onFix sätter samma
-    // state som förr; giltig=false → dämpa (uppdatera INTE currentPosition → inga punkter loggas).
+    // state som förr; giltig=false → dämpa (uppdatera INTE positionen → inga punkter loggas).
     const sisteGiltig = { t: 0 };
     const handle: GpsKallaHandle = startaGpsKalla((fix) => {
       if (fix.giltig && fix.lat != null && fix.lng != null) {
-        if (!testlageAktivRef.current) setCurrentPosition({ lat: fix.lat, lon: fix.lng });   // testläget: positionen flyttas för hand (Flytta mig hit)
-        if (!testlageAktivRef.current) setGpsPosition({ lat: fix.lat, lng: fix.lng });
         rakna('fixSida');   // H8-mätningen: giltiga fixar som nådde sidan (hubben räknar `fixIn`; minikartans paFix räknar `fixar` = de som blev en effekt)
         senasteGiltigFixRef.current = Date.now();   // "GPS saknas"-raden: tid sedan sista giltiga fix
         gpsLangVidFixRef.current();   // Windows-notisen "GPS saknas": nollar och armar 30 s-timern (lib/hooks/useGpsSaknasLang)
-        setGpsSaknasNu(false);   // GPS tillbaka → raden bort direkt (setState till samma värde ger ingen omrendering)
-        setGpsAccuracy(fix.noggrannhetM != null ? fix.noggrannhetM : (fix.hdop != null ? Math.max(1, fix.hdop * 5) : 8));
+        if (gpsSaknasNuRef.current) setGpsSaknasNu(false);   // GPS tillbaka → raden bort direkt (bara när den visas: en fix får inte väcka sidan i onödan)
         // GPS-KURSEN (NMEA VTG/RMC) matar körvyns rotation när kompassen saknas (maskindator).
         // Utan detta stod kartan norr-upp på PC (deviceorientation finns inte där).
         // LUGN KURS (lib/korvyKurs, Martin 2026-11-16): kursen räknas ur hur maskinen FLYTTAT SIG, inte rakt ur GPS:ens kurs vid varje fix – den
         // hoppar av bruset när maskinen står still och arbetar, och då snurrade pilen och kartan. GPS:ens egen kurs används bara tills maskinen rört sig.
         const kl = stegaKurs(kursLageRef.current, { lat: fix.lat, lon: fix.lng });
-        if (kl !== kursLageRef.current) { kursLageRef.current = kl; if (kl.kurs != null) setGpsHeading(kl.kurs); }
-        else if (kl.kurs == null && fix.kurs != null) { const k0 = ((fix.kurs % 360) + 360) % 360; setGpsHeading((p) => p ?? k0); }
+        let kurs: number | undefined;   // undefined = oförändrad
+        if (kl !== kursLageRef.current) { kursLageRef.current = kl; if (kl.kurs != null) kurs = kl.kurs; }
+        else if (kl.kurs == null && fix.kurs != null && gps.kurs() == null) kurs = ((fix.kurs % 360) + 360) % 360;
         sisteGiltig.t = Date.now();
-        setGpsFixFarsk(true);
-        setGpsFordrojdMs(null);
+        if (!gpsFixFarskRef.current) setGpsFixFarsk(true);
+        if (gpsFordrojdRef.current != null) setGpsFordrojdMs(null);
+        // EN uppdatering med allt som hör till fixen; prenumeranterna (effekter, larm, fällning, minikarta …) körs här, sidan renderas INTE om av den.
+        // Testläget: positionen flyttas för hand (Flytta mig hit), men noggrannhet och kurs följer fixen som förut.
+        gps.satt({
+          pos: testlageAktivRef.current ? undefined : { lat: fix.lat, lon: fix.lng },
+          noggrannhet: fix.noggrannhetM != null ? fix.noggrannhetM : (fix.hdop != null ? Math.max(1, fix.hdop * 5) : 8),
+          kurs,
+          fixAt: testlageAktivRef.current ? undefined : Date.now(),
+        });
       } else if (!fix.giltig) {
-        setGpsFixFarsk(false);   // fix tappad → dämpa; currentPosition rörs ej (inga punkter loggas)
+        setGpsFixFarsk(false);   // fix tappad → dämpa; positionen rörs ej (inga punkter loggas)
         // Åldersvakten (lib/gpsKalla): NMEA-tiden släpar > 30 s efter datorns klocka → "GPS-data är fördröjd" (ingen text förrän "GPS saknas" efter 60 s).
         // En gammal kö ger giltig=false → hamnar här, så position/hyttspår rörs inte av den.
         setGpsFordrojdMs(fix.fordrojd ? (fix.nmeaAlderMs ?? 0) : null);
@@ -3664,9 +3679,11 @@ export default function PlannerPage() {
     setGpsStatus({ kind: 'searching', at: Date.now() });
     hamtaEnGpsFix(20000).then((fix) => {
       if (fix && fix.giltig && fix.lat != null && fix.lng != null) {
-        if (!testlageAktivRef.current) setCurrentPosition({ lat: fix.lat, lon: fix.lng });   // testläget: positionen flyttas för hand (Flytta mig hit)
-        if (!testlageAktivRef.current) setGpsPosition({ lat: fix.lat, lng: fix.lng });
-        setGpsAccuracy(fix.noggrannhetM != null ? fix.noggrannhetM : (fix.hdop != null ? Math.max(1, fix.hdop * 5) : 8));
+        gps.satt({
+          pos: testlageAktivRef.current ? undefined : { lat: fix.lat, lon: fix.lng },   // testläget: positionen flyttas för hand (Flytta mig hit)
+          noggrannhet: fix.noggrannhetM != null ? fix.noggrannhetM : (fix.hdop != null ? Math.max(1, fix.hdop * 5) : 8),
+          fixAt: Date.now(),
+        });
         setGpsFixAt(Date.now());
         setGpsStatus({ kind: 'ok', at: Date.now() });
         if (!testlageAktivRef.current) { try { localStorage.setItem('gps-aktiverad', '1'); } catch {} }   // testfliken: rör inte datorns inställningar
@@ -3685,13 +3702,16 @@ export default function PlannerPage() {
     acquireGpsWithFallback();
   }, [acquireGpsWithFallback]);
 
-  // Varje gång en position kommer in (även från passiva watchern) → uppdatera ålder + status.
-  useEffect(() => {
-    if (currentPosition) {
-      setGpsFixAt(Date.now());
+  // Varje gång en position kommer in (även från passiva watchern) → status "ok". Tiden för senaste fix ligger i butiken (`gps.fixAt()`); `gpsFixAt`-state sätts bara av den manuella
+  // hämtningen ovan (ingen läser det) — att sätta det vid varje fix renderade om hela sidan en gång i sekunden. Statusen sätts bara när den INTE redan är ok (ingen onödig uppdatering).
+  const gpsStatusOkRef = useRef(false);
+  useEffect(() => { gpsStatusOkRef.current = !!gpsStatus && gpsStatus.kind === 'ok'; }, [gpsStatus]);
+  useGpsEffekt(gps, () => {
+    if (gps.pos() && !gpsStatusOkRef.current) {
+      gpsStatusOkRef.current = true;
       setGpsStatus(prev => (prev && prev.kind === 'ok') ? prev : { kind: 'ok', at: Date.now() });
     }
-  }, [currentPosition]);
+  }, []);
 
 
   const [trackingPath, setTrackingPath] = useState<{ lat: number; lon: number }[]>([]);
@@ -3900,7 +3920,7 @@ export default function PlannerPage() {
       if (arTestflik && pos && kalla === 'hyttspar') sattFastGpsPosition(pos.lat, pos.lon, startKurs);
       // Riktig maskin: körriktningen ur spåret ger kartan "körriktning upp" redan vid start (ingen live-kurs finns stillastående).
       const kurs0 = startKurs;
-      if (!arTestflik && kalla === 'hyttspar' && kurs0 != null) setGpsHeading((p) => p ?? kurs0);
+      if (!arTestflik && kalla === 'hyttspar' && kurs0 != null) { if (gps.kurs() == null) gps.satt({ kurs: kurs0 }); }
 
       // --- Objektval (rena delar i lib/maskinPosition, testade mot riktig prod-fixtur) ---
       // Spårets objekt styr när det är giltigt: i testfliken även avslutat (visa vad maskinen senast gjorde), på en riktig
@@ -3947,7 +3967,7 @@ export default function PlannerPage() {
       if (atgard.typ === 'lista' || !objektRad) { setStartIngenKarta(true); return; }
 
       // Flygmål: maskinens position — utom för tilldelat objekt utan riktig fix, där objektet självt (en riktig fix som
-      // kommer under tiden tar över via korvyEffectivePos).
+      // kommer under tiden tar över via gps.pos()).
       const flygPos = valjFlygPos({ atgardTyp: atgard.typ, kalla, pos, objekt: objektRad });
       if (flygPos) { startPosRef.current = flygPos; setStartPosMs(Date.now()); markeraStart('positionKand'); }
 
@@ -4462,13 +4482,13 @@ export default function PlannerPage() {
   const sparaKorvyGrundzoom = (zoom: number): number | null => (miniOppenRef.current ? miniZ.spara(zoom) : stor.spara(zoom));
   // GPS-heading (pos.coords.heading) — sätts när användaren rör sig (speed >= ~1 m/s).
   // Föredras framför deviceHeading i Körvy eftersom det är faktisk färdriktning, inte enhetens orientering.
-  const [gpsHeading, setGpsHeading] = useState<number | null>(null);
   const kursLageRef = useRef<KursLage>(TOM_KURS);
   // Spara mapType före Körvy så vi kan återställa vid avsluta
   const korvyPrevMapTypeRef = useRef<typeof mapType | null>(null);
   // Nästa-kö (3 närmaste framåt) + akut varning
   type NextItem = { id: string; type: string; comment?: string; dist: number; color: string; bearing: number };
-  const [korvyNextItems, setKorvyNextItems] = useState<NextItem[]>([]);
+  // Nästa-kön (3 närmaste markeringar) styr bara kamerans närhets-zoom → en ref som räknas vid varje fix, inte state (state = en sidrendering per fix).
+  const korvyNextItemsRef = useRef<NextItem[]>([]);
   // WebAudio för larmljudet (lib/larm/ljud). Låses upp av körvy-öppningsgesten (iOS-krav).
   const korvyAudioCtxRef = useRef<AudioContext | null>(null);
   const unlockKorvyLjud = () => {
@@ -4775,17 +4795,20 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, valtObjekt?.id, (valtObjekt as any)?.hor_till_objekt_id, hyttRoll]);
 
-  // Ackumulering: varje GPS-fix (currentPosition) körs genom vakten (#398) → accepterade punkter läggs
+  const hyttsparSistPosRef = useRef<{ lat: number; lon: number } | null>(null);
+  // Ackumulering: varje GPS-fix (gps.pos()) körs genom vakten (#398) → accepterade punkter läggs
   // till + spåret ritas om. Gejtad på aktiv loggning (rowId satt) → no-op utanför körvy.
-  useEffect(mt('hyttspar', () => {
+  useGpsEffekt(gps, mt('hyttspar', () => {
     // Gejt på LOGGNINGSKONTEXT (inte rowId) → första punkten får skapa raden. init-flaggan säkrar att
     // livscykelns resume-koll är klar först (ingen race mot dess ev. resume). skapar/sealing = async-lås.
     if (!hyttsparCtxRef.current || !hyttsparInitKlarRef.current || hyttsparSealingRef.current || hyttsparSkaparRef.current) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     if (!pos || pos.lat == null || pos.lon == null) return;
+    if (pos === hyttsparSistPosRef.current) return;   // samma fix igen (bara noggrannheten/kursen ändrades): ingen dubbelpunkt
+    hyttsparSistPosRef.current = pos;
     // ts = VERKLIG tid (datorns klocka + uppmätt avvikelse mot servern, lib/serverKlocka): maskindatorns klocka kan gå fel (Giant 2026-10-08, ca 4 min före)
     // och punktens tid avgör vilken dag/timme spåret hör till. Allt nedströms (glappvakt, dagsbyte, punktens tid-sträng) går via cand.ts.
-    const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gpsAccuracy ?? 999 };
+    const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };
     if (!gpsGuardAccepts(cand, hyttsparLastFixRef.current)) return;
     // AVSLUTS-SKYDD: GPS-vakten släpper in en punkt efter ett långt glapp (stor Δt → låg hastighet,
     // gps-guard rad 48-49). Men glapp = loggningen tystnade (skärmlås/bakgrund). En punkt som dyker upp
@@ -4822,7 +4845,7 @@ export default function PlannerPage() {
     hyttsparDirtyRef.current = true;
     uppdateraHyttsparLager();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentPosition, gpsAccuracy]);
+  }), []);
 
   // ═══ AUTOMATISK APP-UPPDATERING ══════════════════════════════════════════════════════════════════
   // Förare trycker inte på "Ladda om"-rutan (Stefans iPad körde samma kod en vecka). När en ny version
@@ -7762,9 +7785,10 @@ export default function PlannerPage() {
   // Centrera på GPS-position
   const centerOnMe = () => {
     const map = mapInstanceRef.current;
+    const gpsPosition = gps.pos();   // {lat, lon} ur butiken (läses när knappen trycks)
     if (map && gpsPosition) {
       map.flyTo({
-        center: [gpsPosition.lng, gpsPosition.lat],
+        center: [gpsPosition.lon, gpsPosition.lat],
         zoom: 16.5,
         duration: 500,
       });
@@ -8719,9 +8743,8 @@ export default function PlannerPage() {
     return ut;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markers, mapCenter]);
-  const linjerNaraNyckel = useMemo(
-    () => linjerNaraNyckelUr(linjeLatLon, korvyActive ? (currentPosition as any) : null, redigeraGransIdn),   // gränserna som redigeras ritas inte här: samma urval som källan
-    [linjeLatLon, korvyActive, currentPosition, redigeraGransIdn]);
+  // Nyckeln räknas vid varje fix men sidan väcks bara när urvalet av linjer nära maskinen ändras (en sträng: Object.is).
+  const linjerNaraNyckel = useGpsAvledd(gps, () => linjerNaraNyckelUr(linjeLatLon, korvyActive ? (gps.pos() as any) : null, redigeraGransIdn));   // gränserna som redigeras ritas inte här: samma urval som källan
 
   // 1) Synka linjer → MapLibre lines-source
   useEffect(() => {
@@ -8925,13 +8948,22 @@ export default function PlannerPage() {
   // 2b) Synka markeringar → MapLibre markers-source (GPU-renderad symbol layer)
   // Körvyns symbolfade (avstånd från maskinen) räknas per feature nedan.
 
-  // Positionen för hela körvy-pipelinen: currentPosition (passiv GPS-watcher / gpsKalla), som {lat, lon} så alla
-  // konsumenter kan läsa pos.lat / pos.lon enhetligt.
-  const korvyEffectivePos = useMemo<{ lat: number; lon: number } | null>(() => {
-    const c = currentPosition as any;
-    if (c && c.lat != null && c.lon != null) return { lat: c.lat, lon: c.lon };
-    return null;
-  }, [currentPosition]);
+  // Positionen bor i `gps` (lib/gpsLive), inte i state: sidan renderas inte om av en GPS-fix. Det som ska följa positionen läser `gps.pos()` (effekter: `useGpsEffekt`, värden: `useGpsAvledd`).
+  // Finns det en position alls? Ändras bara en gång (första fixen) → sidan väcks då, inte av varje fix. För det som VISAS (söker-prick, "Ingen position", platsfrågan).
+  const harGpsPos = useGpsAvledd(gps, () => gps.pos() != null);
+  // Delar som visar något relativt positionen bara medan de är öppna renderar om sidan i just den takten (före: varje fix, alltid):
+  //  • objektinfon / Hela trakten (avstånd till larmplatser, "närmast dig"): när maskinen flyttat sig ~10 m — raderna visar 10 m-steg;
+  //  • spårning med GPS och snitslingens panel (GPS-pricken, noggrannhetstexten): varje fix, som förut — de lägena är inte körvyn.
+  useGpsAvledd(gps, () => {
+    const p = gps.pos();
+    if (isTracking || stickvagMode) return p;
+    if (!traktOversiktOpen || !p) return null;
+    return `${Math.round(p.lat * 111320 / 10)}|${Math.round(p.lon * 111320 * Math.cos(p.lat * Math.PI / 180) / 10)}`;
+  });
+  // Noggrannheten vid renderingen (ögonblicksbild, INTE live) — för spårningens GPS-text, som renderas om av spårpunkterna ändå. Effekter läser `gps.noggrannhet()`.
+  const gpsAccuracy: number | null = gps.noggrannhet();
+  // Tiden för senaste giltiga fix: butiken (watchern) eller den manuella hämtningen — den som är nyast.
+  const gpsFixAtNu: number | null = Math.max(gpsFixAt ?? 0, gps.fixAt() ?? 0) || null;
 
   // === KÖRORDNING på kartan (lib/korordning, lib/korordningKarta) ===
   // Planeringen: siffra och fast pil på varje väg som ingår. Körvyn: bara NU (vita pilar som glider lugnt i körriktningen + "85 m kvar") och NÄSTA (siffran).
@@ -8967,7 +8999,7 @@ export default function PlannerPage() {
     if (senast && senast.src === src && senast.sig === sig) return;
     try { src.setData(data); korStatiskSkrivenRef.current = { src, sig }; } catch { /* källan är på väg bort */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korVagar, korvyActive, mapLibreReady, objektSaknarPosition, korvyEffectivePos]);
+  }, [korVagar, korvyActive, mapLibreReady, objektSaknarPosition]);
   // Klockan som flyttar pilarna (var PIL_ANIM.TICK_MS): bara feature-state, ingen ny data. Hör till nu-vägen — startar om bara när den byts.
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -8982,13 +9014,14 @@ export default function PlannerPage() {
 
   // Vägen blir grå av sig själv när maskinen kört den (ingen knapp): varje GPS-punkt läggs på nu-vägen; när det som återstår är litet sparas `korKlar` på vägen.
   // Aldrig i testläget (admin som maskin: ingenting sparas). Täckningen finns bara i minnet — laddas appen om börjar nu-vägen om, men en körd väg förblir körd.
-  useEffect(() => {
-    if (!korvyActive || testlageAktivRef.current || !korvyEffectivePos) return;
+  useGpsEffekt(gps, () => {
+    const pos = gps.pos();
+    if (!korvyActive || testlageAktivRef.current || !pos) return;
     const nu = ordnade(korVagar).find((v) => !v.klar);
     if (!nu) return;
     const t = korTackning(nu);
     const cur = korTackningRef.current!;
-    const fix: KorLngLat = [korvyEffectivePos.lon, korvyEffectivePos.lat];
+    const fix: KorLngLat = [pos.lon, pos.lat];
     laggTillFix(t, cur.prev, fix);
     cur.prev = fix;
     const st = tackningStatus(t);
@@ -8999,7 +9032,7 @@ export default function PlannerPage() {
     setMarkers((prev: any[]) => prev.map((x) => (String(x.id) === nu.id ? nytt : x)));
     saveMarkerToDb(nytt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyEffectivePos, korvyActive]);
+  }, [korvyActive, korVagar]);
 
   // === Maskindator-startsekvens: faser + sidoeffekter (svart → översikt → EN flyTo → landat) ===
   const startIn = startSekvensStart != null
@@ -9045,9 +9078,9 @@ export default function PlannerPage() {
     return () => clearInterval(iv);
   }, [startSekvensStart, startDold]);
   // Första riktiga position (fix) — gäller när startflödet inte redan gett en senast känd position.
-  useEffect(() => {
-    if (startSekvensStart != null && startPosMs == null && korvyEffectivePos != null) { setStartPosMs(Date.now()); markeraStart('positionKand'); }
-  }, [korvyEffectivePos, startSekvensStart, startPosMs]);
+  useGpsEffekt(gps, () => {
+    if (startSekvensStart != null && startPosMs == null && gps.pos() != null) { setStartPosMs(Date.now()); markeraStart('positionKand'); }
+  }, [startSekvensStart, startPosMs]);
   // 'klar' → svart har tonat ut (COVER_FADE_MS) → avmontera.
   useEffect(() => {
     if (startFasNu === 'klar' && !startDold) { const t = setTimeout(() => setStartDold(true), COVER_FADE_MS + 100); return () => clearTimeout(t); }
@@ -9081,11 +9114,11 @@ export default function PlannerPage() {
   // FLYGNINGEN: kartan har tonat upp (REVEAL_MS) OCH vi har en position (senast känd eller riktig fix) → EN mjuk flyTo ner till maskinen, med
   // körriktning upp (kartBearing) och körvyns baszoom/lutning/padding — exakt det körvyns egen kamera landar i,
   // så följ-effekten tar över utan hopp. startFlygKlar blir true EN gång (sedan är fasen 'flyger').
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     if (!startFlygKlar || startFlygGjordRef.current) return;
     const map = mapInstanceRef.current;
-    const pos = korvyEffectivePos ?? startPosRef.current;   // riktig fix går före den senast kända
-    if (!map || !pos) return;   // saknas något nu → effekten kör om när position/karta finns (korvyEffectivePos i deps)
+    const pos = gps.pos() ?? startPosRef.current;   // riktig fix går före den senast kända
+    if (!map || !pos) return;   // saknas något nu → effekten kör om när position/karta finns (gps.pos() i deps)
     // Öppnas "Hela trakten" av sig själv ska kartan INTE först flyga ner till maskinen och vrida sig, för att sedan zooma ut till trakten igen
     // (Martin 2026-11-12: "när man börjar trakten flyger kartan lustigt"). Vänta högst 8 s på beslutet (markeringar, kommentarer och kvitton läses; i testfliken tog det ~5 s); vet vi inte då flyger vi som förut.
     const beslut = oversiktKommerRef.current;
@@ -9104,7 +9137,7 @@ export default function PlannerPage() {
         center: [pos.lon, pos.lat],
         zoom: korvyGrundzoomRef.current,
         pitch: 28,
-        bearing: kartBearing,
+        bearing: liveKartBearing(),
         padding: { top: topPad, bottom: 0, left: 0, right: 0 },
         duration: FLY_MS,
         essential: true,   // spela flygningen även om OS:et ber om minskad rörelse
@@ -9112,21 +9145,21 @@ export default function PlannerPage() {
     } catch { /* */ }
     setStartFlygStart(Date.now());
     markeraStart('flygStart');
-  }, [startFlygKlar, korvyEffectivePos, startSekvensNu]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [startFlygKlar, startSekvensNu]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Utzoomad utan RIKTIG fix: GPS-pricken DÄMPAD (en gång). Tänds av passiva watchern vid första giltiga fix.
   // (Senast känd position räknas inte — den är inte en fix. Testfliken har en utlagd position → ingen dämpning.)
-  useEffect(() => {
-    if (startFasNu !== 'oversikt' || korvyEffectivePos != null || startFixFarskSattRef.current) return;
+  useGpsEffekt(gps, () => {
+    if (startFasNu !== 'oversikt' || gps.pos() != null || startFixFarskSattRef.current) return;
     startFixFarskSattRef.current = true;
     setGpsFixFarsk(false);
-  }, [startFasNu, korvyEffectivePos]);
+  }, [startFasNu]);
 
   // Maskindator-start, löpande position: (a) >200 m körda INNE i kort-objektet = implicit ja;
   // (b) LÖPANDE avstämning mot RIKTIG fix, på varje fix (lib/objektAvstamning): står maskinen i ett annat objekts traktgräns än det öppna ska det
   // leda till byte (tilldelat) eller bekräftelsekortet (ej tilldelat) inom ~10 s — oavsett vad enheten minns och hur starten gick.
-  useEffect(() => {
-    const pos = korvyEffectivePos;
+  useGpsEffekt(gps, () => {
+    const pos = gps.pos();
     if (!pos || !enhetMaskinId) return;
     // (a) 200 m-regeln (bara medan kortet visas)
     const kort = maskindatorKort;
@@ -9177,15 +9210,15 @@ export default function PlannerPage() {
         }
       } finally { avstamningPagarRef.current = false; }
     })();
-  }, [korvyEffectivePos, maskindatorKort, enhetMaskinId, valtObjekt, maskindatorJa, oppnaKorvyPa, visaMaskindatorKort, maskindatorGeoKlar]);
+  }, [maskindatorKort, enhetMaskinId, valtObjekt, maskindatorJa, oppnaKorvyPa, visaMaskindatorKort, maskindatorGeoKlar]);
 
   // "Inget objekt här — Starta jobb?" (se state ovan). Förarlistan visas (startens beslut blev lista), en RIKTIG färsk fix finns och inget kandidatobjekt
   // träffar den (valjObjektForPosition: traktgräns, eller punkt inom 300 m). Kandidaterna ska ha laddats OK (maskindatorGeoKlar) — ett tomt/felande
   // svar är inte "inget objekt här". Testfliken (aldrig en riktig fix) och en maskin utan roll i registret frågas aldrig.
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     if (ingetObjektFragatRef.current || ingetObjektKort || valtObjekt || !startIngenKarta) return;
     if (testlageAktivRef.current || !maskinlage || !enhetMaskinId || !maskindatorGeoKlar || !gpsFixFarsk) return;
-    const pos = korvyEffectivePos;
+    const pos = gps.pos();
     const roll = enhetRollRef.current;
     if (!pos || !roll) return;
     const traff = valjObjektForPosition({ lat: pos.lat, lng: pos.lon, maskinId: enhetMaskinId, objekt: maskindatorObjektRef.current }).traff;
@@ -9193,7 +9226,7 @@ export default function PlannerPage() {
     ingetObjektFragatRef.current = true;
     setIngetObjektKort({ lat: pos.lat, lng: pos.lon, roll });
     setUtanObjektLogg({ roll });   // skyddsnätet: spåret loggas redan nu, med objekt_id NULL, tills någon svarar
-  }, [korvyEffectivePos, ingetObjektKort, valtObjekt, startIngenKarta, maskinlage, enhetMaskinId, maskindatorGeoKlar, gpsFixFarsk]);
+  }, [ingetObjektKort, valtObjekt, startIngenKarta, maskinlage, enhetMaskinId, maskindatorGeoKlar, gpsFixFarsk]);
 
   // Ett objekt är valt (ur listan, via kortet, eller automatiskt) → skyddsnätet är klart. Spår som loggats utan objekt kopplas om objektet täcker dem
   // (servern, service-roll; en klient får inte slå ihop/radera spår-rader). Fördröjt så den sista skrivningen av det ofärdiga spåret hinner före.
@@ -9222,7 +9255,7 @@ export default function PlannerPage() {
     setIngetObjektSparar(true);
     setIngetObjektFel(null);
     try {
-      const pos = korvyEffectivePos ?? { lat: kort.lat, lon: kort.lng };   // senaste fixen, annars där kortet visades
+      const pos = gps.pos() ?? { lat: kort.lat, lon: kort.lng };   // senaste fixen, annars där kortet visades
       const r = await skapaJobb(supabase as any, {
         namn: v.namn, typ: v.typ, ursprung: v.privat ? 'privat' : 'vanta_vida', lat: pos.lat, lng: pos.lon,
         horTillObjektId: v.horTillObjektId, maskin: { maskinId: enhetMaskinId, roll: kort.roll },
@@ -9244,7 +9277,7 @@ export default function PlannerPage() {
     } finally {
       setIngetObjektSparar(false);
     }
-  }, [ingetObjektKort, ingetObjektSparar, enhetMaskinId, korvyEffectivePos, sparaHyttspar, oppnaKorvyPa, visaLangtBesked]);
+  }, [ingetObjektKort, ingetObjektSparar, enhetMaskinId, sparaHyttspar, oppnaKorvyPa, visaLangtBesked]);
 
   // Beskedet från Starta jobb-sidan (P-VO:t som ska knappas in) — en gång vid start.
   useEffect(() => {
@@ -9262,21 +9295,21 @@ export default function PlannerPage() {
   const korvyStatus = (() => {
     const felKod = gpsStatus?.kind === 'error' ? gpsStatus.code : null;
     const soker = gpsStatus?.kind === 'searching';
-    const ageMin = gpsFixAt ? Math.floor((Date.now() - gpsFixAt) / 60000) : null;
+    const ageMin = gpsFixAtNu ? Math.floor((Date.now() - gpsFixAtNu) / 60000) : null;
     const gpsGammal = ageMin != null && ageMin >= 3;
-    const fixTid = gpsFixAt ? new Date(gpsFixAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : null;
+    const fixTid = gpsFixAtNu ? new Date(gpsFixAtNu).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : null;
     const gpsText = felKod != null
       ? (felKod === 1 ? 'GPS: tillåt plats i Inställningar' : 'GPS-fel — tryck för att försöka igen')
       : gpsFordrojdMs != null ? `GPS-data är fördröjd (${formateraFordrojning(gpsFordrojdMs)})`
       : soker ? 'GPS söker…'
-      : korvyEffectivePos ? `GPS ${fixTid ?? ''}${ageMin != null && ageMin > 0 ? ` · ${ageMin} min sedan` : ''}`.trim()
+      : harGpsPos ? `GPS ${fixTid ?? ''}${ageMin != null && ageMin > 0 ? ` · ${ageMin} min sedan` : ''}`.trim()
       : 'Ingen GPS-position — tryck för att söka';
     const dataAlder = markersUppdateradAt != null ? (Date.now() - markersUppdateradAt) / 60000 : null;
     const dataGammal = dataAlder != null && dataAlder >= 10;
     const dataTid = markersUppdateradAt != null ? new Date(markersUppdateradAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : null;
     const dataText = (markersUppdaterar ? 'Kartdata hämtar…' : (dataTid ? `Kartdata ${dataTid}${dataGammal ? ` · ${Math.floor(dataAlder ?? 0)} min` : ''}` : 'Kartdata ej hämtad')) + (synkVantar > 0 ? ` · ${synkVantar} väntar` : '');
     const harProblem = felKod != null;   // RÖTT: äkta GPS-fel (nekad/otillgänglig) — kräver åtgärd
-    const harVarning = !harProblem && (gpsGammal || dataGammal || !korvyEffectivePos || gpsFordrojdMs != null); // GULT: gammal fix/kartdata eller ännu ingen fix (söker)
+    const harVarning = !harProblem && (gpsGammal || dataGammal || !harGpsPos || gpsFordrojdMs != null); // GULT: gammal fix/kartdata eller ännu ingen fix (söker)
     return { gpsText, felKod, soker, gpsGammal, dataText, dataGammal, harProblem, harVarning };
   })();
 
@@ -9302,7 +9335,7 @@ export default function PlannerPage() {
         if (korvyActive && arPrick(m.type) && !prickarSynliga(overlays)) return false;   // lagret Högstubbar/evighetsträd avslaget i körvyn → dolda
         return true;   // ALLT SYNS (Martin 2026-11-04): ingen symbol göms för att den ligger långt bort — styrkan följer avståndet (lib/narStyrka)
       });
-      const korvyPos = korvyActive ? korvyEffectivePos : null;
+      const korvyPos = korvyActive ? gps.pos() : null;
       symbolMarkers.forEach(m => {
         const ll = svgToLatLon(m.x, m.y);
         let opacity = 1;
@@ -9344,16 +9377,16 @@ export default function PlannerPage() {
   };
 
   // Synka vid dataändringar och proximity-tick
-  useEffect(mt('syncMarkers', syncMarkersToMapLibre), [markers, mapLibreReady, mapCenter, korvyActive, currentPosition, korvyEffectivePos, vagSpokeSymboler, overlays[PRICK_LAGER_ID], kommentarNycklarText, viktigtNycklarText, klaraSymboler, dampaPa]); // eslint-disable-line react-hooks/exhaustive-deps
+  useGpsEffekt(gps, mt('syncMarkers', syncMarkersToMapLibre), [markers, mapLibreReady, mapCenter, korvyActive, vagSpokeSymboler, overlays[PRICK_LAGER_ID], kommentarNycklarText, viktigtNycklarText, klaraSymboler, dampaPa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // LUGNARE KÖRVY: etiketterna (Hänsyn 3, områdesnummer, avläggsnummer …) visas bara inom 100 m från maskinen. Faror, kultur och Viktigt syns alltid (lib/korvyText).
   // Cirkeln flyttas först när maskinen rört sig ~10 m; utan position visas all text. Utanför körvyn sätts lagrens ursprungliga filter tillbaka.
-  const textCirkelKey = textCirkelNyckel(korvyActive ? korvyEffectivePos : null);
+  const textCirkelKey = useGpsAvledd(gps, () => textCirkelNyckel(korvyActive ? gps.pos() : null));   // en sträng: sidan väcks bara när cirkeln flyttas (~10 m)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     if (!korvyActive) { aterstallTextRadie(map as any); return; }
-    tillampaTextRadie(map as any, korvyEffectivePos);
+    tillampaTextRadie(map as any, gps.pos());
   }, [textCirkelKey, korvyActive, mapLibreReady, lagerTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Synka pilar → arrows-source (geo-låst MapLibre-layer). x/y → lng/lat via svgToLatLon (samma
@@ -9389,7 +9422,7 @@ export default function PlannerPage() {
   );
   const korUppPilarRef = useRef<KorUppPos[]>([]);
   const tradRitadeRef = useRef<any[]>([]);   // träden som ritas just nu (utan förhandsvisningens spöke)
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     const tsrc = map.getSource(TRAD_KALLA) as any;
@@ -9398,7 +9431,7 @@ export default function PlannerPage() {
     const tom = { type: 'FeatureCollection', features: [] };
     if (objektSaknarPosition || !visibleLayers.arrows) { tsrc.setData(tom); ksrc.setData(tom); korUppPilarRef.current = []; return; }
     const lage = !korvyActive ? 'planering' : skotarKorvy ? 'skotare' : 'skordare';
-    const pos = korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null;
+    const pos = gps.pos();
     const trad = (markers as any[]).filter(arFallTrad).map((m) => tradPosUr(m, svgToLatLon)).filter((t): t is TradPos => !!t);
     const synliga = synligaTrad(trad, lage, pos);
     const ritade = tradData(synliga, { valdId: lage === 'planering' && markerMenuOpen != null ? String(markerMenuOpen) : null });   // den vita ringen: bara trädet vars kort är öppet
@@ -9409,7 +9442,7 @@ export default function PlannerPage() {
     const pilar = (markers as any[]).filter(arKorUpp).map(korUppUr).filter((k): k is KorUppPos => !!k);
     korUppPilarRef.current = pilar;
     ksrc.setData(korUppData(pilar, lage === 'planering' ? null : pos));
-  }, [markers, mapLibreReady, mapCenter, visibleLayers.arrows, objektSaknarPosition, korvyActive, skotarKorvy, korvyEffectivePos?.lat, korvyEffectivePos?.lon, tradForslag, markerMenuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [markers, mapLibreReady, mapCenter, visibleLayers.arrows, objektSaknarPosition, korvyActive, skotarKorvy, tradForslag, markerMenuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // TVÅ TRYCK (lib/tvaTryck): kör upp-pilen och fällträdet sätts med två tryck — första = start (pilen snäpper till närmaste väg) respektive stubben, andra = slut respektive åt vilket håll trädet
   // faller. En tunn förhandsvisning (linje, och för trädet ett spöke) visas mellan trycken. Ritläget stänger av all annan tryckning (lib/ritlageSparr) tills man trycker Klar (✓) eller Avbryt (×) — flera träd/pilar i rad.
@@ -9542,7 +9575,7 @@ export default function PlannerPage() {
   // Testfliken (/maskin?som=) har ingen kompass och ingen serial-GPS men EN utlagd position med körriktning → använd den som GPS-kurs.
   // Kompass-raden i Lager-menyn (korvyKompass 'aktiv') slår på kartrotation efter enhetens kompass.
   const kartRoterar = compassMode || korvyKompass === 'aktiv';
-  const korvyHeading: number = valjKorvyHeading({ serialAktiv: serialGpsAktiv || !!testlage || maskinlage, kompassAktiv: kartRoterar, gpsKurs: gpsHeading, deviceHeading });
+  const korvyHeading: number = valjKorvyHeading({ serialAktiv: serialGpsAktiv || !!testlage || maskinlage, kompassAktiv: kartRoterar, gpsKurs: gps.kurs(), deviceHeading });
   // Kart-bearing: "Rotera kartan"-toggeln (compassMode) styr om kartan följer färdriktningen
   // (heading-up) eller ligger norr-upp. På maskindatorn ger den nu rotation via GPS-kursen.
   // Kartan vrids inte för småändringar (lib/korvyKurs kartRiktning): under några grader står den kvar, så den inte gungar på rak väg.
@@ -9554,6 +9587,15 @@ export default function PlannerPage() {
   const kartBearingRef = useRef<number | null>(null);
   const kartBearing: number = kartaBearing(kartlageEff, kartRoterar, kartRoterar ? kartRiktning(kartBearingRef.current, korvyHeading) : 0);
   kartBearingRef.current = kartRoterar && kartlageEff === 'folj' ? kartBearing : null;
+  // LIVE-versioner för effekter och handlers: sidan renderas inte om av en GPS-fix, så kursen och kartans riktning läses när de behövs (samma regler, samma dödband som ovan).
+  const deviceHeadingRef = useRef(0);
+  deviceHeadingRef.current = deviceHeading;
+  const liveKorvyHeading = (): number => valjKorvyHeading({ serialAktiv: serialGpsAktiv || !!testlage || maskinlage, kompassAktiv: kartRoterar, gpsKurs: gps.kurs(), deviceHeading: deviceHeadingRef.current });
+  const liveKartBearing = (): number => {
+    const b = kartaBearing(kartlageEff, kartRoterar, kartRoterar ? kartRiktning(kartBearingRef.current, liveKorvyHeading()) : 0);
+    kartBearingRef.current = kartRoterar && kartlageEff === 'folj' ? b : null;
+    return b;
+  };
 
   // 1) Camera setup när korvyActive togglas: spara nuvarande kamera, sätt 3D-perspektiv. Avsluta → restore.
   useEffect(() => {
@@ -9570,7 +9612,7 @@ export default function PlannerPage() {
         };
       }
       if (startKameraLasRef.current) return;   // sekvensen äger kameran; assert-effekten lägger körvyns kamera när låset släpps
-      const pos = currentPosition as any;
+      const pos = gps.pos() as any;
       // Prick i NEDRE TREDJEDELEN: centrera på FÖRAREN och skjut ner den via padding.top (mest
       // karta framåt, lite bakåt). Byter ut den gamla "50 m bakom"-offseten som satt pricken
       // för högt. Pixel-baserat → sitter kvar när närhets-zoomen varierar.
@@ -9586,7 +9628,7 @@ export default function PlannerPage() {
         // (terräng-exaggeration 1.0, ej 1.8 — se effekten nedan) gör att stenmurar/markeringar
         // inte förvrängs. Heading-up + följande = "det känns som att köra", ej statisk norr-upp.
         pitch: 28,
-        bearing: kartBearing,
+        bearing: liveKartBearing(),
         padding: { top: topPad, bottom: 0, left: 0, right: 0 },
         duration: 800,
       });
@@ -9599,9 +9641,42 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, mapLibreReady]);
 
+  // 7) (flyttad före följ-effekten: kön måste vara räknad för DENNA fix när kameran zoomar) Beräkna nästa-kö (3 närmaste markeringar inom 300m, alla riktningar) + nollställ vid avsluta. Kön styr bara kamerans närhets-zoom;
+  //    larmet (kort, ljud, ringar) ligger i lib/larm och useKorvyLarm (effekt 8 nedan).
+  useGpsEffekt(gps, () => {
+    if (!korvyActive) {
+      korvyNextItemsRef.current = [];
+      return;
+    }
+    const pos = gps.pos();
+    if (!pos || pos.lat == null || pos.lon == null) { korvyNextItemsRef.current = []; return; }
+    // Skotarläget använder en annan producent (stråk + autopanel) — skördarens markör-kö tystas
+    // helt (tom kö ⇒ nästa-panelen + akutvarningen visas inte, och zoomen ligger på baszoom).
+    if (skotarKorvy) { korvyNextItemsRef.current = []; return; }
+    const symbolMarkers = markers.filter((m): m is MedXY => harXY(m) && !!m.isMarker && !arPrick(m.type));   // högstubbe/evighetsträd = prickar, inget proximitetskort
+    const items: NextItem[] = [];
+    for (const m of symbolMarkers) {
+      const ll = svgToLatLon(m.x, m.y);
+      const dist = haversineM(pos.lat, pos.lon, ll.lat, ll.lon);
+      if (dist > 300) continue; // kö-fönster — alla riktningar nu (var ±90°)
+      const brg = bearingTo(pos.lat, pos.lon, ll.lat, ll.lon);
+      items.push({
+        id: String(m.id),
+        type: m.type || 'default',
+        comment: m.comment,
+        dist: Math.round(dist),
+        color: symbolFarg(m.type),
+        bearing: brg,
+      });
+    }
+    items.sort((a, b) => a.dist - b.dist);
+    korvyNextItemsRef.current = items.slice(0, 3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [korvyActive, markers, skotarKorvy]);
+
   // 2) GPS-following + heading när korvyActive (mjuk easing per uppdatering, behåll offset)
   const foljForraRef = useRef<number>(0);
-  useEffect(mt('folj', () => {
+  useGpsEffekt(gps, mt('folj', () => {
     if (!korvyActive) return;
     // Har föraren dragit i kartan pausas följet tills centrera-knappen trycks (gäller alla körvyer).
     if (korvyFollowPaused) return;
@@ -9611,17 +9686,17 @@ export default function PlannerPage() {
     if (startKameraLasNu) return;
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     if (!pos || pos.lon == null || pos.lat == null) return;
     const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
     // Närhets-zoom: glid mot närmaste hindret (korvyNextItems[0], förar-avstånd). Lerp (0.35)
     // mot mål-zoomen → mjuk glidning som dämpar GPS-jitter så zoomen aldrig studsar runt en tröskel.
-    const rawZoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
+    const rawZoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
     korvyZoomRef.current += (rawZoom - korvyZoomRef.current) * 0.35;
     const nuMs = Date.now();
     map.easeTo({
       center: [pos.lon, pos.lat],   // pricken centreras; padding.top skjuter ner den i nedre tredjedelen
-      bearing: kartBearing,
+      bearing: liveKartBearing(),
       zoom: korvyZoomRef.current,
       padding: { top: topPad, bottom: 0, left: 0, right: 0 },
       // LUGN GLIDNING (lib/korvyKurs foljTid): kartan glider lika länge som det gått sedan förra punkten, i jämn fart. Förut 500 ms med
@@ -9631,30 +9706,30 @@ export default function PlannerPage() {
     });
     foljForraRef.current = nuMs;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentPosition, korvyHeading, kartBearing, korvyActive, korvyNextItems, korvyFollowPaused, startKameraLasNu]);
+  }), [korvyActive, korvyFollowPaused, startKameraLasNu, kartlageEff, kartRoterar]);
 
   // KAMERAN LANDAR RÄTT. När sekvensen släpper kameralåset (landat — eller klar utan att flygningen hunnit) lägger vi EN gång
   // körvyns egen inramning: maskinens position, baszoom, lutning 28°, körriktning upp, körvy-padding. Följ-effekten rättar annars bara
   // kameran vid nästa GPS-tick — en stillastående position (testfliken) får aldrig någon, så kameran fastnade i det sista som rört den
   // (översiktens pitch 0, eller en zoom-ut). Deklarerad EFTER följ-effekten: i samma commit körs den sist och vinner.
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     if (startFasNu === 'landat') markeraStart('landat');
     if ((startFasNu !== 'landat' && startFasNu !== 'klar') || startKameraAssertGjordRef.current) return;
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady || !korvyActive || korvyFollowPaused) return;   // har föraren redan dragit rör vi inte kameran
-    const pos = korvyEffectivePos ?? startPosRef.current;
+    const pos = gps.pos() ?? startPosRef.current;
     if (!pos) return;
     startKameraAssertGjordRef.current = true;
     korvyZoomRef.current = korvyGrundzoomRef.current;
     const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
     try {
       map.easeTo({
-        center: [pos.lon, pos.lat], zoom: korvyGrundzoomRef.current, pitch: 28, bearing: kartBearing,
+        center: [pos.lon, pos.lat], zoom: korvyGrundzoomRef.current, pitch: 28, bearing: liveKartBearing(),
         padding: { top: topPad, bottom: 0, left: 0, right: 0 },
         duration: startFlygGjordRef.current ? 0 : 800,   // flygningen landade → samma ram, ingen synlig rörelse; annars mjuk inflygning
       });
     } catch { /* */ }
-  }, [startFasNu, mapLibreReady, korvyActive, korvyFollowPaused, korvyEffectivePos, kartBearing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [startFasNu, mapLibreReady, korvyActive, korvyFollowPaused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // MARKHÖJD i 3D-terräng (lib/kartaMarkhojd): MapLibre fryser kamerans centerhöjd under en animation och släpper den inte om
   // höjddata (DEM) kommer EFTER animationen → pricken hamnar markhöjden × sin(lutning) för högt (Hålabäck: 25 % i st.f. 70 %).
@@ -9696,29 +9771,27 @@ export default function PlannerPage() {
   const kompassTryck = () => {
     const map = mapInstanceRef.current;
     slappHandRotation();
-    if (map) { try { map.easeTo({ bearing: kartBearing, duration: 400 }); } catch { /* kartan är borta */ } }
+    if (map) { try { map.easeTo({ bearing: liveKartBearing(), duration: 400 }); } catch { /* kartan är borta */ } }
   };
 
   // === CENTRERA-KNAPPEN (EN komponent, lib/centrera) ===
   // PLANERINGSVYN: "kartan står inte på positionen" = positionens skärmpunkt ligger > CENTRERA_PX från kartans mitt. Räknas vid
   // varje kartrörelse ('move') och varje positionsändring — så knappen syns så fort man drar och försvinner när kartan nått positionen.
   // KÖRVYN använder i stället korvyFollowPaused (dold så länge kartan följer maskinen).
-  const centreraPosRef = useRef<{ lat: number; lon: number } | null>(null);
-  centreraPosRef.current = korvyEffectivePos;
   const [kartaFranPosition, setKartaFranPosition] = useState(false);
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    const berakna = () => { const p = centreraPosRef.current; setKartaFranPosition(!!p && !arKartanPaPositionen(map, p)); };
+    const berakna = () => { const p = gps.pos(); setKartaFranPosition(!!p && !arKartanPaPositionen(map, p)); };
     berakna();
     map.on('move', berakna);
     map.on('resize', berakna);
     return () => { try { map.off('move', berakna); map.off('resize', berakna); } catch { /* */ } };
-  }, [mapLibreReady, korvyEffectivePos]);
-  const centreraSynlig = centreraKnappSynlig({ korvy: korvyActive, harPosition: korvyEffectivePos != null, foljningPausad: korvyFollowPaused, kartaFranPosition });
+  }, [mapLibreReady]);
+  const centreraSynlig = centreraKnappSynlig({ korvy: korvyActive, harPosition: harGpsPos, foljningPausad: korvyFollowPaused, kartaFranPosition });
   const centreraTryck = () => {
     const map = mapInstanceRef.current;
-    const pos = korvyEffectivePos;
+    const pos = gps.pos();
     if (!map || !pos) return;
     if (navigator.vibrate) navigator.vibrate(15);
     if (korvyActive) {
@@ -9726,10 +9799,10 @@ export default function PlannerPage() {
       // riktning och padding, sedan tar följ-effekten över. All zoom och allt drag i körvyn är tillfälligt; det som gäller är det han sparat.
       setKorvyFollowPaused(false);
       slappHandRotation();   // Centrera sätter tillbaka riktningen (easeTo nedan) → kompassen har gjort sitt
-      const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
+      const zoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
       korvyZoomRef.current = zoom;   // följet fortsätter från exakt den här zoomen (inget hopp vid nästa GPS-punkt)
       const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
+      map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: liveKartBearing(), padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
     } else {
       // Planeringen: centrera EN gång (ingen följning) — kartan står då på positionen och knappen döljs av sig själv.
       map.flyTo({ center: [pos.lon, pos.lat], zoom: Math.max(map.getZoom(), 16), duration: 600 });
@@ -9755,10 +9828,10 @@ export default function PlannerPage() {
     korvyZoomRef.current = z;
     setKorvyFollowPaused(false);   // kartan centreras på maskinen på den nya nivån, följet tar över
     slappHandRotation();
-    const pos = korvyEffectivePos;
+    const pos = gps.pos();
     if (pos) {
       const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      map.easeTo({ center: [pos.lon, pos.lat], zoom: z, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
+      map.easeTo({ center: [pos.lon, pos.lat], zoom: z, bearing: liveKartBearing(), padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
     }
     if (navigator.vibrate) navigator.vibrate(15);
     setZoomKvitto(true);
@@ -9942,57 +10015,21 @@ export default function PlannerPage() {
     }
   }, [korvyActive, mapLibreReady]);
 
-  // 7) Beräkna nästa-kö (3 närmaste markeringar inom 300m, alla riktningar) + nollställ vid avsluta. Kön styr bara kamerans närhets-zoom;
-  //    larmet (kort, ljud, ringar) ligger i lib/larm och useKorvyLarm (effekt 8 nedan).
-  useEffect(() => {
-    if (!korvyActive) {
-      setKorvyNextItems([]);
-      return;
-    }
-    const pos = korvyEffectivePos;
-    if (!pos || pos.lat == null || pos.lon == null) { setKorvyNextItems([]); return; }
-    // Skotarläget använder en annan producent (stråk + autopanel) — skördarens markör-kö tystas
-    // helt (tom kö ⇒ nästa-panelen + akutvarningen visas inte, och zoomen ligger på baszoom).
-    if (skotarKorvy) { setKorvyNextItems([]); return; }
-    const symbolMarkers = markers.filter((m): m is MedXY => harXY(m) && !!m.isMarker && !arPrick(m.type));   // högstubbe/evighetsträd = prickar, inget proximitetskort
-    const items: NextItem[] = [];
-    for (const m of symbolMarkers) {
-      const ll = svgToLatLon(m.x, m.y);
-      const dist = haversineM(pos.lat, pos.lon, ll.lat, ll.lon);
-      if (dist > 300) continue; // kö-fönster — alla riktningar nu (var ±90°)
-      const brg = bearingTo(pos.lat, pos.lon, ll.lat, ll.lon);
-      items.push({
-        id: String(m.id),
-        type: m.type || 'default',
-        comment: m.comment,
-        dist: Math.round(dist),
-        color: symbolFarg(m.type),
-        bearing: brg,
-      });
-    }
-    items.sort((a, b) => a.dist - b.dist);
-    setKorvyNextItems(items.slice(0, 3));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, korvyEffectivePos, korvyHeading, markers, skotarKorvy]);
-
   // === TESTLÄGE (/maskin?som=…, bara admin): "Flytta mig hit" — tryck på kartan flyttar den visade maskinens position för hand ===
   // Skrivbordet har ingen riktig GPS (och testläget använder aldrig datorns): utan detta går körvyns larm inte att prova. Hubbens fixar rör inte
-  // positionen i testläget (se `testlageAktivRef` vid varje setCurrentPosition), så den flyttas bara av trycket. Riktningen följer rörelsen (> 3 m).
+  // positionen i testläget (se `testlageAktivRef` vid varje gps.satt med pos), så den flyttas bara av trycket. Riktningen följer rörelsen (> 3 m).
   // Ingenting skrivs i databasen (hyttspår, kvittenser och lass är redan torra i testläget). Finns inte utanför testläget.
   const [testFlyttaMig, setTestFlyttaMig] = useState(false);
   const [testHarPos, setTestHarPos] = useState(false);
   const testPosRef = useRef<{ lat: number; lon: number } | null>(null);
   const flyttaTestPosition = useCallback((lat: number, lon: number) => {
     const fran = testPosRef.current;
-    if (fran && haversineM(fran.lat, fran.lon, lat, lon) >= 3) setGpsHeading(bearingTo(fran.lat, fran.lon, lat, lon));
+    const kurs = fran && haversineM(fran.lat, fran.lon, lat, lon) >= 3 ? bearingTo(fran.lat, fran.lon, lat, lon) : undefined;
     testPosRef.current = { lat, lon };
-    setCurrentPosition({ lat, lon });
-    setGpsPosition({ lat, lng: lon });
-    setGpsAccuracy(5);
-    setGpsFixFarsk(true);
-    setGpsFordrojdMs(null);
-    setGpsFixAt(Date.now());
-    setGpsStatus({ kind: 'ok', at: Date.now() });
+    gps.satt({ pos: { lat, lon }, noggrannhet: 5, kurs, fixAt: Date.now() });
+    if (!gpsFixFarskRef.current) setGpsFixFarsk(true);
+    if (gpsFordrojdRef.current != null) setGpsFordrojdMs(null);
+    setGpsStatus((p) => (p && p.kind === 'ok' ? p : { kind: 'ok', at: Date.now() }));
     setTestHarPos(true);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!testlage) { testPosRef.current = null; setTestHarPos(false); setTestFlyttaMig(false); } }, [testlage]);
@@ -10056,14 +10093,14 @@ export default function PlannerPage() {
       const geo = ytaGeo({ nyckel, features: traktGeo?.features, markers: markersRef.current as any[], svgToLatLon });
       return geo ? { lat: (geo.bounds[0][1] + geo.bounds[1][1]) / 2, lng: (geo.bounds[0][0] + geo.bounds[1][0]) / 2, geometri: geo.geometri, bounds: geo.bounds } : null;
     },
-    pos: korvyEffectivePos,
+    gps,
     onVisa: nyttVisa,
   });
   nyttHamtadRef.current = nyttFran.hamtadMarkeringar;
   // KOMMENTAR-TECKEN: vilka nycklar som har en kommentar (symbolerna läser dem i syncMarkersToMapLibre), och tecknen på linjer och ytor.
   const kommentarNycklarNu = useMemo(() => Array.from(new Set(kk.rader.map((r) => r.yta_nyckel))).sort().join('|'), [kk.rader]);
   useEffect(() => { setKommentarNycklarText(kommentarNycklarNu); }, [kommentarNycklarNu]);
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     const src = map.getSource(TECKEN_KALLA) as any;
@@ -10075,13 +10112,13 @@ export default function PlannerPage() {
       coords: m.path.map((q: any) => { const ll = svgToLatLon(q.x, q.y); return [ll.lon, ll.lat] as [number, number]; }),
       harText: !!String(m.comment ?? '').trim(), harFoto: harFoto(m),
     }));
-    const pos = korvyActive && korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null;
+    const pos = korvyActive ? gps.pos() : null;
     src.setData(teckenPunkter({
       nycklar: kommentarNycklar, viktigt: viktigtNycklar, egna, vida: traktGeo,
       traktdelar: traktdelDelar.filter((d: any) => !justeradeTraktdelar.has(d.partKey)).map((d: any) => ({ partKey: d.partKey, ring: d.ringLngLat as [number, number][] })),
       styrka: pos ? (p) => narStyrka(haversineM(pos.lat, pos.lon, p[1], p[0])) : undefined,
     }));
-  }, [markers, mapLibreReady, mapCenter, kommentarNycklar, viktigtNycklar, traktGeo, traktdelDelar, justeradeTraktdelar, korvyActive, korvyEffectivePos?.lat, korvyEffectivePos?.lon, objektSaknarPosition]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [markers, mapLibreReady, mapCenter, kommentarNycklar, viktigtNycklar, traktGeo, traktdelDelar, justeradeTraktdelar, korvyActive, objektSaknarPosition]); // eslint-disable-line react-hooks/exhaustive-deps
   // VIKTIGT (Martin 2026-11-26: ingen text på kartan): nycklarna med en Viktigt-rad ger en ORANGE pratbubbla (lib/kommentarTecken) och full styrka åt symbolen (narStyrka). Etiketten är borta.
   const viktigtNu = useMemo(() => viktigtPerNyckel(kk.rader), [kk.rader]);
   const viktigtNycklarNu = useMemo(() => Array.from(viktigtNu.keys()).sort().join('|'), [viktigtNu]);
@@ -10162,12 +10199,12 @@ export default function PlannerPage() {
     if (valtObjekt?.id && !oversiktLastSigRef.current?.last) oversiktLastSigRef.current = { oid: String(valtObjekt.id), sig: new Set(oversiktSig), last: false };
     setKorvyFollowPaused(false);   // följet tar över vid nästa GPS-punkt
     const map = mapInstanceRef.current;
-    const pos = korvyEffectivePos;
+    const pos = gps.pos();
     if (map && pos && korvyActive) {
       const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      try { map.easeTo({ center: [pos.lon, pos.lat], zoom: korvyZoomRef.current, pitch: 28, bearing: kartBearing, padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 700 }); } catch { /* */ }
+      try { map.easeTo({ center: [pos.lon, pos.lat], zoom: korvyZoomRef.current, pitch: 28, bearing: liveKartBearing(), padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 700 }); } catch { /* */ }
     }
-  }, [oversiktMaskinId, valtObjekt?.id, oversiktSig, korvyEffectivePos, korvyActive, kartBearing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [oversiktMaskinId, valtObjekt?.id, oversiktSig, korvyActive]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Jag har läst allt": riskbedömningen (om den inte redan är läst) och hela trakten kvitteras, sedan kartan som vid Börja köra. false = något gick inte att spara.
   const lasAlltOversikt = async (): Promise<boolean> => {
     const maskin = testlage?.maskinId ?? enhetMaskinId ?? null;
@@ -10203,14 +10240,9 @@ export default function PlannerPage() {
   // ── AVVIKELSE SOM BEVIS (Martin 2026-11-04): + › Rita & mät › Avvikelse → kameran → typ (förvald ur kartan) → Spara. Röd romb på kartan.
   // Platsen är den position kartan har just nu (körvyns GPS, annars sidans), noggrannheten följer med. Servern sätter fotograf och tid.
   const avvikelseFlodeRef = useRef<AvvikelseFlodeRef>(null);
-  const avvikelsePosRef = useRef<AvvikelsePos | null>(null);
-  {
-    const p = korvyEffectivePos ?? currentPosition;
-    avvikelsePosRef.current = p ? { lat: p.lat, lng: p.lon, noggrannhetM: gpsAccuracy } : null;
-  }
   const avvikelseIndataRef = useRef<{ markers: any[]; vida: any; svg: (x: number, y: number) => { lat: number; lon: number } }>({ markers: [], vida: null, svg: () => ({ lat: 0, lon: 0 }) });
   avvikelseIndataRef.current = { markers, vida: traktGeo, svg: svgToLatLon };
-  const hamtaAvvikelsePos = useCallback(() => avvikelsePosRef.current, []);
+  const hamtaAvvikelsePos = useCallback((): AvvikelsePos | null => { const p = gps.pos(); return p ? { lat: p.lat, lng: p.lon, noggrannhetM: gps.noggrannhet() } : null; }, [gps]);
   const hamtaAvvikelseForval = useCallback((pos: AvvikelsePos | null) => {
     const d = avvikelseIndataRef.current;
     return forvalVidPos({ pos, markers: d.markers, svgToLatLon: d.svg, vida: d.vida });
@@ -10239,7 +10271,7 @@ export default function PlannerPage() {
   const vidaLarm = useMemo(() => utanAvverkade(traktGeo, vidaAvverkas.avverkas), [traktGeo, vidaAvverkas.avverkas]);
   const larm = useKorvyLarm({
     aktiv: korvyActive,
-    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    gps,
     markers,
     svgToLatLon,
     typNamn: (typ) => markerTypes.find((t) => t.id === typ)?.name || 'Markering',
@@ -10259,25 +10291,26 @@ export default function PlannerPage() {
   // FÄLLNINGSCIRKELN (30 m = trädlängd): bara skördaren, aldrig skotarläget. Tyst — färg efter vad som ligger inom 30 m (lib/larm/fallning).
   const fall = useFallning({
     aktiv: korvyActive && !skotarKorvy,
-    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    gps,
     markers,
     svgToLatLon,
     vida: vidaLarm,
   });
   // FASTIGHETSGRÄNSEN i fällningscirkeln: ligger rågången inom 30 m (och inget skyddsvärt är det — det vinner alltid) blir cirkeln vit streckad och ett kort
   // högst upp säger "Fastighetsgräns 18 m – Fäll inte åt det hållet". Tyst. Hysteres 30/34 m så kortet inte blinkar vid gränsen.
-  const fgPos = korvyActive && !skotarKorvy && korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null;
   const fgHallRef = useRef(false);
-  const fgFall = useMemo(() => {
+  // Räknas vid varje fix, men sidan väcks bara när resultatet ändras (kortet kommer/går, eller meterna på det).
+  const fgFall = useGpsAvledd(gps, () => {
     // Följer INTE lagerknappen: varningen vid gränsen är en säkerhetsrad (som fällningscirkeln), den ska inte försvinna för att man släckt rågångens ritning.
-    const nu = fastighetsFall(fgPos, ragang, fgHallRef.current ? FASTIGHET_FALL_M + 4 : FASTIGHET_FALL_M);
+    const pos = korvyActive && !skotarKorvy ? gps.pos() : null;
+    const nu = fastighetsFall(pos, ragang, fgHallRef.current ? FASTIGHET_FALL_M + 4 : FASTIGHET_FALL_M);
     fgHallRef.current = !!nu;
     return nu;
-  }, [fgPos?.lat, fgPos?.lon, ragang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, (a, b) => a?.avstandM === b?.avstandM);
   // GRIND MED KOD (lib/grind): inom ~50 m visas hänglåskoden i ett kort högst upp. Tyst, ingen kvittering. Körvyn och skotarläget.
   const grindKort = useGrind({
     aktiv: korvyActive,
-    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    gps,
     markers,
     svgToLatLon,
   });
@@ -10291,12 +10324,12 @@ export default function PlannerPage() {
   ], [traktdelDelar, markers]); // eslint-disable-line react-hooks/exhaustive-deps
   const aterFoljKarta = () => {
     const map = mapInstanceRef.current;
-    const pos = korvyEffectivePos;
+    const pos = gps.pos();
     if (!map || !pos) return;
     setKorvyFollowPaused(false);
-    const zoom = korvyProximityZoom(korvyNextItems[0]?.dist ?? null, korvyGrundzoomRef.current);
+    const zoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
     korvyZoomRef.current = zoom;
-    map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: kartBearing, padding: { top: (map.getContainer()?.clientHeight || 800) * dotPadFrac(), bottom: 0, left: 0, right: 0 }, duration: 500 });
+    map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: liveKartBearing(), padding: { top: (map.getContainer()?.clientHeight || 800) * dotPadFrac(), bottom: 0, left: 0, right: 0 }, duration: 500 });
   };
   const mini = useMinikarta({
     tillatet: !!(maskinlage || maskinSomParam),
@@ -10305,7 +10338,7 @@ export default function PlannerPage() {
     karta: () => mapInstanceRef.current,
     mapLibreReady,
     korvyActive: !!(korvyActive && valtObjekt),
-    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    gps,
     larmNu: larm.larmNu,
     granser: miniGranser,
     viktigt: viktigtNu,
@@ -10324,10 +10357,10 @@ export default function PlannerPage() {
   // Skapar source/layers vid första GPS-fix om de saknas. Uppdaterar data vid varje
   // GPS-tick. Flyttar ALLTID alla 3 layers överst (moveLayer utan beforeId) så de inte
   // skyms av andra layers som lagts till av React-effekter (HPR-stammar, kartbilder etc).
-  useEffect(mt('gpsPrick', () => {
+  useGpsEffekt(gps, mt('gpsPrick', () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     // Kom ihåg senaste giltiga fix → rita ALLTID den så pricken aldrig blankar vid null.
     if (pos && pos.lat != null && pos.lon != null) lastKnownPositionRef.current = { lat: pos.lat, lon: pos.lon };
     try {
@@ -10398,10 +10431,11 @@ export default function PlannerPage() {
       // Osäkerhetscirkeln: bara telefonens GPS med uppmätt noggrannhet; grov = orange och tydligare
       try {
         // KÖRVYN har ingen osäkerhetscirkel (Martin 2026-11-16): där blir PILEN gul när positionen är dålig (lib/maskinPil) – en sak att titta på, inte två cirklar.
-        const visaCirkel = draw && !korvyActive && gpsKallaTyp === 'geolocation' && gpsAccuracy != null && Number.isFinite(gpsAccuracy) && gpsAccuracy > 0;
-        const grov = visaCirkel && gpsAccuracy! > TELEFON_GPS.BRA_M;
+        const nogg = gps.noggrannhet();
+        const visaCirkel = draw && !korvyActive && gpsKallaTyp === 'geolocation' && nogg != null && Number.isFinite(nogg) && nogg > 0;
+        const grov = visaCirkel && nogg! > TELEFON_GPS.BRA_M;
         (map.getSource('gps-osakerhet') as any)?.setData(visaCirkel
-          ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: cirkelPolygon(draw!.lat, draw!.lon, Math.min(gpsAccuracy!, 5000)) }] }
+          ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: cirkelPolygon(draw!.lat, draw!.lon, Math.min(nogg!, 5000)) }] }
           : { type: 'FeatureCollection', features: [] });
         const farg = grov ? FARG.orange : FARG.bla;
         map.setPaintProperty('gps-osakerhet-fyll', 'fill-color', farg);
@@ -10434,7 +10468,7 @@ export default function PlannerPage() {
     } catch (e) {
       console.error('[GPS-prick] source/layers update failed:', e);
     }
-  }), [currentPosition, mapLibreReady, gpsFixFarsk, gpsAccuracy, gpsKallaTyp, stickvagMode, korvyActive]);
+  }), [mapLibreReady, gpsFixFarsk, gpsKallaTyp, stickvagMode, korvyActive]);
 
   // === KÖRVY 3D-IMMERSION: setup engångsadditioner av sources/layers ===
   // Skapas vid mapLibreReady. Default visibility: 'none'. Toggleras av separat effekt.
@@ -11032,10 +11066,10 @@ export default function PlannerPage() {
 
   // === KÖRVY: fällningscirkeln (30 m runt skördaren) — syns BARA när något skyddsvärt eller en fastighetsgräns ligger inom 30 m, i gruppens färg ===
   // Skotarläget har ingen cirkel. Orsaken (objektet som ger färgen) lyser upp i larm-fall-lagren. Tyst: inget ljud, inget kort.
-  useEffect(mt('fallning', () => {
+  useGpsEffekt(gps, mt('fallning', () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     try {
       // CIRKELN SYNS BARA NÄR DEN GÄLLER (Martin 2026-11-16): något skyddsvärt (fara, kultur, natur) eller en fastighetsgräns inom 30 m.
       // Förut låg den alltid kvar, svag och vit – en cirkel som alltid är där slutar man se. Bara skördaren (skotaren har ingen).
@@ -11053,7 +11087,7 @@ export default function PlannerPage() {
       if (fsrc) fsrc.setData(fallningOrsakData(fall, !!visa));
     } catch (e) { console.error('[Körvy] fällningscirkel update:', e); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentPosition, korvyActive, skotarKorvy, mapLibreReady, fall, fgFall]);
+  }), [korvyActive, skotarKorvy, mapLibreReady, fall, fgFall]);
 
   // === KÖRVY: larmets ringar på kartan (gruppens färg) ===
   useEffect(() => {
@@ -11074,19 +11108,19 @@ export default function PlannerPage() {
   // === KÖRVY: pulsen på det stora larmets objekt. Datan (geometrin) skrivs när den ändrats; andningen sköts av kartans övergångar (lib/larm/pulsDrivning: två skrivningar per period, ingen klocka). ===
   const pulsNu = korvyActive ? (larm.puls ?? ytaPuls) : null;
   const pulsSkrivenRef = useRef<{ src: any; sig: string } | null>(null);
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
     const src = map.getSource(PULS_KALLA) as any;
     if (!src) return;
-    const pos = korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null;
+    const pos = gps.pos();
     // En linje klipps till sträckan närmast maskinen (ändras med positionen); en yta eller punkt är densamma — den skrivs inte om vid varje position.
     const data = pulsData(pulsNu, pos);
     const sig = JSON.stringify(data);
     const senast = pulsSkrivenRef.current;
     if (senast && senast.src === src && senast.sig === sig) return;
     try { src.setData(data); pulsSkrivenRef.current = { src, sig }; } catch (e) { console.error('[Körvy] larm-puls update:', e); }
-  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady, korvyEffectivePos?.lat, korvyEffectivePos?.lon]);
+  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady]);
   const pulsPa = !!pulsNu;
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -11105,10 +11139,10 @@ export default function PlannerPage() {
   }, [pulsPa, mapLibreReady]);
 
   // === KÖRVY: uppdatera maskin-source (Point + heading) vid varje tick ===
-  useEffect(mt('maskinPunkt', () => {
+  useGpsEffekt(gps, mt('maskinPunkt', () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady || !korvyActive) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     if (!pos || pos.lat == null || pos.lon == null) return;
     try {
       const src = map.getSource('maskin-source') as any;
@@ -11117,13 +11151,13 @@ export default function PlannerPage() {
         type: 'FeatureCollection',
         features: [{
           type: 'Feature' as const,
-          properties: { heading: korvyHeading, lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gpsAccuracy }) },
+          properties: { heading: liveKorvyHeading(), lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gps.noggrannhet() }) },
           geometry: { type: 'Point' as const, coordinates: [pos.lon, pos.lat] },
         }],
       });
     } catch (e) { console.error('[Körvy] maskin-source update:', e); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentPosition, korvyHeading, korvyActive, mapLibreReady, gpsFixFarsk, testlage, gpsAccuracy, gpsKallaTyp]);
+  }), [korvyActive, mapLibreReady, gpsFixFarsk, testlage, gpsKallaTyp, serialGpsAktiv, maskinlage, kartlageEff, kartRoterar, deviceHeading]);
 
   // BATTERI: gps-halons puls-rAF-loop BORTTAGEN. Den körde alltid (båda vyer, gejtad bara på
   // mapLibreReady) och tvingade MapLibre-repaint 30 ggr/sek KONTINUERLIGT — även i stilla
@@ -11830,12 +11864,13 @@ export default function PlannerPage() {
       try { map.off('dragstart', drag); map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); } catch { /* kartan är borta */ }
     };
   }, [stickvagMode, mapLibreReady]);
-  useEffect(() => {
+  useGpsEffekt(gps, () => {
     const map = mapInstanceRef.current;
+    const gpsPosition = gps.pos();
     if (!map || !mapLibreReady || !stickvagMode || !gpsPosition) return;
     if (Date.now() - snitselDragRef.current < SNITSEL_FOLJ_PAUS_MS) return;
-    try { map.easeTo({ center: [gpsPosition.lng, gpsPosition.lat], padding: { top: snitselPanelH, bottom: AVSTAND.xxl * 5, left: 0, right: 0 }, duration: 500 }); } catch { /* kartan är borta */ }
-  }, [stickvagMode, mapLibreReady, gpsPosition?.lat, gpsPosition?.lng, snitselPanelH]); // eslint-disable-line react-hooks/exhaustive-deps
+    try { map.easeTo({ center: [gpsPosition.lon, gpsPosition.lat], padding: { top: snitselPanelH, bottom: AVSTAND.xxl * 5, left: 0, right: 0 }, duration: 500 }); } catch { /* kartan är borta */ }
+  }, [stickvagMode, mapLibreReady, snitselPanelH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Byte-larmet försvinner själv.
   useEffect(() => {
@@ -11919,8 +11954,8 @@ export default function PlannerPage() {
     // Om GPS redan är igång, använd den
     if (isTracking && watchIdRef.current) {
       // Startpunkten ur SAMMA position som linjen sedan räknas från (lib/gpsSparLinje regel 1): senaste noggranna fixen,
-      // annars currentPosition — aldrig den utjämnade prickens x/y ihop med GPS:ens lat/lon (det förskjöt hela linjen).
-      const startFix = farskGps() ?? (currentPosition ? { lat: currentPosition.lat, lon: currentPosition.lon } : null);
+      // annars gps.pos() — aldrig den utjämnade prickens x/y ihop med GPS:ens lat/lon (det förskjöt hela linjen).
+      const startFix = farskGps() ?? gps.pos();
       if (startFix) {
         const s0 = latLonToSvg(startFix.lat, startFix.lon);
         const startX = s0.x;
@@ -11957,16 +11992,11 @@ export default function PlannerPage() {
 
         // ALLTID uppdatera gpsPosition (för proximity/varningssystemet)
         // Även osäkra positioner (20-50m) är bra nog för varningar
-        if (!testlageAktivRef.current) setCurrentPosition(newPos);   // testläget: positionen flyttas för hand (Flytta mig hit)
-        if (!testlageAktivRef.current) setGpsPosition({ lat: newPos.lat, lng: newPos.lon });
-        setGpsAccuracy(accuracy);
-
         // GPS-heading (faktisk färdriktning) — bara giltigt vid rörelse ≥1 m/s
         const spd = pos.coords.speed;
         const hdg = pos.coords.heading;
-        if (hdg != null && !isNaN(hdg) && spd != null && spd >= 1) {
-          setGpsHeading(((hdg % 360) + 360) % 360);
-        }
+        const kursNu = hdg != null && !isNaN(hdg) && spd != null && spd >= 1 ? ((hdg % 360) + 360) % 360 : undefined;
+        gps.satt({ pos: testlageAktivRef.current ? undefined : newPos, noggrannhet: accuracy, kurs: kursNu });   // testläget: positionen flyttas för hand (Flytta mig hit)
 
         // Ignorera osäkra positioner för linjespårning (kräver precision)
         const isAccurate = accuracy <= 15;
@@ -12295,9 +12325,7 @@ export default function PlannerPage() {
             const accuracy = pos.coords.accuracy;
 
             // ALLTID uppdatera gpsPosition (för proximity/varningssystemet)
-            if (!testlageAktivRef.current) setCurrentPosition(newPos);   // testläget: positionen flyttas för hand (Flytta mig hit)
-            if (!testlageAktivRef.current) setGpsPosition({ lat: newPos.lat, lng: newPos.lon });
-        setGpsAccuracy(accuracy);
+            gps.satt({ pos: testlageAktivRef.current ? undefined : newPos, noggrannhet: accuracy });   // testläget: positionen flyttas för hand (Flytta mig hit)
 
             const isAccurate = accuracy <= 15;
             if (!isAccurate) return;
@@ -12909,7 +12937,7 @@ export default function PlannerPage() {
     objekt: valtObjekt ? { id: valtObjekt.id, vo: valtObjekt.vo_nummer ? String(valtObjekt.vo_nummer) : null, namn: valtObjekt.namn } : null,
     maskinId: skotarMaskinId,
     medarbetareId: currentMedarbetare?.id ?? null,
-    position: currentPosition,
+    gps,
     vida: klarVidaPunkter,
     egna: skotarEgnaAvlagg,
     hamtaVagar: skotarHamtaVagar,
@@ -13082,8 +13110,8 @@ export default function PlannerPage() {
   const skotarVaderPos = useMemo(() => {
     const la = Number(valtObjekt?.lat), lo = Number(valtObjekt?.lng);
     if (valtObjekt?.lat != null && valtObjekt?.lng != null && Number.isFinite(la) && Number.isFinite(lo)) return { lat: la, lon: lo };
-    return currentPosition;
-  }, [valtObjekt?.lat, valtObjekt?.lng, currentPosition]);
+    return gps.pos();   // väder behöver inte följa varje fix: positionen när första fixen kom (harGpsPos) räcker som reserv
+  }, [valtObjekt?.lat, valtObjekt?.lng, harGpsPos]); // eslint-disable-line react-hooks/exhaustive-deps
   const skotarVader = useSkotarVader(skotarKorvy, skotarVaderPos, !!testlage);
   const [skotarKvarOppet, setSkotarKvarOppet] = useState(false);
   const [skotarFardigOppet, setSkotarFardigOppet] = useState(false);
@@ -13134,10 +13162,10 @@ export default function PlannerPage() {
   const vaderKortSynligt = vaderKortLedigt({ harKort: !!vaderHytt.kort, larmVisas: !!larm.kort, lossningVisas, besokVisas: besokKortSynligt, riskVisas: riskKortSynligt });
   // === BESÖK: 70 m-ring runt maskinen medan ett besök är aktivt (till besökstid + 2 h) ===
   // Egen källa och egna lager (prefixet larm- hör till körvyns whitelist). Ritas för skördare och skotare, i körvy/maskinläge. Rött + streckat: en gräns att hålla utanför, inte en färg som bär ensam.
-  useEffect(mt('besokRing', () => {
+  useGpsEffekt(gps, mt('besokRing', () => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    const pos = currentPosition as any;
+    const pos = gps.pos() as any;
     try {
       if (!map.getSource('larm-besok-ring-source')) map.addSource('larm-besok-ring-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       if (!map.getLayer('larm-besok-ring-fyll')) map.addLayer({ id: 'larm-besok-ring-fyll', type: 'fill', source: 'larm-besok-ring-source', paint: { 'fill-color': FARG.rod, 'fill-opacity': 0.1 } });
@@ -13148,11 +13176,11 @@ export default function PlannerPage() {
         : { type: 'FeatureCollection', features: [] });
     } catch (e) { console.error('[Besök] ring:', e); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentPosition, instruktionerAktiv, besokHytt.aktiva.length, mapLibreReady]);
+  }), [instruktionerAktiv, besokHytt.aktiva.length, mapLibreReady]);
 
   const inst = useInstruktioner({
     aktiv: instruktionerAktiv,
-    pos: korvyEffectivePos ? { lat: korvyEffectivePos.lat, lon: korvyEffectivePos.lon } : null,
+    gps,
     markers,
     svgToLatLon,
     typNamn: (typ) => markerTypes.find((t) => t.id === typ)?.name || 'Markering',
@@ -13191,10 +13219,13 @@ export default function PlannerPage() {
   // risker, instruktioner, grind) går före. I testläget sparas svaren bara i minnet.
   const larmKontroll = useLarmKontroll({ objektId: valtObjekt?.id ? String(valtObjekt.id) : null, medarbetareId: currentMedarbetare?.id ?? null, maskinId: testlage?.maskinId ?? enhetMaskinId ?? null, torr: !!testlage });
   const larmKontrollGaller = instruktionerAktiv || (!isForare && !maskinlage && !maskinSomParam && !!currentMedarbetare);
-  const larmKontrollFarsk = !!testlage || (senasteGiltigFixRef.current != null && Date.now() - senasteGiltigFixRef.current < POS_FARSK_MS);
-  const larmKontrollPunkt = larmKontrollGaller
-    ? fragaOm(larmPunkterAlla, larmKontroll.rader, gpsNu({ korvyAktiv: korvyActive, korvyPos: korvyEffectivePos, position: currentPosition }), larmKontrollFarsk, larmKontroll.avfardade)
-    : null;
+  // Räknas vid varje fix (positionen och färskheten läses ur butiken/refen), men sidan väcks bara när frågan kommer eller går (punkten byts).
+  const larmKontrollPunkt = useGpsAvledd(gps, () => {
+    if (!larmKontrollGaller) return null;
+    const farsk = !!testlage || (senasteGiltigFixRef.current != null && Date.now() - senasteGiltigFixRef.current < POS_FARSK_MS);
+    const p = gps.pos();
+    return fragaOm(larmPunkterAlla, larmKontroll.rader, gpsNu({ korvyAktiv: korvyActive, korvyPos: p, position: p }), farsk, larmKontroll.avfardade);
+  });
   const larmKontrollSynlig = !!larmKontrollPunkt && !larm.kort && !lossningVisas && !besokKortSynligt && !riskKortSynligt && !vaderKortSynligt && !inst.kort && !inst.paminnelse && !grindKort
     && !traktOversiktOpen && !plusRadOppen && !menuOpen;
   // Lästes kommentarerna på annat håll — kartkortet (Vidas objekt eller egen markering) eller ⓘ (ett framhävt objekt) — räknas de som sedda och visas inte igen vid inkörning.
@@ -13275,7 +13306,7 @@ export default function PlannerPage() {
     onSoker: () => visaKvitto('Söker position…', 'ok'),
   });
   const placeraVidMaskinen = async (typ: string) => {
-    const kan = kanPlaceraPaPosition(korvyEffectivePos, gpsFixFarsk);
+    const kan = kanPlaceraPaPosition(gps.pos(), gpsFixFarsk);
     if (!kan.ok) { visaKvitto(placeringsFelText(kan.skal), 'fel'); return; }
     if (gpsKallaTyp !== 'geolocation') { placeraSymbol(typ, kan.pos.lat, kan.pos.lon); return; }
     const r = await samlaTelefonPosition();
@@ -13724,7 +13755,8 @@ export default function PlannerPage() {
   const [produktionOppen, setProduktionOppen] = useState(false);
   useEffect(() => { setProduktionOppen(false); }, [valtObjekt?.id]);
   // Området skördaren står i: pillens räknare gäller det området och säger "2 nu" när det är dags (lib/omradeFramsteg).
-  const omradeNu = framsteg && currentPosition ? omradeVid(framsteg.omraden, currentPosition.lon, currentPosition.lat) : null;
+  // Området skördaren står i: räknas vid varje fix, men sidan väcks bara när området (eller dess siffror) ändras.
+  const omradeNu = useGpsAvledd(gps, () => { const p = gps.pos(); return framsteg && p ? omradeVid(framsteg.omraden, p.lon, p.lat) : null; }, (a, b) => JSON.stringify(a) === JSON.stringify(b));
   const pillHogstubbar = framsteg ? pillRaknare(framsteg, omradeNu, 'hogstubbar', miljoAntal.hogstubbar) ?? hogstubbarVy : hogstubbarVy;
   // "Hur går det?" ur skördarens filer — läses bara medan Produktion är öppen.
   const produktionSiffror = useProduktionSiffror(besokMaskinId ?? null, produktionOppen && !skotarKorvy);
@@ -14424,7 +14456,7 @@ export default function PlannerPage() {
       {mini.kartaIMini && mini.handtag && createPortal(
         <>
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
-          {!korvyEffectivePos && <MiniIngenPosition />}
+          {!harGpsPos && <MiniIngenPosition />}
           <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
           <MiniLarm
             kort={korvyActive ? larm.kort : null} fler={larm.fler}
@@ -14726,7 +14758,7 @@ export default function PlannerPage() {
         };
         // Flera larmplatser (Vida: en vid varje avlägg): den närmaste maskinen/telefonen med FÄRSK position, annars alla och föraren väljer.
         const larmPosFarsk = !!testlage || (senasteGiltigFixRef.current != null && Date.now() - senasteGiltigFixRef.current < POS_FARSK_MS);
-        const larmVal = valjLarmpunkt(larmPunkterAlla, gpsNu({ korvyAktiv: korvyActive, korvyPos: korvyEffectivePos, position: currentPosition }), larmPosFarsk);
+        const larmVal = valjLarmpunkt(larmPunkterAlla, gpsNu({ korvyAktiv: korvyActive, korvyPos: gps.pos(), position: gps.pos() }), larmPosFarsk);
         const larmVis = larmVisning(larmVal, larmKontroll.rader);
         const larmVisaPunkt = (p: Larmpunkt | null | undefined, medList: boolean) => {
           if (!p) return;
@@ -14907,7 +14939,7 @@ export default function PlannerPage() {
           : !avverkat ? 'beräknas …'
           : !avverkat.harSpar ? 'inget skördarspår loggat än'
           : `${avverkat.ha.toFixed(2).replace('.', ',')} av ${arealHaKort.toFixed(2).replace('.', ',')} ha`;
-        const gpsNuPos = gpsNu({ korvyAktiv: korvyActive, korvyPos: korvyEffectivePos, position: currentPosition });
+        const gpsNuPos = gpsNu({ korvyAktiv: korvyActive, korvyPos: gps.pos(), position: gps.pos() });
         const efter = (f: () => void) => () => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8); f(); stang(); };
         // Kortets "På trakten N markeringar" räknar SAMMA objekt som Om trakten-listan: våra + Vidas hänsynsytor/avlägg + traktdelar/egna områden.
         const omMarkeringar = [...kartMarkeringar, ...vidaHansynMark, ...vidaAvlaggMark];
@@ -15475,7 +15507,7 @@ export default function PlannerPage() {
           aktiverats och position saknas → tryck → getCurrentPosition i gesten → iOS-dialog. Nekad
           → ärlig "gå till Inställningar", aldrig tyst död. (Desktop/Safari: isIOSStandalonePWA=false
           → banner visas aldrig, auto funkar.) */}
-      {isIOSStandalonePWA() && !platsAktiverad && !currentPosition && (() => {
+      {isIOSStandalonePWA() && !platsAktiverad && !harGpsPos && (() => {
         const nekad = gpsStatus?.kind === 'error' && gpsStatus.code === 1;
         const soker = gpsStatus?.kind === 'searching';
         return (
@@ -15574,7 +15606,7 @@ export default function PlannerPage() {
               kortVisas={!!sl.andra}
               ledigt={avlaggsradLedig({ ledigtUtanInstruktion: !sl.andra && !sl.nyttAvlagg && !skotarKvarOppet && !skotarFardigOppet, instruktionVantar: inst.vantar })}
               forstaLasset={!!valtObjekt?.id && !!skotarMaskinId && arForstaLassetPaTrakten(sl.lass, '', valtObjekt.id, skotarMaskinId)}
-              position={currentPosition}
+              gps={gps}
               avlagg={sl.avlagg}
             />
             {!sl.andra && sl.nyttAvlagg && (
@@ -16730,8 +16762,9 @@ export default function PlannerPage() {
           {/* GPS position med ljuskägla */}
           {isTracking && (() => {
             // Projicera GPS-position till skärm
-            const gpsScreen = gpsPosition
-              ? (() => { const map = mapInstanceRef.current; return map ? map.project([gpsPosition.lng, gpsPosition.lat]) : null; })()
+            const gpsPos = gps.pos();   // ögonblicksbild: medan spårning pågår renderas sidan ändå av spårpunkterna
+            const gpsScreen = gpsPos
+              ? (() => { const map = mapInstanceRef.current; return map ? map.project([gpsPos.lon, gpsPos.lat]) : null; })()
               : svgToScreen(gpsMapPosition.x, gpsMapPosition.y);
             if (!gpsScreen) return null;
             const gpx = gpsScreen.x;
@@ -18821,9 +18854,7 @@ export default function PlannerPage() {
                             const accuracy = pos.coords.accuracy;
 
                             // ALLTID uppdatera gpsPosition (för proximity/varningssystemet)
-                            if (!testlageAktivRef.current) setCurrentPosition(newPos);   // testläget: positionen flyttas för hand (Flytta mig hit)
-                            if (!testlageAktivRef.current) setGpsPosition({ lat: newPos.lat, lng: newPos.lon });
-        setGpsAccuracy(accuracy);
+                            gps.satt({ pos: testlageAktivRef.current ? undefined : newPos, noggrannhet: accuracy });   // testläget: positionen flyttas för hand (Flytta mig hit)
 
                             // Ignorera osäkra positioner
                             if (accuracy > 15) return;
@@ -19076,8 +19107,8 @@ export default function PlannerPage() {
                     valdId={enhetMaskinId}
                     registerLaddar={dimMaskinerStatus === 'laddar'}
                     installerad={arStandalone}
-                    plats={platsAktiverad || currentPosition ? 'ok' : gpsStatus?.kind === 'error' && gpsStatus.code === 1 ? 'nekad' : gpsStatus?.kind === 'searching' ? 'soker' : 'okand'}
-                    onVal={(id) => { valjEnhetMaskin(id); if (id && !platsAktiverad && !currentPosition) aktiveraPlats(); }}   // platsfrågan i SAMMA tryck (iOS kräver en gest)
+                    plats={platsAktiverad || harGpsPos ? 'ok' : gpsStatus?.kind === 'error' && gpsStatus.code === 1 ? 'nekad' : gpsStatus?.kind === 'searching' ? 'soker' : 'okand'}
+                    onVal={(id) => { valjEnhetMaskin(id); if (id && !platsAktiverad && !gps.pos()) aktiveraPlats(); }}   // platsfrågan i SAMMA tryck (iOS kräver en gest)
                     onStarta={() => window.location.assign('/planering')}
                   />
                 )}
@@ -19713,7 +19744,7 @@ export default function PlannerPage() {
         return (
           <>
             {/* GÅ-LÄGET: meter stort högst upp, kartan under (Martin 2026-11-13). Ingen växel mellan avstånd och karta längre. */}
-            <SnitselPanel dist={dist} target={target} tol={tol} gpsNoggrannhetM={gpsAccuracy} chip={chip}
+            <SnitselPanel dist={dist} target={target} tol={tol} gpsNoggrannhetM={gps.noggrannhet()} chip={chip}
               farg={(() => {
                 // Snitselfärgen. Mellan två vägar byter ett tryck färg (röd → gul → blå); medan man går visar den bara färgen.
                 const f = vagColors.find(c => c.id === lastUsedColorId) || vagColors[0];

@@ -4,6 +4,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AvlaggForstaLasset } from './AvlaggForstaLasset';
+import { skapaGpsLive } from '@/lib/gpsLive';
 import { MalbildBlad, MalbildLista, MalbildLiten, MalbildRad, MalbildSektion } from './Malbild';
 import { KartKort, type KartKortProps } from '@/components/planering/KartKort';
 import { LarmKortVy } from '@/components/planering/LarmKort';
@@ -319,12 +320,18 @@ describe('Vad betyder kartan — tryck på en rad öppnar målbilden', () => {
 });
 
 describe('AvlaggForstaLasset — FÖRE första lossningen, när maskinen kommer in i avläggets zon; aldrig samtidigt som lossningskortet', () => {
-  type P = React.ComponentProps<typeof AvlaggForstaLasset>;
+  type P = Omit<React.ComponentProps<typeof AvlaggForstaLasset>, 'gps'> & { position?: { lat: number; lon: number } | null };
   const AVL = [{ id: 'vida:01-1', nummer: '01-1', kalla: 'vida' as const, lat: 57.0, lng: 15.0 }];
   const PA = { lat: 57.0, lon: 15.0 };                 // på avlägget
   const NARA = { lat: 57.0 + 45 / 111_320, lon: 15.0 };   // 45 m bort: inne i zonen (50 m)
   const UTANFOR = { lat: 57.0 + 75 / 111_320, lon: 15.0 };   // 75 m bort: utanför även med marginal
-  const rad = (p: Partial<P> = {}) => <AvlaggForstaLasset objektId="o1" kortVisas={false} ledigt forstaLasset position={PA} avlagg={AVL} {...p} />;
+  // En ny GPS-butik per anrop = en ny fix (positionen kommer ur lib/gpsLive, raden prenumererar själv).
+  const rad = (p: Partial<P> = {}) => {
+    const { position, ...rest } = p;
+    const g = skapaGpsLive();
+    g.satt({ pos: position === undefined ? PA : position });
+    return <AvlaggForstaLasset objektId="o1" kortVisas={false} ledigt forstaLasset gps={g} avlagg={AVL} {...rest} />;
+  };
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-21T10:00:00Z')); });
   afterEach(() => { vi.useRealTimers(); });
   const tid = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
