@@ -64,3 +64,7 @@ export async function taBortTidskrav(sb: Klient, id: string): Promise<{ ok: true
   if (!data || !data.length) return { ok: false, text: 'Kunde inte ta bort. Försök igen.' };
   return { ok: true };
 }
+
+/** Ändra vad, när och anteckningen på ett krav (listan "Lovat markägarna"). Samma CHECK som när det lades in gäller. */
+export const andraTidskrav = (sb: Klient, id: string, patch: { vad: string; nar_typ: string; datum: string; anteckning: string | null }) =>
+  enRad(sb.from(TIDSKRAV_TABELL).update(patch).eq('id', id).select(TIDSKRAV_KOL));

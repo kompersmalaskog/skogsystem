@@ -44,8 +44,9 @@ import { kortNamn, kortaNamn } from './kortNamn';
 import { trakterGrupper } from './trakterLista';
 import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } from './TrakterPanel';
 import { TidskravInmatning, TidskravPanel, TidskravSektion, TidskravKravArk } from './Tidskrav';
+import { LovatSida } from './LovatSida';
 import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
-import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav } from '@/lib/tidskrav/data';
+import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
 import { tidskravDokument } from '@/lib/tidskrav/a4';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
@@ -1091,6 +1092,7 @@ export default function OversiktV2Page() {
   const [tkValt, setTkValt] = useState<string | null>(null);
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const [tkA4, setTkA4] = useState(false);
+  const [tkLista, setTkLista] = useState(false);
   const laddaTidskrav = useCallback(async () => {
     setTidskravLas('laddar');
     const r = await lasTidskrav(supabase);
@@ -1300,7 +1302,17 @@ export default function OversiktV2Page() {
         <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
           start={tkStart ?? tidskravStart(tidskrav, tkTrakt, todayISO)}
           onNytt={() => setTkNytt({ forval: null })} onOppnaKrav={(k) => { oppnaTidskrav(k); if (k.objekt_id && typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
-          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} onA4={() => setTkA4(true)} />
+          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} onLista={() => setTkLista(true)} />
+      )}
+      {tkLista && tidskravLas === 'ok' && (
+        <LovatSida underlag={{ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }} objekt={tkSok} kanRedigera={kanRedigera}
+          onAndra={async (k, p) => { const r = await andraTidskrav(supabase, k.id, p); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onKoppla={async (k, id) => { const r = await kopplaTidskrav(supabase, k.id, id); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onBocka={async (k) => { const r = await bockaTidskrav(supabase, k.id, true); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onTaBort={async (k) => { const r = await taBortTidskrav(supabase, k.id); if (!r.ok) return r.text; setTidskrav((l) => l.filter((x) => x.id !== k.id)); return null; }}
+          onOppnaTrakt={(id) => { setTkLista(false); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onA4={() => setTkA4(true)} onNytt={kanRedigera ? () => setTkNytt({ forval: null }) : null}
+          onStang={() => setTkLista(false)} />
       )}
       {tkA4 && (
         <PdfForhandsvisning

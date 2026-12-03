@@ -68,6 +68,48 @@ function Valrutor<T extends string>({ val, aktiv, onVal, kolumner, etikett }: { 
 
 const Etikett = ({ children }: { children: React.ReactNode }) => <div style={{ ...TYP.micro, color: FARG.text2, margin: `${AVSTAND.l}px 0 ${AVSTAND.s}px` }}>{children}</div>;
 
+/** VAD · NÄR · anteckning — samma fält när ett krav läggs in och när det ändras (inmatningen och listan "Lovat markägarna"). */
+export function KravFalt({ vad, setVad, narTyp, bytNarTyp, datum, setDatum, anteckning, setAnteckning, idag }: {
+  vad: TidskravVad | null; setVad: (v: TidskravVad) => void;
+  narTyp: NarTyp; bytNarTyp: (t: NarTyp) => void;
+  datum: string | null; setDatum: (d: string | null) => void;
+  anteckning: string; setAnteckning: (s: string) => void;
+  idag: string;
+}) {
+  // Sex månader framåt; ett krav som ändras på en månad utanför dem har kvar sin månad som första val.
+  const manader = useMemo(() => {
+    const m = manadsVal(idag);
+    if (narTyp === 'manad' && datum && !m.some((x) => x.datum === datum)) {
+      const namn = MANAD_LANG[Number(datum.slice(5, 7)) - 1];
+      m.unshift({ datum, text: `${namn[0].toUpperCase()}${namn.slice(1, 3)} ${datum.slice(0, 4)}` });
+    }
+    return m;
+  }, [idag, narTyp, datum]);
+  return (
+    <>
+      {/* VAD */}
+      <Etikett>Vad</Etikett>
+      <Valrutor etikett="Vad markägaren vill" val={VAD} aktiv={vad} onVal={setVad} kolumner={2} />
+
+      {/* NÄR */}
+      <Etikett>När</Etikett>
+      <Flikkontroll flikar={NAR} aktiv={narTyp} onVal={bytNarTyp} />
+      <div style={{ marginTop: AVSTAND.s }}>
+        {narTyp === 'manad'
+          ? <Valrutor etikett="Månad" val={manader.map((m) => [m.datum, m.text] as const)} aktiv={datum} onVal={setDatum} kolumner={3} />
+          : <Falt etikett={narTyp === 'senast' ? 'Klart senast' : 'Får börja tidigast'} typ="date" value={datum ?? ''} onChange={(v) => setDatum(v || null)} />}
+      </div>
+
+      {/* ANTECKNING */}
+      <Etikett>Anteckning (valfri)</Etikett>
+      <textarea value={anteckning} onChange={(e) => setAnteckning(e.target.value)} rows={2} aria-label="Anteckning"
+        placeholder="T.ex. ska plantera v. 14"
+        style={{ width: '100%', boxSizing: 'border-box', minHeight: TRAFFYTA.min * 2, padding: `${AVSTAND.m}px ${AVSTAND.l}px`, background: FARG.fyllning, border: 'none', borderRadius: RADIE.rad, color: FARG.text, ...TYP.text, fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
+      <div style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px ${AVSTAND.xs}px 0` }}>Tryck på mikrofonen på tangentbordet för att prata in den.</div>
+    </>
+  );
+}
+
 export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang }: {
   objekt: readonly SokObjekt[];
   krav: readonly Tidskrav[];
@@ -89,7 +131,6 @@ export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang
   const [fel, setFel] = useState<string | null>(null);
 
   const traffar = useMemo(() => sok(q, objekt, krav, 6), [q, objekt, krav]);
-  const manader = useMemo(() => manadsVal(idag), [idag]);
   const nytt: NyttKrav = {
     objekt_id: vem?.typ === 'objekt' ? vem.id : null,
     markagare: vem?.typ === 'ny' ? vem.namn : null,
@@ -150,25 +191,7 @@ export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang
         </div>
       )}
 
-      {/* VAD */}
-      <Etikett>Vad</Etikett>
-      <Valrutor etikett="Vad markägaren vill" val={VAD} aktiv={vad} onVal={setVad} kolumner={2} />
-
-      {/* NÄR */}
-      <Etikett>När</Etikett>
-      <Flikkontroll flikar={NAR} aktiv={narTyp} onVal={bytNarTyp} />
-      <div style={{ marginTop: AVSTAND.s }}>
-        {narTyp === 'manad'
-          ? <Valrutor etikett="Månad" val={manader.map((m) => [m.datum, m.text] as const)} aktiv={datum} onVal={setDatum} kolumner={3} />
-          : <Falt etikett={narTyp === 'senast' ? 'Klart senast' : 'Får börja tidigast'} typ="date" value={datum ?? ''} onChange={(v) => setDatum(v || null)} />}
-      </div>
-
-      {/* ANTECKNING */}
-      <Etikett>Anteckning (valfri)</Etikett>
-      <textarea value={anteckning} onChange={(e) => setAnteckning(e.target.value)} rows={2} aria-label="Anteckning"
-        placeholder="T.ex. ska plantera v. 14"
-        style={{ width: '100%', boxSizing: 'border-box', minHeight: TRAFFYTA.min * 2, padding: `${AVSTAND.m}px ${AVSTAND.l}px`, background: FARG.fyllning, border: 'none', borderRadius: RADIE.rad, color: FARG.text, ...TYP.text, fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
-      <div style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px ${AVSTAND.xs}px 0` }}>Tryck på mikrofonen på tangentbordet för att prata in den.</div>
+      <KravFalt vad={vad} setVad={setVad} narTyp={narTyp} bytNarTyp={bytNarTyp} datum={datum} setDatum={setDatum} anteckning={anteckning} setAnteckning={setAnteckning} idag={idag} />
       {kvar && <div style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.l}px ${AVSTAND.xs}px 0` }}>{kvar}</div>}
     </Ark>
   );
@@ -291,7 +314,7 @@ const CSS = `
 `;
 const VECKODAGAR = ['M', 'T', 'O', 'T', 'F', 'L', 'S'];
 
-export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, kanRedigera, onNytt, onOppnaKrav, onStang, onForsok, onA4 }: {
+export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, kanRedigera, onNytt, onOppnaKrav, onStang, onForsok, onLista }: {
   krav: readonly Tidskrav[];
   lasning: 'ok' | 'laddar' | 'saknas' | 'fel';
   trakt: (id: string) => TidskravTrakt | null;
@@ -303,8 +326,8 @@ export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, ka
   onOppnaKrav: (k: Tidskrav) => void;
   onStang: () => void;
   onForsok: () => void;
-  /** A4 med alla löften som inte är klara, per kategori och månad (lib/tidskrav/a4). */
-  onA4?: () => void;
+  /** "Lovat markägarna": alla löften som inte är klara, per kategori och månad, att läsa och ändra (./LovatSida; A4:n finns där). */
+  onLista?: () => void;
 }) {
   const [manad, setManad] = useState(start);
   const forraStart = useRef(start);
@@ -345,8 +368,8 @@ export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, ka
           )}
         </div>
         {kanRedigera && lasning === 'ok' && <button type="button" onClick={onNytt} style={KNAPP.primar}>+ Markägare vill …</button>}
-        {onA4 && lasning === 'ok' && krav.some((k) => !k.klar_at) && (
-          <button type="button" onClick={onA4} data-tidskrav-a4="" style={KNAPP.sekundar}>A4 – alla lovade</button>
+        {onLista && lasning === 'ok' && krav.some((k) => !k.klar_at) && (
+          <button type="button" onClick={onLista} data-tidskrav-lista="" style={KNAPP.sekundar}>Lovat markägarna – lista och A4</button>
         )}
 
         {lasning === 'laddar' && <div style={{ ...TYP.meta, color: FARG.text2 }}>Läser markägarnas krav …</div>}

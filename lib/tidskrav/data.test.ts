@@ -72,3 +72,13 @@ describe('vakt: EN väg till tabellen', () => {
     expect(traffar).toEqual([join('lib', 'tidskrav', 'data.ts')]);
   });
 });
+
+describe('ändra', () => {
+  it('skickar bara vad, när, datum och anteckning; läser tillbaka raden', async () => {
+    const { andraTidskrav } = await import('./data');
+    const { sb, anrop } = klient({ data: [{ id: 'x', vad: 'gallring' }], error: null });
+    expect(await andraTidskrav(sb, 'x', { vad: 'gallring', nar_typ: 'senast', datum: '2027-03-15', anteckning: null })).toEqual({ ok: true, krav: { id: 'x', vad: 'gallring' } });
+    expect(anrop).toContain('update({"vad":"gallring","nar_typ":"senast","datum":"2027-03-15","anteckning":null})');
+    expect(anrop).toContain('eq("id","x")');
+  });
+});
