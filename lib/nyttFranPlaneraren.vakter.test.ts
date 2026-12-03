@@ -28,7 +28,7 @@ describe('Nytt från — inkopplingen i sidan', () => {
     expect(f).toContain('NYTT_PULS_MS');
   });
   it('korten under objektpillen flyttas ned med radens höjd (larm, instruktion, fastighetsgräns) — inget annat läggs över den', () => {
-    const antal = (sida.match(/VIDA_RAD_HOJD_PX \+ AVSTAND\.s : 0\}px \+ \$\{nyttRadH\}px/g) ?? []).length;
+    const antal = (sida.match(/\$\{radOverstPx\}px \+ \$\{nyttRadH\}px/g) ?? []).length;
     expect(antal).toBe(3);
     expect(sida).toMatch(/const nyttRadH = korvyActive && nyttFran\.rad \? NYTT_RAD_HOJD_PX \+ AVSTAND\.s : 0;/);
   });
