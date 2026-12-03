@@ -1085,7 +1085,7 @@ export default function OversiktV2Page() {
   const [tidskrav, setTidskrav] = useState<Tidskrav[]>([]);
   const [tidskravLas, setTidskravLas] = useState<'laddar' | 'ok' | 'saknas' | 'fel'>('laddar');
   const [tkOppen, setTkOppen] = useState(false);
-  const [tkNytt, setTkNytt] = useState<{ forval: { id: string; namn: string } | null } | null>(null);
+  const [tkNytt, setTkNytt] = useState<{ forval: { id: string; namn: string; typ?: string | null } | null } | null>(null);
   const [tkValt, setTkValt] = useState<string | null>(null);
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const laddaTidskrav = useCallback(async () => {
@@ -1098,7 +1098,7 @@ export default function OversiktV2Page() {
   const tkTrakt = useCallback((id: string): TidskravTrakt | null => (objektById.get(id) as TidskravTrakt | undefined) ?? null, [objektById]);
   const tkNamn = useCallback((id: string): string | null => objektById.get(id)?.namn ?? null, [objektById]);
   const tkBehover = useMemo(() => tidskrav.filter((k) => { const t = tidskravLage(k, k.objekt_id ? tkTrakt(k.objekt_id) : null, todayISO).ton; return t === 'rod' || t === 'orange'; }).length, [tidskrav, tkTrakt, todayISO]);
-  const tkSok = useMemo(() => objekt.map((o) => ({ id: o.id, namn: o.namn, markagare: (o as any).markagare ?? null, vo_nummer: o.vo_nummer ?? null, status: o.status })), [objekt]);
+  const tkSok = useMemo(() => objekt.map((o) => ({ id: o.id, namn: o.namn, markagare: (o as any).markagare ?? null, vo_nummer: o.vo_nummer ?? null, status: o.status, typ: o.typ ?? null })), [objekt]);
   const ersattKrav = (k: Tidskrav) => setTidskrav((l) => [...l.filter((x) => x.id !== k.id), k].sort((a, b) => a.datum.localeCompare(b.datum)));
   const sparaTidskrav = useCallback(async (rad: Record<string, unknown>): Promise<string | null> => {
     const svar = await skapaTidskrav(supabase, rad);
@@ -1376,7 +1376,7 @@ export default function OversiktV2Page() {
           fran={minPos} onGrotKlar={avslutaGrot}
           tidskrav={tidskravLas === 'ok' ? (
             <TidskravSektion krav={tidskrav.filter((k) => k.objekt_id === objektValt.id)} trakt={objektValt as TidskravTrakt} idag={todayISO} kanRedigera={kanRedigera}
-              onNytt={() => setTkNytt({ forval: { id: objektValt.id, namn: objektValt.namn } })} onOppna={(k) => setTkValt(k.id)} />
+              onNytt={() => setTkNytt({ forval: { id: objektValt.id, namn: objektValt.namn, typ: objektValt.typ ?? null } })} onOppna={(k) => setTkValt(k.id)} />
           ) : null}
           onClose={() => { setSelObjekt(null); setSelMaskin(null); }}
         />

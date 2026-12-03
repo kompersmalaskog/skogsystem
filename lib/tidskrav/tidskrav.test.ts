@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   fonster, narText, mening, lage, paborjat, manadensKrav, manadsRutor, manadsVal, saknas, tillRad, sok, startManad,
-  arRimligtDatum, dagarMellan, varstaTon, vemVar, NARA_DAGAR, type Tidskrav,
+  arRimligtDatum, dagarMellan, varstaTon, vemVar, vadForTyp, NARA_DAGAR, type Tidskrav,
 } from './tidskrav';
 
 const IDAG = '2026-12-03';
@@ -23,7 +23,7 @@ describe('fönstret och orden', () => {
   it('meningen: året bara när det inte är i år', () => {
     expect(mening(krav({}), '2027-01-10')).toBe('Gallring i februari');
     expect(mening(krav({}), IDAG)).toBe('Gallring i februari 2027');
-    expect(mening(krav({ vad: 'ris_ut', nar_typ: 'senast', datum: '2027-03-15' }), '2027-01-01')).toBe('Ris ut senast 15 mars');
+    expect(mening(krav({ vad: 'grot', nar_typ: 'senast', datum: '2027-03-15' }), '2027-01-01')).toBe('GROT senast 15 mars');
     expect(narText({ nar_typ: 'tidigast', datum: '2026-12-20' }, IDAG)).toBe('tidigast 20 dec');
   });
   it('vems och var: trakten går före det inskrivna', () => {
@@ -41,17 +41,27 @@ describe('fönstret och orden', () => {
 });
 
 describe('påbörjat räknas ur trakten', () => {
-  it('gallring/avverkning = skördningen, skotning = skotningen', () => {
+  it('slutavverkning/gallring = skördningen', () => {
     expect(paborjat('gallring', planerad)).toBe('ej');
     expect(paborjat('gallring', skordas)).toBe('pagar');
-    expect(paborjat('avverkning', skotas)).toBe('klar');
-    expect(paborjat('skotning', skordas)).toBe('ej');
-    expect(paborjat('skotning', skotas)).toBe('pagar');
-    expect(paborjat('skotning', { status: 'avslutat', typ: 'slutavverkning' })).toBe('klar');
+    expect(paborjat('slutavverkning', skotas)).toBe('klar');
   });
-  it('ris ut: klart bara när GROT är skotat; annars vet vi inte', () => {
-    expect(paborjat('ris_ut', { grot_status: 'skotat' })).toBe('klar');
-    expect(paborjat('ris_ut', { status: 'avslutat', typ: 'slutavverkning' })).toBeNull();
+  it('GROT och energiklippning på en egen trakt = dess steg', () => {
+    expect(paborjat('grot', { status: 'planerad', typ: 'grot' })).toBe('ej');
+    expect(paborjat('grot', { status: 'pagaende', fas: 'skotas', typ: 'grot' })).toBe('pagar');
+    expect(paborjat('energiklippning', { status: 'avslutat', typ: 'energiklippning' })).toBe('klar');
+  });
+  it('GROT på en avverkningstrakt: klart bara när GROT är skotat; annars vet vi inte', () => {
+    expect(paborjat('grot', { status: 'avslutat', typ: 'slutavverkning', grot_status: 'skotat' })).toBe('klar');
+    expect(paborjat('grot', { status: 'avslutat', typ: 'slutavverkning' })).toBeNull();
+    expect(paborjat('energiklippning', skordas)).toBeNull();
+  });
+  it('trakten föreslår VAD ur sin typ', () => {
+    expect(vadForTyp('slutavverkning')).toBe('slutavverkning');
+    expect(vadForTyp('GROT')).toBe('grot');
+    expect(vadForTyp('energiklippning')).toBe('energiklippning');
+    expect(vadForTyp('röjning')).toBeNull();
+    expect(vadForTyp(null)).toBeNull();
   });
   it('ingen trakt = vet inte', () => expect(paborjat('gallring', null)).toBeNull());
 });
@@ -66,7 +76,7 @@ describe('läget: orange när det närmar sig och inget är påbörjat, rött n�
     expect(lage(krav({}), planerad, '2027-02-10')).toEqual({ ton: 'orange', text: 'Inte påbörjat · 18 dagar kvar' });
   });
   it('senast: orange de sista dagarna, rött dagen efter', () => {
-    const k = krav({ vad: 'ris_ut', nar_typ: 'senast', datum: '2027-03-15' });
+    const k = krav({ vad: 'grot', nar_typ: 'senast', datum: '2027-03-15' });
     expect(lage(k, null, '2027-03-01')).toEqual({ ton: 'orange', text: '14 dagar kvar' });
     expect(lage(k, null, '2027-03-15')).toEqual({ ton: 'orange', text: 'i dag' });
     expect(lage(k, null, '2027-03-16')).toEqual({ ton: 'rod', text: 'Tiden gick ut 15 mars' });
@@ -84,7 +94,7 @@ describe('läget: orange när det närmar sig och inget är påbörjat, rött n�
     expect(lage(krav({}), { ...planerad, ar: 2027, manad: 2 }, IDAG).ton).toBe('tyst');
   });
   it('tidigast: aldrig rött; orange bara om arbetet börjat för tidigt', () => {
-    const k = krav({ vad: 'avverkning', nar_typ: 'tidigast', datum: '2027-04-01' });
+    const k = krav({ vad: 'slutavverkning', nar_typ: 'tidigast', datum: '2027-04-01' });
     expect(lage(k, planerad, IDAG)).toEqual({ ton: 'tyst', text: 'Får börja 1 apr 2027' });
     expect(lage(k, { status: 'pagaende', fas: 'skordas', typ: 'slutavverkning' }, IDAG)).toEqual({ ton: 'orange', text: 'Påbörjat före 1 apr 2027' });
     expect(lage(k, planerad, '2028-01-01').ton).toBe('tyst');
@@ -104,7 +114,7 @@ describe('kalendern', () => {
   it('månadens krav: hela-månaden-kravet och de daterade, rött först', () => {
     const lista = [
       krav({ id: 'a' }),
-      krav({ id: 'b', vad: 'ris_ut', nar_typ: 'senast', datum: '2027-02-10' }),
+      krav({ id: 'b', vad: 'grot', nar_typ: 'senast', datum: '2027-02-10' }),
       krav({ id: 'c', nar_typ: 'senast', datum: '2027-03-10' }),
     ];
     const m = manadensKrav(lista, 2027, 2, () => null, '2027-02-12');
@@ -129,19 +139,19 @@ describe('inmatningen', () => {
     expect(saknas({ ...n, markagare: 'Sven', vad: 'gallring' })).toBe('Välj när');
     expect(saknas({ ...n, markagare: 'Sven', vad: 'gallring', datum: '2027-02-15' })).toBe('Välj när');
     expect(saknas({ ...n, markagare: 'Sven', vad: 'gallring', datum: '2027-02-01' })).toBeNull();
-    expect(saknas({ ...n, objekt_id: 'o', vad: 'ris_ut', nar_typ: 'senast', datum: '2027-03-15' })).toBeNull();
+    expect(saknas({ ...n, objekt_id: 'o', vad: 'grot', nar_typ: 'senast', datum: '2027-03-15' })).toBeNull();
   });
   it('raden: kopplad trakt skickar inget namn (databasen fyller i det), tomma fält blir null', () => {
     expect(tillRad({ objekt_id: 'o', markagare: 'X', plats_text: 'Y', vad: 'gallring', nar_typ: 'manad', datum: '2027-02-01', anteckning: '  ' }))
       .toEqual({ objekt_id: 'o', markagare: null, plats_text: null, vad: 'gallring', nar_typ: 'manad', datum: '2027-02-01', anteckning: null });
-    expect(tillRad({ objekt_id: null, markagare: ' Sven Ek ', plats_text: '', vad: 'ris_ut', nar_typ: 'senast', datum: '2027-03-15', anteckning: 'v. 14' }))
+    expect(tillRad({ objekt_id: null, markagare: ' Sven Ek ', plats_text: '', vad: 'grot', nar_typ: 'senast', datum: '2027-03-15', anteckning: 'v. 14' }))
       .toMatchObject({ markagare: 'Sven Ek', plats_text: null, anteckning: 'v. 14' });
   });
 });
 
 describe('sökningen', () => {
   const objekt = [
-    { id: '1', namn: 'Bondeskog AU 2026', markagare: 'Anna Berg', vo_nummer: '11280797', status: 'pagaende' },
+    { id: '1', namn: 'Bondeskog AU 2026', markagare: 'Anna Berg', vo_nummer: '11280797', status: 'pagaende', typ: 'slutavverkning' },
     { id: '2', namn: 'Bondtorp', markagare: 'Per Ek', vo_nummer: '11280100', status: 'avslutat' },
     { id: '3', namn: 'Lidhem', markagare: 'Anna Berg', vo_nummer: '11281000', status: 'planerad' },
   ];
@@ -151,6 +161,7 @@ describe('sökningen', () => {
     expect(sok('anna lid', objekt, []).map((t) => t.typ === 'objekt' && t.titel)).toEqual(['Lidhem']);
     expect(sok('1128100', objekt, []).map((t) => t.typ === 'objekt' && t.titel)).toEqual(['Lidhem']);
     expect(sok('b', objekt, [])).toEqual([]);
+    expect(sok('bondeskog', objekt, [])[0]).toMatchObject({ typ: 'objekt', vad: 'slutavverkning' });
   });
   it('en markägare utan trakt från ett tidigare samtal hittas, en gång', () => {
     const k = [krav({ id: 'a', markagare: 'Sven Ek', plats_text: 'Bjällerhult' }), krav({ id: 'b', markagare: 'Sven Ek', plats_text: 'Bjällerhult' })];

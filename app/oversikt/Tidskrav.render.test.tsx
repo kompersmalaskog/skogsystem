@@ -16,8 +16,8 @@ afterEach(() => { act(() => rot?.unmount()); el?.remove(); rot = null; document.
 
 const IDAG = '2026-12-03';
 const OBJEKT = [
-  { id: 'o1', namn: 'Bondeskog AU 2026', markagare: 'Anna Berg', vo_nummer: '11280797', status: 'planerad' },
-  { id: 'o2', namn: 'Lidhem', markagare: 'Per Ek', vo_nummer: '11281000', status: 'planerad' },
+  { id: 'o1', namn: 'Bondeskog AU 2026', markagare: 'Anna Berg', vo_nummer: '11280797', status: 'planerad', typ: 'gallring' },
+  { id: 'o2', namn: 'Lidhem', markagare: 'Per Ek', vo_nummer: '11281000', status: 'planerad', typ: 'slutavverkning' },
 ];
 const k = (p: Partial<Tidskrav>): Tidskrav => ({ id: 'k', objekt_id: null, markagare: null, plats_text: null, lat: null, lng: null, vad: 'gallring', nar_typ: 'manad', datum: '2026-12-01', anteckning: null, skapad_av: null, skapad_at: '2026-12-01T00:00:00Z', klar_at: null, ...p });
 
@@ -28,8 +28,8 @@ const skriv = async (input: HTMLInputElement, v: string) => {
 };
 const tryck = async (b: Element | undefined | null) => { expect(b).toBeTruthy(); await act(async () => { (b as HTMLElement).click(); }); };
 
-describe('inmatningen: fyra tryck plus sökningen', () => {
-  it('sök "bond" → Bondeskog · Gallring · Feb 2027 · Spara = raden som sparas', async () => {
+describe('inmatningen: högst fyra tryck plus sökningen', () => {
+  it('sök "bond" → Bondeskog (Gallring förvalt ur trakten) · Feb 2027 · Spara = tre tryck', async () => {
     const sparat: unknown[] = []; let stangt = 0;
     await montera(<TidskravInmatning objekt={OBJEKT} krav={[]} idag={IDAG} onSpara={async (r) => { sparat.push(r); return null; }} onStang={() => { stangt += 1; }} />);
     const spara = knapp('Spara')!;
@@ -37,12 +37,12 @@ describe('inmatningen: fyra tryck plus sökningen', () => {
     await skriv(document.querySelector('input')!, 'bond');
     let tryckt = 0;
     await tryck([...document.querySelectorAll('[data-tidskrav-traffar] button')].find((b) => b.textContent?.includes('Bondeskog'))); tryckt++;
-    await tryck(knapp('Gallring')); tryckt++;
+    expect(knapp('Gallring')!.getAttribute('aria-checked')).toBe('true'); // trakten är en gallring
     await tryck(knapp('Feb 2027')); tryckt++;
     expect(knapp('Spara')!.disabled).toBe(false);
     if (process.env.TIDSKRAV_ARK_HTML) writeFileSync(process.env.TIDSKRAV_ARK_HTML, `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#000;font-family:-apple-system,system-ui,sans-serif}</style><style>${designCss}</style></head><body>${document.body.innerHTML}</body></html>`);
     await tryck(knapp('Spara')); tryckt++;
-    expect(tryckt).toBe(4);
+    expect(tryckt).toBe(3);
     expect(sparat).toEqual([{ objekt_id: 'o1', markagare: null, plats_text: null, vad: 'gallring', nar_typ: 'manad', datum: '2027-02-01', anteckning: null }]);
     expect(stangt).toBe(1);
   });
@@ -52,24 +52,25 @@ describe('inmatningen: fyra tryck plus sökningen', () => {
     await skriv(document.querySelector('input')!, 'Sven Ek');
     await tryck([...document.querySelectorAll('[data-tidskrav-traffar] button')].find((b) => b.textContent?.includes('+ Ny markägare: Sven Ek')));
     await skriv([...document.querySelectorAll('input')].find((i) => i.placeholder === 'By eller fastighet')!, 'Bjällerhult');
-    await tryck(knapp('Ris ut'));
+    await tryck(knapp('GROT'));
     await tryck(knapp('Senast'));
     await skriv(document.querySelector('input[type=date]') as HTMLInputElement, '2027-03-15');
     await tryck(knapp('Spara'));
-    expect(sparat[0]).toMatchObject({ objekt_id: null, markagare: 'Sven Ek', plats_text: 'Bjällerhult', vad: 'ris_ut', nar_typ: 'senast', datum: '2027-03-15' });
+    expect(sparat[0]).toMatchObject({ objekt_id: null, markagare: 'Sven Ek', plats_text: 'Bjällerhult', vad: 'grot', nar_typ: 'senast', datum: '2027-03-15' });
   });
-  it('öppnat från en trakt: bara vad, när och Spara', async () => {
+  it('öppnat från en trakt: VAD förvalt ur typen, går att byta; när och Spara', async () => {
     const sparat: any[] = [];
-    await montera(<TidskravInmatning objekt={OBJEKT} krav={[]} forval={{ id: 'o2', namn: 'Lidhem' }} idag={IDAG} onSpara={async (r) => { sparat.push(r); return null; }} onStang={() => {}} />);
+    await montera(<TidskravInmatning objekt={OBJEKT} krav={[]} forval={{ id: 'o2', namn: 'Lidhem', typ: 'slutavverkning' }} idag={IDAG} onSpara={async (r) => { sparat.push(r); return null; }} onStang={() => {}} />);
     expect(document.querySelector('[data-tidskrav-traffar]')).toBeNull();
     expect(knapp('Ändra')).toBeUndefined();
-    await tryck(knapp('Skotning')); await tryck(knapp('Jan 2027')); await tryck(knapp('Spara'));
-    expect(sparat[0]).toMatchObject({ objekt_id: 'o2', vad: 'skotning', datum: '2027-01-01' });
+    expect(knapp('Slutavverkning')!.getAttribute('aria-checked')).toBe('true');
+    await tryck(knapp('GROT')); await tryck(knapp('Jan 2027')); await tryck(knapp('Spara'));
+    expect(sparat[0]).toMatchObject({ objekt_id: 'o2', vad: 'grot', datum: '2027-01-01' });
   });
   it('ett fel vid sparning står kvar i arket, arket stängs inte', async () => {
     let stangt = 0;
     await montera(<TidskravInmatning objekt={OBJEKT} krav={[]} forval={{ id: 'o2', namn: 'Lidhem' }} idag={IDAG} onSpara={async () => 'Bara admin kan lägga in markägarens krav.'} onStang={() => { stangt += 1; }} />);
-    await tryck(knapp('Skotning')); await tryck(knapp('Dec')); await tryck(knapp('Spara'));
+    await tryck(knapp('Energiklippning')); await tryck(knapp('Dec')); await tryck(knapp('Spara'));
     expect(document.querySelector('[role=alert]')?.textContent).toBe('Bara admin kan lägga in markägarens krav.');
     expect(stangt).toBe(0);
   });
@@ -78,8 +79,8 @@ describe('inmatningen: fyra tryck plus sökningen', () => {
 describe('kalendern', () => {
   const KRAV = [
     k({ id: 'a', objekt_id: 'o1', vad: 'gallring', nar_typ: 'manad', datum: '2026-12-01' }),
-    k({ id: 'b', markagare: 'Sven Ek', plats_text: 'Bjällerhult', vad: 'ris_ut', nar_typ: 'senast', datum: '2026-12-02', anteckning: 'ska plantera v. 14' }),
-    k({ id: 'c', objekt_id: 'o2', vad: 'avverkning', nar_typ: 'tidigast', datum: '2026-12-20' }),
+    k({ id: 'b', markagare: 'Sven Ek', plats_text: 'Bjällerhult', vad: 'grot', nar_typ: 'senast', datum: '2026-12-02', anteckning: 'ska plantera v. 14' }),
+    k({ id: 'c', objekt_id: 'o2', vad: 'slutavverkning', nar_typ: 'tidigast', datum: '2026-12-20' }),
   ];
   const trakt = (id: string) => (id === 'o1' ? { status: 'planerad', typ: 'gallring' } : id === 'o2' ? { status: 'planerad', typ: 'slutavverkning' } : null);
   const namn = (id: string) => OBJEKT.find((o) => o.id === id)?.namn ?? null;

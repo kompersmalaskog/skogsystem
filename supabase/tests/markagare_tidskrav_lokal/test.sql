@@ -12,9 +12,9 @@ select set_config('test.uid', '10000000-0000-0000-0000-00000000000a', false);
 insert into markagare_tidskrav (objekt_id, vad, nar_typ, datum, skapad_av)
   values ('20000000-0000-0000-0000-000000000001', 'gallring', 'manad', '2027-02-01', '00000000-0000-0000-0000-00000000000f');
 insert into markagare_tidskrav (markagare, plats_text, vad, nar_typ, datum, anteckning)
-  values ('Sven Ek', 'Bjällerhult', 'ris_ut', 'senast', '2027-03-15', 'ska plantera v. 14');
+  values ('Sven Ek', 'Bjällerhult', 'grot', 'senast', '2027-03-15', 'ska plantera v. 14');
 insert into markagare_tidskrav (objekt_id, vad, nar_typ, datum)
-  values ('20000000-0000-0000-0000-000000000001', 'ris_ut', 'senast', '2027-03-15');
+  values ('20000000-0000-0000-0000-000000000001', 'grot', 'senast', '2027-03-15');
 do $$ declare v uuid; n int; begin
   select skapad_av into v from markagare_tidskrav where vad = 'gallring';
   if v <> '00000000-0000-0000-0000-00000000000a' then raise exception 'FEL: skapad_av ska vara den inloggade, är %', v; end if;
@@ -31,6 +31,10 @@ do $$ begin
     raise exception 'FEL: månadskrav mitt i månaden gick in'; exception when check_violation then null; end;
   begin insert into markagare_tidskrav (markagare, vad, nar_typ, datum) values ('X', 'plantering', 'senast', '2027-02-15');
     raise exception 'FEL: okänt vad gick in'; exception when check_violation then null; end;
+  begin insert into markagare_tidskrav (markagare, vad, nar_typ, datum) values ('X', 'ris_ut', 'senast', '2027-02-15');
+    raise exception 'FEL: det gamla vad-värdet ris_ut gick in'; exception when check_violation then null; end;
+  insert into markagare_tidskrav (markagare, vad, nar_typ, datum) values ('X', 'slutavverkning', 'senast', '2027-02-15'), ('X', 'energiklippning', 'senast', '2027-02-15');
+  delete from markagare_tidskrav where markagare = 'X';
   begin insert into markagare_tidskrav (markagare, vad, nar_typ, datum) values ('X', 'gallring', 'ungefar', '2027-02-15');
     raise exception 'FEL: okänd nar_typ gick in'; exception when check_violation then null; end;
   begin insert into markagare_tidskrav (markagare, vad, nar_typ, datum, lat) values ('X', 'gallring', 'senast', '2027-02-15', 56.6);

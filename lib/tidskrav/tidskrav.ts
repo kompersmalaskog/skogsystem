@@ -5,8 +5,8 @@
 // maskinkön och maskinvyn säger exakt samma sak om samma krav. Ingen vy räknar läget själv.
 //
 //   manad    "Gallring i februari"         fönster 1–28 feb, ska vara klart sista dagen
-//   senast   "Ris ut senast 15 mars"        ska vara klart den dagen
-//   tidigast "Avverkning tidigast 1 april"  får inte börja före den dagen (inget slut)
+//   senast   "GROT senast 15 mars"          ska vara klart den dagen
+//   tidigast "Slutavverkning tidigast 1 april"  får inte börja före den dagen (inget slut)
 //
 // LÄGET räknas, lagras aldrig (påbörjat/klart ändras när maskinerna kör, inte när någon trycker):
 //   klar     kravet bockat av för hand, eller trakten har gjort det kravet gäller (fasSteg / grot_status)
@@ -18,7 +18,8 @@
 
 import { fasSteg } from '@/lib/objektVal';
 
-export type TidskravVad = 'gallring' | 'avverkning' | 'skotning' | 'ris_ut';
+/** Samma ord som objekt.typ (Martin 2026-12-03: "slutavverkning, gallring, GROT, energiklippning"). */
+export type TidskravVad = 'slutavverkning' | 'gallring' | 'grot' | 'energiklippning';
 export type NarTyp = 'manad' | 'senast' | 'tidigast';
 
 /** En rad ur `markagare_tidskrav`, så som appen läser den. */
@@ -51,9 +52,14 @@ export interface TidskravTrakt {
 }
 
 export const VAD: readonly (readonly [TidskravVad, string])[] = [
-  ['gallring', 'Gallring'], ['avverkning', 'Avverkning'], ['skotning', 'Skotning'], ['ris_ut', 'Ris ut'],
+  ['slutavverkning', 'Slutavverkning'], ['gallring', 'Gallring'], ['grot', 'GROT'], ['energiklippning', 'Energiklippning'],
 ];
 export const VAD_TEXT: Record<TidskravVad, string> = Object.fromEntries(VAD) as Record<TidskravVad, string>;
+/** Trakten säger vad: en slutavverkning är en slutavverkning. null = okänd typ (då väljer man själv). */
+export function vadForTyp(typ: string | null | undefined): TidskravVad | null {
+  const t = String(typ ?? '').trim().toLowerCase();
+  return (VAD.find(([id]) => id === t)?.[0]) ?? null;
+}
 export const NAR: readonly (readonly [NarTyp, string])[] = [['manad', 'Under månad'], ['senast', 'Senast'], ['tidigast', 'Tidigast']];
 
 /** Orange så här många dagar före dagen arbetet måste börja (månad: månadens första dag; senast: sista dagen). */
@@ -104,7 +110,7 @@ export function narText(t: Pick<Tidskrav, 'nar_typ' | 'datum'>, idag: string): s
   return `${t.nar_typ === 'senast' ? 'senast' : 'tidigast'} ${datumText(t.datum, idag)}`;
 }
 
-/** Hela kravet i en mening: "Gallring i februari", "Ris ut senast 15 mars". */
+/** Hela kravet i en mening: "Gallring i februari", "GROT senast 15 mars". */
 export function mening(t: Pick<Tidskrav, 'vad' | 'nar_typ' | 'datum'>, idag: string): string {
   return `${VAD_TEXT[t.vad]} ${narText(t, idag)}`;
 }
@@ -117,15 +123,21 @@ export function vemVar(t: Pick<Tidskrav, 'markagare' | 'plats_text'>, traktNamn:
 
 export type Paborjat = 'ej' | 'pagar' | 'klar';
 
-/** Har trakten gjort det kravet gäller? Gallring/avverkning = skördningen, skotning = skotningen, ris ut = GROT skotat. null = vet inte. */
+/**
+ * Har trakten gjort det kravet gäller? null = vet inte.
+ *   slutavverkning/gallring → skördningen (fasSteg).
+ *   GROT/energiklippning på en GROT- eller klippningstrakt → dess enda steg (skotningen/klippningen, fasSteg).
+ *   GROT på en avverkningstrakt → klart när objekt.grot_status = 'skotat' (riset har inget "pågår" i datan).
+ */
 export function paborjat(vad: TidskravVad, o: TidskravTrakt | null | undefined): Paborjat | null {
   if (!o) return null;
-  if (vad === 'ris_ut') return o.grot_status === 'skotat' ? 'klar' : null; // riset har inget "pågår" i datan
   const steg = fasSteg(o);
   const st = String(o.status ?? '').trim().toLowerCase();
+  const virkesTrakt = /slutavverk|gallring/i.test(String(o.typ ?? ''));
+  if ((vad === 'grot' || vad === 'energiklippning') && virkesTrakt) return vad === 'grot' && o.grot_status === 'skotat' ? 'klar' : null;
   if (!steg) return st === 'pagaende' ? 'pagar' : null; // pågående utan känd fas
-  const s = steg.find((x) => x.id === (vad === 'skotning' ? 'skot' : 'skord'));
-  if (!s) return null; // t.ex. gallringskrav på en GROT-trakt utan skördning
+  const s = steg.find((x) => x.id === (vad === 'grot' || vad === 'energiklippning' ? 'skot' : 'skord'));
+  if (!s) return null; // t.ex. ett gallringskrav på en GROT-trakt
   return s.lage === 'klar' ? 'klar' : s.lage === 'pagar' ? 'pagar' : 'ej';
 }
 
@@ -250,9 +262,9 @@ export function tillRad(n: NyttKrav) {
 
 // ---- Sökningen ------------------------------------------------------------------------------------------------------------
 
-export interface SokObjekt { id: string; namn: string; markagare?: string | null; vo_nummer?: string | null; status?: string | null }
+export interface SokObjekt { id: string; namn: string; markagare?: string | null; vo_nummer?: string | null; status?: string | null; typ?: string | null }
 export type SokTraff =
-  | { typ: 'objekt'; id: string; titel: string; under: string | null }
+  | { typ: 'objekt'; id: string; titel: string; under: string | null; vad: TidskravVad | null }
   | { typ: 'markagare'; namn: string; plats: string | null; under: string };
 
 const norm = (s: string) => s.toLocaleLowerCase('sv').normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -269,7 +281,7 @@ export function sok(q: string, objekt: readonly SokObjekt[], krav: readonly Tids
   const obj = objekt
     .filter((o) => traffar(`${o.namn} ${o.markagare ?? ''} ${o.vo_nummer ?? ''}`))
     .sort((a, b) => Number(a.status === 'avslutat') - Number(b.status === 'avslutat') || a.namn.localeCompare(b.namn, 'sv'))
-    .map((o): SokTraff => ({ typ: 'objekt', id: o.id, titel: o.namn, under: [o.markagare, o.status === 'avslutat' ? 'avslutad' : null].filter(Boolean).join(' · ') || null }));
+    .map((o): SokTraff => ({ typ: 'objekt', id: o.id, titel: o.namn, under: [o.markagare, o.status === 'avslutat' ? 'avslutad' : null].filter(Boolean).join(' · ') || null, vad: vadForTyp(o.typ) }));
   const sedda = new Set<string>();
   const mark: SokTraff[] = [];
   for (const k of krav) {

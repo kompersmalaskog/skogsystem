@@ -19,7 +19,7 @@ import Falt from '@/components/design/Falt';
 import Flikkontroll from '@/components/design/Flikkontroll';
 import Manadsvaljare from '@/components/design/Manadsvaljare';
 import {
-  VAD, NAR, MANAD_LANG, mening, vemVar, lage, manadensKrav, manadsRutor, manadsVal, saknas, tillRad, sok, varstaTon,
+  VAD, NAR, MANAD_LANG, vadForTyp, mening, vemVar, lage, manadensKrav, manadsRutor, manadsVal, saknas, tillRad, sok, varstaTon,
   type Tidskrav, type TidskravTrakt, type TidskravTon, type TidskravVad, type NarTyp, type NyttKrav, type SokObjekt, type SokTraff,
 } from '@/lib/tidskrav/tidskrav';
 
@@ -71,8 +71,8 @@ const Etikett = ({ children }: { children: React.ReactNode }) => <div style={{ .
 export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang }: {
   objekt: readonly SokObjekt[];
   krav: readonly Tidskrav[];
-  /** Öppnat från en trakt: VEM är redan vald. */
-  forval?: { id: string; namn: string } | null;
+  /** Öppnat från en trakt: VEM är redan vald (och VAD ur traktens typ). */
+  forval?: { id: string; namn: string; typ?: string | null } | null;
   idag: string;
   /** Sparar raden; svarar null när den landat, annars felet i klartext. */
   onSpara: (rad: ReturnType<typeof tillRad>) => Promise<string | null>;
@@ -80,7 +80,8 @@ export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang
 }) {
   const [vem, setVem] = useState<Vem | null>(forval ? { typ: 'objekt', id: forval.id, namn: forval.namn } : null);
   const [q, setQ] = useState('');
-  const [vad, setVad] = useState<TidskravVad | null>(null);
+  // VAD följer trakten (en slutavverkning är en slutavverkning) — förvalt, går att byta, och sparas först på Spara.
+  const [vad, setVad] = useState<TidskravVad | null>(vadForTyp(forval?.typ));
   const [narTyp, setNarTyp] = useState<NarTyp>('manad');
   const [datum, setDatum] = useState<string | null>(null);
   const [anteckning, setAnteckning] = useState('');
@@ -97,7 +98,10 @@ export function TidskravInmatning({ objekt, krav, forval, idag, onSpara, onStang
   };
   const kvar = saknas(nytt);
 
-  const valjTraff = (t: SokTraff) => { setVem(t.typ === 'objekt' ? { typ: 'objekt', id: t.id, namn: t.titel } : { typ: 'ny', namn: t.namn, plats: t.plats ?? '' }); setQ(''); };
+  const valjTraff = (t: SokTraff) => {
+    setVem(t.typ === 'objekt' ? { typ: 'objekt', id: t.id, namn: t.titel } : { typ: 'ny', namn: t.namn, plats: t.plats ?? '' }); setQ('');
+    if (t.typ === 'objekt' && t.vad) setVad(t.vad);
+  };
   const bytNarTyp = (t: NarTyp) => { if (t !== narTyp) { setNarTyp(t); setDatum(null); } };
 
   const spara = async () => {
