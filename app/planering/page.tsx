@@ -3,6 +3,8 @@ import { useState, useRef, useEffect, useCallback, useMemo, useContext } from 'r
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
+import { medAbortRetry } from '@/lib/supabaseRetry'
+import { arPermanentDbFel, hamtaMedBackoff, markeringarSaknasText } from '@/lib/hamtning'
 import { lasStruket, vaxlaStruken, giltigVidaText, type Struken } from '@/lib/vidaStruket'
 import { LjudSpelare } from '@/components/LjudSpelare'
 import { gpsGuardAccepts, haversineMeters } from '@/lib/gps-guard'
@@ -1051,7 +1053,7 @@ export default function PlannerPage() {
   // Markeringar: lokalt först, kö mot servern, hämtning som sammanfogas med det som väntar (lib/hooks/useMarkeringarSynk — laddning, hämta om, spara, radera,
   // lokal sparning vid ändringar och flush). `saveMarkerToDb`/`deleteMarkerFromDb`/`refetchMarkers` behåller sina gamla namn för alla anropsställen.
   const nyttHamtadRef = useRef<(m: readonly any[], farsk: boolean) => void>(() => {});   // "Nytt från …": fylls av useNyttFranPlaneraren längre ner
-  const { saveMarker: saveMarkerToDb, deleteMarker: deleteMarkerFromDb, refetch: refetchMarkers } = useMarkeringarSynk<Marker>({
+  const { saveMarker: saveMarkerToDb, deleteMarker: deleteMarkerFromDb, refetch: refetchMarkers, laddarInte: markeringarLaddarInte } = useMarkeringarSynk<Marker>({
     objektId: valtObjekt?.id ? String(valtObjekt.id) : undefined,
     // Vem som sparar stämplas i det som skrivs (andradAv/andradAvNamn): personkonto → förnamn; maskinkonto → förarens förnamn om någon låst upp, annars maskinens namn.
     forfattare: () => currentMedarbetare ? {
@@ -1059,9 +1061,11 @@ export default function PlannerPage() {
       namn: andradAvNamn({ upplastNamn: maskinKonto.upplast?.namn ?? null, konto: currentMedarbetare, maskinNamn: maskinModell(dimMaskiner.find((m) => m.maskin_id === (testlage?.maskinId ?? enhetMaskinId))) }),
     } : null,
     markers, markersLoaded, setMarkers, setMarkersLoaded, typAv: getMarkerTyp,
+    // En auth-lås-abort (lib/supabaseRetry) tas om direkt; allt annat som felar KASTAR — hooken försöker då igen med växande väntetid tills raderna lästs
+    // (lib/hamtning) och loggar felet. Förut: ett fel gav null, och trakten stod tom tills något annat råkade hämta om.
     hamtaServer: async (objektId) => {
-      const { data, error } = await supabase.from('planering_markeringar').select('marker_id, data').eq('objekt_id', objektId);
-      if (error) { console.error('Kunde inte hämta markeringar:', error); return null; }
+      const { data, error } = await medAbortRetry(() => supabase.from('planering_markeringar').select('marker_id, data').eq('objekt_id', objektId));
+      if (error) { console.error('Kunde inte hämta markeringar:', error); throw error; }
       return (data || []) as ServerRad[];
     },
     refs: { persistedIds: persistedMarkerIdsRef, persistedSnapshot: persistedSnapshotRef, mergeChecked: mergeCheckedIdsRef, objekt: markersObjektIdRef, sparPagar: sparPagarRef, upptagen: upptagenRef },
@@ -10900,9 +10904,10 @@ export default function PlannerPage() {
     let avbruten = false;
     (async () => {
       try {
-        const { data, error } = await supabase.from('hyttspar').select('roll, datum, points').eq('objekt_id', objektId);
-        if (avbruten) return;
-        if (error) { console.error('[Planspår] hämtning:', error.message); return; }
+        // Övergående fel (auth-lås-abort, nät) tas om med växande väntetid tills spåren lästs, och loggas (lib/hamtning) — förut: ett fel och inga spår.
+        const svar = await hamtaMedBackoff('planspar', () => supabase.from('hyttspar').select('roll, datum, points').eq('objekt_id', objektId), { avbruten: () => avbruten, permanent: arPermanentDbFel });
+        if (avbruten || svar.error) { if (svar.error) console.error('[Planspår] hämtning:', (svar.error as any)?.message ?? svar.error); return; }
+        const data = svar.data;
         // Varje dag för sig, rensad och lätt utjämnad (lib/korspar) — cachad per dag och objekt, så ett byte av vy räknar inte om.
         const linjerPerRoll: { skordare: [number, number][][]; skotare: [number, number][][] } = { skordare: [], skotare: [] };
         for (const r of (data || [])) {
@@ -10972,9 +10977,11 @@ export default function PlannerPage() {
     if (!valtObjekt?.id) { try { src.setData(INGA_YTOR); } catch { /* */ } return; }
     let avbruten = false;
     (async () => {
-      const { data, error } = await supabase.from('skotning_uttag').select('polygon_coords').eq('objekt_id', valtObjekt.id);
+      // Övergående fel tas om med växande väntetid tills ytorna lästs (lib/hamtning); tills dess ritas ingen grå yta (kartan påstår aldrig något den inte vet).
+      const svar = await hamtaMedBackoff('klart-ytor', () => supabase.from('skotning_uttag').select('polygon_coords').eq('objekt_id', valtObjekt.id), { avbruten: () => avbruten, permanent: arPermanentDbFel });
       if (avbruten) return;
-      if (error) { console.error('[Klart] skotade ytor kunde inte läsas:', error); try { src.setData(INGA_YTOR); } catch { /* */ } return; }
+      if (svar.error) { console.error('[Klart] skotade ytor kunde inte läsas:', svar.error); try { src.setData(INGA_YTOR); } catch { /* */ } return; }
+      const data = svar.data;
       try { src.setData(skotadeYtor(data as any)); } catch { /* */ }
     })();
     return () => { avbruten = true; };
@@ -13217,8 +13224,12 @@ export default function PlannerPage() {
   useEffect(() => { if (!inst.paminnelse) setPaminnelseOppen(null); }, [inst.paminnelse]);
   // Instruktionskortet och påminnelsen sitter på samma plats (under objektpillen och larmets/grindens kort).
   const nyttRadH = korvyActive && nyttFran.rad ? NYTT_RAD_HOJD_PX + AVSTAND.s : 0;   // raden "Nytt från …" sitter under objektpillen; korten under flyttas ned
-  const larmTopBas = `env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px + ${nyttRadH}px`;
-  const instruktionTop = `calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px + ${nyttRadH}px + ${grindKort ? GRIND_KORT_HOJD_PX + AVSTAND.s : 0}px)`;
+  // Raderna under pillen ("Vidas lager saknas", "Symbolerna laddas inte") staplas; kort och rader under dem flyttas ned lika mycket.
+  const vidaRadH = korvyActive && vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0;
+  const markSaknasVisas = korvyActive && markeringarLaddarInte;
+  const radOverstPx = vidaRadH + (markSaknasVisas ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0);
+  const larmTopBas = `env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px + ${nyttRadH}px`;
+  const instruktionTop = `calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px + ${nyttRadH}px + ${grindKort ? GRIND_KORT_HOJD_PX + AVSTAND.s : 0}px)`;
   // LARMPLATSEN — "Kommer en ambulans hit?" (lib/larmKontroll, Martin 2026-11-10): i maskinen och för planeraren ute med telefonen,
   // en gång per larmplats som ingen bekräftat, när man står inom 50 m med färsk position. Allt annat överst (larm, lossning, besök,
   // risker, instruktioner, grind) går före. I testläget sparas svaren bara i minnet.
@@ -15664,10 +15675,16 @@ export default function PlannerPage() {
       {korvyActive && vidaFel.fel && (
         <VidaSaknasRad top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px)`} />
       )}
+      {markSaknasVisas && (
+        <VidaSaknasRad
+          text={markeringarSaknasText(markers.length > 0)} testid="markeringar-saknas-rad"
+          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaRadH}px)`}
+        />
+      )}
       {korvyActive && nyttFran.rad && (
         <NyttFranRad
           text={nyttFran.rad.text} ton={nyttFran.rad.ton} antal={nyttFran.rad.antal} onTryck={nyttFran.tryck}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px)`}
+          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px)`}
         />
       )}
       {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
@@ -15816,7 +15833,7 @@ export default function PlannerPage() {
           gps={gps}
           hamtaAvstand={() => (korvyActive && !skotarKorvy ? fastighetsFall(gps.pos(), ragang, FASTIGHET_FALL_M + 4)?.avstandM ?? null : null)}
           onVisa={() => setLarmMalbildOppen('kant')}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px + ${nyttRadH}px)`}
+          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px + ${nyttRadH}px)`}
         />
       )}
       {korvyActive && larm.settRad && (

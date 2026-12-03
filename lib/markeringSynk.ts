@@ -97,8 +97,8 @@ export function sammanfoga(server: ServerRad[], vantande: VantandeMarkering[], n
 
 // ── Kön ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Väntetid före nästa försök: 5 s, 10 s, 20 s … högst 2 min (fältdata ska upp så fort nätet finns). */
-export const synkBackoffMs = (forsok: number) => Math.min(2 * 60_000, 5_000 * 2 ** Math.max(0, forsok - 1));
+/** Väntetid före nästa försök: 2 s, 4 s, 8 s … högst 2 min (fältdata ska upp så fort nätet finns — en ny symbol inom några sekunder). */
+export const synkBackoffMs = (forsok: number) => Math.min(2 * 60_000, 2_000 * 2 ** Math.max(0, forsok - 1));
 
 export interface ServerInfo {
   /** serverns `andradTs` (0 = saknas) */
@@ -121,12 +121,33 @@ export interface SynkDeps {
   /** markeringar som nu ligger på servern (fotokön kan koppla sina foton) */
   paSynkad?: (r: { objektId: string; markerIds: string[] }) => void;
   paKrock?: (k: Krock) => void;
+  /** Ett varv skickade `antal` ändringar. `vantatMs` = hur länge den äldsta låg i kön, `forsok` = flest misslyckade försök bland dem (loggas: tid till servern). */
+  paSkickad?: (r: { antal: number; vantatMs: number; forsok: number }) => void;
+  /** Ett varv misslyckades för `antal` ändringar (felet loggas där det är känt: skrivUpsert/skrivDelete/lasInfo). */
+  paMisslyckad?: (r: { antal: number; forsok: number; vad: 'delete' | 'upsert' | 'info' }) => void;
+  /** Planerar nästa varv (standard: setTimeout). Kön väcker sig själv när något väntar på backoff — annars hade en misslyckad skrivning legat till nästa 20 s-trigger. */
+  planera?: (ms: number, fn: () => void) => void;
 }
 
 export function skapaMarkeringSynk(d: SynkDeps) {
   const nu = d.nu ?? (() => Date.now());
   const andrad = () => { try { d.paForandring?.(); } catch { /* */ } };
   let pagar: Promise<void> | null = null;
+  let nastaVarv: ReturnType<typeof setTimeout> | null = null;
+  /** Efter ett varv: finns ändringar som väntar på backoff väcks kön själv precis när den första är förfallen (annars väntade en misslyckad skrivning på nästa jämna trigger, upp till 20 s + backoff). */
+  async function planeraNasta(): Promise<void> {
+    try {
+      const kvar = await d.lager.alla();
+      if (kvar.length === 0) return;
+      const nastaTid = Math.min(...kvar.map((v) => v.nastaForsok));
+      if (!Number.isFinite(nastaTid) || nastaTid <= 0) return;   // 0 = ny post utan försök: den väntar inte på backoff
+      const ms = Math.max(250, nastaTid - nu() + 50);
+      if (nastaVarv) clearTimeout(nastaVarv);
+      const gor = () => { nastaVarv = null; void kor(false); };
+      if (d.planera) d.planera(ms, gor);
+      else { nastaVarv = setTimeout(gor, ms); try { (nastaVarv as any)?.unref?.(); } catch { /* */ } }
+    } catch { /* nästa trigger försöker igen */ }
+  }
   // Strikt växande stämpel: två ändringar inom samma millisekund får olika `andrad`, så en kvittering aldrig tar bort den nyare av dem.
   let senaste = 0;
   const stampel = () => { const t = nu(); senaste = t > senaste ? t : senaste + 1; return senaste; };
@@ -185,8 +206,9 @@ export function skapaMarkeringSynk(d: SynkDeps) {
       // Raderingar: en i taget.
       for (const v of forfallna.filter((x) => x.op === 'delete')) {
         try {
-          if (await d.skrivDelete(v.objektId, v.markerId)) { if (await kvittera(v)) andrad(); } else await misslyckades(v);
-        } catch { await misslyckades(v); }
+          if (await d.skrivDelete(v.objektId, v.markerId)) { if (await kvittera(v)) andrad(); try { d.paSkickad?.({ antal: 1, vantatMs: nu() - v.andrad, forsok: v.forsok }); } catch { /* */ } }
+          else { await misslyckades(v); try { d.paMisslyckad?.({ antal: 1, forsok: v.forsok + 1, vad: 'delete' }); } catch { /* */ } }
+        } catch { await misslyckades(v); try { d.paMisslyckad?.({ antal: 1, forsok: v.forsok + 1, vad: 'delete' }); } catch { /* */ } }
       }
 
       // Nya/ändrade: per objekt, ett anrop för serverns tider och ett för skrivningen.
@@ -198,7 +220,7 @@ export function skapaMarkeringSynk(d: SynkDeps) {
           // ändringarna ändå utan kontroll (är nätet borta misslyckas skrivningen ändå och försöket räknas; fältdata går före en krock-kontroll).
           let info = await d.lasInfo(objektId, lista.map((v) => v.markerId));
           if (!info) {
-            if (Math.max(...lista.map((v) => v.forsok)) < 2) { for (const v of lista) await misslyckades(v); continue; }
+            if (Math.max(...lista.map((v) => v.forsok)) < 2) { for (const v of lista) await misslyckades(v); try { d.paMisslyckad?.({ antal: lista.length, forsok: Math.max(...lista.map((v) => v.forsok)) + 1, vad: 'info' }); } catch { /* */ } continue; }
             info = new Map();
           }
           const skicka: VantandeMarkering[] = [];
@@ -227,10 +249,11 @@ export function skapaMarkeringSynk(d: SynkDeps) {
             for (const v of skicka) if (await kvittera(v)) klara.push(v.markerId);
             if (klara.length) andrad();
             try { d.paSynkad?.({ objektId, markerIds: skicka.map((v) => v.markerId) }); } catch { /* */ }
-          } else for (const v of skicka) await misslyckades(v);
-        } catch { for (const v of lista) await misslyckades(v); }
+            try { d.paSkickad?.({ antal: skicka.length, vantatMs: nu() - Math.min(...skicka.map((v) => v.andrad)), forsok: Math.max(...skicka.map((v) => v.forsok)) }); } catch { /* */ }
+          } else { for (const v of skicka) await misslyckades(v); try { d.paMisslyckad?.({ antal: skicka.length, forsok: Math.max(...skicka.map((v) => v.forsok)) + 1, vad: 'upsert' }); } catch { /* */ } }
+        } catch { for (const v of lista) await misslyckades(v); try { d.paMisslyckad?.({ antal: lista.length, forsok: Math.max(...lista.map((v) => v.forsok)) + 1, vad: 'upsert' }); } catch { /* */ } }
       }
-    })().catch(() => { /* nästa trigger försöker igen */ }).finally(() => { pagar = null; });
+    })().catch(() => { /* nästa trigger försöker igen */ }).then(() => planeraNasta()).finally(() => { pagar = null; });
     return pagar;
   }
 

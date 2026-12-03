@@ -10,12 +10,13 @@
 //   • En markering räknas som "känd" (persisted*) FÖRST när den ligger i det lokala lagret — inte innan, som förut (då markerades den som sparad innan
 //     upserten gjorts, en misslyckad upsert loggades bara, och den såg ren ut för alltid).
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { hamtaMarkeringarSammanfogade, korMarkeringSynk, laggMarkeringDelete, laggMarkeringUpsert, lasLokaltForst } from '../markeringSynkKo';
 import { tomFotoForMarkering } from '../markeringFotoKo';
 import type { ServerRad } from '../markeringSynk';
 import { BORTTAGEN_MS } from '../borttagenKvitto';
 import { stampla } from '../nyttFranPlaneraren';
+import { hamtningBackoffMs, loggaHamtning, sovTillNatEllerTid } from '../hamtning';
 
 type Ref<T> = { current: T };
 
@@ -51,6 +52,8 @@ export interface MarkeringarSynkIn<M extends { id: string | number }> {
 }
 
 const RETRY_MAX = 15;
+/** Så länge får en trakt öppnas utan att serverns markeringar lästs innan föraren får veta det (raden "Symbolerna laddas inte …"). */
+export const MARKERINGAR_LADDAR_INTE_MS = 10_000;
 
 /** Ett väntande foto städas FÖRST när Ångra-raden gått ut (BORTTAGEN_MS + marginal för att Ångra-trycket ska hinna bli en lokal sparning). Ångra ger
  *  tillbaka markeringen MED fotot. Modulnivå: städningen ska ske även om sidan hunnit lämnas. */
@@ -70,6 +73,11 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
   const refetchForsok = useRef(0);
   const senasteRefetch = useRef(0);
   const lagraNuRef = useRef<() => Promise<void>>(async () => {});
+  const senasteFel = useRef<string | null>(null);
+  const senasteAntal = useRef(0);
+  const refetchRef = useRef<(force: boolean) => Promise<boolean>>(async () => true);
+  /** true = serverns markeringar har inte lästs 10 s efter att trakten öppnats (visas som en rad; försvinner när de lästs). */
+  const [laddarInte, setLaddarInte] = useState(false);
 
   // Skriver en markering till det lokala lagret. "Känd" sätts först när den ligger där; misslyckas skrivningen ser den fortfarande ändrad ut → nästa varv.
   const lagraLokalt = useCallback(async (objektId: string, marker: M): Promise<void> => {
@@ -154,8 +162,16 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
       refs.objekt.current = undefined;
       setMarkers([]);
     }
+    setLaddarInte(false);
     if (!objektId) return;
     let avbruten = false;
+    const oppnad = Date.now();
+    let farskLast = false;
+    const larmTimer = setTimeout(() => {
+      if (avbruten || farskLast) return;
+      setLaddarInte(true);
+      loggaHamtning('markeringar:saknas-10s', Date.now() - oppnad, { lokala: flushData.current.markers.length, fel: senasteFel.current });
+    }, MARKERINGAR_LADDAR_INTE_MS);
     const laggIn = (laddade: M[]) => {
       refs.persistedIds.current = new Set(laddade.map((m) => String(m.id)));
       refs.persistedSnapshot.current = new Map(laddade.map((m) => [String(m.id), JSON.stringify(m)]));
@@ -178,17 +194,38 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
       });
       if (avbruten) return;    // objektet byttes under hämtningen
       laggIn(h.markers as M[]);
+      senasteFel.current = h.fel;
       onHamtad?.({ markers: h.markers as M[], farsk: h.farsk, efterRefetch: false });
+      // Läsningen lyckades: logga EN rad per trakt-öppning (antal) — så syns det i prod att varje maskinstart fick sina markeringar.
+      let forsok = 0;
+      let felNu = h.fel;
+      if (h.farsk) { farskLast = true; setLaddarInte(false); loggaHamtning('markeringar:ok', Date.now() - oppnad, { antal: h.markers.length, forsok: 0 }); return; }
+      // Gick inte att läsa (abort, nät, timeout): symbolerna får ALDRIG bli kvar tomma. Försök igen med växande väntetid tills det lyckas
+      // (1, 2, 4, 8, 15, 30, 60 s; väcks av `online`), och logga varje misslyckat försök.
+      for (;;) {
+        forsok++;
+        loggaHamtning('markeringar:fel', Date.now() - oppnad, { fel: felNu, forsok, lokala: h.markers.length });
+        await sovTillNatEllerTid(hamtningBackoffMs(forsok));
+        if (avbruten) return;
+        const ok = await refetchRef.current(true);
+        if (avbruten) return;
+        if (ok) break;
+        felNu = senasteFel.current;
+      }
+      farskLast = true;
+      setLaddarInte(false);
+      loggaHamtning('markeringar:ok-efter-retry', Date.now() - oppnad, { antal: senasteAntal.current, forsok });
     })();
-    return () => { avbruten = true; };
+    return () => { avbruten = true; clearTimeout(larmTimer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i.objektId]);
 
   // ── Hämta om (fokus, manuellt tryck, realtime-radering) ─────────────────────────────────────────────────────────────
-  const refetch = useCallback(async function refetchInner(force: boolean): Promise<void> {
+  /** true = serverns rader lästes och lades in (eller det fanns inget att hämta); false = lästes inte (felet i `senasteFel`) — den som försöker igen ska vänta och ta om. */
+  const refetch = useCallback(async function refetchInner(force: boolean): Promise<boolean> {
     const { objektId, refs, setMarkers, setUppdaterar, hamtaServer, onHamtad } = inRef.current;
-    if (!objektId) return;
-    if (!force && Date.now() - senasteRefetch.current < 5000) return; // throttla auto-refetch
+    if (!objektId) return true;
+    if (!force && Date.now() - senasteRefetch.current < 5000) return true; // throttla auto-refetch
 
     // SKJUT UPP bara om handen RITAR/placerar just nu eller en merge skriver. Osparade ÄNDRINGAR behöver inte vänta: de skrivs lokalt först och
     // sammanfogas med serverns rader — en hämtning kan aldrig ta bort dem.
@@ -200,7 +237,7 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
         refetchTimer.current = setTimeout(() => { void refetchInner(force); }, 900);
       } else { refetchForsok.current = 0; setUppdaterar?.(false); }
     };
-    if (refs.sparPagar.current || refs.upptagen.current) { vanta(); return; }
+    if (refs.sparPagar.current || refs.upptagen.current) { vanta(); senasteFel.current = 'upptagen'; return false; }
 
     refetchForsok.current = 0;
     senasteRefetch.current = Date.now();
@@ -211,20 +248,24 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
         await lagraNuRef.current().catch(() => {});   // allt som ändrats i minnet — också under hämtningen — skrivs lokalt FÖRE sammanfogningen
         return rader;
       });
-      if (!h.farsk) return;                                  // läsfel: behåll nuvarande, ingen ny stämpel
-      if (refs.objekt.current !== objektId) return;          // objekt bytt under hämtning
+      if (!h.farsk) { senasteFel.current = h.fel; return false; }   // läsfel: behåll nuvarande, ingen ny stämpel
+      if (refs.objekt.current !== objektId) return true;          // objekt bytt under hämtning
       // En ritning/merge som hann börja under hämtningen får inte avbrytas av att minnet byts: försök igen strax.
-      if (refs.sparPagar.current || refs.upptagen.current) { vanta(); return; }
+      if (refs.sparPagar.current || refs.upptagen.current) { vanta(); senasteFel.current = 'upptagen'; return false; }
       const laddade = h.markers as M[];
       refs.persistedIds.current = new Set(laddade.map((m) => String(m.id)));
       refs.persistedSnapshot.current = new Map(laddade.map((m) => [String(m.id), JSON.stringify(m)]));
       refs.mergeChecked.current = new Set(laddade.map((m) => String(m.id)));
       setMarkers(laddade);
       onHamtad?.({ markers: laddade, farsk: true, efterRefetch: true });
+      senasteFel.current = null;
+      senasteAntal.current = laddade.length;
+      return true;
     } finally {
       setUppdaterar?.(false);
     }
   }, []);
+  refetchRef.current = refetch;
 
   // ── Lokal sparning vid ändringar ────────────────────────────────────────────────────────────────────────────────────
   // NYA markeringar skrivs till det lokala lagret direkt; ändringar av befintliga efter en kort stillhet (kommentarer skrivs tecken för tecken).
@@ -256,5 +297,5 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
     };
   }, []);
 
-  return { saveMarker, deleteMarker, refetch, lagraNu: () => lagraNuRef.current() };
+  return { saveMarker, deleteMarker, refetch, lagraNu: () => lagraNuRef.current(), laddarInte };
 }

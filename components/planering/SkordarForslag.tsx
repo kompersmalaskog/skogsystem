@@ -25,7 +25,7 @@ export function SkordarForslag({ objektId, aktiv, smal, onKopplad }: {
     if (!objektId) return;
     let avbruten = false;
     (async () => {
-      const lista = await hamtaSkordarForslag(supabase, objektId);
+      const lista = await hamtaSkordarForslag(supabase, objektId, { avbruten: () => avbruten });
       if (avbruten) return;
       setForslag(lista.find((f) => !arAvvisat(objektId, f.stamObjektId)) ?? null);
     })();
