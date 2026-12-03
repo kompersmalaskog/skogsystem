@@ -43,6 +43,9 @@ import { MinPlan } from './MinPlan';
 import { kortNamn, kortaNamn } from './kortNamn';
 import { trakterGrupper } from './trakterLista';
 import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } from './TrakterPanel';
+import { TidskravInmatning, TidskravPanel, TidskravSektion, TidskravKravArk } from './Tidskrav';
+import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
+import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav } from '@/lib/tidskrav/data';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
 import { FARG, TYP, AVSTAND, RADIE, FONT, TNUM, INAKTIV, designCss, KNAPP as TOKEN_KNAPP, KOLUMN } from '@/lib/design/tokens';
@@ -1077,6 +1080,39 @@ export default function OversiktV2Page() {
     if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTrakterOppen(false); // telefon: kartan med trakten är nästa skärm
   }, [objekt]);
 
+  // MARKÄGAREN VILL (Martin 2026-12-03): markägarens tidskrav — EN tabell för hela appen (lib/tidskrav). Läses en gång; varje skrivning
+  // läser tillbaka raden och lägger den i listan (ingen gissad lista efter en skrivning som inte landat).
+  const [tidskrav, setTidskrav] = useState<Tidskrav[]>([]);
+  const [tidskravLas, setTidskravLas] = useState<'laddar' | 'ok' | 'saknas' | 'fel'>('laddar');
+  const [tkOppen, setTkOppen] = useState(false);
+  const [tkNytt, setTkNytt] = useState<{ forval: { id: string; namn: string } | null } | null>(null);
+  const [tkValt, setTkValt] = useState<string | null>(null);
+  const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
+  const laddaTidskrav = useCallback(async () => {
+    setTidskravLas('laddar');
+    const r = await lasTidskrav(supabase);
+    if (r.typ === 'ok') { setTidskrav(r.krav); setTidskravLas('ok'); } else setTidskravLas(r.typ);
+  }, []);
+  useEffect(() => { void laddaTidskrav(); }, [laddaTidskrav]);
+  const objektById = useMemo(() => new Map(objekt.map((o) => [o.id, o] as const)), [objekt]);
+  const tkTrakt = useCallback((id: string): TidskravTrakt | null => (objektById.get(id) as TidskravTrakt | undefined) ?? null, [objektById]);
+  const tkNamn = useCallback((id: string): string | null => objektById.get(id)?.namn ?? null, [objektById]);
+  const tkBehover = useMemo(() => tidskrav.filter((k) => { const t = tidskravLage(k, k.objekt_id ? tkTrakt(k.objekt_id) : null, todayISO).ton; return t === 'rod' || t === 'orange'; }).length, [tidskrav, tkTrakt, todayISO]);
+  const tkSok = useMemo(() => objekt.map((o) => ({ id: o.id, namn: o.namn, markagare: (o as any).markagare ?? null, vo_nummer: o.vo_nummer ?? null, status: o.status })), [objekt]);
+  const ersattKrav = (k: Tidskrav) => setTidskrav((l) => [...l.filter((x) => x.id !== k.id), k].sort((a, b) => a.datum.localeCompare(b.datum)));
+  const sparaTidskrav = useCallback(async (rad: Record<string, unknown>): Promise<string | null> => {
+    const svar = await skapaTidskrav(supabase, rad);
+    if (!svar.ok) return svar.text;
+    ersattKrav(svar.krav);
+    setTkStart({ ar: Number(svar.krav.datum.slice(0, 4)), man: Number(svar.krav.datum.slice(5, 7)) }); // kalendern visar månaden det hamnade i
+    return null;
+  }, []);
+  const tkValtKrav = tkValt ? tidskrav.find((k) => k.id === tkValt) ?? null : null;
+  const oppnaTidskrav = useCallback((k: Tidskrav) => {
+    // Kopplat krav: trakten öppnas (kraven står i dess ark). Okopplat: kravets eget ark (där kopplas det till trakten).
+    if (k.objekt_id && objektById.has(k.objekt_id)) { setTkValt(null); valjTrakt(k.objekt_id); } else setTkValt(k.id);
+  }, [objektById, valjTrakt]);
+
   // '+ Lägg till objekt'-väljaren: kandidater för vald maskin (highlightObjekt-state deklareras ovan).
   const laggKandidater = useMemo<LaggKand[]>(() => {
     if (!valt || !selMaskin) return [];
@@ -1219,19 +1255,43 @@ export default function OversiktV2Page() {
 
       {/* MENYN — EN knapp nere till höger; listorna (Trakter, GROT, Min plan) väljs här. Orange prick = något behöver dig. */}
       {!laddar && !fel && kanOppnaArk && !selMaskin && !selObjekt && !grotOppen && !menyOppen && !(planF && planMaskinId) && (
-        <KartMenyKnapp onClick={() => setMenyOppen(true)} prick={kanRedigera && (grotSnart > 0 || trakter.utanMaskin > 0)} />
+        <KartMenyKnapp onClick={() => setMenyOppen(true)} prick={kanRedigera && (grotSnart > 0 || trakter.utanMaskin > 0 || tkBehover > 0)} />
       )}
       {menyOppen && (
         <KartMeny onStang={() => setMenyOppen(false)} rader={[
           { id: 'trakter', text: `Trakter · ${trakter.antal}`, under: kanRedigera && trakter.utanMaskin > 0 ? `${trakter.utanMaskin} planerade utan maskin` : null, underOrange: true,
-            onClick: () => { setMenyOppen(false); setSelMaskin(null); setTrakterOppen(true); } },
+            onClick: () => { setMenyOppen(false); setSelMaskin(null); setTkOppen(false); setTrakterOppen(true); } },
           ...(kanRedigera && grotLista && grotLista.alla.length > 0 ? [{ id: 'grot', text: `GROT · ${grotLista.alla.length}`, under: grotSnart > 0 ? `${grotSnart} snart` : null, underOrange: true,
-            onClick: () => { setMenyOppen(false); setTrakterOppen(false); oppnaGrot(); } }] : []),
-          ...(egenMaskinId ? [{ id: 'plan', text: 'Min plan', onClick: () => { setMenyOppen(false); setTrakterOppen(false); setVisaKarta(false); } }] : []),
+            onClick: () => { setMenyOppen(false); setTrakterOppen(false); setTkOppen(false); oppnaGrot(); } }] : []),
+          ...(egenMaskinId ? [{ id: 'plan', text: 'Min plan', onClick: () => { setMenyOppen(false); setTrakterOppen(false); setTkOppen(false); setVisaKarta(false); } }] : []),
+          // MARKÄGAREN VILL: kalendern (alla läser), och för admin genvägen under telefonsamtalet — rutan öppnas direkt.
+          { id: 'tidskrav', text: tidskravLas === 'ok' ? `Markägaren vill · ${tidskrav.filter((k) => !k.klar_at).length}` : 'Markägaren vill',
+            under: tkBehover > 0 ? `${tkBehover} behöver dig` : null, underOrange: true,
+            onClick: () => { setMenyOppen(false); setTrakterOppen(false); setSelMaskin(null); setSelObjekt(null); setTkOppen(true); } },
+          ...(kanRedigera && tidskravLas === 'ok' ? [{ id: 'tidskrav-ny', text: '+ Markägare vill …', onClick: () => { setMenyOppen(false); setTkNytt({ forval: null }); } }] : []),
         ]} />
       )}
       {trakterOppen && !laddar && !fel && (
         <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} />
+      )}
+      {tkOppen && !laddar && !fel && (
+        <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
+          start={tkStart ?? tidskravStart(tidskrav, tkTrakt, todayISO)}
+          onNytt={() => setTkNytt({ forval: null })} onOppnaKrav={(k) => { oppnaTidskrav(k); if (k.objekt_id && typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} />
+      )}
+      {tkNytt && (
+        <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}
+          onSpara={sparaTidskrav} onStang={() => setTkNytt(null)} />
+      )}
+      {tkValtKrav && (
+        <TidskravKravArk k={tkValtKrav} traktNamn={tkValtKrav.objekt_id ? tkNamn(tkValtKrav.objekt_id) : null}
+          trakt={tkValtKrav.objekt_id ? tkTrakt(tkValtKrav.objekt_id) : null} objekt={tkSok} idag={todayISO} kanRedigera={kanRedigera}
+          onBocka={async (klar) => { const r = await bockaTidskrav(supabase, tkValtKrav.id, klar); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onKoppla={async (id) => { const r = await kopplaTidskrav(supabase, tkValtKrav.id, id); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onTaBort={async () => { const r = await taBortTidskrav(supabase, tkValtKrav.id); if (!r.ok) return r.text; setTidskrav((l) => l.filter((x) => x.id !== tkValtKrav.id)); return null; }}
+          onOppnaTrakt={tkValtKrav.objekt_id === selObjekt ? null : (id) => { setTkValt(null); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onStang={() => setTkValt(null)} />
       )}
 
       {laddar && (
@@ -1314,6 +1374,10 @@ export default function OversiktV2Page() {
           onLaggIKo={laggIKo} onFlytta={flyttaKo} onTaBort={taBortKo}
           onTillbaka={valt ? () => setSelObjekt(null) : undefined}
           fran={minPos} onGrotKlar={avslutaGrot}
+          tidskrav={tidskravLas === 'ok' ? (
+            <TidskravSektion krav={tidskrav.filter((k) => k.objekt_id === objektValt.id)} trakt={objektValt as TidskravTrakt} idag={todayISO} kanRedigera={kanRedigera}
+              onNytt={() => setTkNytt({ forval: { id: objektValt.id, namn: objektValt.namn } })} onOppna={(k) => setTkValt(k.id)} />
+          ) : null}
           onClose={() => { setSelObjekt(null); setSelMaskin(null); }}
         />
       )}
@@ -1692,7 +1756,7 @@ type KobarMaskin = { id: string; namn: string; roll: MaskinTyp };
 // förare och förman. onTillbaka finns när arket öppnats från en rad i maskin-arket (pilen går tillbaka dit).
 // Köåtgärderna är verifierade och svarar null när det landade, annars ett meddelande som visas här under knapparna (aldrig tyst).
 // Sms-knappen öppnar telefonens sms-app med färdig text — appen skickar ALDRIG något själv.
-function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, onClose, fran, onGrotKlar }: {
+function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, onClose, fran, onGrotKlar, tidskrav = null }: {
   /** Din position, för km i Kör dit. */
   fran?: { lat: number; lng: number } | null;
   /** GROT/klipp: föraren trycker "GROT klart" → avslut (lib/avslutaObjekt). null = avslutat, annars ett meddelande. */
@@ -1708,6 +1772,8 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   /** En sparning som felade efter att arket stängts — sidan visar en toast. */
   onSenFel: (fel: string) => void;
   onTillbaka?: () => void; onClose: () => void;
+  /** MARKÄGAREN VILL — kraven på trakten (./Tidskrav TidskravSektion), ritade av sidan. */
+  tidskrav?: React.ReactNode;
 }) {
   const [avstand, setAvstand] = useState<Record<string, number | null>>({});
   const [valjFlytt, setValjFlytt] = useState<string | null>(null); // kö-rad (id) vars "Flytta till …"-val är öppet
@@ -1800,6 +1866,9 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
           <VarningLista items={faror} farg={FARG.rod} />
         </div>
       )}
+
+      {/* MARKÄGAREN VILL — markägarens tidskrav på trakten (lib/tidskrav). Före skyddet: det är ett datum någon har lovat. */}
+      {tidskrav}
 
       {/* SKYDDAT — vad traktanalysen hittat (./traktanalys). Inget hittat = ingen rad; kunde inte köras = det sägs. */}
       {(() => { const r = analysRader(lasTraktAnalys(o)); return r.length > 0 && (
