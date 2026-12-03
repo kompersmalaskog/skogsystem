@@ -26,6 +26,7 @@ import { valbaraMaskiner } from '@/lib/maskinFraga';
 import { useMaskinRegister } from '@/lib/useMaskinRegister';
 import { StartSvartSkarm, MaskinFelSkarm } from '@/components/maskin/StartSkarmar';
 import { VilkenMaskinSkarm } from '@/components/maskin/VilkenMaskinSkarm';
+import { MASKIN_SIDA } from '@/lib/maskinAdress';
 
 // Layout-effekt: körs före första målningen → en omdirigering/svart täckning hinner före menyn (ingen blinkning). På
 // servern finns ingen layout-effekt att köra → vanlig useEffect där (utan SSR-varning).
@@ -77,7 +78,7 @@ export default function AppStartVakt() {
     const fragaHoppad = sessionLas(FRAGA_HOPPAD_NYCKEL);
     const avgor = (beviljadePortar: number) => {
       const val = avgorAppStart({ enhetMaskinId, serialGps: harSerialGps({ flagga, beviljadePortar }), fragaHoppad });
-      if (val.typ === 'planering') { bytSteg('omdirigerar'); routerRef.current.replace('/planering'); }
+      if (val.typ === 'planering') { bytSteg('omdirigerar'); routerRef.current.replace(MASKIN_SIDA); }
       else if (val.typ === 'fraga-maskin') bytSteg('fraga');
       else bytSteg('inte-aktuellt');
     };
@@ -115,7 +116,7 @@ export default function AppStartVakt() {
         zIndex={9500}
         maskiner={valbaraMaskiner(register, idagISO())}
         status={status}
-        onVald={(maskinId) => { sattEnhetMaskin(maskinId); bytSteg('omdirigerar'); routerRef.current.replace('/planering'); }}
+        onVald={(maskinId) => { sattEnhetMaskin(maskinId); bytSteg('omdirigerar'); routerRef.current.replace(MASKIN_SIDA); }}
         onForsokIgen={laddaOm}
         onTillAppen={tillAppen}
       />

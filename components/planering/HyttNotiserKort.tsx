@@ -15,6 +15,7 @@ import { lasHyttNotiserPa, lasTestResultat, sparaHyttNotiserPa, sparaTestResulta
 import { arInstallerad, beOmBehorighet, notisStod, stangHyttNotiser, visaHyttNotis } from '@/lib/hytt/notisVisa';
 import { testNotis } from '@/lib/hytt/notiser';
 import { byggRapport, svarsrubrik, testRader, type RapportRad } from '@/lib/hytt/notisRapport';
+import { MASKIN_SIDA } from '@/lib/maskinAdress'
 
 export const TEST_FORDROJNING_S = 10;
 
@@ -85,7 +86,7 @@ export default function HyttNotiserKort() {
       timer.current = null;
       setNedrakning(null);
       const lage = lasFonsterLage();
-      const ok = await visaHyttNotis(testNotis('/planering'));
+      const ok = await visaHyttNotis(testNotis(MASKIN_SIDA));
       if (!ok) { setFel('Notisen kunde inte visas. Kontrollera raderna ovan.'); return; }
       const n: TestResultat = { skickad: Date.now(), lage };   // nytt test: gamla svar nollas
       sparaTestResultat(n);

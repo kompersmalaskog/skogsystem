@@ -12,6 +12,7 @@ import { hamtaEnhetMaskin } from '@/lib/enhetMaskin'
 import { maskinUpplast } from '@/lib/maskinkonto/upplast'
 import { MASKIN_SOM_SESSION } from '@/lib/maskinSom'
 import { backaEttSteg, TILLBAKA_ATTR } from '@/lib/maskinvy/historik'
+import { maskinAdress } from '@/lib/maskinAdress'
 
 // Arbetsmiljöns delar (Kemikalier, Så gör vi, Riskbedömning …) nås från sidan Arbetsmiljö.
 // Där är vägen ut "‹ Arbetsmiljö", inte hem — annars måste man börja om från startsidan
@@ -81,7 +82,7 @@ function vilMeny(e?: ReactMouseEvent) {
   // med lådan öppen, och "Till kartan" stänger den utan att kartan laddas om.
   try {
     // Upplåst maskin: hem = personens startsida (kartan låser maskinen igen).
-    if (hamtaEnhetMaskin() && !maskinUpplast()) { e?.preventDefault(); window.location.assign('/planering?maskinmeny=1'); return }
+    if (hamtaEnhetMaskin() && !maskinUpplast()) { e?.preventDefault(); window.location.assign(maskinAdress('?maskinmeny=1')); return }
     const som = sessionStorage.getItem(MASKIN_SOM_SESSION);   // admin som testar som en maskin (/maskin?som=)
     if (som) { e?.preventDefault(); window.location.assign(`/maskin?som=${encodeURIComponent(som)}&maskinmeny=1`); return }
   } catch { /* */ }

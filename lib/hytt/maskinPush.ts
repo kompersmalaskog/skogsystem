@@ -8,6 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { besokNotis, type HyttNotis } from './notiser';
 import { maskinerPaObjekt } from '@/lib/besok/maskinerPaBesok';
+import { MASKIN_SIDA } from '@/lib/maskinAdress'
 
 export type PushSkick = (subscription: unknown, payload: string) => Promise<void>;
 
@@ -20,7 +21,7 @@ type BesokRad = { id: string; namn: string; besokstid: string };
 
 /** Notisen en maskin ska få för ett besök. Maskin-id:t är PRENUMERATIONENS maskin – det är det Uppfattat kvitterar för. */
 export function besokPush(b: BesokRad, a: { trakt: string; maskinId: string; nu: Date }): MaskinPushPayload {
-  return { hyttNotis: besokNotis({ id: b.id, namn: b.namn, besokstid: b.besokstid }, { trakt: a.trakt, maskinId: a.maskinId, test: false, url: '/planering', nu: a.nu, paminnelse: false }) };
+  return { hyttNotis: besokNotis({ id: b.id, namn: b.namn, besokstid: b.besokstid }, { trakt: a.trakt, maskinId: a.maskinId, test: false, url: MASKIN_SIDA, nu: a.nu, paminnelse: false }) };
 }
 
 export async function skickaBesokTillMaskiner(sb: SupabaseClient, skicka: PushSkick, b: BesokRad & { objekt_id: string }, nu: Date = new Date()): Promise<MaskinPushRapport> {

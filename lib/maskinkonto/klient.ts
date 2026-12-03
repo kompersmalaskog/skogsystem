@@ -8,6 +8,7 @@ import { hamtaEnhetMaskin } from '@/lib/enhetMaskin'
 import { lasMaskinSession, lasUpplast, sattMaskinSession, sattUpplast } from '@/lib/maskinkonto/upplast'
 import { AUTO_PAUS_MS, sattAutoPaus } from '@/lib/maskinkonto/autoStart'
 import { glomAtervand, kartaEfterLasning, tagAtervand } from '@/lib/maskinkonto/aterstall'
+import { MASKIN_SIDA } from '@/lib/maskinAdress'
 
 export type Person = { id: string; namn: string; roll: 'forare' | 'admin'; harKod: boolean }
 
@@ -143,7 +144,7 @@ export async function blirMaskinAutomatiskt(maskinId: string): Promise<AutoSvar>
 }
 
 /** Enheten är maskinen: ladda om till kartan (en helt ny sida — inget som hämtats som personen ligger kvar i minnet). */
-export const gaTillKartan = (): void => window.location.assign('/planering')
+export const gaTillKartan = (): void => window.location.assign(MASKIN_SIDA)
 
 /** Admin loggar ut hela maskinen (maskinkontot också) — till inloggningssidan. */
 export async function loggaUtMaskinen(): Promise<void> {

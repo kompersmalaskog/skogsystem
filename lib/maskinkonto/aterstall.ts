@@ -8,6 +8,8 @@
 // Detta rör ALDRIG sessionerna: låsningens utloggning av personen (lib/maskinkonto/klient `aterMaskin`) är oförändrad och sker före allt detta.
 // Inga personuppgifter lagras här — bara om lådan var öppen.
 
+import { MASKIN_SIDA } from '@/lib/maskinAdress'
+
 export const PLANERING_LAGE_NYCKEL = 'maskin_planering_lage_v1'
 export const ATERVAND_NYCKEL = 'maskin_atervand_v1'
 /** Ett sparat läge äldre än så här gäller inte (en enhet som stått över natten ska inte öppna en låda från i går). */
@@ -52,4 +54,4 @@ export function tagAtervand(nu = Date.now()): Atervand | null {
 export const glomAtervand = (): void => skriv(ATERVAND_NYCKEL, null)
 
 /** Dit låsningen går: kartan, med maskinlådan öppen om den var det innan upplåsningen. Parametern ?maskinmeny=1 öppnar lådan direkt (planeringsvyn). */
-export const kartaEfterLasning = (a: Atervand | null): string => (a?.menyOppen ? '/planering?maskinmeny=1' : '/planering')
+export const kartaEfterLasning = (a: Atervand | null): string => (a?.menyOppen ? `${MASKIN_SIDA}?maskinmeny=1` : MASKIN_SIDA)
