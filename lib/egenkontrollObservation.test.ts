@@ -19,8 +19,8 @@ describe('observationens val - samma som databasens CHECK', () => {
     expect([...OBSERVATION_TONER]).toEqual(['bra', 'battre', 'avvikelse']);
   });
 
-  it('sju typer, och hansyn ar neutralt - inte hansyn_skadad', () => {
-    expect([...OBSERVATION_TYPER]).toEqual(['korspar', 'stubbhojd', 'grans', 'upplagg', 'hansyn', 'toppar', 'annat']);
+  it('nio typer i brickornas ordning, och hansyn ar neutralt - inte hansyn_skadad', () => {
+    expect([...OBSERVATION_TYPER]).toEqual(['korspar', 'stubbhojd', 'upplagg', 'avlagg', 'risning', 'hansyn', 'grans', 'toppar', 'annat']);
     // En rishog som ligger ratt far inte lagras som "skadad". Planpunktens avvikelse behaller sitt namn.
     expect(OBSERVATION_TYPER).not.toContain('hansyn_skadad');
     expect([...AVVIKELSE_TYPER]).toContain('hansyn_skadad');
@@ -148,7 +148,7 @@ describe('giltigPosition', () => {
 describe('observationText + nyttPunktId', () => {
   it('"Bra · Korspar" i ord', () => {
     expect(observationText({ status: 'bra', avvikelse_typ: 'korspar' })).toBe('Bra · Körspår');
-    expect(observationText({ status: 'avvikelse', avvikelse_typ: 'hansyn' })).toBe('Avvikelse · Hänsyn');
+    expect(observationText({ status: 'avvikelse', avvikelse_typ: 'hansyn' })).toBe('Avvikelse · Natur');
   });
   it('okand ton eller typ visas som den ar - aldrig ett tomt falt', () => {
     expect(observationText({ status: 'x', avvikelse_typ: null })).toBe('x · Okänd typ');

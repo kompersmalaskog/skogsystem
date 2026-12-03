@@ -256,7 +256,7 @@ describe('FEL ÄR ETT FEL: spåret som inte gick att läsa, och ett nytt försö
 });
 
 describe('VALET HÅLLER medan man går, och sparas per enhet', () => {
-  it('tänd, svara på en bricka, markera en annan punkt, byt arkläge: valet ligger kvar och ingen annan rad ändras', async () => {
+  it('tänd, markera en punkt, svara i frågelistan, byt arkläge: valet ligger kvar och ingen annan rad ändras', async () => {
     await montera();
     await oppnaMenyn();
     await vantaTills(() => /4 dagar/.test(menyRad('ekSparSkordare')?.textContent ?? ''));
@@ -266,7 +266,9 @@ describe('VALET HÅLLER medan man går, och sparas per enhet', () => {
     expect(val).toMatchObject({ ekVidaGrans: false, ekSparSkordare: false, ekSparSkotare: true }); // klicken slackte de tva
 
     await markera('p1');
-    await klick(document.querySelector('[data-bricka-id=u3]')!);
+    await klick(document.querySelector('[data-testid=kart-huvud] [aria-label="Visa frågorna"]')!);
+    await klick(document.querySelector('[data-testid=fraga-rad][data-punkt-id="u3"] [data-svar=bra]')!);
+    await klick(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Klar')!);
     await klick(document.querySelector('[data-testid=ark-grepp]')!);
     await klick(document.querySelector('[data-testid=ark-grepp]')!);
     expect(egna()).toEqual(val);

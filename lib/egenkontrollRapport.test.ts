@@ -83,7 +83,7 @@ describe('fynd, lopnummer och lasordning', () => {
     expect(m.battre.map((f) => [f.rubrik, f.nr])).toEqual([['Battre', 2]]);
     expect(m.godkant.fynd.map((f) => [f.rubrik, f.nr])).toEqual([['Godkant med text', 3]]);
     expect(m.bra.fynd.map((f) => [f.rubrik, f.nr])).toEqual([['Bra med text', 4]]);
-    expect(m.observationer.map((f) => [f.rubrik, f.nr])).toEqual([['Hänsyn', 5]]);
+    expect(m.observationer.map((f) => [f.rubrik, f.nr])).toEqual([['Natur', 5]]);
   });
 
   it('bra och godkant UTAN egen kommentar blir en rad ("Hogstubbar (3)"), aldrig ett kort och aldrig ett nummer', () => {

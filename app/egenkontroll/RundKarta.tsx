@@ -1120,8 +1120,7 @@ export default function RundKarta({
             ? { pointerEvents: 'auto', padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.kort, background: FARG.kort, ...TYP.meta, color: T.orange }
             : { ...TYP.meta, color: T.orange, marginTop: AVSTAND.s }}
         >
-          {origoText ?? 'Planeringens markeringar kan inte placeras på kartan för det här objektet.'}
-          {' '}Kartan visar var du är, men tryck på en punkt centrerar ingenting.
+          {origoText ?? 'Planens punkter kan inte placeras på kartan – de finns under Frågor.'}
         </div>
       )}
       {origo && positionsFel && (

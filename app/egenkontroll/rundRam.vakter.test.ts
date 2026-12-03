@@ -8,8 +8,8 @@ const ROT = join(__dirname, '..', '..');
 const las = (f: string) => readFileSync(join(ROT, f), 'utf8');
 
 const AVSTEG: { n: number; fil: string; ratt: string; nyckel: RegExp }[] = [
-  { n: 1, fil: 'app/egenkontroll/RundDock.tsx', ratt: 'dockan med brickor', nyckel: /DOCKAN MED BRICKOR/ },
-  { n: 2, fil: 'app/egenkontroll/Bricka.tsx', ratt: 'svarsstatus på varje bricka', nyckel: /SVARSSTATUS PÅ VARJE BRICKA/ },
+  { n: 1, fil: 'app/egenkontroll/FragorArk.tsx', ratt: 'frågorna i en lista, inte på kartan', nyckel: /FRÅGORNA I EN LISTA, INTE PÅ KARTAN/ },
+  { n: 2, fil: 'app/egenkontroll/FragorArk.tsx', ratt: 'svarsstatus på varje rad', nyckel: /SVARSSTATUS PÅ VARJE RAD/ },
   { n: 3, fil: 'app/egenkontroll/[objektId]/page.tsx', ratt: 'kartan navigerar inte bort när man svarar', nyckel: /KARTAN NAVIGERAR INTE BORT NAR MAN SVARAR/ },
   { n: 4, fil: 'app/egenkontroll/RundArk.tsx', ratt: 'arket stängs aldrig: dock och hel', nyckel: /ARKET STÄNGS ALDRIG/ },
   { n: 5, fil: 'lib/egenkontrollBricka.ts', ratt: 'katalogdriven, inte redigerbar punktlista', nyckel: /KATALOGDRIVEN OCH INTE REDIGERBAR/ },
@@ -56,7 +56,8 @@ describe('avslutsraden och Ångra-kvittot delar spår', () => {
     expect(sidan.slice(i, i + 600)).toMatch(/minHeight:\s*TRAFFYTA\.primar/);
   });
 
-  it('raden ligger UTANFÖR dockan: RundDock känner inte till den', () => {
-    expect(las('app/egenkontroll/RundDock.tsx')).not.toMatch(/AvslutaRad/);
+  it('raden ligger UTANFÖR arket: BrickaRad och FragorArk känner inte till den', () => {
+    expect(las('app/egenkontroll/BrickaRad.tsx')).not.toMatch(/AvslutaRad/);
+    expect(las('app/egenkontroll/FragorArk.tsx')).not.toMatch(/AvslutaRad/);
   });
 });

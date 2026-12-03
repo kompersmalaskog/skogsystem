@@ -327,22 +327,23 @@ export function beslutaOrigo(a: {
 }
 
 /**
- * Texten när origot inte kunde bestämmas — vad som saknas och vad som gäller i stället. Aldrig en tyst tom karta.
+ * Texten när origot inte kunde bestämmas — vad som saknas och var punkterna finns i stället. EN rad (2026-12-03: en lång orange ruta
+ * över kartan tog blicken från det man gör). Aldrig en tyst tom karta.
  * null = origot dög, inget att säga.
  */
 export function origoForklaring(b: OrigoBeslut): string | null {
   if (b.ok) return null;
   switch (b.skal) {
     case 'saknar_position':
-      return 'Objektet saknar position — varken kartbild eller koordinat — så punkterna kan inte placeras på kartan. De finns i arket under "Punkter utan markering på kartan".';
+      return 'Objektet saknar position – planens punkter finns under Frågor.';
     case 'laddar':
       return 'Kontrollerar var punkterna ligger …';
     case 'las_fel':
-      return 'Kunde inte kontrollera var punkterna ligger. Ladda om sidan. Så länge finns de i arket under "Punkter utan markering på kartan".';
+      return 'Kunde inte kontrollera var punkterna ligger – de finns under Frågor.';
     case 'ingen_vida_grans':
-      return 'Vidas traktgräns saknas för objektet, så det går inte att kontrollera var planeringens punkter ligger — de ritas inte på kartan. De finns i arket under "Punkter utan markering på kartan".';
+      return 'Vidas traktgräns saknas – planens punkter finns under Frågor.';
     case 'stammer_inte':
-      return 'Planeringens markeringar stämmer inte med Vidas traktgräns, så de ritas inte på kartan — hellre inga än fel. De finns i arket under "Punkter utan markering på kartan". Be planeraren se över markeringarna.';
+      return 'Planens markeringar stämmer inte med Vidas traktgräns – punkterna finns under Frågor.';
   }
 }
 

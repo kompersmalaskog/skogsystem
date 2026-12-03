@@ -402,7 +402,7 @@ describe('origoForklaring — varje skäl har sin egen text som säger vad som s
     expect(texter[0]).toMatch(/saknar position/);
     expect(texter[3]).toMatch(/Vidas traktgräns saknas/);
     expect(texter[4]).toMatch(/stämmer inte med Vidas traktgräns/);
-    expect(texter[4]).toMatch(/Be planeraren/);
+    expect(texter[4]).toMatch(/finns under Frågor/);
   });
 });
 
