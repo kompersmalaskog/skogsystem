@@ -106,9 +106,10 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const inpRef = useRef(inp); inpRef.current = inp;
   const loggRef = useRef<Logg | null>(null);
   if (!loggRef.current && typeof window !== 'undefined') {
-    let minne: Storage | null = null; try { minne = localStorage; } catch { /* */ }
-    const l = new Logg(minne);
-    l.start([...l.laddaFran(), { t: Date.now(), text: '── appen startad ──' }]);   // loggen överlever en omladdning; nyckelraderna går också till fart_logg (minikarta:*)
+    // Loggen ligger bara i minnet (fönstret läser den medan det är öppet). Den som sparades i localStorage växte hela dagen och skrevs synkront vid varje rad; den gamla rensas.
+    try { Logg.stada(localStorage); } catch { /* */ }
+    const l = new Logg(null);
+    l.start([{ t: Date.now(), text: '── appen startad ──' }]);   // nyckelraderna går också till fart_logg (minikarta:*)
     loggRef.current = l;
   }
   const fartLogg = useCallback((h: string, ms: number, d?: Record<string, number | string | null>) => {

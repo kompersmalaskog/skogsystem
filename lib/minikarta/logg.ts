@@ -3,7 +3,7 @@
 
 export interface LoggRad { t: number; text: string }
 export const LOGG_NYCKEL = 'minikarta_test_logg_v1';
-export const LOGG_MAX = 300;
+export const LOGG_MAX = 100;
 
 export const klockText = (t: number): string => {
   const d = new Date(t);
@@ -18,6 +18,12 @@ export class Logg {
   private rader_: LoggRad[] = [];
   private lyssnare = new Set<() => void>();
   constructor(private minne: Minne | null = null, private max = LOGG_MAX) {}
+
+  /**
+   * Tar bort den gamla sparade loggen. Den skrevs hela, som en sträng, vid VARJE rad (300 rader ≈ 44 000 → 86 000 tecken på två timmar, synkront på huvudtråden) och
+   * ingen läser den längre sedan testsidan togs bort (H8-mätningen 2026-12-03). Nu ligger loggen bara i minnet; nycklarna för minikartan följer med till fart_logg.
+   */
+  static stada(minne: Minne | null): void { try { minne?.removeItem(LOGG_NYCKEL); } catch { /* */ } }
 
   /** Raderna från förra körningen (läses en gång vid start, ligger kvar överst med en avskiljare). */
   laddaFran(): LoggRad[] {

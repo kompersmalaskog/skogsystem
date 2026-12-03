@@ -24,7 +24,9 @@ describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd'
   });
   it('"efter" och objektinfons avverkat räknas ur SAMMA beräkning (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen)', () => {
     expect(page).toContain(".eq('roll', 'skordare')");
-    expect(page).toContain('avverkadAreaM2(segment, { ringar })');
+    // Sedan 2026-12-03 räknas ytan inkrementellt i lib/avverkadYta (samma 10 m buffert, klippt mot traktens ringar): spåren går som rådata till motorn, ringarna som konfiguration.
+    expect(page).toMatch(/motor\.mata\(kallor, \{ ringar,/);
+    expect(page).toContain('const m2 = motor.totalM2();');
     expect(page).toContain('status: kravStatus(miljoAntal.hogstubbar, miljoKravVal.hogstubbar, andelAvverkat)');
     expect(page).toContain('miljoKrav(infoAreal || valtObjekt?.areal, valtObjekt?.cert)');
     expect(page).toContain('extraBrickor({ barighet: infoBarighet, terrang: infoTerrang, basvag: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM)) ?? paTrakten.basvagKm, avverkat: avverkatText })');

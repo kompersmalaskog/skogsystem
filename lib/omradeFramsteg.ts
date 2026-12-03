@@ -57,6 +57,23 @@ export interface OmradeRad {
   hogstubbar: Raknare;
   evighetstrad: Raknare;
 }
+/**
+ * Färdigräknad yta ur lib/avverkadYta (AvverkadYta): per område och per dag, utan att rastret räknas om. Skickas in i stället för att beraknaFramsteg
+ * rasterar alla spår igen (H8-mätningen 2026-12-03: det tog 7,6 s per anrop med 9 000 punkter, 11 områden och 20 dagar).
+ */
+export interface YtaResultat {
+  harSpar: boolean;
+  /** Avverkad yta inom området i m². */
+  omradeM2: (id: string) => number;
+  /** Ny yta per dag (ha, i LassDag.m3) inom något område, i datumordning — som perDag-loopen nedan. */
+  perDag: LassDag[];
+}
+
+/** Områdena som räknas (minst tre hörn och en yta): EN funktion för beraknaFramsteg och för motorn som räknar ytan, så de aldrig tittar på olika listor. */
+export function giltigaOmraden<T extends { ring: readonly Punkt[] }>(omraden: readonly T[]): T[] {
+  return omraden.filter((o) => o.ring.length >= 3 && ringArealHa(o.ring as Punkt[]) > 0);
+}
+
 export interface Framsteg {
   omraden: OmradeRad[];
   arealHa: number;
@@ -119,17 +136,21 @@ export function beraknaFramsteg(i: {
   idag: string;
   markeringar: readonly MiljoMarkering[];
   certifierat: boolean;
+  /** Färdigräknad yta (lib/avverkadYta). Då används den i stället för att rastrera `spar` och `liveSegment` en gång per område och per dag. */
+  yta?: YtaResultat;
 }): Framsteg {
-  const omraden = i.omraden.filter((o) => o.ring.length >= 3 && ringArealHa(o.ring) > 0);
+  const omraden = giltigaOmraden(i.omraden);
   const dagar = new Map<string, Punkt[][]>();
-  for (const d of i.spar) if (d.datum <= i.idag) dagar.set(d.datum, [...(dagar.get(d.datum) ?? []), ...d.segment]);
-  if (i.liveSegment?.some((s) => s.length > 0)) dagar.set(i.idag, [...(dagar.get(i.idag) ?? []), ...i.liveSegment]);
+  if (!i.yta) {
+    for (const d of i.spar) if (d.datum <= i.idag) dagar.set(d.datum, [...(dagar.get(d.datum) ?? []), ...d.segment]);
+    if (i.liveSegment?.some((s) => s.length > 0)) dagar.set(i.idag, [...(dagar.get(i.idag) ?? []), ...i.liveSegment]);
+  }
   const allaSeg = Array.from(dagar.values()).flat();
-  const harSpar = allaSeg.some((s) => s.length > 0);
+  const harSpar = i.yta ? i.yta.harSpar : allaSeg.some((s) => s.length > 0);
 
   const rader: OmradeRad[] = omraden.map((o) => {
     const arealHa = ringArealHa(o.ring);
-    const gallratHa = harSpar ? Math.min(arealHa, avverkadAreaM2(allaSeg, { ringar: [o.ring] }) / 10000) : 0;
+    const gallratHa = harSpar ? Math.min(arealHa, (i.yta ? i.yta.omradeM2(o.id) : avverkadAreaM2(allaSeg, { ringar: [o.ring] })) / 10000) : 0;
     const inne = i.markeringar.filter((m) => Number.isFinite(m.lng) && Number.isFinite(m.lat) && punktIRing(m.lng, m.lat, o.ring));
     const hs = inne.filter((m) => arHogstubbe(m.type)).reduce((s, m) => s + antalAv(m), 0);
     const ev = inne.filter((m) => arEvighet(m.type)).reduce((s, m) => s + antalAv(m), 0);
@@ -146,16 +167,19 @@ export function beraknaFramsteg(i: {
   const kvarHa = Math.max(0, malHa - gallratHa);
 
   // Tempo: hur mycket NY yta varje dag gav (kumulativt över alla områden, så samma mark två dagar räknas den första dagen).
-  const ringar = omraden.map((o) => o.ring);
-  const perDag: LassDag[] = [];
-  let summa: Punkt[][] = [];
-  let fore = 0;
-  for (const datum of Array.from(dagar.keys()).sort()) {
-    summa = [...summa, ...(dagar.get(datum) ?? [])];
-    const nu = ringar.length ? avverkadAreaM2(summa, { ringar }) / 10000 : 0;
-    const ny = nu - fore;
-    fore = nu;
-    if (ny > 0.01) perDag.push({ datum, m3: ny });   // LassDag bär "m3" — här hektar; samma regler som skotarens klar-dag
+  let perDag: LassDag[] = [];
+  if (i.yta) perDag = i.yta.perDag;
+  else {
+    const ringar = omraden.map((o) => o.ring);
+    let summa: Punkt[][] = [];
+    let fore = 0;
+    for (const datum of Array.from(dagar.keys()).sort()) {
+      summa = [...summa, ...(dagar.get(datum) ?? [])];
+      const nu = ringar.length ? avverkadAreaM2(summa, { ringar }) / 10000 : 0;
+      const ny = nu - fore;
+      fore = nu;
+      if (ny > 0.01) perDag.push({ datum, m3: ny });   // LassDag bär "m3" — här hektar; samma regler som skotarens klar-dag
+    }
   }
   const tempo = snittPerDag(perDag, i.idag);
   const klart = arealHa > 0 && kvarHa <= 0;
