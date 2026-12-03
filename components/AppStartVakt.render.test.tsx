@@ -61,7 +61,7 @@ describe('startsidan "/"', () => {
   it('MASKIN VALD → /planering (omdirigerar), ritar svart täckskikt i väntan — aldrig appens meny', async () => {
     localStorage.setItem('enhet_maskin_id', 'A130743');
     await montera();
-    expect(replace).toHaveBeenCalledWith('/planering');
+    expect(replace).toHaveBeenCalledWith('/maskin');
     expect(finns('svart-innehall')).toBe(true);        // StartSvartSkarm (gran syns efter 1 s utan JS)
     expect(finns('vilken-maskin')).toBe(false);
   });
@@ -92,12 +92,12 @@ describe('startsidan "/"', () => {
     await montera();
     await act(async () => { (container.querySelector('[data-testid="maskinval-A130743"]') as HTMLButtonElement).click(); });
     expect(localStorage.getItem('enhet_maskin_id')).toBe('A130743');
-    expect(replace).toHaveBeenCalledWith('/planering');
+    expect(replace).toHaveBeenCalledWith('/maskin');
     // nästa start: maskin vald → ingen fråga, direkt /planering
     act(() => root.unmount()); root = createRoot(container); replace.mockClear();
     await montera();
     expect(finns('vilken-maskin')).toBe(false);
-    expect(replace).toHaveBeenCalledWith('/planering');
+    expect(replace).toHaveBeenCalledWith('/maskin');
   });
 
   it('SPARAD GPS-PORT (flaggan borta men webbläsaren har beviljat en port) → frågan', async () => {
@@ -194,7 +194,7 @@ describe('/oversikt (PWA:ns start_url)', () => {
     localStorage.setItem('enhet_maskin_id', 'A130743');
     mockPath = '/oversikt';
     await montera();
-    expect(replace).toHaveBeenCalledWith('/planering');
+    expect(replace).toHaveBeenCalledWith('/maskin');
   });
 
   it('NAVIGERAR någon till /oversikt mitt i en session får hen översikten (ingen studs)', async () => {

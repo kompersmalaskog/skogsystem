@@ -63,7 +63,7 @@ describe('appstart med utgången upplåsning', () => {
     expect(h.monterat).toEqual([])                                   // inga barn, inga starters, ingen medarbetarlookup
     expect(h.anrop.filter(a => ['from', 'rpc', 'getUser'].includes(a))).toEqual([])
     expect(h.anrop).toEqual(['getSession', 'setSession'])             // bara spärren av personens session och maskinkontots tillbaka
-    expect(assign).toHaveBeenCalledWith('/planering')
+    expect(assign).toHaveBeenCalledWith('/maskin')
   })
   it('går maskinkontot inte att få tillbaka: personen loggas ut lokalt innan inloggningssidan — fortfarande inget personligt hämtat', async () => {
     sattUpplast({ id: 'p1', namn: 'Oskar', roll: 'forare', aktivitet: Date.now() - IDLE_MS - 1000 })

@@ -93,7 +93,7 @@ export default function MaskinMeny({ maskinNamn, objektNamn, onBytObjekt, onStan
     const href = a?.getAttribute('href')
     if (!href) return
     const sokvag = href.split('?')[0].split('#')[0]
-    if (sokvag !== '/planering') return
+    if (sokvag !== '/planering' && sokvag !== '/maskin') return
     e.preventDefault()
     e.stopPropagation()
     onStang()

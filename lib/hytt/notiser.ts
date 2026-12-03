@@ -12,6 +12,7 @@ import { BESOK_NOTIS_PAMINNELSE_MIN } from '@/lib/besok/konstanter';
 import { kommerText } from '@/lib/besok/tid';
 import { kommentarPunkter } from '@/lib/kommentarPunkter';
 import type { FonsterLage } from './notisFonster';
+import { MASKIN_SIDA } from '@/lib/maskinAdress'
 
 export type NotisTyp = 'fara' | 'besok' | 'omrade' | 'gps' | 'test' | 'vader';
 
@@ -113,7 +114,7 @@ export function vaderHyttNotis(maskinId: string, text: string, dag: string): Hyt
   return {
     typ: 'vader', tag: `vader-${maskinId}-${dag}`, titel: 'Vädret har slagit om', text, ikon: NOTIS_IKON.vader,
     kvarTillTryck: true, renotify: false, knappar: [{ action: 'visa', title: 'Öppna kartan' }],
-    data: { hytt: true, typ: 'vader', url: '/planering', maskinId },
+    data: { hytt: true, typ: 'vader', url: MASKIN_SIDA, maskinId },
   };
 }
 

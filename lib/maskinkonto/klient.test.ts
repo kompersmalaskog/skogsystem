@@ -65,7 +65,7 @@ describe('låsa — personens session ligger ALDRIG kvar', () => {
     sattMaskinSession({ access_token: 'maskin-jwt', refresh_token: 'maskin-ref', maskin_id: 'R64428' })
     await lasMaskinen()
     expect(h.nu).toBe('maskin'); expect(personSessionKvar()).toBe(false)
-    expect(assign).toHaveBeenCalledWith('/planering')
+    expect(assign).toHaveBeenCalledWith('/maskin')
     expect(h.anrop.some(a => a.startsWith('signOut'))).toBe(false)
     expect(lasUpplast()).toBeNull(); expect(lasMaskinSession()).toBeNull()
     const [url, init] = (fetch as any).mock.calls[0]; expect(url).toBe('/api/maskin/las'); expect(init.headers.Authorization).toBe('Bearer person-jwt')
