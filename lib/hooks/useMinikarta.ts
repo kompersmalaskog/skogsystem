@@ -13,6 +13,8 @@ import { vidaNycklar } from '../vidaNycklar';
 import { markerNyckel } from '../kartkommentar';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { mt } from '../fart/matt';
+import type { GpsLive } from '../gpsLive';
+import { useGpsEffekt } from './useGpsLive';
 
 type Geom = { type: string; coordinates: any };
 const ll = (c: [number, number]): LatLon => ({ lat: c[1], lon: c[0] });
@@ -84,7 +86,8 @@ export interface UseMinikartaIn {
   karta: () => any | null;
   mapLibreReady: boolean;
   korvyActive: boolean;
-  pos: { lat: number; lon: number } | null;
+  /** GPS-butiken (lib/gpsLive): rörelsen och varningarna räknas vid varje fix utan att sidan renderas om. */
+  gps: GpsLive;
   larmNu: () => LarmNu | null;
   granser: ReadonlyArray<readonly LatLon[]>;
   viktigt: ReadonlyMap<string, string>;
@@ -180,9 +183,9 @@ export function useMinikarta(inp: UseMinikartaIn) {
   useEffect(() => () => { fonsterRef.current?.stang('kartan-borta'); }, []);
 
   // GPS-fixarna: rörelsen (Följer maskinen) och varningarna. Event-drivet — ingen timer, ingen bildruta.
-  const pos = inp.pos;
-  useEffect(mt('minikartaFix', () => {
+  useGpsEffekt(inp.gps, mt('minikartaFix', () => {
     const f = fonsterRef.current;
+    const pos = inp.gps.pos();
     if (!f || !f.oppen() || !pos) return;
     const nu = Date.now();
     const fore = sistaFixRef.current;
@@ -200,7 +203,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
     const vv = stegaVarning(viktigtStateRef.current, viktigtKallor(pos, larm, inpRef.current.viktigt, inpRef.current.vidaFeatures));
     viktigtStateRef.current = vv.state;
     if (vv.handelser.length && vv.handelser[0].text) { nyckelRef.current++; setViktigtRad({ text: vv.handelser[0].text, nyckel: nyckelRef.current }); }
-  }), [pos?.lat, pos?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ingen automatisk återgång (Martin 2026-11-30): nyp, drag och hjul pausar följet precis som i stora kartan, och Centrera-knappen (i minifönstret)
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.

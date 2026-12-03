@@ -46,7 +46,7 @@ describe('sidan: meter överst och kartan under — ingen växel mellan dem', ()
     expect(sida).not.toContain("'🗺 Karta'")
   })
   it('kartan följer positionen under panelen', () => {
-    expect(sida).toMatch(/center: \[gpsPosition\.lng, gpsPosition\.lat\], padding: \{ top: snitselPanelH/)
+    expect(sida).toMatch(/center: \[gpsPosition\.lon, gpsPosition\.lat\], padding: \{ top: snitselPanelH/)
   })
   it('rutan heter Gallring och står först på en gallringstrakt', () => {
     expect(sida).toContain("titel: 'Gallring – snitsla stickvägar'")

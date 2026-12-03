@@ -9,6 +9,7 @@ import { useNyttFranPlaneraren, type NyttFranIn } from './useNyttFranPlaneraren'
 import { useKartkommentarer } from './useKartkommentarer';
 import { nollstallKartkommentarKo, sattKartkommentarAuto, type KoDb } from '../kartkommentarKo';
 import { NYTT_RAD_MS, markeringPlats, type NyttPlats, type NyttPost } from '../nyttFranPlaneraren';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,7 +33,7 @@ describe('Nytt från — markeringar', () => {
     vi.useFakeTimers(); document.body.innerHTML = ''; visade = [];
     inp = {
       objektId: 'o1', aktiv: true, minId: 'jag', kommentarer: [], kommentarerLaddad: true,
-      markeringPlats: (m) => markeringPlats(m, svg), nyckelPlats: () => null, pos: { lat: 57, lon: 15 }, onVisa: (p) => { visade.push(p); },
+      markeringPlats: (m) => markeringPlats(m, svg), nyckelPlats: () => null, gps: gpsMed({ lat: 57, lon: 15 }), onVisa: (p) => { visade.push(p); },
     };
   });
   afterEach(() => { act(() => { root?.unmount(); }); root = null; vi.useRealTimers(); });
@@ -162,7 +163,7 @@ describe('Nytt från — kommentarer (riktig useKartkommentarer)', () => {
       const kk = useKartkommentarer({ objektId: 'o1', minId: 'jag', minNamn: NAMN.jag, db, live: true, reservMs });
       ut = useNyttFranPlaneraren({
         objektId: 'o1', aktiv: true, minId: 'jag', kommentarer: kk.rader, kommentarerLaddad: kk.laddad,
-        markeringPlats: () => null, nyckelPlats: () => null, pos: null, onVisa: () => {},
+        markeringPlats: () => null, nyckelPlats: () => null, gps: gpsMed(null), onVisa: () => {},
       });
       return null;
     }
@@ -201,7 +202,7 @@ describe('Nytt från — kommentarer (riktig useKartkommentarer)', () => {
     function H() {
       const [obj, setObj] = useState('o1'); byt = setObj;
       const kk = useKartkommentarer({ objektId: obj, minId: 'jag', minNamn: NAMN.jag, db: s.db, live: true, reservMs: 0 });
-      ut = useNyttFranPlaneraren({ objektId: obj, aktiv: true, minId: 'jag', kommentarer: kk.rader, kommentarerLaddad: kk.laddad, markeringPlats: () => null, nyckelPlats: () => null, pos: null, onVisa: () => {} });
+      ut = useNyttFranPlaneraren({ objektId: obj, aktiv: true, minId: 'jag', kommentarer: kk.rader, kommentarerLaddad: kk.laddad, markeringPlats: () => null, nyckelPlats: () => null, gps: gpsMed(null), onVisa: () => {} });
       return null;
     }
     const c = document.createElement('div'); document.body.appendChild(c); root = createRoot(c); act(() => { root!.render(<H />); });

@@ -17,6 +17,7 @@ import { MALBILD_SYMBOL, type Maskinroll } from '@/lib/malbilder';
 import { AVLAGG as LOSSNINGSZON, traffaAvlagg } from '@/lib/skotarLass/avlagg';
 import type { Avlagg } from '@/lib/skotarLass/typer';
 import { AVSTAND, FARG, RADIE, TRAFFYTA, medSafeBotten } from '@/lib/design/tokens';
+import type { GpsLive } from '@/lib/gpsLive';
 
 const AVLAGG = MALBILD_SYMBOL.landing;
 /** Raden "Lossa här / N lass väntar på dig" (SkotarNedreRad) ligger längst ned i skotarläget; den här raden lägger sig ovanför den. */
@@ -33,7 +34,7 @@ export function iAvlaggsZon(pos: { lat: number; lon: number } | null, avlagg: re
   return traffaAvlagg({ lat: pos.lat, lng: pos.lon }, avlagg, radie).narmaste != null;
 }
 
-export function AvlaggForstaLasset({ objektId, kortVisas, ledigt, forstaLasset, position, avlagg, roll = 'skotare' }: {
+export function AvlaggForstaLasset({ objektId, kortVisas, ledigt, forstaLasset, gps, avlagg, roll = 'skotare' }: {
   objektId: string;
   /** Lossningskortet visas just nu (första gången det visas är målbilden förbrukad på trakten). */
   kortVisas: boolean;
@@ -41,10 +42,13 @@ export function AvlaggForstaLasset({ objektId, kortVisas, ledigt, forstaLasset, 
   ledigt: boolean;
   /** Maskinen har inget (icke struket) lass på trakten än. */
   forstaLasset: boolean;
-  position: { lat: number; lon: number } | null;
+  /** GPS-butiken (lib/gpsLive): raden prenumererar själv på fixarna, så sidan behöver inte rendera om av dem. */
+  gps: GpsLive;
   avlagg: readonly Avlagg[];
   roll?: Maskinroll | null;
 }) {
+  const [position, setPosition] = useState(() => gps.pos());
+  useEffect(() => { setPosition(gps.pos()); return gps.prenumerera(() => setPosition(gps.pos())); }, [gps]);
   const [sett, setSett] = useState(() => harSettAvlaggsmalbild(objektId));
   const [oppen, setOppen] = useState(false);
   const [inne, setInne] = useState(false);

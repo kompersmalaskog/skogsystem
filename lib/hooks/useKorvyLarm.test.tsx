@@ -8,6 +8,7 @@ import { act } from 'react';
 import { useKorvyLarm, type KorvyLarmIn, type KorvyLarmUt } from './useKorvyLarm';
 import { vidaNycklar } from '../vidaNycklar';
 import { innehallHash } from '../larm/larm';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -55,7 +56,7 @@ const tom = async () => { await act(async () => { await new Promise((r) => setTi
 
 function bas(over: Partial<KorvyLarmIn> = {}): KorvyLarmIn {
   return {
-    aktiv: true, pos: POS, markers: [], svgToLatLon: (x, y) => ({ lat: x, lon: y }), typNamn: (t) => ({ powerline: 'El-ledning', culturemonument: 'Kulturminne', manualfelling: 'Manuell fällning', landing: 'Avlägg', wet: 'Blött' } as any)[t ?? ''] ?? 'Markering',
+    aktiv: true, gps: gpsMed(POS), markers: [], svgToLatLon: (x, y) => ({ lat: x, lon: y }), typNamn: (t) => ({ powerline: 'El-ledning', culturemonument: 'Kulturminne', manualfelling: 'Manuell fällning', landing: 'Avlägg', wet: 'Blött' } as any)[t ?? ''] ?? 'Markering',
     egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Stefan' }, db: fakeDb([]), ljudCtx: () => null, ...over,
   };
 }
@@ -236,7 +237,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
     // lämna (200 m bort) och kom tillbaka: nytt ljud
     toner.length = 0;
     klocka += 5000;   // utanför ljudfönstret
-    rerender(bas({ markers: [sym(2, 'powerline', 30)], db, ljudCtx: () => ctx, pos: { lat: POS.lat - 200 * M, lon: POS.lon } })); await tom();
+    rerender(bas({ markers: [sym(2, 'powerline', 30)], db, ljudCtx: () => ctx, gps: gpsMed({ lat: POS.lat - 200 * M, lon: POS.lon }) })); await tom();
     expect(ut.kort).toBeNull();
     rerender(bas({ markers: [sym(2, 'powerline', 30)], db, ljudCtx: () => ctx })); await tom();
     expect(ut.kort).toMatchObject({ grupp: 'fara' });
@@ -304,9 +305,9 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
     const bv = { id: 'bv', isLine: true, lineType: 'mainRoad', path: [{ x: norr(-50), y: POS.lon }, { x: norr(50), y: POS.lon }], risaPath: [{ x: norr(-50), y: POS.lon }, { x: norr(50), y: POS.lon }] };
     const rerender = mount(bas({ markers: [bv] })); await tom();
     expect(ut.kort).toMatchObject({ namn: 'Risa', grupp: 'blott' });
-    rerender(bas({ markers: [bv], pos: { lat: POS.lat, lon: POS.lon + 14 * M * 1.8 } })); await tom();
+    rerender(bas({ markers: [bv], gps: gpsMed({ lat: POS.lat, lon: POS.lon + 14 * M * 1.8 }) })); await tom();
     expect(ut.kort).toMatchObject({ namn: 'Risa' });                // 14 m: kvar (hysteres)
-    rerender(bas({ markers: [bv], pos: { lat: POS.lat, lon: POS.lon + 20 * M * 1.8 } })); await tom();
+    rerender(bas({ markers: [bv], gps: gpsMed({ lat: POS.lat, lon: POS.lon + 20 * M * 1.8 }) })); await tom();
     expect(ut.kort).toBeNull();
   });
 
@@ -334,7 +335,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
       expect(ut.kort).toBeNull();                 // nästa bit av samma mur frågar inte
       expect(ut.settRad).toBeNull();
       // … men muren 400 m bort gör det när man kommer dit
-      rerender(bas({ markers, db, pos: { lat: norr(390), lon: POS.lon } })); await tom();
+      rerender(bas({ markers, db, gps: gpsMed({ lat: norr(390), lon: POS.lon }) })); await tom();
       expect(ut.kort).toMatchObject({ namn: 'Stenmur', id: 'fjarran' });
     });
 
@@ -353,7 +354,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
       const db = fakeDb([]); const markers = [sym(1, 'culturemonument', 30)];
       const rerender = mount(bas({ markers, db })); await tom();
       expect(ut.kort).toMatchObject({ namn: 'Kulturminne' });
-      rerender(bas({ markers, db, pos: bort })); await tom();
+      rerender(bas({ markers, db, gps: gpsMed(bort) })); await tom();
       rerender(bas({ markers, db })); await tom();
       expect(ut.kort).toBeNull(); expect(ut.settRad).toBeNull();
       expect(ut.ringar.map((r) => r.id)).toEqual(['1']);   // ringen lyser fortfarande
@@ -363,7 +364,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
     it('minnet finns kvar efter omstart av appen, och gäller bara den föraren', async () => {
       const markers = [sym(1, 'culturemonument', 30)];
       const rerender = mount(bas({ markers })); await tom();
-      rerender(bas({ markers, pos: bort })); await tom();
+      rerender(bas({ markers, gps: gpsMed(bort) })); await tom();
       document.body.innerHTML = '';
       mount(bas({ markers })); await tom();
       expect(ut.kort).toBeNull();
@@ -376,16 +377,16 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
       const markers = [sym(1, 'culturemonument', 30)];
       const rerender = mount(bas({ markers })); await tom();
       expect(ut.kort).not.toBeNull();
-      klocka += 20_000; rerender(bas({ markers, pos: { lat: norr(1), lon: POS.lon } })); await tom();
+      klocka += 20_000; rerender(bas({ markers, gps: gpsMed({ lat: norr(1), lon: POS.lon }) })); await tom();
       expect(ut.kort).not.toBeNull();
-      klocka += 11_000; rerender(bas({ markers, pos: { lat: norr(2), lon: POS.lon } })); await tom();
+      klocka += 11_000; rerender(bas({ markers, gps: gpsMed({ lat: norr(2), lon: POS.lon }) })); await tom();
       expect(ut.kort).toBeNull();
     });
 
     it('ändrad kommentar: varnar en gång till', async () => {
       const m = (c?: string) => [sym(1, 'culturemonument', 30, { comment: c })];
       const rerender = mount(bas({ markers: m() })); await tom();
-      rerender(bas({ markers: m(), pos: bort })); await tom();
+      rerender(bas({ markers: m(), gps: gpsMed(bort) })); await tom();
       rerender(bas({ markers: m('Kolbotten – kör runt') })); await tom();
       expect(ut.kort).toMatchObject({ namn: 'Kulturminne' });
     });
@@ -394,7 +395,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
       const markers = [sym(2, 'powerline', 30)];
       const rerender = mount(bas({ markers })); await tom();
       for (let i = 0; i < 3; i++) {
-        rerender(bas({ markers, pos: bort })); await tom();
+        rerender(bas({ markers, gps: gpsMed(bort) })); await tom();
         klocka += 60_000; rerender(bas({ markers })); await tom();
         expect(ut.kort).toMatchObject({ namn: 'El-ledning' });
       }
@@ -405,9 +406,9 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
       const vida = { features: [{ type: 'Feature', properties: { _typ: 'hänsynsyta', _lager: 'L_TILLAGGSYTOR' }, geometry: { type: 'Polygon', coordinates: [[[POS.lon - o, POS.lat - o], [POS.lon + o, POS.lat - o], [POS.lon + o, POS.lat + o], [POS.lon - o, POS.lat + o], [POS.lon - o, POS.lat - o]]] } }] };
       const rerender = mount(bas({ vida })); await tom();
       expect(ut.kort).toMatchObject({ forbjuden: true });
-      klocka += 120_000; rerender(bas({ vida, pos: { lat: norr(5), lon: POS.lon } })); await tom();
+      klocka += 120_000; rerender(bas({ vida, gps: gpsMed({ lat: norr(5), lon: POS.lon }) })); await tom();
       expect(ut.kort).toMatchObject({ forbjuden: true });   // står kvar så länge han är inne första gången
-      rerender(bas({ vida, pos: bort })); await tom();
+      rerender(bas({ vida, gps: gpsMed(bort) })); await tom();
       rerender(bas({ vida })); await tom();
       expect(ut.kort).toBeNull();
       expect(ut.passage).toMatchObject({ sedd: true });
@@ -416,7 +417,7 @@ describe('useKorvyLarm — kopplingen till sidan', () => {
     it('testläget minns bara i minnet: ingenting sparas på enheten', async () => {
       const markers = [sym(1, 'culturemonument', 30)];
       const rerender = mount(bas({ markers, torr: true })); await tom();
-      rerender(bas({ markers, torr: true, pos: bort })); await tom();
+      rerender(bas({ markers, torr: true, gps: gpsMed(bort) })); await tom();
       expect(Object.keys(localStorage).filter((k) => k.startsWith('larm_visat'))).toEqual([]);
     });
   });

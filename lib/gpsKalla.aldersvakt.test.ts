@@ -153,7 +153,7 @@ describe("planeringsvyn visar fördröjd GPS-data och erbjuder baudrate-val", ()
     expect(src).toContain("setGpsFordrojdMs(fix.fordrojd ? (fix.nmeaAlderMs ?? 0) : null);");
   });
   it("en giltig fix nollar fördröjd-läget", () => {
-    expect(src).toMatch(/setGpsFixFarsk\(true\);\n\s+setGpsFordrojdMs\(null\);/);
+    expect(src).toMatch(/if \(!gpsFixFarskRef\.current\) setGpsFixFarsk\(true\);\n\s+if \(gpsFordrojdRef\.current != null\) setGpsFordrojdMs\(null\);/);
   });
   it("GPS-källa-kortet har en baudrate-väljare (alla fyra + Auto) som startar om källan, och portvalet visar vilken baudrate som provas", () => {
     expect(src).toContain('data-testid="gps-baud"');
@@ -162,6 +162,6 @@ describe("planeringsvyn visar fördröjd GPS-data och erbjuder baudrate-val", ()
     expect(src).toContain("valjSerialPort((baud) => setProvarBaud(baud))");
   });
   it("positionen uppdateras bara av en GILTIG fix (en fördröjd kö rör aldrig currentPosition → inga hyttspår-punkter)", () => {
-    expect(src).toMatch(/if \(fix\.giltig && fix\.lat != null && fix\.lng != null\) \{\n\s+if \(!testlageAktivRef\.current\) setCurrentPosition/);   // (testläget flyttar positionen för hand: lib/testPosition)
+    expect(src).toMatch(/if \(fix\.giltig && fix\.lat != null && fix\.lng != null\) \{[\s\S]{0,4000}?gps\.satt\(\{\n\s+pos: testlageAktivRef\.current \? undefined : \{ lat: fix\.lat, lon: fix\.lng \}/);   // (testläget flyttar positionen för hand: lib/testPosition)
   });
 });

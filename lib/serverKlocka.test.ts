@@ -115,7 +115,7 @@ describe("kopplingen: hyttspårets tid, drivern och rutten", () => {
   const kalla = las("./gpsKalla.ts");
 
   it("hyttspårspunktens tid kommer ur serverNu() — inte Date.now() (alla led går via cand.ts)", () => {
-    expect(page).toContain("const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gpsAccuracy ?? 999 };");
+    expect(page).toContain("const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };");
     expect(page).not.toMatch(/const cand = \{[^}]*ts: Date\.now\(\)/);
     expect(page.split("hyttsparPointsRef").length).toBeGreaterThan(1);   // sanity: vi läser rätt fil
   });

@@ -10,7 +10,7 @@ describe('iPad som maskin — koppling i page.tsx', () => {
     expect(sida).toMatch(/\{!webSerialStott && isAdminRiktig && \(\s*<EnhetMaskinKort/)
   })
   it('platsfrågan ställs i SAMMA tryck som maskinvalet (iOS kräver en gest)', () => {
-    expect(sida).toMatch(/onVal=\{\(id\) => \{ valjEnhetMaskin\(id\); if \(id && !platsAktiverad && !currentPosition\) aktiveraPlats\(\); \}\}/)
+    expect(sida).toMatch(/onVal=\{\(id\) => \{ valjEnhetMaskin\(id\); if \(id && !platsAktiverad && !gps\.pos\(\)\) aktiveraPlats\(\); \}\}/)
   })
   it('Starta som maskin laddar om /planering (startsekvensen går som på en Ponsse-dator)', () => {
     expect(sida).toContain("onStarta={() => window.location.assign('/planering')}")

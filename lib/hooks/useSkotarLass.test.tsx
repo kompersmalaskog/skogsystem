@@ -3,7 +3,7 @@
 // (lib/skotarLass/ko) över ett minneslager, servern är en låtsas som kan vara otillgänglig.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 
 const server = vi.hoisted(() => ({ online: true, skickade: [] as any[], avslutOpti: [] as any[], begart: [] as Array<{ torr: boolean; opti: Record<string, number> | undefined }> }));
 const opti = vi.hoisted(() => ({ lass: [] as any[] | null, avslutad: false as boolean | null }));
@@ -46,6 +46,7 @@ vi.mock('@/lib/skotarLass/koKopplad', async () => {
 });
 
 import { useSkotarLass, type SkotarLassIn, type SkotarLassVy } from './useSkotarLass';
+import { skapaGpsLive } from '@/lib/gpsLive';
 
 const M = 1 / 111320;
 const BAS = { lat: 56.6, lng: 15.8 };
@@ -55,15 +56,18 @@ const VIDA = [{ nummer: '2', lat: BAS.lat, lng: BAS.lng }];
 let root: Root; let div: HTMLDivElement;
 let vy: SkotarLassVy;
 let position: { lat: number; lon: number } | null = null;
+// GPS-butiken: testet sätter `position` och varje rendering skickar den till butiken (ett nytt positionsobjekt = en ny fix, som i appen).
+let butik = skapaGpsLive();
 const skapade: Array<{ lat: number; lng: number; nummer: string; via?: string }> = [];
 
 let extraNu: Partial<SkotarLassIn> | undefined;
 function Harness({ extra }: { extra?: Partial<SkotarLassIn> }) {
   extra = extra ?? extraNu;
   vy = useSkotarLass({
-    aktiv: true, objekt: { id: 'o1', vo: '555', namn: 'Trakten' }, maskinId: 'A030353', medarbetareId: 'm1', position,
+    aktiv: true, objekt: { id: 'o1', vo: '555', namn: 'Trakten' }, maskinId: 'A030353', medarbetareId: 'm1', gps: butik,
     vida: VIDA, egna: [], hamtaVagar: () => [], skapaEgetAvlagg: (lat, lng, nummer, via) => { skapade.push({ lat, lng, nummer, via }); return '123'; }, ...extra,
   });
+  useEffect(() => { butik.satt({ pos: position }); });   // efter hookens egna effekter: prenumerationen finns när fixen kommer
   return null;
 }
 
@@ -79,7 +83,7 @@ async function stå(nordM: number, sek: number) {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(new Date('2026-10-19T08:00:00Z'));
-  server.online = true; server.skickade = []; server.avslutOpti = []; server.begart = []; opti.lass = []; opti.avslutad = false; sort.skordat = undefined; sort.objekt = []; sort.historik = null; skapade.length = 0; position = null; extraNu = undefined;
+  server.online = true; server.skickade = []; server.avslutOpti = []; server.begart = []; opti.lass = []; opti.avslutad = false; sort.skordat = undefined; sort.objekt = []; sort.historik = null; skapade.length = 0; position = null; butik = skapaGpsLive(); extraNu = undefined;
   (await import('@/lib/skotarLass/koKopplad') as any).aterstallKo();
   div = document.createElement('div'); document.body.appendChild(div); root = createRoot(div);
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

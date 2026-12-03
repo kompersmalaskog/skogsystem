@@ -436,7 +436,7 @@ describe('page.tsx ritar rågången med de delade specarna', () => {
   });
   it('tryck på rågången avstår för allt som är högre, och fällningsvarningen följer INTE lagerknappen (säkerhet)', () => {
     expect(sida).toMatch(/if \(vinnandeKategoriForKarta\(map, e\.point\) !== 'fastighet'\) return;/);
-    expect(sida).toMatch(/const nu = fastighetsFall\(fgPos, ragang, /);          // säkerhetsvarningen ligger kvar även med lagret släckt
+    expect(sida).toMatch(/const nu = fastighetsFall\(pos, ragang, /);          // säkerhetsvarningen ligger kvar även med lagret släckt
     expect(sida).not.toMatch(/fastighetsFall\([^)]*overlays/);
   });
   it('fällningscirkeln blir vit streckad bara när inget skyddsvärt vinner, och kortet viker för larm, instruktion och grind', () => {

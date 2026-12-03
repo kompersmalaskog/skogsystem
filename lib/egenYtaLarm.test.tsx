@@ -8,6 +8,7 @@ import { useKorvyLarm, type KorvyLarmIn, type KorvyLarmUt } from './hooks/useKor
 import { bedomFallning, fallningKandidater } from './larm/fallning';
 import { larmRegelText } from './larm/grupper';
 import { kanStangaAvLarm, larmarInte, medLarmaInte } from './egenYtaLarm';
+import { gpsMed } from '@/lib/testStod/gpsMed';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const M = 1 / 111320;
@@ -19,7 +20,7 @@ const svgToLatLon = (x: number, y: number) => ({ lat: x, lon: y });
 const db = { from: () => { const q: any = { select: () => q, eq: () => q, upsert: async () => ({ error: null }), then: (r: any, j: any) => Promise.resolve({ data: [], error: null }).then(r, j) }; return q; } };
 let ut: KorvyLarmUt;
 async function larm(markers: any[]) {
-  const inp: KorvyLarmIn = { aktiv: true, pos: POS, markers, svgToLatLon, typNamn: () => 'Hänsyn', egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Stefan' }, db: db as any, ljudCtx: () => null };
+  const inp: KorvyLarmIn = { aktiv: true, gps: gpsMed(POS), markers, svgToLatLon, typNamn: () => 'Hänsyn', egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Stefan' }, db: db as any, ljudCtx: () => null };
   function H() { ut = useKorvyLarm(inp); return null; }
   const c = document.createElement('div'); document.body.appendChild(c); const r = createRoot(c);
   await act(async () => { r.render(<H />); await new Promise((res) => setTimeout(res, 0)); });

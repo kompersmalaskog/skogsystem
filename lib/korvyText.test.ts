@@ -101,7 +101,7 @@ describe('källvakter mot sidan', () => {
   });
   it('textradien kopplas in av en effekt som återställer när körvyn stängs', () => {
     expect(sida).toContain('if (!korvyActive) { aterstallTextRadie(map as any); return; }');
-    expect(sida).toContain('tillampaTextRadie(map as any, korvyEffectivePos);');
+    expect(sida).toContain('tillampaTextRadie(map as any, gps.pos());');
   });
   it('sidan skriver aldrig localStorage för Klar själv (allt går genom lib/korvyKlar)', () => {
     expect(sida).not.toContain('korvy_klarsymboler_v1');

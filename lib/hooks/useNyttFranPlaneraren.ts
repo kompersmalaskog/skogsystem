@@ -4,6 +4,8 @@
 // En hook så att sidan och testerna kör exakt samma kod.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GpsLive } from '@/lib/gpsLive';
+import { useGpsAvledd } from '@/lib/hooks/useGpsLive';
 import {
   NYTT_RAD_MS, kommentarBaslinje, kommentarPost, laggIPoster, markeringPost, markeringsBaslinje, nyaKommentarer, nyaMarkeringar, osedda, radText, toneFor,
   type KommentarRadIn, type NyttPlats, type NyttPost, type NyttTon,
@@ -22,8 +24,8 @@ export interface NyttFranIn {
   /** Platsen för en markering / en kommentars nyckel (`marker:<id>`, `hansyn:3` …). Null = okänd. */
   markeringPlats: (m: any) => NyttPlats | null;
   nyckelPlats: (nyckel: string) => NyttPlats | null;
-  /** Maskinens position (för avståndet i texten). */
-  pos: { lat: number; lon: number } | null;
+  /** GPS-butiken (lib/gpsLive): maskinens position för avståndet i texten. Sidan väcks bara när raden visas och positionen byter ruta (~25 m). */
+  gps: GpsLive;
   /** Ett tryck på raden: visa ändringen (flyg dit och pulsa). */
   onVisa: (post: NyttPost) => void;
   nu?: () => number;
@@ -108,11 +110,15 @@ export function useNyttFranPlaneraren(i: NyttFranIn) {
     try { inRef.current.onVisa(forsta); } catch { /* kartan är borta */ }
   }, [armaTimer]);
 
-  const pos = i.pos;
-  const posNyckel = pos ? `${Math.round(pos.lat * 5000)}:${Math.round(pos.lon * 2500)}` : '';
+  // Avståndet i raden ändras bara när maskinen byter ruta, och bara medan raden syns — en fix får aldrig väcka sidan av sig själv.
+  const posNyckel = useGpsAvledd(i.gps, () => {
+    if (!synlig || !i.aktiv) return '';
+    const p = i.gps.pos();
+    return p ? `${Math.round(p.lat * 5000)}:${Math.round(p.lon * 2500)}` : '';
+  });
   const rad: NyttRadUt | null = useMemo(() => {
     if (!synlig || !i.aktiv || !synliga.length) return null;
-    return { text: radText(synliga, pos), ton: toneFor(synliga), antal: synliga.length };
+    return { text: radText(synliga, i.gps.pos()), ton: toneFor(synliga), antal: synliga.length };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [synlig, i.aktiv, synliga, posNyckel]);
 

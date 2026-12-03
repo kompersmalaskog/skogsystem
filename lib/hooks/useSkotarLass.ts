@@ -11,6 +11,8 @@
 // Alla ändringar sparas lokalt FÖRST (kön) — täckning behövs aldrig för att rapportera. Inget fel visas för föraren på grund av nätet.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GpsLive } from '@/lib/gpsLive';
+import { useGpsEffekt } from '@/lib/hooks/useGpsLive';
 import { serverNu } from '@/lib/serverKlocka';
 import { lokaltDatumStockholm } from '@/lib/hyttspar';
 import { hamtaAltNummer, hogarObjektIds } from '@/lib/objektNummer';
@@ -42,8 +44,8 @@ export interface SkotarLassIn {
   objekt: { id: string; vo: string | null; namn: string } | null;
   maskinId: string | null;
   medarbetareId: string | null;
-  /** Senaste GPS-fix (rå, inte hyttspåret). */
-  position: { lat: number; lon: number } | null;
+  /** GPS-butiken (lib/gpsLive): fixarna (råa, inte hyttspåret) läggs i bufferten vid varje fix utan att sidan renderas om; zonen räknas om och sidan väcks bara när zonen ändras. */
+  gps: GpsLive;
   vida: readonly VidaPunkt[];
   egna: readonly EgenMarkering[];
   /** Skördarens stråk som linjer (för "Nytt avlägg här?" och tid per väg). Läses vid behov. */
@@ -60,7 +62,7 @@ const KO_MAX_FIXAR = 3000;
 const SENASTE_LOSSNING_MAX_MS = 2 * 3_600_000;
 
 export function useSkotarLass(i: SkotarLassIn) {
-  const { aktiv, objekt, maskinId, medarbetareId, position } = i;
+  const { aktiv, objekt, maskinId, medarbetareId, gps } = i;
   const torr = !!i.torr;
   const [lass, setLass] = useState<Lass[]>([]);
   const [skordat, setSkordat] = useState<SkordatSortiment[] | null>(null);
@@ -209,15 +211,19 @@ export function useSkotarLass(i: SkotarLassIn) {
     setIZon(z);
   }, []);
 
-  useEffect(() => {
+  const sistLaggdPosRef = useRef<{ lat: number; lon: number } | null>(null);
+  useGpsEffekt(gps, () => {
+    const position = gps.pos();
     if (!aktiv || !objektId || !maskinId || !position) return;
+    if (position === sistLaggdPosRef.current) return;   // samma fix igen (t.ex. bara noggrannheten ändrades): ingen dubbelpunkt i bufferten
+    sistLaggdPosRef.current = position;
     const ts = serverNu();
     senastePosRef.current = { lat: position.lat, lng: position.lon, at: Date.now() };
     const buf = fixarRef.current;
     buf.push({ lat: position.lat, lng: position.lon, ts });
     if (buf.length > KO_MAX_FIXAR) buf.splice(0, buf.length - KO_MAX_FIXAR);
     raknaZon();
-  }, [aktiv, objektId, maskinId, position, raknaZon]);
+  }, [aktiv, objektId, maskinId, raknaZon]);
 
   // Pulsen: en fix som blivit gammal släpper knappen (ingen position = ingen knapp).
   useEffect(() => {
