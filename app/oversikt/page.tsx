@@ -1097,6 +1097,9 @@ export default function OversiktV2Page() {
     if (r.typ === 'ok') { setTidskrav(r.krav); setTidskravLas('ok'); } else setTidskravLas(r.typ);
   }, []);
   useEffect(() => { void laddaTidskrav(); }, [laddaTidskrav]);
+  // Pushen "Markägaren vill · Bondeskog" öppnar /oversikt?tidskrav=<id>: kalendern på kravets månad, och kravet (trakten eller dess ark).
+  // Parametern tas bort ur adressen efteråt så att en omladdning inte öppnar igen. Ett krav som inte finns längre: bara kalendern.
+  const tkFranPush = useRef(false);
   const objektById = useMemo(() => new Map(objekt.map((o) => [o.id, o] as const)), [objekt]);
   const tkTrakt = useCallback((id: string): TidskravTrakt | null => (objektById.get(id) as TidskravTrakt | undefined) ?? null, [objektById]);
   const tkNamn = useCallback((id: string): string | null => objektById.get(id)?.namn ?? null, [objektById]);
@@ -1111,6 +1114,16 @@ export default function OversiktV2Page() {
     return null;
   }, []);
   const tkValtKrav = tkValt ? tidskrav.find((k) => k.id === tkValt) ?? null : null;
+  useEffect(() => {
+    if (tkFranPush.current || tidskravLas !== 'ok' || laddar || typeof window === 'undefined') return;
+    const u = new URL(window.location.href); const id = u.searchParams.get('tidskrav');
+    if (!id) return;
+    tkFranPush.current = true;
+    u.searchParams.delete('tidskrav'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+    const k = tidskrav.find((x) => x.id === id);
+    setMenyOppen(false); setTrakterOppen(false); setTkOppen(true);
+    if (k) { setTkStart({ ar: Number(k.datum.slice(0, 4)), man: Number(k.datum.slice(5, 7)) }); setTkValt(k.id); }
+  }, [tidskravLas, laddar, tidskrav]);
   // A4:ns maskinrad = Trakter-listans rad under namnet ("Giant · nästa", "Giant står här", "Ingen maskin") — samma ord på papperet som i listan.
   const tkMaskin = useMemo(() => {
     const m = new Map<string, string>();
