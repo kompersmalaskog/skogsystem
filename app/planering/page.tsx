@@ -58,7 +58,7 @@ import { beraknaVolym, emptyResult, type VolymResultat } from '../../lib/skoglig
 import { beraknaKorbarhet, type KorbarhetsResultat } from '../../lib/korbarhet'
 import { beraknaG15Forslag, forslagKalla, prestation, prestationVarning, skotarKlass, snittTypOrd, utfallUrRpc, type UtfallRad } from '../../lib/g15Forslag'
 import { lasSkogKort, medLaser } from '../../lib/skogsdata/las'
-import { hyttsparTillLinjer, lokaltDatumStockholm } from '../../lib/hyttspar'
+import { lokaltDatumStockholm } from '../../lib/hyttspar'
 import { installeraLagerOrdning, symbolSortKey, VAG_SORT_KEY } from '../../lib/lagerOrdning'
 import { slutaRitning, arEmuleradMus, arDubbeltryck, type TryckPunkt } from '../../lib/ritaPunkter'
 import { kartSpar, mittBredd, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER, STRAK_FARG, UTE_FARG } from '../../lib/sparStil'
@@ -212,8 +212,10 @@ import { byggEgenkontroll, type Roll as EkRoll } from '../../lib/vidaEgenkontrol
 import { useEgenkontrollVida } from '../../lib/hooks/useEgenkontrollVida'
 import { egenkontrollRad } from '../../components/planering/EgenkontrollVida'
 import { arCertifierat, miljoKrav, raknaMiljo, kravStatus, planMiljoRader, tolkaAreal, arPrick, arAlltidPrick, PRICK_NAMN, PRICK_LAGER_ID, PRICK_DIAMETER_PX, PRICK_KANT_FARG, prickarSynliga } from '../../lib/miljokrav'
-import { avverkadAreaM2, avverkadAndel, avverkatHa } from '../../lib/avverkadAreal'
-import { beraknaFramsteg, omradeVid, pillRaknare, type Framsteg, type Omrade, type MiljoMarkering, type SparDag } from '../../lib/omradeFramsteg'
+import { avverkadAndel, avverkatHa } from '../../lib/avverkadAreal'
+import { AvverkadYta, AVVERKAT_SKIVA_MS, dagNummer, datumFranDag, type YtaKalla, type SparPunkt } from '../../lib/avverkadYta'
+import { SkivKorare } from '../../lib/avverkadSchema'
+import { beraknaFramsteg, giltigaOmraden, omradeVid, pillRaknare, type Framsteg, type Omrade, type MiljoMarkering, type YtaResultat } from '../../lib/omradeFramsteg'
 import { skordareVy, skotareVy, omradeRader, raknareText } from '../../lib/produktionVy'
 import Produktion from '@/components/planering/Produktion'
 import { useProduktionSiffror } from '@/lib/hooks/useProduktionSiffror'
@@ -4977,9 +4979,11 @@ export default function PlannerPage() {
   const [prickValt, setPrickValt] = useState<{ id: string; typ: string } | null>(null);   // tryckt prick → "vad det är + Ta bort"
   // Avverkat (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen) — pillens "efter" och objektinfons "Avverkat X av Y ha"
   const [avverkat, setAvverkat] = useState<{ m2: number; ha: number; andel: number | null; harSpar: boolean } | null>(null);
-  const skordarSparRef = useRef<[number, number][][]>([]);
-  // Samma spår per dag (tempot och klar-dagen per område, lib/omradeFramsteg) + det som behövs för att dela upp per område. Fylls i render nedan.
-  const skordarSparDagRef = useRef<SparDag[]>([]);
+  // Skördarens spår per dag ur databasen (RÅDATA, ingen utjämning) — lib/avverkadYta lägger bara till det som är nytt (H8-mätningen 2026-12-03).
+  const skordarSparDagRef = useRef<{ id: string; datum: string; punkter: SparPunkt[] }[]>([]);
+  const avverkatMotorRef = useRef<AvverkadYta | null>(null);
+  const avverkatKorRef = useRef<SkivKorare | null>(null);
+  const avverkatPubRef = useRef<{ a: string; f: string }>({ a: '', f: '' });
   const [framsteg, setFramsteg] = useState<Framsteg | null>(null);
   const framstegIndataRef = useRef<{ omraden: Omrade[]; markeringar: MiljoMarkering[]; certifierat: boolean }>({ omraden: [], markeringar: [], certifierat: false });
   const [skordarSparVersion, setSkordarSparVersion] = useState(0);
@@ -5017,26 +5021,52 @@ export default function PlannerPage() {
   }, [valtObjekt?.id]);
   useEffect(() => { korvyFigurAktivRef.current = figur != null; }, [figur]);
 
-  // Avverkat: räkna om från skördarens spår (DB för alla dagar + egna live-punkter när den här maskinen ÄR skördaren)
-  const raknaAvverkat = useCallback(() => tid('avverkat', () => {   // H8-mätningen: tiden för arealräkningen (rastret över ALLA dagars spår) — körs var 30:e sekund och vid varje öppning
-    const { areal, ringar, roll } = avverkatIndataRef.current;
-    // RÅDATA (hyttsparTillLinjer) — aldrig den utjämnade ritningen: arealen ska räknas på det maskinen faktiskt gjorde
-    const live = roll === 'skordare' ? hyttsparTillLinjer(hyttsparPointsRef.current as any) : [];
-    const segment = [...skordarSparRef.current, ...live];
-    const harSpar = segment.some((s) => s.length > 0);
-    const m2 = avverkadAreaM2(segment, { ringar });
-    setAvverkat({ m2, ha: avverkatHa(m2, areal), andel: harSpar ? avverkadAndel(m2, areal) : null, harSpar });
+  // Avverkat: räknas INKREMENTELLT (lib/avverkadYta) från skördarens spår (DB för alla dagar + egna live-punkter när den här maskinen ÄR skördaren).
+  // Förut rastrerades ALLA dagars spår om 1 + (områden) + (dagar) gånger vid varje anrop: 7,6 s per anrop på H8 (fart_logg 2026-12-03, ~9 000 punkter, 11 områden,
+  // 20 dagar). Nu läggs bara nya punkter till i ett fast rutnät, i skivor på några ms; resultatet publiceras när allt är målat och bara när något ändrats.
+  const publiceraAvverkat = useCallback(() => {
+    const motor = avverkatMotorRef.current;
+    if (!motor || !motor.klar()) return;
+    const { areal, roll } = avverkatIndataRef.current;
+    const pub = avverkatPubRef.current;
+    const harSpar = motor.harSpar();
+    const m2 = motor.totalM2();
+    const nyttAvverkat = { m2, ha: avverkatHa(m2, areal), andel: harSpar ? avverkadAndel(m2, areal) : null, harSpar };
+    const aKey = `${Math.round(m2)}|${nyttAvverkat.ha}|${nyttAvverkat.andel}|${harSpar}`;
+    if (aKey !== pub.a) { pub.a = aKey; setAvverkat(nyttAvverkat); }
     // Per område (bara skördaren; samma rådata). Inga områden = ingen grupp i kortet.
     const fi = framstegIndataRef.current;
+    let fKey = 'null', nyttFramsteg: Framsteg | null = null;
     if (roll === 'skordare' && fi.omraden.length > 0) {
       try {
-        setFramsteg(beraknaFramsteg({ omraden: fi.omraden, spar: skordarSparDagRef.current, liveSegment: live, idag: lokaltDatumStockholm(serverNu()), markeringar: fi.markeringar, certifierat: fi.certifierat }));
-      } catch (e) { console.error('[Framsteg] räknefel:', e); setFramsteg(null); }
-    } else setFramsteg(null);
-  }), []);
+        const yta: YtaResultat = { harSpar, omradeM2: (id) => motor.omradeM2(id), perDag: motor.perDagHa().map((d) => ({ datum: datumFranDag(d.dag), m3: d.ha })) };
+        const f = beraknaFramsteg({ omraden: fi.omraden, spar: [], idag: lokaltDatumStockholm(serverNu()), markeringar: fi.markeringar, certifierat: fi.certifierat, yta });
+        nyttFramsteg = f;
+        fKey = JSON.stringify([f.arealHa, f.gallratHa, f.tempoHaPerDag, f.klarDatum, f.harSpar, f.omraden.map((o) => [o.id, o.namn, o.arealHa, o.gallratHa, o.klart, o.ring.length, o.ring.reduce((t, q) => t + q[0] + q[1], 0).toFixed(7), o.hogstubbar, o.evighetstrad])]);
+      } catch (e) { console.error('[Framsteg] räknefel:', e); }
+    }
+    if (fKey !== pub.f) { pub.f = fKey; setFramsteg(nyttFramsteg); }
+  }, []);
+  // `orsak` säger VARFÖR räkningen begärdes — räknas i minutraden (avverkatFran_<orsak>) så att det syns vad som startar den (H8: tre anrop per minut, två borde det vara).
+  const raknaAvverkat = useCallback((orsak: string = 'okand') => tid('avverkat', () => {
+    rakna(`avverkatFran_${orsak}`);
+    const { ringar, roll } = avverkatIndataRef.current;
+    const fi = framstegIndataRef.current;
+    const idag = lokaltDatumStockholm(serverNu());
+    if (!avverkatMotorRef.current) avverkatMotorRef.current = new AvverkadYta({ ringar: [], omraden: [] });
+    if (!avverkatKorRef.current) avverkatKorRef.current = new SkivKorare(() => tid('avverkat', () => avverkatMotorRef.current ? avverkatMotorRef.current.arbeta(AVVERKAT_SKIVA_MS) : true), publiceraAvverkat);
+    const motor = avverkatMotorRef.current;
+    const omraden = roll === 'skordare' ? giltigaOmraden(fi.omraden) : [];
+    const kallor: YtaKalla[] = skordarSparDagRef.current.map((d) => ({ id: d.id, dag: dagNummer(d.datum), framsteg: d.datum <= idag, punkter: d.punkter }));
+    if (roll === 'skordare') kallor.push({ id: 'live', dag: dagNummer(idag), framsteg: true, punkter: hyttsparPointsRef.current as SparPunkt[] });
+    motor.mata(kallor, { ringar, omraden: omraden.map((o) => ({ id: o.id, ring: o.ring })) });
+    if (motor.klar() && !avverkatKorRef.current.kaor) publiceraAvverkat();   // inget nytt att måla: bara publicera (billigt, och bara om något ändrats)
+    else avverkatKorRef.current.starta();
+  }), [publiceraAvverkat]);
   useEffect(() => {
-    skordarSparRef.current = [];
     skordarSparDagRef.current = [];
+    avverkatKorRef.current?.stoppa(); avverkatKorRef.current = null; avverkatMotorRef.current = null;
+    avverkatPubRef.current = { a: '', f: '' };
     setAvverkat(null);
     setFramsteg(null);
   }, [korvyActive, valtObjekt?.id]);
@@ -5046,23 +5076,28 @@ export default function PlannerPage() {
     const objektId = valtObjekt.id;
     const hamta = async () => {
       try {
-        const { data, error } = await supabase.from('hyttspar').select('points, datum').eq('objekt_id', objektId).eq('roll', 'skordare');
+        const { data, error } = await supabase.from('hyttspar').select('points, datum, maskin_id').eq('objekt_id', objektId).eq('roll', 'skordare');
         if (avbruten) return;
         if (error) { console.error('[Avverkat] spår-hämtning:', error.message); return; }
-        tid('avverkatParse', () => {   // H8-mätningen: tolkningen av ALLA dagars spår efter varje omläsning (var 3:e minut)
-        skordarSparDagRef.current = (data || []).map((r: any) => ({ datum: String(r.datum ?? ''), segment: hyttsparTillLinjer(Array.isArray(r.points) ? r.points : []) })).filter((d) => d.datum);   // RÅDATA, per dag (tempot)
-        skordarSparRef.current = skordarSparDagRef.current.flatMap((d) => d.segment);   // RÅDATA (avverkad areal)
+        tid('avverkatParse', () => {   // H8-mätningen: spåren sparas som de är (rådata); lib/avverkadYta lägger bara till det som är nytt
+          const sett = new Map<string, number>();
+          skordarSparDagRef.current = (data || []).map((r: any) => {
+            const datum = String(r.datum ?? '');
+            const bas = `db:${datum}:${r.maskin_id ?? ''}`;
+            const n = sett.get(bas) ?? 0; sett.set(bas, n + 1);   // två rader samma dag och maskin (borde inte finnas) får var sitt id
+            return { id: n === 0 ? bas : `${bas}#${n}`, datum, punkter: (Array.isArray(r.points) ? r.points : []) as SparPunkt[] };
+          }).filter((d) => d.datum);
         });
-        raknaAvverkat();
+        raknaAvverkat('hamtad');
       } catch (e) { console.error('[Avverkat] undantag:', e); }
     };
     hamta();
     const hamtaIv = setInterval(hamta, 3 * 60 * 1000);
-    const raknaIv = setInterval(raknaAvverkat, 30 * 1000);
+    const raknaIv = setInterval(() => raknaAvverkat('intervall'), 30 * 1000);
     return () => { avbruten = true; clearInterval(hamtaIv); clearInterval(raknaIv); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, valtObjekt?.id, skordarSparVersion]);
-  useEffect(() => { if (korvyActive) raknaAvverkat(); }, [korvyActive, infoAreal, traktRingar, valtObjekt?.id, raknaAvverkat]);
+  useEffect(() => { if (korvyActive) raknaAvverkat('indata'); }, [korvyActive, infoAreal, traktRingar, valtObjekt?.id, raknaAvverkat]);
   useEffect(() => { if (traktOversiktOpen && korvyActive) setSkordarSparVersion((v) => v + 1); }, [traktOversiktOpen, korvyActive]);   // färska siffror när objektinfon öppnas
 
   // Etiketten i figuren (längd mitt på linjen / area mitt i ytan) — följer punkterna medan man ritar.
@@ -8613,7 +8648,7 @@ export default function PlannerPage() {
     framstegIndataRef.current = { omraden, markeringar, certifierat: arCertifierat(valtObjekt?.cert) };
   }
   const framstegNyckel = `${framstegIndataRef.current.omraden.map((o) => `${o.id}:${o.ring.length}`).join(',')}|${framstegIndataRef.current.markeringar.length}|${framstegIndataRef.current.markeringar.reduce((s, m) => s + (m.antal ?? 1), 0)}|${framstegIndataRef.current.certifierat}`;
-  useEffect(() => { if (korvyActive) raknaAvverkat(); }, [framstegNyckel, korvyActive, raknaAvverkat]);
+  useEffect(() => { if (korvyActive) raknaAvverkat('framsteg'); }, [framstegNyckel, korvyActive, raknaAvverkat]);
 
   // REDIGERA LINJER (Martin 2026-10-25, skiss 47–48): sudda, förläng och koppla ihop — vägar och alla ritade linjer; Vidas linjer kan döljas (aldrig ändras). Se lib/hooks/useLinjeRedigering.
   const linjeRed = useLinjeRedigering({

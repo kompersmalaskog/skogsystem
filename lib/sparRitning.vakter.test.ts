@@ -34,12 +34,14 @@ describe('RITNINGEN går genom körspårskedjan (lib/korspar) — på exakt rits
 });
 
 describe('SPARAD DATA och ANALYSER är RÅDATA', () => {
-  it('avverkad areal räknas på hyttsparTillLinjer (rådata) — både de hämtade raderna och live-punkterna', () => {
-    expect(page).toContain("const live = roll === 'skordare' ? hyttsparTillLinjer(hyttsparPointsRef.current as any) : [];");
-    expect(page).toMatch(/skordarSparDagRef\.current = \(data \|\| \[\]\)\.map\(\(r: any\) => \(\{ datum: String\(r\.datum \?\? ''\), segment: hyttsparTillLinjer\(Array\.isArray\(r\.points\) \? r\.points : \[\]\) \}\)\)/);   // per dag (tempot per område)
-    expect(page).toContain('skordarSparRef.current = skordarSparDagRef.current.flatMap((d) => d.segment);');
-    expect(page).toContain('avverkadAreaM2(segment, { ringar })');
-    expect(forekomster(/hyttsparTillLinjer\(/g)).toBe(2);   // exakt de två analysställena — inget annat använder rådata-segmenteringen
+  it('avverkad areal räknas på RÅDATA — de hämtade raderna och live-punkterna matas som de är till lib/avverkadYta (ingen utjämning, inga ritade linjer)', () => {
+    // Sedan 2026-12-03 räknas ytan inkrementellt (lib/avverkadYta): databasens dagar (db:<datum>:<maskin>) och live-punkterna (hyttsparPointsRef) går in som punkter,
+    // kanterna bildas inne i motorn med samma 200 m-regel som hyttsparTillLinjer. Se lib/avverkadYta.vakter.test.ts för resten av inkopplingen.
+    expect(page).toContain("kallor.push({ id: 'live', dag: dagNummer(idag), framsteg: true, punkter: hyttsparPointsRef.current as SparPunkt[] });");
+    expect(page).toMatch(/punkter: \(Array\.isArray\(r\.points\) \? r\.points : \[\]\) as SparPunkt\[\]/);
+    expect(page).toMatch(/motor\.mata\(kallor, \{ ringar,/);
+    expect(page).not.toMatch(/avverkadAreaM2\(/);                       // inget anrop kvar i sidan: den gamla fulla rastreringen
+    expect(forekomster(/hyttsparTillLinjer\(/g)).toBe(0);               // ... och ingen segmentering i sidan alls
   });
   it('sparningen (hyttspar_append / sparaHyttspar) rör aldrig den utjämnade ritningen', () => {
     const a = page.indexOf('const sparaHyttspar = useCallback');
