@@ -7,6 +7,8 @@
 import React from 'react';
 import { AVSTAND, FARG, KNAPP, RADIE, TRAFFYTA, TYP } from '@/lib/design/tokens';
 import { fastighetsFallText, type GransFall } from '@/lib/fastighetsgrans';
+import { useStegatAvstand } from '@/lib/larm/avstandSteg';
+import type { GpsLive } from '@/lib/gpsLive';
 
 export const FASTIGHETSKORT_HOJD_PX = 52 + 2 * AVSTAND.m;
 
@@ -20,8 +22,10 @@ export function StreckadRing({ storlek = 40 }: { storlek?: number }) {
 }
 
 /** onVisa = målbilden "Gräns mot skog som står kvar" (lib/malbilder 'kant'): en liten Visa-knapp till höger. Saknas = ingen knapp. */
-export function FastighetsgransKortVy({ fall, top, onVisa }: { fall: GransFall; top: string; onVisa?: () => void }) {
-  const t = fastighetsFallText(fall);
+export function FastighetsgransKortVy({ fall, top, onVisa, gps, hamtaAvstand }: { fall: GransFall; top: string; onVisa?: () => void; gps?: GpsLive; hamtaAvstand?: () => number | null }) {
+  // Meterna håller kortet själv aktuella, i steg (lib/larm/avstandSteg): sidan renderas inte om av ett nytt avstånd, bara av att kortet kommer eller går.
+  const m = useStegatAvstand(gps, hamtaAvstand, fall.avstandM);
+  const t = fastighetsFallText({ avstandM: m ?? fall.avstandM });
   return (
     <div style={{ position: 'fixed', left: AVSTAND.m, right: AVSTAND.m, top, zIndex: 610, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <div

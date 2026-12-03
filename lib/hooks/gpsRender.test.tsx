@@ -10,6 +10,7 @@ import { useGpsAvledd } from './useGpsLive';
 import { useKorvyLarm } from './useKorvyLarm';
 import { useFallning } from './useFallning';
 import { useGrind } from './useGrind';
+import { LarmAvstandContext, stegaAvstand, useLarmAvstand } from '../larm/avstandSteg';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,7 +26,7 @@ const MARKERS = [
 const svgToLatLon = (x: number, y: number) => ({ lat: x, lon: y });
 const DB = { from: () => { const q: any = { select: () => q, eq: () => q, upsert: async () => ({ error: null }), then: (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej) }; return q; } };
 
-let root: Root; let renderingar = 0; let larmUt: ReturnType<typeof useKorvyLarm>; let grindUt: ReturnType<typeof useGrind>;
+let root: Root; let renderingar = 0; let meterRender = 0; let meterVarde: number | null = null; let larmUt: ReturnType<typeof useKorvyLarm>; let grindUt: ReturnType<typeof useGrind>;
 function Host({ gps, markers }: { gps: GpsLive; markers: readonly any[] }) {
   renderingar++;
   useGpsAvledd(gps, () => gps.pos() != null);
@@ -34,9 +35,19 @@ function Host({ gps, markers }: { gps: GpsLive; markers: readonly any[] }) {
   grindUt = useGrind({ aktiv: true, gps, markers, svgToLatLon });
   return null;
 }
+// Stället kortet visar meterna på: en egen komponent som räknar sitt avstånd själv (som LarmKort/FastighetsgransKort).
+function Meter({ id, reserv }: { id: string; reserv: number | null }) { meterRender++; meterVarde = useLarmAvstand(id, reserv); return null; }
 function mount(gps: GpsLive, markers: readonly any[]) {
   const cont = document.createElement('div'); document.body.appendChild(cont); root = createRoot(cont);
   act(() => { root.render(<Host gps={gps} markers={markers} />); });
+}
+function Med({ gps }: { gps: GpsLive }) {
+  // Sidan: renderar värdet av larmet, och ger kortets Meter sin egen källa (som app/planering/page.tsx).
+  renderingar++;
+  useGpsAvledd(gps, () => gps.pos() != null);
+  const larm = useKorvyLarm({ aktiv: true, gps, markers: MARKERS, svgToLatLon, typNamn, egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Stefan' }, db: DB, ljudCtx: () => null });
+  larmUt = larm;
+  return larm.kort ? <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}><Meter id={larm.kort.id} reserv={larm.kort.avstandM} /></LarmAvstandContext.Provider> : null;
 }
 const fix = (gps: GpsLive, m: number) => act(() => { gps.satt({ pos: { lat: norr(m), lon: START.lon }, noggrannhet: 5, kurs: 0, fixAt: Date.now() }); });
 
@@ -93,3 +104,27 @@ describe('hooks som beror på GPS-positionen renderar inte om värden av en fix'
     expect(renderingar - n).toBeLessThanOrEqual(1);
   });
 });
+
+describe('avståndet på larmkortet renderar inte om sidan (2026-12-03)', () => {
+  it('stegaAvstand: hela meter under 20 m, annars närmaste 5-tal', () => {
+    expect([0.4, 4.6, 17.5, 19.4].map(stegaAvstand)).toEqual([0, 5, 18, 19]);
+    expect([20, 22.4, 22.6, 38, 47.4, 47.6].map(stegaAvstand)).toEqual([20, 20, 25, 40, 45, 50]);
+  });
+
+  it('23 fixar mot ett larm (35 m → 12 m): sidan renderas inte om av meterna — bara kortets egen Meter, i steg', () => {
+    const gps = skapaGpsLive();
+    meterRender = 0; meterVarde = null;
+    const cont = document.createElement('div'); document.body.appendChild(cont); root = createRoot(cont);
+    act(() => { root.render(<Med gps={gps} />); });
+    fix(gps, 0);                          // långt bort: första fixen (har position)
+    fix(gps, 265);                        // 35 m från Varningen (300 m): kortet kommer
+    expect(larmUt.kort).toMatchObject({ namn: 'Varning' });
+    expect(meterVarde).toBe(35);
+    const sida = renderingar; const meter = meterRender;
+    for (let i = 1; i <= 23; i++) fix(gps, 265 + i);   // 1 m per fix: 34 m … 12 m
+    expect(renderingar - sida).toBeLessThanOrEqual(2);   // bara när något ANNAT ändras (t.ex. kortet pulserar inom 15 m), aldrig en gång per fix
+    expect(meterVarde).toBe(12);                         // kortet visar ändå aktuellt avstånd, hela meter under 20 m
+    expect(meterRender - meter).toBeGreaterThan(10);     // och det är kortet som renderar om sig
+  });
+});
+

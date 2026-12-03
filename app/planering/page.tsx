@@ -103,6 +103,7 @@ import { vidaEtikettPunkter, zonEtikettPunkter } from '../../lib/ytaEtikett'
 import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
 import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
+import { LarmAvstandContext } from '@/lib/larm/avstandSteg'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
 import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX, type LarmFoto } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
@@ -5240,6 +5241,9 @@ export default function PlannerPage() {
   const mapMoveCounterRef = useRef(0);
   const [mapMoveCounter, setMapMoveCounter] = useState(0);
   const rafIdRef = useRef<number | null>(null);
+  // Behöver SVG-overlayen följa kamerarörelsen? Sätts vid varje rendering längre ner (`kartMoveRenderRef.current = …`). I körvyn rör sig kameran av följet efter varje GPS-fix, och då ritar overlayen
+  // inget synligt — en omrendering av hela sidan per kartbild (ca 2 per fix, uppmätt 2026-12-03) var bara bortkastad. Planeringsvyn och alla lägen med synligt SVG-innehåll renderar som förut.
+  const kartMoveRenderRef = useRef(true);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -5247,6 +5251,7 @@ export default function PlannerPage() {
 
     const onMove = () => {
       mapMoveCounterRef.current++;
+      if (!kartMoveRenderRef.current) return;   // inget synligt SVG-innehåll att flytta med kartan
       // Throttle till max 1 React re-render per animationsframe
       if (rafIdRef.current === null) {
         rafIdRef.current = requestAnimationFrame(() => {
@@ -10306,7 +10311,7 @@ export default function PlannerPage() {
     const nu = fastighetsFall(pos, ragang, fgHallRef.current ? FASTIGHET_FALL_M + 4 : FASTIGHET_FALL_M);
     fgHallRef.current = !!nu;
     return nu;
-  }, (a, b) => a?.avstandM === b?.avstandM);
+  }, (a, b) => !!a === !!b);   // meterna visar kortet självt (FastighetsgransKortVy: hamtaAvstand) — sidan väcks bara när kortet kommer eller går
   // GRIND MED KOD (lib/grind): inom ~50 m visas hänglåskoden i ett kort högst upp. Tyst, ingen kvittering. Körvyn och skotarläget.
   const grindKort = useGrind({
     aktiv: korvyActive,
@@ -13689,6 +13694,9 @@ export default function PlannerPage() {
   // Objektlistan öppen: objekten som prickar på kartan, tryck på en prick = raden, kartan i övrigt fri att använda (listan stängs med ×, Esc, drag ned), stängd utan val = kartan tillbaka.
   // Bara planeringsvyn (objektListaVal) — maskinläget, /maskin och körvyn öppnar aldrig listan och rörs inte. Pågår ett kartläge (rita, mät, placera
   // symbol …) tar kartan trycken som förut: ingen prickkarta då, listan är det gamla arket med fångsten över kartan.
+  // SVG-overlayens SYNLIGA innehåll (spårning, ritning, mätning, foto-prickar på pilar) följer kameran via en omrendering per kartbild. Utanför körvyn, eller när något av det finns, renderas sidan som förut;
+  // annars (körvyn med bara osynliga träffytor) hoppar kartans `move` över omrenderingen.
+  kartMoveRenderRef.current = !korvyActive || isTracking || stickvagMode || !!gpsLineType || isDrawing || isMeasuring || measurePath.length > 0 || (markers as any[]).some((m) => m.isArrow && harFoto(m));
   ritlageSparrRef.current = isDrawMode || isZoneMode || isArrowMode || measureMode || measureAreaMode || omradeRitning || skotningDrawing || hornEditActive
     || larmPlacering || risaMarkMode || !!selectedSymbol || !!figur || linjeRed.aktiv || hogStreck;
   const kartLageIgang = isDrawMode || isZoneMode || isArrowMode || measureMode || measureAreaMode || omradeRitning || skotningDrawing || hornEditActive
@@ -14458,14 +14466,16 @@ export default function PlannerPage() {
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
           {!harGpsPos && <MiniIngenPosition />}
           <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
-          <MiniLarm
-            kort={korvyActive ? larm.kort : null} fler={larm.fler}
-            riktning={larm.kort?.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
-            roll={malbildRoll}
-            kanSett={!!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id}
-            onSett={larm.kvittera} onVisaMalbild={setLarmMalbildOppen}
-            foton={larmFotonFor(larm.kort?.id)}
-          />
+          <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
+            <MiniLarm
+              kort={korvyActive ? larm.kort : null} fler={larm.fler}
+              riktning={larm.kort?.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
+              roll={malbildRoll}
+              kanSett={!!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id}
+              onSett={larm.kvittera} onVisaMalbild={setLarmMalbildOppen}
+              foton={larmFotonFor(larm.kort?.id)}
+            />
+          </LarmAvstandContext.Provider>
         </>, mini.handtag.over)}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
       {mini.mojlig && mini.oppnaIgen && !mini.handtag && korvyActive && valtObjekt && (
@@ -15662,15 +15672,17 @@ export default function PlannerPage() {
       )}
       {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
       {korvyActive && larm.kort && !inst.kort && (   // instruktionen har platsen (larmet är då sett och ingen Fara): larmkortet kommer tillbaka efter dess Sett
-        <LarmKortVy
-          kort={larm.kort}
-          fler={larm.fler}
-          riktning={larm.kort.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
-          roll={malbildRoll}
-          onVisaMalbild={setLarmMalbildOppen}
-          foton={larmFotonFor(larm.kort.id)}
-          top={`calc(${larmTopBas} + ${instruktionerAktiv && besokKortSynligt ? besokKortHojd + AVSTAND.s : 0}px)`}
-        />
+        <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
+          <LarmKortVy
+            kort={larm.kort}
+            fler={larm.fler}
+            riktning={larm.kort.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
+            roll={malbildRoll}
+            onVisaMalbild={setLarmMalbildOppen}
+            foton={larmFotonFor(larm.kort.id)}
+            top={`calc(${larmTopBas} + ${instruktionerAktiv && besokKortSynligt ? besokKortHojd + AVSTAND.s : 0}px)`}
+          />
+        </LarmAvstandContext.Provider>
       )}
       {/* PRODUKTION — namnet i pillen (maskinläget): ringen, klar-dagen, bara det som avviker, Detaljer. */}
       {produktionOppen && produktionKan && valtObjekt && (() => {
@@ -15801,6 +15813,8 @@ export default function PlannerPage() {
       {korvyActive && !skotarKorvy && fgFall && !fall.grupp && !larm.kort && !inst.kort && !grindKort && !riskKortSynligt && (
         <FastighetsgransKortVy
           fall={fgFall}
+          gps={gps}
+          hamtaAvstand={() => (korvyActive && !skotarKorvy ? fastighetsFall(gps.pos(), ragang, FASTIGHET_FALL_M + 4)?.avstandM ?? null : null)}
           onVisa={() => setLarmMalbildOppen('kant')}
           top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px + ${nyttRadH}px)`}
         />

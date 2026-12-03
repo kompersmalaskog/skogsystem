@@ -44,4 +44,20 @@ describe('planeringssidan: en GPS-fix renderar inte om sidan', () => {
     const ravPos = rader.filter((l) => /useGpsAvledd\(gps, \(\) => gps\.pos\(\)\)/.test(l));
     expect(ravPos).toEqual([]);
   });
+
+  it('kartans `move` renderar inte om sidan i körvyn när SVG-overlayen saknar synligt innehåll (2026-12-03: följets easeTo gav ~2 sidrenderingar per fix)', () => {
+    expect(sida).toMatch(/const onMove = \(\) => \{[\s\S]{0,200}if \(!kartMoveRenderRef\.current\) return;/);
+    const rad = rader.find((l) => /^  kartMoveRenderRef\.current = /.test(l));
+    expect(rad).toBeTruthy();
+    // utanför körvyn och med synligt SVG-innehåll renderas sidan per kartbild som förut
+    for (const krav of ['!korvyActive', 'isTracking', 'stickvagMode', 'gpsLineType', 'isDrawing', 'isMeasuring', 'measurePath.length > 0', 'm.isArrow && harFoto(m)']) expect(rad).toContain(krav);
+  });
+
+  it('avståndet på larm- och fastighetskortet ligger inte i sidans state: nyckeln utan meter, kortet räknar själv (lib/larm/avstandSteg)', () => {
+    const hook = readFileSync(resolve(__dirname, './hooks/useKorvyLarm.ts'), 'utf8');
+    expect(hook).toMatch(/u\.kort \? \{ \.\.\.u\.kort, avstandM: null \} : null/);
+    expect(sida).toMatch(/\}, \(a, b\) => !!a === !!b\);/);
+    expect(sida).toContain('hamtaAvstand={');
+    expect(sida).not.toMatch(/a\?\.avstandM === b\?\.avstandM/);
+  });
 });

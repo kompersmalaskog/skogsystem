@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GpsLive } from '../gpsLive';
 import { useGpsEffekt } from './useGpsLive';
 import { avstandTillLinjeM } from '../larm/geo';
+import { avstandTillGeom } from './useMinikarta';
 import { hamtaKvittens, medKvittens, sparaKvittens } from '../larm/kvittens';
 
 import { markeraSett, stegaLarm, TOMT_LARM, type KvittensKarta, type LarmKort, type LarmNasta, type LarmObjekt, type LarmPassage, type LarmRing, type LarmState } from '../larm/larm';
@@ -71,6 +72,8 @@ export interface KorvyLarmUt {
   passage: LarmPassage | null;
   /** Larmets senaste objektlista (avstånd, "inne", geometri) — minikartans varningar läser SAMMA lista som larmet. Ingen omrendering: läs vid behov. */
   larmNu: () => { objekt: ReadonlyMap<string, LarmObjekt>; geom: ReadonlyMap<string, Geometri> };
+  /** Råa avståndet (m) till ett larmobjekt just nu — för kortets egen uppdatering (lib/larm/avstandSteg). */
+  avstandNu: (id: string) => number | null;
   kvittera: () => void;
   /** Maskinen är inne i en fara-yta (brant, ej framkomlig): en fast röd kant ligger kvar så länge (kortet visas bara en gång per inkörning, lib/larm/larm). */
   faraYtaInne: boolean;
@@ -89,7 +92,8 @@ function loggaLarm(handelse: 'visat' | 'sett', detalj: Record<string, string | n
 /** Nyckel för larmets synliga resultat (utan geometrin). Två lika nycklar = samma kort, samma ringar, samma passage. */
 function larmUtNyckel(u: { kort: LarmKort | null; fler: LarmNasta[]; settRad: KorvyLarmUt['settRad']; puls: Puls | null; ringar: RingMedGeometri[]; passage: LarmPassage | null; faraYtaInne: boolean }): string {
   try {
-    return JSON.stringify([u.kort, u.fler, u.settRad, u.puls ? [u.puls.id, u.puls.farg] : null, u.ringar.map(({ geometri: _g, ...r }) => r), u.passage, u.faraYtaInne]);
+    // Meterna på kortet ingår INTE: kortet räknar och visar dem själv (lib/larm/avstandSteg), så ett nytt avstånd väcker inte sidan.
+    return JSON.stringify([u.kort ? { ...u.kort, avstandM: null } : null, u.fler.map((f) => ({ ...f, avstandM: null })), u.settRad, u.puls ? [u.puls.id, u.puls.farg] : null, u.ringar.map(({ geometri: _g, ...r }) => r), u.passage, u.faraYtaInne]);
   } catch { return String(Math.random()); }   // kan inte jämföras → räkna som ändrat
 }
 
@@ -326,6 +330,16 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   }, [ut.settRad, markeraVisat]);
 
   const larmNu = useCallback(() => senastRef.current, []);
-  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, faraYtaInne: ut.faraYtaInne, kvittera, larmNu };
+  // Det råa avståndet (m) till ett larmobjekt just nu, för kortets egen uppdatering. En yta har inget avstånd (kortet säger "Du är inne i ytan").
+  const avstandNu = useCallback((id: string): number | null => {
+    const pos = inpRef.current.gps.pos();
+    const n = senastRef.current;
+    const o = n.objekt.get(id);
+    if (!pos || !o || o.kalla === 'yta') return null;
+    const g = n.geom.get(id);
+    const d = g ? avstandTillGeom(pos, g) : (o.avstandM ?? Infinity);
+    return Number.isFinite(d) ? d : null;
+  }, []);
+  return { kort: ut.kort, fler: ut.fler, puls: ut.puls, settRad: ut.settRad, ringar: ut.ringar, passage: ut.passage, faraYtaInne: ut.faraYtaInne, kvittera, larmNu, avstandNu };
 }
 

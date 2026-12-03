@@ -11,6 +11,7 @@ import { LarmIkon } from '@/components/SymbolIkon';
 import { MalbildLiten } from '@/components/malbild/Malbild';
 import { malbildNyckel, type Maskinroll } from '@/lib/malbilder';
 import { AVSTAND, FARG, RADIE, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
+import { useLarmAvstand } from '@/lib/larm/avstandSteg';
 
 /** Ikonens storlek i kortet: som en träffyta, tydlig på håll. */
 const LARM_IKON_PX = 56;
@@ -161,12 +162,7 @@ export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMal
           <span style={{ ...TYP.rubrik, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{kort.namn}</span>
           {rad2 && <span style={{ ...TYP.text, color: FARG.text2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rad2}</span>}
         </span>
-        {kort.avstandM != null && (
-          <span data-testid="larm-meter" style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', gap: 4, paddingRight: AVSTAND.s }}>
-            <span style={{ ...TYP.tal }}>{kort.avstandM}</span>
-            <span style={{ ...TYP.listtitel, color: FARG.text2 }}>m</span>
-          </span>
-        )}
+        {kort.avstandM != null && <LarmMeter id={kort.id} reserv={kort.avstandM} />}
         </div>
         {(kort.kommentarer?.length ?? 0) > 0 && <LarmKommentar kommentarer={kort.kommentarer} fullText={fullKommentar} />}
         {foton && foton.length > 0 && <LarmFoton foton={foton} />}
@@ -174,6 +170,24 @@ export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMal
         {fler.length > 0 && <FlerRad fler={fler} />}
       </div>
   );
+}
+
+/** Meterna på det stora kortet: kortet räknar och visar dem själv, i steg (lib/larm/avstandSteg) — sidan renderas inte om av ett nytt avstånd. */
+function LarmMeter({ id, reserv }: { id: string; reserv: number }) {
+  const m = useLarmAvstand(id, reserv);
+  if (m == null) return null;
+  return (
+    <span data-testid="larm-meter" style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', gap: 4, paddingRight: AVSTAND.s }}>
+      <span style={{ ...TYP.tal }}>{m}</span>
+      <span style={{ ...TYP.listtitel, color: FARG.text2 }}>m</span>
+    </span>
+  );
+}
+
+/** Meterna i den lilla raden ("+ Stenmur · 42 m"): samma regel som det stora kortet. */
+function FlerMeter({ id, reserv }: { id: string; reserv: number }) {
+  const m = useLarmAvstand(id, reserv);
+  return m == null ? null : <span data-testid="larm-fler-meter" style={{ flexShrink: 0, ...TYP.listtitel }}>{m} m</span>;
 }
 
 /**
@@ -193,7 +207,7 @@ function FlerRad({ fler }: { fler: readonly LarmNasta[] }) {
           <span data-testid="larm-fler-namn" style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             + {en.namn}{en.text ? <span style={{ color: FARG.text2 }}> · {en.text}</span> : null}
           </span>
-          {en.avstandM != null && <span data-testid="larm-fler-meter" style={{ flexShrink: 0, ...TYP.listtitel }}>{en.avstandM} m</span>}
+          {en.avstandM != null && <FlerMeter id={en.id} reserv={en.avstandM} />}
         </>
       ) : (
         <span data-testid="larm-fler-antal" style={{ flex: '1 1 auto', color: FARG.text2 }}>+{fler.length} till</span>

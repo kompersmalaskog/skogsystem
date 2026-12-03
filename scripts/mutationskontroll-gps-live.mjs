@@ -27,6 +27,11 @@ const M = [
   ["fällningscirkeln jämförs aldrig lika (ny rendering per fix)", "a === b || (a.grupp === b.grupp", "false && (a.grupp === b.grupp", FALL],
   ["fällningscirkelns avstånd ingår i jämförelsen (rendering per fix inne i en zon)", "o.id === b.orsaker[i].id && o.grupp === b.orsaker[i].grupp && o.namn === b.orsaker[i].namn", "JSON.stringify(o) === JSON.stringify(b.orsaker[i])", FALL],
 
+  ["larmets nyckel räknar meterna med (rendering per meter inom ett larm)", "u.kort ? { ...u.kort, avstandM: null } : null", "u.kort", LARM],
+  ["fastighetskortets jämförelse räknar meterna (rendering per meter)", "}, (a, b) => !!a === !!b);", "}, (a, b) => a?.avstandM === b?.avstandM);", SIDA],
+  ["kartans move renderar om sidan i körvyn också", "if (!kartMoveRenderRef.current) return;", "", SIDA],
+  ["SVG-overlayens synliga innehåll (spårning) hoppas över i gaten", "!korvyActive || isTracking || stickvagMode", "!korvyActive || stickvagMode", SIDA],
+
   // ── sidan ──
   ["sidan härleder rå position (ett nytt objekt per fix = en rendering per fix)", "const harGpsPos = useGpsAvledd(gps, () => gps.pos() != null);", "const harGpsPos = useGpsAvledd(gps, () => gps.pos());", SIDA],
   ["spårning/snitsling-ticken gäller alltid, inte bara medan läget är på", "if (isTracking || stickvagMode) return p;", "return p;", SIDA],
