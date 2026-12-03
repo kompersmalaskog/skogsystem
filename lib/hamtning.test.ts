@@ -4,6 +4,8 @@ import { taAllt } from './fart/fartLogg';
 
 const ABORT = { name: 'AbortError', message: 'signal is aborted without reason' };
 const NAT = { message: 'Failed to fetch' };
+/** Väntan som aldrig kan hänga ett test: efter 30 försök kastas ett fel (en mutant som försöker för evigt blir då röd i stället för att hänga). */
+const begransadSov = () => { let n = 0; return async () => { if (++n > 30) throw new Error('för många försök'); }; };
 const rader = () => taAllt().map((r) => ({ namn: r.namn, d: r.detalj ?? {} }));
 beforeEach(() => { taAllt(); });
 
@@ -72,10 +74,10 @@ describe('hamtaMedBackoff', () => {
   });
   it('maxForsok och permanent fel ger upp (och säger felet)', async () => {
     let n = 0;
-    const a = await hamtaMedBackoff('x', async () => { n++; return { data: null as any, error: NAT }; }, { maxForsok: 3, sov: async () => {} });
+    const a = await hamtaMedBackoff('x', async () => { n++; return { data: null as any, error: NAT }; }, { maxForsok: 3, sov: begransadSov() });
     expect(a).toMatchObject({ data: null, forsok: 3, avbruten: false }); expect(n).toBe(3);
     n = 0;
-    const b = await hamtaMedBackoff('x', async () => { n++; return { data: null as any, error: { code: 'PGRST202' } }; }, { permanent: arPermanentDbFel, sov: async () => {} });
+    const b = await hamtaMedBackoff('x', async () => { n++; return { data: null as any, error: { code: 'PGRST202' } }; }, { permanent: arPermanentDbFel, sov: begransadSov() });
     expect(b).toMatchObject({ data: null, forsok: 1 }); expect(n).toBe(1);
   });
   it('loggaOk skriver en rad även utan tidigare fel', async () => {

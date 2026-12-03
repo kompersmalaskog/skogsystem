@@ -33,6 +33,10 @@ describe('markeringshämtningen', () => {
     expect(sida).toContain('markeringar-saknas-rad');
     expect(sida).toContain('markeringarSaknasText(');
     expect(sida).not.toContain('${vidaFel.fel ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0}px');   // alla fyra ställen använder radOverstPx
+    // Själva inkopplingen: raden visas när körvyn är på och markeringarna inte laddats, och alla kort under flyttas ner med radens höjd.
+    expect(sida).toContain('const markSaknasVisas = korvyActive && markeringarLaddarInte;');
+    expect(sida).toContain('const radOverstPx = vidaRadH + (markSaknasVisas ? VIDA_RAD_HOJD_PX + AVSTAND.s : 0);');
+    expect(sida).toContain('{markSaknasVisas && (');
   });
 });
 

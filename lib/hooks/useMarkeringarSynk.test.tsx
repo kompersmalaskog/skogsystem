@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useRef, useState } from 'react';
 
-const net = vi.hoisted(() => ({ paus: null as Promise<void> | null, online: true, kastaAbort: 0, rader: new Map<string, { objekt_id: string; marker_id: string; typ: string; data: any }>(), anrop: { upsert: 0, delete: 0, select: 0 } }));
+const net = vi.hoisted(() => ({ paus: null as Promise<void> | null, online: true, kastaAbort: 0, hamtade: 0, rader: new Map<string, { objekt_id: string; marker_id: string; typ: string; data: any }>(), anrop: { upsert: 0, delete: 0, select: 0 } }));
 const nyckel = (o: string, m: string) => `${o}/${m}`;
 
 // Låtsas-klient med samma kedjor som koden använder: select/eq/in, upsert, delete/eq/eq.
@@ -64,6 +64,7 @@ async function montera(objektId = OBJ) {
     const h = useMarkeringarSynk<any>({
       objektId: oid, markers, markersLoaded: loaded, setMarkers, setMarkersLoaded: setLoaded, typAv: () => 'symbol',
       hamtaServer: async (id) => {
+        net.hamtade++;
         if (net.paus) await net.paus;   // testet kan hålla hämtningen "på väg"
         if (net.kastaAbort > 0) { net.kastaAbort--; throw Object.assign(new Error('signal is aborted without reason'), { name: 'AbortError' }); }   // auth-lås-abort som sidans medAbortRetry inte lyckades ta om
         if (!net.online) return null;
@@ -81,7 +82,7 @@ async function montera(objektId = OBJ) {
 }
 const avmontera = async () => { await act(async () => { rot?.unmount(); }); behallare?.remove(); rot = null; };
 
-beforeEach(() => { vi.resetModules(); net.kastaAbort = 0; net.online = true; net.rader.clear(); net.anrop = { upsert: 0, delete: 0, select: 0 }; });
+beforeEach(() => { vi.resetModules(); net.kastaAbort = 0; net.hamtade = 0; net.online = true; net.rader.clear(); net.anrop = { upsert: 0, delete: 0, select: 0 }; });
 afterEach(async () => { await avmontera().catch(() => {}); });
 
 const ids = (a: { current: Api | null }) => a.current!.markers.map((m) => m.id).sort((x, y) => x - y);
@@ -309,6 +310,22 @@ describe('hämtningen av markeringar försöker igen tills den lyckas', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
       expect(api.current!.h.laddarInte).toBe(false);
       expect((await logg()).some((x) => x.namn === 'hamtning:markeringar:saknas-10s')).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('byte av trakt MEDAN den gamla traktens återförsök sover: bara den nya traktens försök läser (inte båda)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      net.online = false;
+      const api = await montera();                                              // objekt-1: läsningen misslyckas → återförsöket sover (1 s)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { api.current!.byt('objekt-2'); });                  // objekt-2 startar sitt eget försök (misslyckas också, sover 1 s)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      net.online = true;
+      const fore = net.hamtade;
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_200); });      // båda sömnerna går ut
+      // Bara objekt-2:s loop får läsa: objekt-1:s loop ska ha avbrutits. (Utan avbrytandet blir det två läsningar.)
+      expect(net.hamtade - fore).toBe(1);
     } finally { vi.useRealTimers(); }
   });
 

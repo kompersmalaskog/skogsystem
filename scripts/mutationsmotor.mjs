@@ -20,7 +20,9 @@ export function kor({ filer, tester, standardFil, mutationer, kommando }) {
   // `kommando` (valfritt): annat testkommando än vitest, t.ex. ["python3", "scripts/test_skift_kuvert.py"] för importskriptet.
   const vitest = () => (kommando
     ? spawnSync(kommando[0], kommando.slice(1), { encoding: "utf8", env: { ...process.env, CI: "1" } })
-    : spawnSync("npx", ["vitest", "run", ...tester, "--reporter=dot"], { encoding: "utf8", env: { ...process.env, CI: "1" } }));
+    : spawnSync("npx", ["vitest", "run", ...tester, "--reporter=dot"], { encoding: "utf8", env: { ...process.env, CI: "1" }, timeout: 240_000, killSignal: "SIGKILL" }));
+  // En mutant som får ett test att HÄNGA (en slinga som aldrig tar slut) är också upptäckt: körningen avbryts efter 4 min, räknas som röd och eventuella kvarlämnade vitest-processer dödas.
+  const stadaEfterHang = (r) => { if (r.error && r.error.code === "ETIMEDOUT") spawnSync("pkill", ["-9", "-f", "vitest"]); return r; };
 
   const overlevde = [];
   let dog = 0;
@@ -34,7 +36,7 @@ export function kor({ filer, tester, standardFil, mutationer, kommando }) {
       if (n !== 1) { console.error(`✗ "${namn}": mönstret finns ${n} gånger i ${fil} (ska vara exakt 1):\n   ${fran}`); aterstall(); process.exit(2); }
       aterstall();
       writeFileSync(fil, original.replace(fran, () => till));
-      const dod = vitest().status !== 0;
+      const dod = stadaEfterHang(vitest()).status !== 0;
       if (dod) dog++; else overlevde.push(namn);
       console.log(`${dod ? "död     " : "ÖVERLEVDE"}  ${namn}`);
     }

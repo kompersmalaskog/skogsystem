@@ -343,6 +343,18 @@ describe('kön väcker sig själv: en misslyckad skrivning väntar inte på näs
     expect(d.skickade[0].vantatMs).toBeGreaterThanOrEqual(5_000);            // väntan i kön är loggad
   });
 
+  it('en misslyckad upsert rapporteras med antal och antal försök (så fart_logg visar att det är en SKRIVNING som fastnar)', async () => {
+    const d = drivna(0);
+    d.sv.online = false;                                                     // servern svarar men skrivningen nekas
+    d.deps.lasInfo = async () => new Map();
+    await d.ko.laggUpsert(OBJ, mk(1), 'symbol');
+    await d.ko.kor(true);
+    const upsertFel = d.misslyckade.filter((m) => m.vad === 'upsert');
+    expect(upsertFel.length).toBeGreaterThan(0);
+    expect(upsertFel[0]).toMatchObject({ antal: 1 });
+    expect(upsertFel[0].forsok).toBeGreaterThanOrEqual(1);                   // 0 skulle säga "aldrig försökt"
+  });
+
   it('skrivningen själv misslyckas (nätfel): omstart planeras efter backoff och skrivningen går ut när nätet är tillbaka', async () => {
     const d = drivna(0);
     d.sv.online = false;
