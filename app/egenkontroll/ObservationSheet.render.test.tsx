@@ -126,7 +126,7 @@ describe('Notera har - formularet', () => {
     const tonGrupp = document.querySelector('[role=group][aria-label="Hur ser det ut?"]')!;
     expect(Array.from(tonGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['✓Bra', '!Kan bli bättre', '✕Avvikelse']);
     const typGrupp = document.querySelector('[role=group][aria-label="Vad gäller det?"]')!;
-    expect(Array.from(typGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Körspår', 'Stubbhöjd', 'Hänsyn', 'Annat']);
+    expect(Array.from(typGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Körspår', 'Stubbhöjd', 'Gränser', 'Upplägg', 'Hänsyn', 'Toppar', 'Annat']);
     // Tonen ligger ovanfor typen i dokumentet.
     expect(tonGrupp.compareDocumentPosition(typGrupp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

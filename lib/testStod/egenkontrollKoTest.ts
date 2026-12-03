@@ -25,6 +25,11 @@ async function skicka(p: KoPost): Promise<Utfall> {
         return { typ: 'ok', rad: await ek.svaraMedAvvikelse(p.punktId, { typ: p.avvikelseTyp as any, kommentar: p.kommentar ?? '', lat: p.lat, lng: p.lng }) };
       case 'kommentar': return { typ: 'ok', rad: await ek.sparaPunktKommentar(p.punktId, p.kommentar) };
       case 'rundkommentar': return { typ: 'ok', rad: await ek.sparaRundKommentar(p.rundaId, p.kommentar) };
+      case 'observation':
+        return { typ: 'ok', rad: await ek.skapaObservation({
+          id: p.punktId, egenkontrollId: p.rundaId, ton: p.ton as any, typ: p.obsTyp as any, kommentar: p.kommentar, lat: p.lat, lng: p.lng,
+          harFoto: true,
+        } as any) };
       case 'foto':
         await laddaUppFoto(p.sokvag, new Blob([p.buf], { type: p.mime }));
         await ek.laggTillFoto({ egenkontrollId: p.rundaId, punktId: p.punktId, sokvag: p.sokvag, lat: p.lat, lng: p.lng });

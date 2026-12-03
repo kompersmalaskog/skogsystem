@@ -31,7 +31,7 @@ export default function KartKnapp({ ikon, etikett, onClick, ariaLabel, stor = fa
   const tight = smalt || ordSmalt;
   return (
     <>
-      {tight && <style>{'@media (max-width: 399px) { .kartknapp-smalt { padding: 0 12px !important; } } @media (max-width: 369px) { .kartknapp-ord-smalt { display: none; } }'}</style>}
+      {tight && <style>{'@media (max-width: 399px) { .kartknapp-smalt { padding: 0 12px !important; } } @media (max-width: 479px) { .kartknapp-ord-smalt { display: none; } }'}</style>}
     <button
       type="button"
       className={tight ? 'kartknapp-smalt' : undefined}

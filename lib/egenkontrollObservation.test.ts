@@ -19,8 +19,8 @@ describe('observationens val - samma som databasens CHECK', () => {
     expect([...OBSERVATION_TONER]).toEqual(['bra', 'battre', 'avvikelse']);
   });
 
-  it('fyra typer, och hansyn ar neutralt - inte hansyn_skadad', () => {
-    expect([...OBSERVATION_TYPER]).toEqual(['korspar', 'stubbhojd', 'hansyn', 'annat']);
+  it('sju typer, och hansyn ar neutralt - inte hansyn_skadad', () => {
+    expect([...OBSERVATION_TYPER]).toEqual(['korspar', 'stubbhojd', 'grans', 'upplagg', 'hansyn', 'toppar', 'annat']);
     // En rishog som ligger ratt far inte lagras som "skadad". Planpunktens avvikelse behaller sitt namn.
     expect(OBSERVATION_TYPER).not.toContain('hansyn_skadad');
     expect([...AVVIKELSE_TYPER]).toContain('hansyn_skadad');

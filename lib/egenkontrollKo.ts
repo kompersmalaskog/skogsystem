@@ -18,7 +18,7 @@
 //  - Allt är idempotent: fotot har ett id från appen och laddas upp utan överskrivning (finns redan = kom fram förra gången), raden skrivs med
 //    samma id (23505 = finns redan). Uppdateringar sätter samma värden igen.
 
-export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar';
+export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation';
 
 interface KoBas {
   /** Postens id (också nyckeln i lagret). */
@@ -43,7 +43,13 @@ export type KoPost =
       typ: 'foto'; fotoId: string; punktId: string; sokvag: string; buf: ArrayBuffer; mime: string;
       lat: number | null; lng: number | null; tagen: string; uppladdad: boolean;
     })
-  | (KoBas & { typ: 'rundkommentar'; kommentar: string | null });
+  | (KoBas & { typ: 'rundkommentar'; kommentar: string | null })
+  /**
+   * En NY observation (fotoflödet, 2026-12-03). Raden skapas med appens id, så ett omförsök är ofarligt (23505 = kom fram förra gången).
+   * Den ligger i samma "fil" som punkten (`punkt:id`), och fotona som hör till den väntar på raden: ett foto vars punkt inte finns än får
+   * 23503 och försöker igen i stället för att ge upp.
+   */
+  | (KoBas & { typ: 'observation'; punktId: string; ton: string; obsTyp: string; kommentar: string | null; lat: number; lng: number; tid: string });
 
 /** Det anroparen ger — resten fylls i av kön. */
 export type NyPost = KoPost extends infer P ? (P extends KoPost ? Omit<P, keyof KoBas> & { rundaId: string } : never) : never;
@@ -134,6 +140,11 @@ export function skapaEgenkontrollKo(d: KoDeps) {
     }
     if (ny.typ === 'kommentar') bort.push(...alla.filter((p) => sammaPunkt(p) && p.typ === 'kommentar'));
     if (ny.typ === 'avvikelse') bort.push(...alla.filter((p) => sammaPunkt(p) && p.typ === 'kommentar'));
+    // En kommentar på en observation som inte lämnat telefonen: skriv in den i observationsposten i stället (raden finns inte än).
+    if (ny.typ === 'kommentar') {
+      const obs = alla.find((p) => p.typ === 'observation' && p.punktId === ny.punktId);
+      if (obs) { await d.lager.put({ ...obs, kommentar: ny.kommentar } as KoPost); andrad(); return true; }
+    }
     if (ny.typ === 'rundkommentar') bort.push(...alla.filter((p) => p.typ === 'rundkommentar' && p.rundaId === ny.rundaId));
 
     for (const p of bort) await d.lager.ta(p.nyckel);
@@ -217,7 +228,7 @@ type PunktFalt = { id: string; status: string | null; avvikelse_typ: string | nu
  * omläsning från servern aldrig "tar tillbaka" ett svar som väntar. Poster som gett upp läggs INTE på (de är inte sparade och ska inte se ut så).
  */
 export function medVantande<T extends PunktFalt>(punkter: T[], poster: KoPost[]): T[] {
-  const aktiva = poster.filter((p) => !p.fel && p.typ !== 'foto' && p.typ !== 'rundkommentar').sort((a, b) => a.seq - b.seq);
+  const aktiva = poster.filter((p) => !p.fel && p.typ !== 'foto' && p.typ !== 'rundkommentar' && p.typ !== 'observation').sort((a, b) => a.seq - b.seq);
   if (aktiva.length === 0) return punkter;
   const perId = new Map<string, KoPost[]>();
   for (const p of aktiva) { const id = (p as { punktId: string }).punktId; (perId.get(id) ?? perId.set(id, []).get(id)!).push(p); }
@@ -233,6 +244,23 @@ export function medVantande<T extends PunktFalt>(punkter: T[], poster: KoPost[])
     }
     return r;
   });
+}
+
+/**
+ * Observationer som väntar i kön och inte finns bland serverns rader än — så skärmen visar en observation man just sparat utan täckning.
+ * Formen är en punktrad (samma fält som serverns), så listan och kartan ritar den som vilken observation som helst.
+ */
+export function vantandeObservationer(poster: KoPost[], finns: Set<string>): {
+  id: string; egenkontroll_id: string; kalla: 'observation'; del: 'observation'; rubrik: string; ordning: number;
+  status: string; avvikelse_typ: string; kommentar: string | null; lat: number; lng: number; besvarad: string; vantar: true;
+}[] {
+  return poster
+    .filter((p): p is Extract<KoPost, { typ: 'observation' }> => p.typ === 'observation' && !p.fel && !finns.has(p.punktId))
+    .sort((a, b) => a.seq - b.seq)
+    .map((p) => ({
+      id: p.punktId, egenkontroll_id: p.rundaId, kalla: 'observation', del: 'observation', rubrik: 'Observation', ordning: 0,
+      status: p.ton, avvikelse_typ: p.obsTyp, kommentar: p.kommentar, lat: p.lat, lng: p.lng, besvarad: p.tid, vantar: true,
+    }));
 }
 
 /** Rundans egen kommentar som den står i kön (den senaste), eller undefined när ingen väntar. */
@@ -253,6 +281,7 @@ export function koLage(poster: KoPost[]): { vantar: number; fotoVantar: number; 
 
 export const KO_ETIKETT: Record<KoTyp, string> = {
   svar: 'Ett svar', angra: 'Ett ångrat svar', avvikelse: 'En avvikelse', kommentar: 'En kommentar', foto: 'Ett foto', rundkommentar: 'Rundans kommentar',
+  observation: 'En observation',
 };
 
 /** Raden i rundan när något väntar. null = inget väntar. */
