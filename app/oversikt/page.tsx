@@ -46,6 +46,8 @@ import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } fro
 import { TidskravInmatning, TidskravPanel, TidskravSektion, TidskravKravArk } from './Tidskrav';
 import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
 import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav } from '@/lib/tidskrav/data';
+import { tidskravDokument } from '@/lib/tidskrav/a4';
+import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
 import { FARG, TYP, AVSTAND, RADIE, FONT, TNUM, INAKTIV, designCss, KNAPP as TOKEN_KNAPP, KOLUMN } from '@/lib/design/tokens';
@@ -1088,6 +1090,7 @@ export default function OversiktV2Page() {
   const [tkNytt, setTkNytt] = useState<{ forval: { id: string; namn: string; typ?: string | null } | null } | null>(null);
   const [tkValt, setTkValt] = useState<string | null>(null);
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
+  const [tkA4, setTkA4] = useState(false);
   const laddaTidskrav = useCallback(async () => {
     setTidskravLas('laddar');
     const r = await lasTidskrav(supabase);
@@ -1108,6 +1111,12 @@ export default function OversiktV2Page() {
     return null;
   }, []);
   const tkValtKrav = tkValt ? tidskrav.find((k) => k.id === tkValt) ?? null : null;
+  // A4:ns maskinrad = Trakter-listans rad under namnet ("Giant · nästa", "Giant står här", "Ingen maskin") — samma ord på papperet som i listan.
+  const tkMaskin = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of [...trakter.pagar, ...trakter.planerade, ...trakter.oplanerade]) if (r.under && !r.underOrange) m.set(r.id, r.under);
+    return (id: string) => m.get(id) ?? null;
+  }, [trakter]);
   const oppnaTidskrav = useCallback((k: Tidskrav) => {
     // Kopplat krav: trakten öppnas (kraven står i dess ark). Okopplat: kravets eget ark (där kopplas det till trakten).
     if (k.objekt_id && objektById.has(k.objekt_id)) { setTkValt(null); valjTrakt(k.objekt_id); } else setTkValt(k.id);
@@ -1278,7 +1287,15 @@ export default function OversiktV2Page() {
         <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
           start={tkStart ?? tidskravStart(tidskrav, tkTrakt, todayISO)}
           onNytt={() => setTkNytt({ forval: null })} onOppnaKrav={(k) => { oppnaTidskrav(k); if (k.objekt_id && typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
-          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} />
+          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} onA4={() => setTkA4(true)} />
+      )}
+      {tkA4 && (
+        <PdfForhandsvisning
+          skapa={async () => {
+            const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf');
+            return skapaArbetsmiljoPdf(tidskravDokument({ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }));
+          }}
+          filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
       )}
       {tkNytt && (
         <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}

@@ -109,6 +109,13 @@ describe('kalendern', () => {
     expect(oppnade).toEqual(['b']);
     if (process.env.TIDSKRAV_HTML) writeFileSync(process.env.TIDSKRAV_HTML, `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#000;font-family:-apple-system,system-ui,sans-serif}</style></head><body>${el.innerHTML}</body></html>`);
   });
+  it('A4 – alla lovade: knappen finns för alla som läser, och trycket öppnar A4:n', async () => {
+    let a4 = 0;
+    await montera(<TidskravPanel krav={KRAV} lasning="ok" trakt={trakt} traktNamn={namn} idag={IDAG} start={{ ar: 2026, man: 12 }} kanRedigera={false}
+      onNytt={() => {}} onOppnaKrav={() => {}} onStang={() => {}} onForsok={() => {}} onA4={() => { a4 += 1; }} />);
+    await tryck(document.querySelector('[data-tidskrav-a4]'));
+    expect(a4).toBe(1);
+  });
   it('tabellen saknas: säger det, aldrig "inga krav"; föraren får ingen +-knapp', async () => {
     await montera(<TidskravPanel krav={[]} lasning="saknas" trakt={trakt} traktNamn={namn} idag={IDAG} start={{ ar: 2026, man: 12 }} kanRedigera={false}
       onNytt={() => {}} onOppnaKrav={() => {}} onStang={() => {}} onForsok={() => {}} />);

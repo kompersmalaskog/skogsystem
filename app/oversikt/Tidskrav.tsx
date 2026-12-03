@@ -291,7 +291,7 @@ const CSS = `
 `;
 const VECKODAGAR = ['M', 'T', 'O', 'T', 'F', 'L', 'S'];
 
-export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, kanRedigera, onNytt, onOppnaKrav, onStang, onForsok }: {
+export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, kanRedigera, onNytt, onOppnaKrav, onStang, onForsok, onA4 }: {
   krav: readonly Tidskrav[];
   lasning: 'ok' | 'laddar' | 'saknas' | 'fel';
   trakt: (id: string) => TidskravTrakt | null;
@@ -303,6 +303,8 @@ export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, ka
   onOppnaKrav: (k: Tidskrav) => void;
   onStang: () => void;
   onForsok: () => void;
+  /** A4 med alla löften som inte är klara, per kategori och månad (lib/tidskrav/a4). */
+  onA4?: () => void;
 }) {
   const [manad, setManad] = useState(start);
   const forraStart = useRef(start);
@@ -343,6 +345,9 @@ export function TidskravPanel({ krav, lasning, trakt, traktNamn, idag, start, ka
           )}
         </div>
         {kanRedigera && lasning === 'ok' && <button type="button" onClick={onNytt} style={KNAPP.primar}>+ Markägare vill …</button>}
+        {onA4 && lasning === 'ok' && krav.some((k) => !k.klar_at) && (
+          <button type="button" onClick={onA4} data-tidskrav-a4="" style={KNAPP.sekundar}>A4 – alla lovade</button>
+        )}
 
         {lasning === 'laddar' && <div style={{ ...TYP.meta, color: FARG.text2 }}>Läser markägarnas krav …</div>}
         {lasning === 'saknas' && <div style={{ ...TYP.text, color: FARG.text2 }}>Markägarnas krav är inte aktiverade än. De kommer när databasen uppdaterats.</div>}
