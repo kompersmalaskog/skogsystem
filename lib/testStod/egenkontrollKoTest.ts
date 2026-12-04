@@ -34,6 +34,13 @@ async function skicka(p: KoPost): Promise<Utfall> {
         await laddaUppFoto(p.sokvag, new Blob([p.buf], { type: p.mime }));
         await ek.laggTillFoto({ egenkontrollId: p.rundaId, punktId: p.punktId, sokvag: p.sokvag, lat: p.lat, lng: p.lng });
         return { typ: 'ok' };
+      case 'notering':
+        await ek.skapaNotering({
+          id: p.noteringId, egenkontrollId: p.rundaId, verktyg: p.ntyp === 'punkt' ? 'punkt' : p.pil ? 'pil' : 'linje', etikett: p.etikett,
+          avsikt: p.avsikt as any, koordinater: p.koordinater,
+          foto: { fotoId: p.fotoId, bildHojd: 1, dx: p.dx, dy: p.dy, ruta: { bredd: 0, hojd: 0 } },
+        });
+        return { typ: 'ok' };
     }
   } catch (e) {
     const fel = e instanceof Error ? e.message : String(e);

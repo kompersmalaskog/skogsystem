@@ -193,3 +193,25 @@ describe('det skärmen visar', () => {
     expect(vantarText(3, 1)).toBe('Sparat i telefonen · 3 ändringar (varav 1 foto) väntar på nät');
   });
 });
+
+describe('notering ritad på ett foto', () => {
+  const foto: NyPost = { typ: 'foto', rundaId: R, fotoId: 'f1', punktId: 'p1', sokvag: 's', buf: new ArrayBuffer(1), mime: 'image/jpeg', lat: 1, lng: 2, tagen: 't', uppladdad: false };
+  const not: NyPost = { typ: 'notering', rundaId: R, noteringId: 'n1', fotoId: 'f1', ntyp: 'punkt', pil: false, etikett: 'X', avsikt: 'blev', koordinater: [[0.5, 0.5]], dx: 0, dy: 0 };
+  it('väntar på fotot: så länge fotot inte kommit fram skickas inte noteringen', async () => {
+    const { ko, skickade } = rigg(async (p) => (p.typ === 'foto' ? { typ: 'igen' } : { typ: 'ok' }));
+    await ko.laggTill(foto);
+    await ko.laggTill(not);
+    await ko.kor(true);
+    expect(skickade.map((p) => p.typ)).toEqual(['foto']);
+  });
+  it('efter fotot skickas noteringen i samma varv', async () => {
+    const { ko, skickade } = rigg();
+    await ko.laggTill(foto);
+    await ko.laggTill(not);
+    await ko.kor(true);
+    expect(skickade.map((p) => p.typ)).toEqual(['foto', 'notering']);
+  });
+  it('räknas inte som ett svar på en punkt', () => {
+    expect(medVantande([{ id: 'p1', status: null, avvikelse_typ: null, kommentar: null, lat: null, lng: null, besvarad: null }], [{ ...not, nyckel: 'k', seq: 1, skapad: 0, forsok: 0, nastaForsok: 0, fel: null } as KoPost])[0].status).toBeNull();
+  });
+});

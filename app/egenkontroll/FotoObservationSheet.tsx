@@ -5,14 +5,23 @@
 // fotot efter) och skickas när nätet finns — arket stängs så fort telefonen sparat. Reglerna: lib/egenkontrollFotoObs.ts.
 //
 // Telefon: bilden överst, valen under. Från 900 px (iPad liggande, dator): bilden till vänster, valen till höger.
+//
+// SKRIV PÅ BILDEN (2026-12-04, som Vidas uppföljning): under bilden en knapp som öppnar fotoytan med Punkt · Linje · Pil och text. Fotot finns
+// inte på servern än, så det man ritar är UTKAST i minnet (lib/egenkontrollFotoUtkast.ts) och följer med fotot in i kön när man trycker Spara.
+// Stängs arket utan Spara försvinner utkasten med bilden.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Ark from '@/components/design/Ark';
-import { AVSTAND, FARG, KNAPP, RADIE, TRAFFYTA, TYP, INAKTIV } from '@/lib/design/tokens';
+import { AVSTAND, FARG, IKON, KNAPP, RADIE, TRAFFYTA, TYP, INAKTIV } from '@/lib/design/tokens';
 import { OBSERVATION_TYPER, OBSERVATION_TYP_ETIKETT, nyttPunktId, type ObservationTyp } from '@/lib/egenkontrollObservation';
 import { FOTO_OMDOMEN, FOTO_TEXT_MAX, fotoSparKrav, rensaFotoText, type FotoOmdome } from '@/lib/egenkontrollFotoObs';
 import { byggSokvag } from '@/lib/egenkontrollfoto';
 import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
+import { andraUtkast, skapaUtkast, utkastText, utkastTillPoster } from '@/lib/egenkontrollFotoUtkast';
+import type { Notering } from '@/lib/egenkontrollNotering';
+import FotoNoteringYta from './FotoNoteringYta';
+import Ikon from '@/components/design/Ikon';
+import type { NoteringLagring } from './NoteringSheet';
 
 type Position = { lat: number; lng: number };
 
@@ -53,6 +62,15 @@ export default function FotoObservationSheet({
     return () => clearTimeout(t);
   }, [plats, reservPosition]);
 
+  // Fotots id bestäms när arket öppnas: utkasten pekar på det, och samma id används när fotot läggs i kön.
+  const fotoIdRef = useRef<string>(nyttPunktId());
+  const [utkast, setUtkast] = useState<Notering[]>([]);
+  const [rita, setRita] = useState(false);
+  const lagring: NoteringLagring = useMemo(() => ({
+    skapa: (i) => setUtkast((l) => skapaUtkast(l, i)),
+    andra: (id, nytt) => setUtkast((l) => andraUtkast(l, id, nytt)),
+  }), []);
+
   const url = useMemo(() => URL.createObjectURL(bild), [bild]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
 
@@ -70,10 +88,13 @@ export default function FotoObservationSheet({
         typ: 'observation', rundaId: egenkontrollId, punktId, ton, obsTyp: typ,
         kommentar: text.trim() === '' ? null : text.trim(), lat: plats.lat, lng: plats.lng, tid,
       });
+      const fotoId = fotoIdRef.current;
       await laggIEgenkontrollKo({
-        typ: 'foto', rundaId: egenkontrollId, punktId, fotoId: nyttPunktId(), sokvag: byggSokvag(egenkontrollId, punktId),
+        typ: 'foto', rundaId: egenkontrollId, punktId, fotoId, sokvag: byggSokvag(egenkontrollId, punktId),
         buf: await bild.arrayBuffer(), mime: bild.type || 'image/jpeg', lat: plats.lat, lng: plats.lng, tagen: tid, uppladdad: false,
       });
+      // Det man skrivit på bilden: efter fotot, i fotots fil — skickas när fotots rad finns.
+      for (const post of utkastTillPoster(utkast, egenkontrollId, fotoId)) await laggIEgenkontrollKo(post);
       onSparad(ton, typ);
     } catch (e) {
       setFel(`Kunde inte spara i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
@@ -85,6 +106,25 @@ export default function FotoObservationSheet({
     ...KNAPP.sekundar, width: 'auto', flex: '1 1 0', minHeight: TRAFFYTA.min,
     background: vald ? FARG.text : FARG.fyllning, color: vald ? FARG.bg : FARG.text,
   });
+
+  // Skriv på bilden: fotoytan tar hela skärmen i stället för arket (arket ligger annars ovanpå den). Valen ligger kvar i det här arkets minne.
+  if (rita) {
+    return (
+      <FotoNoteringYta
+        egenkontrollId={egenkontrollId}
+        foton={[{ id: fotoIdRef.current, url }]}
+        start={0}
+        rubrik={typ ? OBSERVATION_TYP_ETIKETT[typ] : 'Foto'}
+        startText={typ ? OBSERVATION_TYP_ETIKETT[typ] : ''}
+        noteringar={utkast}
+        last={false}
+        lagring={lagring}
+        klarText="Klar"
+        onStang={() => setRita(false)}
+        onAndrad={() => {}}
+      />
+    );
+  }
 
   return (
     <Ark
@@ -106,6 +146,16 @@ export default function FotoObservationSheet({
         <div className="fobs-bild">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt="Fotot du tog" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '60vh', objectFit: 'contain', background: FARG.bg }} />
+          <button
+            type="button"
+            data-testid="fobs-skriv"
+            onClick={() => setRita(true)}
+            disabled={sparar}
+            style={{ ...KNAPP.sekundar, marginTop: AVSTAND.s, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s }}
+          >
+            <Ikon namn="edit" storlek={IKON.text} farg="inherit" />
+            {utkastText(utkast.length)}
+          </button>
         </div>
         <div className="fobs-val" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.l }}>
           <div role="group" aria-label="Omdöme" style={{ display: 'flex', gap: AVSTAND.s }}>
