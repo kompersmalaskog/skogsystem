@@ -84,7 +84,7 @@ function Utfalld({ r, objekt, idag, onSpara, onKoppla, onBocka, onTaBort, onOppn
   );
 }
 
-export function LovatSida({ underlag, objekt, kanRedigera, startOppen, onAndra, onKoppla, onBocka, onTaBort, onOppnaTrakt, onA4, onNytt, onStang }: {
+export function LovatSida({ underlag, objekt, kanRedigera, startOppen, onAndra, onKoppla, onBocka, onTaBort, onOppnaTrakt, onMaskin, onA4, onNytt, onStang }: {
   underlag: LovatUnderlag;
   objekt: readonly SokObjekt[];
   kanRedigera: boolean;
@@ -95,6 +95,8 @@ export function LovatSida({ underlag, objekt, kanRedigera, startOppen, onAndra, 
   onBocka: (k: Tidskrav) => Promise<string | null>;
   onTaBort: (k: Tidskrav) => Promise<string | null>;
   onOppnaTrakt: (id: string) => void;
+  /** Välj eller byt maskin: traktens ark öppnas på Kön (kön skrivs bara där — ett ställe som skriver i förarens kö). */
+  onMaskin?: (objektId: string) => void;
   onA4: () => void;
   onNytt: (() => void) | null;
   onStang: () => void;
@@ -126,22 +128,32 @@ export function LovatSida({ underlag, objekt, kanRedigera, startOppen, onAndra, 
               const sista = i === s.rader.length - 1;
               return (
                 <React.Fragment key={r.krav.id}>
-                  <button type="button" data-lovat-rad={r.krav.id} aria-expanded={kanRedigera ? ar : undefined}
-                    onClick={kanRedigera ? () => setOppen(ar ? null : r.krav.id) : undefined}
-                    style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'flex-start', gap: AVSTAND.m, minHeight: TRAFFYTA.min, padding: `${AVSTAND.m}px 0`, border: 'none', borderBottom: sista && !ar ? 'none' : `1px solid ${FARG.linje}`, background: 'none', color: FARG.text, fontFamily: 'inherit', textAlign: 'left', cursor: kanRedigera ? 'pointer' : 'default' }}>
-                    <span style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs, minWidth: 0 }}>
-                      <span style={{ ...TYP.listtitel, overflowWrap: 'anywhere' }}>{r.namn}</span>
-                      <span style={{ ...TYP.meta, color: FARG.text2 }}>{r.nar}</span>
-                      <span style={{ ...TYP.meta, color: r.maskin === 'Ingen maskin' ? FARG.orange : FARG.text2 }}>{r.maskin}</span>
-                      {r.krav.anteckning && <span style={{ ...TYP.meta, color: FARG.text2, overflowWrap: 'anywhere' }}>”{r.krav.anteckning}”</span>}
-                    </span>
-                    {r.lage.text && (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.xs, ...TYP.meta, color: tonFarg(r.lage.ton), textAlign: 'right', flexShrink: 0, maxWidth: '45%' }}>
-                        {(r.lage.ton === 'rod' || r.lage.ton === 'orange') && <span aria-hidden="true" style={{ width: AVSTAND.s, height: AVSTAND.s, borderRadius: RADIE.cirkel, background: tonFarg(r.lage.ton), flexShrink: 0 }} />}
-                        {r.lage.text}
+                  <div style={{ borderBottom: sista && !ar ? 'none' : `1px solid ${FARG.linje}` }}>
+                    <button type="button" data-lovat-rad={r.krav.id} aria-expanded={kanRedigera ? ar : undefined}
+                      onClick={kanRedigera ? () => setOppen(ar ? null : r.krav.id) : undefined}
+                      style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'flex-start', gap: AVSTAND.m, minHeight: TRAFFYTA.min, padding: `${AVSTAND.m}px 0 ${AVSTAND.xs}px`, border: 'none', background: 'none', color: FARG.text, fontFamily: 'inherit', textAlign: 'left', cursor: kanRedigera ? 'pointer' : 'default' }}>
+                      <span style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs, minWidth: 0 }}>
+                        <span style={{ ...TYP.listtitel, overflowWrap: 'anywhere' }}>{r.namn}</span>
+                        <span style={{ ...TYP.meta, color: FARG.text2 }}>{r.nar}</span>
+                        {r.krav.anteckning && <span style={{ ...TYP.meta, color: FARG.text2, overflowWrap: 'anywhere' }}>”{r.krav.anteckning}”</span>}
                       </span>
+                      {r.lage.text && (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.xs, ...TYP.meta, color: tonFarg(r.lage.ton), textAlign: 'right', flexShrink: 0, maxWidth: '45%' }}>
+                          {(r.lage.ton === 'rod' || r.lage.ton === 'orange') && <span aria-hidden="true" style={{ width: AVSTAND.s, height: AVSTAND.s, borderRadius: RADIE.cirkel, background: tonFarg(r.lage.ton), flexShrink: 0 }} />}
+                          {r.lage.text}
+                        </span>
+                      )}
+                    </button>
+                    {/* MASKINEN: vem som har trakten. Admin trycker → traktens ark öppnas på Kön (Martin 2026-12-04: "ska jag kunna välja maskin här"). */}
+                    {kanRedigera && onMaskin && r.krav.objekt_id ? (
+                      <button type="button" data-lovat-maskin={r.krav.id} onClick={() => onMaskin(r.krav.objekt_id!)}
+                        style={{ display: 'flex', alignItems: 'center', minHeight: TRAFFYTA.min, padding: `0 0 ${AVSTAND.xs}px`, border: 'none', background: 'none', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer', ...TYP.meta, color: r.maskin === 'Ingen maskin' ? FARG.orange : FARG.bla }}>
+                        {r.maskin === 'Ingen maskin' ? 'Ingen maskin – lägg i kö ›' : `${r.maskin} ›`}
+                      </button>
+                    ) : (
+                      <div style={{ ...TYP.meta, color: r.maskin === 'Ingen maskin' ? FARG.orange : FARG.text2, padding: `0 0 ${AVSTAND.m}px` }}>{r.maskin}</div>
                     )}
-                  </button>
+                  </div>
                   {ar && kanRedigera && (
                     <Utfalld key={`u${r.krav.id}`} r={r} objekt={objekt} idag={idag}
                       onSpara={(p) => onAndra(r.krav, p)} onKoppla={(id) => onKoppla(r.krav, id)} onBocka={() => onBocka(r.krav)} onTaBort={() => onTaBort(r.krav)}

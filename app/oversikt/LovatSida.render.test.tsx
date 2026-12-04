@@ -29,11 +29,14 @@ const ingen = async () => null;
 
 describe('Lovat markägarna', () => {
   it('samma ordning och ord som A4:n', async () => {
-    await montera(<><style>{designCss}</style><LovatSida underlag={underlag} objekt={OBJ} kanRedigera onAndra={ingen} onKoppla={ingen} onBocka={ingen} onTaBort={ingen} onOppnaTrakt={() => {}} onA4={() => {}} onNytt={() => {}} onStang={() => {}} /></>);
+    await montera(<><style>{designCss}</style><LovatSida underlag={underlag} objekt={OBJ} kanRedigera onAndra={ingen} onKoppla={ingen} onBocka={ingen} onTaBort={ingen} onOppnaTrakt={() => {}} onMaskin={() => {}} onA4={() => {}} onNytt={() => {}} onStang={() => {}} /></>);
     expect(document.querySelector('[data-lovat-svar]')?.textContent).toBe('3 löften · 1 över tiden · 2 närmar sig');
     expect([...document.querySelectorAll('section h3')].map((h) => h.textContent)).toEqual(['Slutavverkning · December', 'Gallring · Februari 2027', 'GROT · December']);
     const bonde = document.querySelector('[data-lovat-rad="a"]')!.textContent!;
-    expect(bonde).toContain('Senast 15 dec · Anna Berg'); expect(bonde).toContain('Giant · nästa');
+    expect(bonde).toContain('Senast 15 dec · Anna Berg');
+    expect(document.querySelector('[data-lovat-maskin="a"]')!.textContent).toBe('Giant · nästa ›');
+    expect(document.querySelector('[data-lovat-maskin="g"]')!.textContent).toBe('Ingen maskin – lägg i kö ›');
+    expect(document.querySelector('[data-lovat-maskin="s"]')).toBeNull(); // ingen trakt än: inget att lägga i kö
     expect(document.querySelector('[data-lovat-rad="g"]')!.textContent).toContain('Planerad i mars 2027 – för sent');
     if (process.env.LOVAT_HTML) writeFileSync(process.env.LOVAT_HTML, `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#000;font-family:-apple-system,system-ui,sans-serif}</style></head><body>${document.body.innerHTML}</body></html>`);
   });
@@ -71,11 +74,20 @@ describe('Lovat markägarna', () => {
     await tryck(knapp('Ta bort'));
     expect(bort).toEqual(['s']);
   });
+  it('maskinen: ett tryck öppnar trakten (där kön skrivs), raden fälls inte ut', async () => {
+    const oppnade: string[] = [];
+    await montera(<LovatSida underlag={underlag} objekt={OBJ} kanRedigera onAndra={ingen} onKoppla={ingen} onBocka={ingen} onTaBort={ingen} onOppnaTrakt={() => {}} onMaskin={(id) => oppnade.push(id)} onA4={() => {}} onNytt={null} onStang={() => {}} />);
+    await tryck(document.querySelector('[data-lovat-maskin="g"]'));
+    expect(oppnade).toEqual(['h']);
+    expect(document.querySelector('[data-lovat-utfalld]')).toBeNull();
+  });
   it('föraren läser samma sida men raden fälls inte ut', async () => {
     await montera(<LovatSida underlag={underlag} objekt={OBJ} kanRedigera={false} onAndra={ingen} onKoppla={ingen} onBocka={ingen} onTaBort={ingen} onOppnaTrakt={() => {}} onA4={() => {}} onNytt={null} onStang={() => {}} />);
     await tryck(document.querySelector('[data-lovat-rad="a"]'));
     expect(document.querySelector('[data-lovat-utfalld]')).toBeNull();
     expect(knapp('+ Markägare vill …')).toBeUndefined();
     expect(knapp('A4')).toBeTruthy();
+    expect(document.querySelector('[data-lovat-maskin]')).toBeNull(); // föraren ser maskinen som text
+    expect(document.body.textContent).toContain('Giant · nästa');
   });
 });

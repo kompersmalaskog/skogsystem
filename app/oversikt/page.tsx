@@ -1093,6 +1093,8 @@ export default function OversiktV2Page() {
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const [tkA4, setTkA4] = useState(false);
   const [tkLista, setTkLista] = useState(false);
+  // Trakten öppnad från Lovat markägarna för att välja maskin: pilen i traktens ark går tillbaka till listan, och arket rullar till Kön.
+  const [tkFranLista, setTkFranLista] = useState(false);
   const laddaTidskrav = useCallback(async () => {
     setTidskravLas('laddar');
     const r = await lasTidskrav(supabase);
@@ -1311,6 +1313,7 @@ export default function OversiktV2Page() {
           onBocka={async (k) => { const r = await bockaTidskrav(supabase, k.id, true); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
           onTaBort={async (k) => { const r = await taBortTidskrav(supabase, k.id); if (!r.ok) return r.text; setTidskrav((l) => l.filter((x) => x.id !== k.id)); return null; }}
           onOppnaTrakt={(id) => { setTkLista(false); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onMaskin={(id) => { setTkLista(false); setTkFranLista(true); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
           onA4={() => setTkA4(true)} onNytt={kanRedigera ? () => setTkNytt({ forval: null }) : null}
           onStang={() => setTkLista(false)} />
       )}
@@ -1414,13 +1417,14 @@ export default function OversiktV2Page() {
           forare={!kanRedigera}
           fornamn={fornamn} smsMaskin={maskinOrd(valt?.typ)}
           onLaggIKo={laggIKo} onFlytta={flyttaKo} onTaBort={taBortKo}
-          onTillbaka={valt ? () => setSelObjekt(null) : undefined}
+          onTillbaka={valt ? () => setSelObjekt(null) : tkFranLista ? () => { setSelObjekt(null); setTkFranLista(false); setTkLista(true); } : undefined}
+          tillbakaText={valt ? 'Tillbaka till maskinen' : 'Tillbaka till Lovat markägarna'} koFokus={tkFranLista && !valt}
           fran={minPos} onGrotKlar={avslutaGrot}
           tidskrav={tidskravLas === 'ok' ? (
             <TidskravSektion krav={tidskrav.filter((k) => k.objekt_id === objektValt.id)} trakt={objektValt as TidskravTrakt} idag={todayISO} kanRedigera={kanRedigera}
               onNytt={() => setTkNytt({ forval: { id: objektValt.id, namn: objektValt.namn, typ: objektValt.typ ?? null } })} onOppna={(k) => setTkValt(k.id)} />
           ) : null}
-          onClose={() => { setSelObjekt(null); setSelMaskin(null); }}
+          onClose={() => { setSelObjekt(null); setSelMaskin(null); setTkFranLista(false); }}
         />
       )}
 
@@ -1798,7 +1802,7 @@ type KobarMaskin = { id: string; namn: string; roll: MaskinTyp };
 // förare och förman. onTillbaka finns när arket öppnats från en rad i maskin-arket (pilen går tillbaka dit).
 // Köåtgärderna är verifierade och svarar null när det landade, annars ett meddelande som visas här under knapparna (aldrig tyst).
 // Sms-knappen öppnar telefonens sms-app med färdig text — appen skickar ALDRIG något själv.
-function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, onClose, fran, onGrotKlar, tidskrav = null }: {
+function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, tillbakaText = 'Tillbaka till maskinen', koFokus = false, onClose, fran, onGrotKlar, tidskrav = null }: {
   /** Din position, för km i Kör dit. */
   fran?: { lat: number; lng: number } | null;
   /** GROT/klipp: föraren trycker "GROT klart" → avslut (lib/avslutaObjekt). null = avslutat, annars ett meddelande. */
@@ -1814,6 +1818,10 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   /** En sparning som felade efter att arket stängts — sidan visar en toast. */
   onSenFel: (fel: string) => void;
   onTillbaka?: () => void; onClose: () => void;
+  /** Vart pilen går ("Tillbaka till Lovat markägarna" när arket öppnats från listan). */
+  tillbakaText?: string;
+  /** Öppnat för att välja maskin (Lovat markägarna, "Ingen maskin – lägg i kö ›"): arket rullar direkt till Kön. */
+  koFokus?: boolean;
   /** MARKÄGAREN VILL — kraven på trakten (./Tidskrav TidskravSektion), ritade av sidan. */
   tidskrav?: React.ReactNode;
 }) {
@@ -1825,6 +1833,8 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   useEffect(() => { levande.current = true; return () => { levande.current = false; }; }, []);
   const felRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (meddelande) felRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [meddelande]); // arket rullar — felet ska synas
+  const koRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (koFokus) koRef.current?.scrollIntoView?.({ block: 'center' }); }, [koFokus]);
   const kor = async (skrivning: () => Promise<string | null>) => {
     if (arbetar) return;
     setArbetar(true); setMeddelande(null);
@@ -1886,7 +1896,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
       {/* SVARET FÖRST: namnet, vad det är, och läget i ord. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: AVSTAND.xs }}>
         {onTillbaka && (
-          <button onClick={onTillbaka} aria-label="Tillbaka till maskinen"
+          <button onClick={onTillbaka} aria-label={tillbakaText}
             style={{ width: 44, height: 44, minWidth: 44, marginLeft: -AVSTAND.m, marginTop: -AVSTAND.s, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'none', color: FARG.text2, cursor: 'pointer' }}>
             <SvgTillbaka />
           </button>
@@ -1939,7 +1949,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
 
       {/* KÖN (förman): en rad per maskin som har trakten, med Flytta och Ta bort på raden. */}
       {!forare && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
+        <div ref={koRef} data-ko-sektion="" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
           <div style={{ ...TYP.micro, color: FARG.text2 }}>Kön</div>
           {koFel && <div role="alert" style={{ ...TYP.meta, color: FARG.orange }}>{KO_OKAND_TEXT} — vilka köer objektet ligger i kan saknas.</div>}
           {koRader.map((r) => {
