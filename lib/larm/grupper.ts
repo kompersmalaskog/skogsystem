@@ -101,7 +101,7 @@ export function larmRegelText(o: { grupp: FargGrupp; typ?: string | null; forbju
   if (o.typ && LARMFRIA_SYMBOLER.includes(o.typ)) return LARM_REGEL_TEXT.aldrig;
   if (o.typ && YTA[o.typ]?.larmar === false) return LARM_REGEL_TEXT.aldrig;
   if (o.forbjuden) return LARM_REGEL_TEXT.alltid;
-  if (o.typ && TYSTA_SYMBOLER.includes(o.typ)) return 'Visas tills du tryckt Sett, inget ljud';
+  if (o.typ && TYSTA_SYMBOLER.includes(o.typ)) return 'Visas tills du tryckt Uppfattat, inget ljud';
   return LARM_REGEL_TEXT[(o.typ && SYMBOL_LARM[o.typ]) || GRUPPER[o.grupp].larm];
 }
 

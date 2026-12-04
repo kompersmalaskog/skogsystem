@@ -48,7 +48,7 @@ export interface ObjektInfoProps {
   klar?: Omit<KlarMedTraktenProps, 'namn' | 'onStang'> | null;
   /** Teckenförklaringen "Vad betyder kartan": det som finns på trakten (våra markeringar + Vidas lager). */
   karta?: Pick<VadBetyderKartanProps, 'markeringar' | 'vida' | 'roll' | 'hogar'> | null;
-  /** MASKINLÄGET: instruktionerna på trakten (raden på kortet och listan bakom den) med förarens "✓ Sett". null = ingen rad, ingen vy. */
+  /** MASKINLÄGET: instruktionerna på trakten (raden på kortet och listan bakom den) med förarens "✓ Uppfattat". null = ingen rad, ingen vy. */
   instruktioner?: { data: InstruktionerPaTrakten; onSett: (nycklar: string[]) => void } | null;
   /**
    * MASKINLÄGET: förarens enkla kort (bara tre delar — namn och framsteg, "Det här gäller här", 112 med larmkoordinaten · Kartans färger · Dokument · Mer). Ersätter `ObjektKort` på kortvyn.

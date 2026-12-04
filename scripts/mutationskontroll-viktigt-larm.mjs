@@ -14,6 +14,7 @@ const KORT = "components/planering/LarmKort.tsx";
 const MINI = "components/minikarta/MiniDelar.tsx";
 const BLAD = "components/malbild/Malbild.tsx";
 const SIDA = "app/planering/page.tsx";
+const INSTR = "components/planering/InstruktionKort.tsx";
 
 const TESTER = [
   "lib/hooks/useKorvyLarm.viktigt.test.tsx",
@@ -28,6 +29,7 @@ const TESTER = [
   "components/planering/LarmKort.viktigt.render.test.tsx",
   "components/planering/LarmKort.settrad.render.test.tsx",
   "components/malbild/Malbild.render.test.tsx",
+  "components/planering/InstruktionKort.render.test.tsx",
 ];
 
 const M = [
@@ -70,6 +72,12 @@ const M = [
   ["minirad visar kommentar i stället för Viktigt", "{viktigt ? <span data-testid=\"mini-larm-viktigt\"", "{false ? <span data-testid=\"mini-larm-viktigt\"", MINI],
   ["minirad-knappen heter Sett", "aria-label={`Uppfattat ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }}", "aria-label={`Sett ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }}", MINI],
   ["bladet heter Sett", ">✓ Uppfattat</button>", ">✓ Sett</button>", BLAD],
+
+  // ── instruktionskortet och listan (samma knapp som larmets) ──
+  ["instruktionsknappen heter Sett", "etikett = 'Uppfattat' }", "etikett = 'Sett' }", INSTR],
+  ["Uppfattat alla heter Sett alla", 'etikett="Uppfattat alla"', 'etikett="Sett alla"', INSTR],
+  ["instruktionsknappen har egen storlek", "INSTRUKTION_SETT_MIN_PX = SETT_KNAPP_MIN_PX;", "INSTRUKTION_SETT_MIN_PX = 56;", INSTR],
+  ["instruktionsknappens ikon har egen storlek", "fontSize: TYP.titel.fontSize }}>check", "fontSize: 26 }}>check", INSTR],
 
   // ── sidan ──
   ["sidan skickar inte Viktigt till larmet", "    viktigt: viktigtNu,   // Viktigt-raden per nyckel: en markering med Viktigt larmar vid närmande oavsett typ\n", "", SIDA],

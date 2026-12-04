@@ -46,7 +46,7 @@ export interface ObjektKortProps {
   faror: string[];
   /** Vidas traktdirektiv och planerarens texter, ALLTID i sin helhet (inget "Läs allt"). */
   tillForaren: TillForarenPost[];
-  /** MASKINLÄGET: Vidas direktiv är instruktion nr 1 — "✓ Sett" under rutan medan det inte setts. Null/saknas = ingen knapp (planeringsvyn). */
+  /** MASKINLÄGET: Vidas direktiv är instruktion nr 1 — "✓ Uppfattat" under rutan medan det inte setts. Null/saknas = ingen knapp (planeringsvyn). */
   direktivSett?: { sedd: boolean; onSett: () => void } | null;
   /** "Mer" är en rad längst ner i uppdraget (inte en stor knapp högst upp): menyn med Körvy, Föraren, Planeraren, Övrigt och Avsluta objekt. */
   /** Saknas = ingen Mer-rad (planeringen: Mer hade inget kvar — Avsluta objekt står på kortet, 2026-11-10). */
@@ -60,7 +60,7 @@ export interface ObjektKortProps {
   /** "N markeringar · M med text" — null = inga markeringar (raden visas inte) */
   paTrakten: string | null;
   onPaTrakten: () => void;
-  /** MASKINLÄGET: "Instruktioner på trakten (N) ›" — alla kommentarer per område, med förarens "✓ Sett". Saknas/null = ingen rad (planeringsvyn och trakter utan instruktioner). */
+  /** MASKINLÄGET: "Instruktioner på trakten (N) ›" — alla kommentarer per område, med förarens "✓ Uppfattat". Saknas/null = ingen rad (planeringsvyn och trakter utan instruktioner). */
   instruktioner?: { antal: number; nya: number; onOppna: () => void } | null;
   /** "Vad betyder kartan ›" — öppnar teckenförklaringen. Saknas = ingen rad. */
   onKarta?: () => void;
@@ -154,7 +154,7 @@ export default function ObjektKort(p: ObjektKortProps) {
 
         {/* TILL FÖRAREN — Vidas traktdirektiv och planerarens texter, HÖGST UPP (efter Faror-raden: säkerhet står alltid överst) och ALLTID i sin helhet: aldrig avklippt, inget "Läs allt".
             SAMMA ruta som instruktionskortet och kartkortet (KommentarRuta): ljusare ruta, 19 px text, blå "Vida · traktdirektiv". Vidas direktiv är löptext utan radbrytningar och delas
-            i numrerade punkter vid meningsslut; planerarens text delas bara på radbrytning. I maskinläget är Vidas direktiv instruktion nr 1: "✓ Sett" under rutan tills det setts. */}
+            i numrerade punkter vid meningsslut; planerarens text delas bara på radbrytning. I maskinläget är Vidas direktiv instruktion nr 1: "✓ Uppfattat" under rutan tills det setts. */}
         {p.tillForaren.length > 0 && (
           <div data-testid="kort-till-foraren" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s, marginBottom: AVSTAND.l }}>
             {p.tillForaren.map((t) => {

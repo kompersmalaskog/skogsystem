@@ -1,7 +1,7 @@
 'use client';
 
 // INSTRUKTIONER TILL FÖRAREN (maskinläget): kortet som kommer när maskinen kör in i ett område med kommentarer, och listan "Instruktioner på trakten" i genomgången.
-// Samma plats som larmkortet (fast, högst upp) och samma "✓ Sett" som larmet — en knapp för allt på kortet, ingen ljudsignal, kortet står kvar tills Sett.
+// Samma plats som larmkortet (fast, högst upp) och samma "✓ Uppfattat" som larmet — en knapp för allt på kortet, ingen ljudsignal, kortet står kvar tills Uppfattat.
 // Reglerna (vad som visas, vad som är sett) ligger i lib/instruktioner; här är bara utseendet.
 
 import React from 'react';
@@ -10,9 +10,10 @@ import { type Instruktion, type InstruktionKortData, type InstruktionerPaTrakten
 import { Huvud, Rubrik } from './infoDelar';
 import { KommentarVisning } from './KommentarRuta';
 import { YtaBricka } from './YtaRad';
+import { SETT_KNAPP_MIN_PX } from './LarmKort';
 
-/** Minsta höjd på Sett-knappen: tummen i en skakande hytt, ofta med handske (samma som larmets Sett). */
-export const INSTRUKTION_SETT_MIN_PX = 56;
+/** Minsta höjd på Uppfattat-knappen: tummen i en skakande hytt, ofta med handske. EN källa med larmets knapp (SETT_KNAPP_MIN_PX), så samma sak ser likadan ut överallt. */
+export const INSTRUKTION_SETT_MIN_PX = SETT_KNAPP_MIN_PX;
 /** Grindkortets höjd (ikonen 52 px + padding): instruktionskortet ligger under det när båda visas. */
 export const GRIND_KORT_HOJD_PX = 52 + 2 * AVSTAND.m;
 
@@ -28,8 +29,8 @@ export function InstruktionRuta({ i, sedd = false }: { i: Instruktion; sedd?: bo
   );
 }
 
-/** Den stora "✓ Sett"-knappen — samma form som larmets. */
-export function SettKnapp({ onSett, testid = 'instruktion-sett', etikett = 'Sett' }: { onSett: () => void; testid?: string; etikett?: string }) {
+/** Den stora "✓ Uppfattat"-knappen (hette Sett till 2026-12-04) — samma form, storlek och ikon som larmets. Beteendet är oförändrat. */
+export function SettKnapp({ onSett, testid = 'instruktion-sett', etikett = 'Uppfattat' }: { onSett: () => void; testid?: string; etikett?: string }) {
   return (
     <button
       type="button"
@@ -41,7 +42,7 @@ export function SettKnapp({ onSett, testid = 'instruktion-sett', etikett = 'Sett
         border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, fontFamily: 'inherit', cursor: 'pointer', touchAction: 'manipulation', ...TYP.rubrik,
       }}
     >
-      <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 26 }}>check</span>
+      <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: TYP.titel.fontSize }}>check</span>
       <span>{etikett}</span>
     </button>
   );
@@ -93,7 +94,7 @@ export function InstruktionKortVy({ kort, top, onSett, utanSett }: { kort: Instr
 export const instruktionRadText = (d: Pick<InstruktionerPaTrakten, 'antal' | 'nya'>): string => `Instruktioner på trakten (${d.antal})`;
 
 /**
- * Listan bakom raden: alla områden med instruktioner, de med osedda överst. "✓ Sett" här räknas precis som på kortet vid inkörning.
+ * Listan bakom raden: alla områden med instruktioner, de med osedda överst. "✓ Uppfattat" här räknas precis som på kortet vid inkörning.
  * Ett område utan osedda visar sina kommentarer dämpade och ingen knapp.
  */
 export function InstruktionLista({ data, objektNamn, onSett, onTillbaka, onStang }: {
@@ -105,7 +106,7 @@ export function InstruktionLista({ data, objektNamn, onSett, onTillbaka, onStang
       <Huvud titel="Instruktioner på trakten" undertitel={data.nya > 0 ? `${data.antal} · ${data.nya} nya` : `${data.antal} · alla sedda`} tillbaka={objektNamn} onTillbaka={onTillbaka} onStang={onStang} />
       <div data-testid="instruktion-lista" style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: `${AVSTAND.s}px ${AVSTAND.l}px ${AVSTAND.xl}px`, display: 'flex', flexDirection: 'column', gap: AVSTAND.l }}>
         {data.omraden.length === 0 && <div data-testid="instruktion-lista-tom" style={{ ...TYP.text, color: FARG.text2 }}>Inga instruktioner på den här trakten.</div>}
-        {medNya.length > 1 && <SettKnapp testid="instruktion-sett-alla" etikett="Sett alla" onSett={() => onSett(medNya.map((o) => o.nyckel))} />}
+        {medNya.length > 1 && <SettKnapp testid="instruktion-sett-alla" etikett="Uppfattat alla" onSett={() => onSett(medNya.map((o) => o.nyckel))} />}
         {data.omraden.map((o) => (
           <section key={o.nyckel} data-testid="instruktion-omrade" data-nyckel={o.nyckel}>
             <Rubrik>{o.namn}</Rubrik>

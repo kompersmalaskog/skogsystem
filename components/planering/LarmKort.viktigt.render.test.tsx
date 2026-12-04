@@ -5,6 +5,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { describe, expect, it, afterEach } from 'vitest';
 import { LarmKortVy, SettRad } from './LarmKort';
+import { SettKnapp } from './InstruktionKort';
 import { MiniLarm } from '../minikarta/MiniDelar';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 
@@ -88,5 +89,12 @@ describe('Uppfattat (förut Sett)', () => {
     await montera(<MiniLarm kort={kort()} fler={[]} riktning={null} roll={null} kanSett onSett={() => {}} onVisaMalbild={() => {}} />);
     expect(q('mini-larm-sett')!.textContent).toContain('Uppfattat');
     expect(q('mini-larm-sett')!.getAttribute('aria-label')).toBe('Uppfattat Hänsyn 7');
+  });
+  it('instruktionskortets och listans knapp (SettKnapp) heter "Uppfattat" och har larmets knappstil: samma höjd, form, färg, typsnitt och ikon', async () => {
+    await montera(<><SettRad namn="Hänsyn 7" farg="#30D158" smal onSett={() => {}} /><SettKnapp onSett={() => {}} /></>);
+    const larm = q('larm-sett')!; const inst = q('instruktion-sett')!;
+    expect(inst.textContent).toContain('Uppfattat'); expect(inst.textContent).not.toMatch(/\bSett\b/);
+    for (const k of ['minHeight', 'borderRadius', 'background', 'color', 'fontSize', 'fontWeight', 'gap', 'padding'] as const) expect(inst.style[k], k).toBe(larm.style[k]);
+    expect(inst.querySelector('.material-symbols-outlined')!.getAttribute('style')).toBe(larm.querySelector('.material-symbols-outlined')!.getAttribute('style'));
   });
 });

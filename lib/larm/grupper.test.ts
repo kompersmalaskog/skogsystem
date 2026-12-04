@@ -99,7 +99,7 @@ describe('larmregeln i klartext (samma kort för symboler, linjer, ytor och Vida
 
 describe('Info-symbolens larmtext', () => {
   it('säger att den visas tills Sett och är tyst', () => {
-    expect(larmRegelText({ grupp: 'info', typ: 'note' })).toBe('Visas tills du tryckt Sett, inget ljud');
+    expect(larmRegelText({ grupp: 'info', typ: 'note' })).toBe('Visas tills du tryckt Uppfattat, inget ljud');
     expect(larmRegelText({ grupp: 'info', typ: 'firewood' })).toBe('Larmar inte');
   });
 });
