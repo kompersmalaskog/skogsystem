@@ -57,10 +57,15 @@ describe('noteringar: en vag in och ut ur databasen', () => {
 
   it('etikett_dx/etikett_dy skrivs bara efter klamEtikett', () => {
     const skrivare = KALLFILER.filter((f) => /etikett_dx\s*[:=]|skriv\.etikett_dx/.test(las(f)) && f !== join('lib', 'egenkontrollNotering.ts'));
-    expect(skrivare).toEqual([join('lib', 'egenkontroll.ts')]);
+    // Utkasten på ett foto som ännu inte sparats (lib/egenkontrollFotoUtkast) är den enda andra platsen: där sätts förskjutningen bara ur
+    // klamd(), som anropar klamEtikett. Kön skriver sedan värdet via lib/egenkontroll.ts (skrivKoadFotoNotering).
+    expect(skrivare).toEqual([join('lib', 'egenkontroll.ts'), join('lib', 'egenkontrollFotoUtkast.ts')]);
     const kalla = las('lib/egenkontroll.ts');
     const i = kalla.indexOf('skriv.etikett_dx');
     expect(kalla.slice(Math.max(0, i - 400), i)).toContain('klamEtikett(');
+    const utkast = las('lib/egenkontrollFotoUtkast.ts');
+    expect(utkast).toMatch(/function klamd\([\s\S]*?klamEtikett\(/);
+    for (const m of utkast.matchAll(/etikett_dx:\s*([^,]+),/g)) expect(m[1]).toMatch(/\bk\.dx\b/);
   });
 });
 

@@ -2289,6 +2289,23 @@ export async function skapaNotering(i: NoteringInmatning, options: KlientOptions
   return sparad;
 }
 
+/**
+ * KÖN (lib/egenkontrollKoKopplad): en notering som ritades på fotot INNAN det sparades (lib/egenkontrollFotoUtkast). Tabellen rörs bara
+ * härifrån; kön tolkar felkoderna själv (23505 = redan sparad, 23503 / "hör inte till" = fotot är inte framme än), därför returneras svaret
+ * rått. Förskjutningen är redan klämd av klamEtikett i utkastet — samma funktion som fotoForskjutningRad ovan använder.
+ */
+export async function skrivKoadFotoNotering(
+  klient: SupabaseClient,
+  p: { noteringId: string; rundaId: string; fotoId: string; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
+    koordinater: [number, number][]; dx: number; dy: number },
+) {
+  const klamd = { etikett_dx: p.dx, etikett_dy: p.dy };
+  return klient.from('egenkontroll_notering').insert({
+    id: p.noteringId, egenkontroll_id: p.rundaId, underlag: 'foto', foto_id: p.fotoId, typ: p.ntyp, pil: p.pil, etikett: p.etikett,
+    avsikt: p.avsikt, koordinater: p.koordinater, ...klamd,
+  }).select('*').maybeSingle();
+}
+
 /** Etikettens plats pa ett foto (9b): ankaret, bildens form och etikettens matta ruta - allt som behovs for att klamma. */
 export type NoteringForskjutning = { u: number; v: number; bildHojd: number; dx: number; dy: number; ruta: EtikettRuta };
 
