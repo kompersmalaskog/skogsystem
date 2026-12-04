@@ -250,17 +250,14 @@ export function skogVarfor(o: ObjektRad, namn: (maskin_id: string) => string, ma
   if (storst && !varfor.includes(storst)) varfor = [...varfor.slice(0, MAX_VARFOR - 1), storst];
 
   // ── Inte med än ──
+  // Flytten, handsatt volym och handsatt tid står i "Stämmer datan?"
+  // (lib/ekonomi/stammerDatan) — här bara det prislistan har men talet inte räknar.
   const inteMed: SkogVarfor['inteMed'] = [];
-  if (matt.flyttar === 'laser') { /* inte läst än — ingen rad, aldrig en gissning */ }
-  else if (matt.flyttar === 0) inteMed.push({ titel: 'Ingen flytt är registrerad hit', under: 'Flyttersättningen saknas därför helt.' });
-  else if (matt.flyttar == null) inteMed.push({ titel: 'Flyttersättningen är inte med', under: 'Flyttarna hit kunde inte läsas.' });
-  else inteMed.push({ titel: 'Flyttersättningen är inte med', under: `${matt.flyttar} ${matt.flyttar === 1 ? 'flytt' : 'flyttar'} hit är registrerade och faktureras för sig.` });
+  inteMed.push({ titel: 'Flyttersättningen är inte med', under: 'Flyttarna faktureras för sig.' });
   const det = o.detalj;
   inteMed.push({ titel: 'Dieselklausulen är inte räknad', under: det?.dieselBas != null ? `Prislistans bas är ${dec(det.dieselBas, 2)} kr/l.` : undefined });
   inteMed.push({ titel: 'Tillägg för 3 m massaved är inte räknat', under: det?.massa3mKr != null ? `${dec(det.massa3mKr, 0)} kr/m³ enligt prislistan – appen vet inte om skogen hade det.` : undefined });
   if (det && det.terrangKr === 0) inteMed.push({ titel: 'Terrängtillägg är inte satt', under: '0 kr kan vara rätt – men ingen har valt det.' });
-  if (det?.skotadManuell) inteMed.push({ titel: 'Skotad volym är satt för hand' });
-  if (o.maskiner.some(d => d.manuellTid)) inteMed.push({ titel: 'Tiden är satt för hand på minst en maskin' });
 
   return {
     kr: total,

@@ -29,8 +29,8 @@ export function SvarHuvud({ fraga, svar, under, vantar }: {
 }
 
 /** "33 156 kr mer" i grönt / "6 160 kr mindre" i rött. Ordet bär riktningen — färgen förstärker bara. */
-export function Belopp({ kr }: { kr: number }) {
-  return <span style={{ ...TNUM, color: kr > 0 ? FARG.gron : kr < 0 ? FARG.rod : FARG.text2 }}>{krText(kr)}</span>;
+export function Belopp({ kr, ca }: { kr: number; /** Datan räcker inte – talet är ungefärligt. */ ca?: boolean }) {
+  return <span style={{ ...TNUM, color: kr > 0 ? FARG.gron : kr < 0 ? FARG.rod : FARG.text2 }}>{ca ? 'ca ' : ''}{krText(kr)}</span>;
 }
 
 /**

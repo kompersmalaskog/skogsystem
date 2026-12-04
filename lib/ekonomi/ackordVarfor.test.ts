@@ -30,7 +30,7 @@ function skog(id: string, namnet: string, medelstam: number, maskiner: MaskinDel
     krPerM3: null, egenSkotning: false, ejJamforbarOrsak: null, grund: [], maskiner,
     detalj: {
       voNummer: id, avraknad: '2026-11-13', stammar: 0, tillagg,
-      avstand: { manuellM, lassM: null, regel: { grundavstand_m: 200, kr_per_100m: 4 } },
+      avstand: { manuellM, lassM: null, lassVolym: 0, lassAntal: 0, regel: { grundavstand_m: 200, kr_per_100m: 4 } },
       skotadManuell: true, terrangKr: 0, dieselBas: 19.5, massa3mKr: 10,
     },
   };
@@ -179,19 +179,16 @@ describe('varför', () => {
 });
 
 describe('inte med än', () => {
-  it('Edestad: flytten saknas — sägs i klartext', () => {
-    const v = skogVarfor(edestad, namn, matt({ flyttar: 0 }));
-    expect(v.inteMed.map(r => r.titel)).toContain('Ingen flytt är registrerad hit');
-    expect(v.inteMed.map(r => r.titel)).toContain('Dieselklausulen är inte räknad');
-    expect(v.inteMed.map(r => r.titel)).toContain('Tillägg för 3 m massaved är inte räknat');
-  });
-
-  it('flyttarna olästa: ingen rad; kunde inte läsas: sägs; aldrig "ingen flytt" på en gissning', () => {
-    const titlar = (f: Matt['flyttar']) => skogVarfor(edestad, namn, matt({ flyttar: f })).inteMed.map(r => r.titel).join('|');
-    expect(titlar('laser')).not.toContain('lytt');
-    expect(titlar(null)).toContain('Flyttersättningen är inte med');
-    expect(titlar(null)).not.toContain('Ingen flytt');
-    expect(titlar(2)).not.toContain('Ingen flytt');
+  it('bara det prislistan har men talet inte räknar — datan står i "Stämmer datan?"', () => {
+    const titlar = (f: Matt['flyttar']) => skogVarfor(edestad, namn, matt({ flyttar: f })).inteMed.map(r => r.titel);
+    for (const f of ['laser', null, 0, 2] as Matt['flyttar'][]) {
+      const t = titlar(f);
+      expect(t).toContain('Flyttersättningen är inte med');
+      expect(t).toContain('Dieselklausulen är inte räknad');
+      expect(t).toContain('Tillägg för 3 m massaved är inte räknat');
+      expect(t.join('|')).not.toContain('Ingen flytt');
+      expect(t.join('|')).not.toContain('satt för hand');
+    }
   });
 });
 

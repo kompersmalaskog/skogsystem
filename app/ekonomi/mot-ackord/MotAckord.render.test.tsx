@@ -163,7 +163,7 @@ describe('Ackord — varför', () => {
     ...o,
     detalj: {
       voNummer: 'b', avraknad: '2026-11-13', stammar: 0, tillagg: [{ etikett: 'Krönt', belopp: 1.5, mottagare: 'skordare' }],
-      avstand: { manuellM: 300, lassM: null, regel: { grundavstand_m: 200, kr_per_100m: 4 } },
+      avstand: { manuellM: 300, lassM: null, lassVolym: 0, lassAntal: 0, regel: { grundavstand_m: 200, kr_per_100m: 4 } },
       skotadManuell: false, terrangKr: 0, dieselBas: 19.5, massa3mKr: 10,
     },
   });
@@ -205,7 +205,7 @@ describe('Ackord — varför', () => {
     expect(t).not.toContain('kört');
     expect(t).not.toContain('Per lass');
     expect(t).not.toContain('Snittlass');
-    expect(t).toContain('Ingen flytt är registrerad hit');
+    expect(t).toContain('Ingen flytt registrerad hit');
     expect(t).toContain('Dieselklausulen är inte räknad');
     expect(ark.querySelector('[data-orange]')!.getAttribute('data-varfor')).toBe('takt:WISENT');
     expect(ark.querySelectorAll('[data-maskinkort]').length).toBe(2);
@@ -230,7 +230,71 @@ describe('Ackord — varför', () => {
     expect(t).toContain('Ett lass tar ca 59 min');
     expect(t).toContain('lastar 25 · kör 20 · avlägg 10 · övrigt 4');
     expect(t).toContain('Snittlass 16,7 m³ · kördes smal');
-    expect(t).not.toContain('Ingen flytt är registrerad hit');
+    expect(t).not.toContain('Ingen flytt registrerad hit');
+    expect(t).toContain('1 flytt hit registrerad');
+  });
+});
+
+describe('Ackord — stämmer datan?', () => {
+  const flush = async () => { await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
+  const medAvstand = (o: ObjektRad, lassM: number | null, lassVolym: number): ObjektRad => ({
+    ...o,
+    detalj: {
+      voNummer: o.objekt_id, avraknad: '2026-11-13', stammar: 0, tillagg: [],
+      avstand: { manuellM: null, lassM, lassVolym, lassAntal: lassVolym > 0 ? 30 : 0, regel: { grundavstand_m: 200, kr_per_100m: 4 } },
+      skotadManuell: false, terrangKr: 0, dieselBas: null, massa3mKr: null,
+    },
+  });
+  beforeEach(() => {
+    cyklerSvar = new Map();
+    mattSvar = { tider: null, lass: null, flyttar: 0 };
+    data = { ...data, rader: [medAvstand(data.rader[0], 400, 500), medAvstand(data.rader[1], null, 0)] };
+  });
+
+  it('listan: ca och vad som saknas på skogen utan mätt avstånd, och hur många som stämmer', async () => {
+    await montera();
+    const rader = [...document.querySelectorAll('[data-rad="skog"]')];
+    const kvarnen = rader.find(r => r.textContent!.includes('Kvarnen'))!;
+    const jepp = rader.find(r => r.textContent!.includes('Jeppshoka'))!;
+    expect(kvarnen.textContent).toContain('ca ');
+    expect(kvarnen.querySelector('[data-saknas]')!.textContent).toContain('Avstånd saknas');
+    expect(jepp.textContent).not.toContain('ca ');
+    expect(jepp.querySelector('[data-saknas]')).toBeNull();
+    expect(document.querySelector('[data-datan-antal]')!.textContent).toBe('Datan stämmer på 1 av 2 skogar – resten är ca');
+    expect(document.querySelector('[data-svar]')!.textContent).toContain('ca ');
+  });
+
+  it('arket: orange rad med vad som saknas; grön rad när allt finns', async () => {
+    await montera();
+    const rader = [...document.querySelectorAll('[data-rad="skog"]')];
+    await tryck(rader.find(r => r.textContent!.includes('Kvarnen'))!);
+    await flush();
+    let ark = document.querySelector('[data-stammer-datan]')!;
+    expect(ark.querySelector('[data-datan="problem"]')!.textContent).toContain('Skotningsavstånd saknas');
+    expect(ark.querySelector('[data-datan="ok"]')).toBeNull();
+    expect(document.querySelector('[data-skog-kr]')!.textContent).toContain('ca ');
+    await tryck([...document.querySelector('[role="dialog"]')!.querySelectorAll('button')].find(b => b.textContent === 'Klar')!);
+    await tryck([...document.querySelectorAll('[data-rad="skog"]')].find(r => r.textContent!.includes('Jeppshoka'))!);
+    await flush();
+    ark = document.querySelector('[data-stammer-datan]')!;
+    expect(ark.querySelector('[data-datan="ok"]')!.textContent).toContain('Datan stämmer');
+    expect(ark.querySelector('[data-datan="problem"]')).toBeNull();
+  });
+
+  it('flyttarna gick inte att läsa: sägs med Försök igen, som läser om', async () => {
+    mattSvar = { tider: null, lass: null, flyttar: null };
+    await montera();
+    await tryck([...document.querySelectorAll('[data-rad="skog"]')].find(r => r.textContent!.includes('Jeppshoka'))!);
+    await flush();
+    const fel = document.querySelector('[data-datan="fel"]')!;
+    expect(fel.textContent).toContain('Flyttarna kunde inte läsas');
+    expect(fel.textContent).toContain('Försök igen');
+    mattSvar = { tider: null, lass: null, flyttar: 2 };
+    await tryck(fel.querySelector('button') ?? fel);
+    await flush();
+    const t = document.querySelector('[data-stammer-datan]')!.textContent!;
+    expect(t).toContain('2 flyttar hit registrerade');
+    expect(t).not.toContain('kunde inte läsas');
   });
 });
 

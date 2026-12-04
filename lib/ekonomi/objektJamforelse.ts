@@ -80,8 +80,11 @@ export type ObjektDetalj = {
   avstand: {
     /** dim_objekt.skotavstand_manuell — det avstånd ackordet räknats på. null = inte satt. */
     manuellM: number | null;
-    /** Volymviktat snitt ur Opti-lassen (enkel väg). null = inga lass med sträcka. */
+    /** Volymviktat snitt ur lassen med sträcka (Opti och appen, fakturans val). null = inga lass med sträcka. */
     lassM: number | null;
+    /** Volymen och antalet lass som bär avståndet (har mätt sträcka) — täckningen, som fakturan räknar den. */
+    lassVolym: number;
+    lassAntal: number;
     /** Prislistans regel på avräkningsdagen. null = ingen regel → inget tillägg. */
     regel: { grundavstand_m: number; kr_per_100m: number } | null;
   };
@@ -350,6 +353,7 @@ export async function hamtaObjektJamforelse(start: string, end: string): Promise
   // och kronor från en maskin som inte har någon skotarvolym här, delas på
   // skotarna efter deras volym — totalen är alltid fakturans.
   const lassAvstPerObjekt: Record<string, number | null> = {};
+  const lassBarPerObjekt: Record<string, { volym: number; antal: number }> = {};
   for (const o of valda) {
     const oid = o.objekt_id;
     const t = avstandsTillagg({
@@ -361,6 +365,7 @@ export async function hamtaObjektJamforelse(start: string, end: string): Promise
       avstList: avstandList,
     });
     lassAvstPerObjekt[oid] = t.lassSnittM;
+    lassBarPerObjekt[oid] = { volym: t.barande.reduce((s, l) => s + l.volym, 0), antal: t.barande.length };
     const skotare = Object.entries(fwdAgg)
       .filter(([key]) => key.split('|')[0] === oid)
       .map(([key, f]) => ({ maskinId: key.split('|')[1], volym: f.vol }));
@@ -563,6 +568,8 @@ export async function hamtaObjektJamforelse(start: string, end: string): Promise
           avstand: {
             manuellM: avstManuell ? Number(o.skotavstand_manuell) : null,
             lassM: lassAvst,
+            lassVolym: lassBarPerObjekt[o.objekt_id]?.volym ?? 0,
+            lassAntal: lassBarPerObjekt[o.objekt_id]?.antal ?? 0,
             regel: regel ? { grundavstand_m: Number(regel.grundavstand_m), kr_per_100m: Number(regel.kr_per_100m) } : null,
           },
           skotadManuell,

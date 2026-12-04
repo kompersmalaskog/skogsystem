@@ -28,6 +28,7 @@ import {
 } from '@/lib/ekonomi/ackordVy';
 import { skogVarfor, maskinVanligastOrsak, type SkogVarfor, type MaskinKort } from '@/lib/ekonomi/ackordVarfor';
 import { lasCykler, lasSkogMatt, type SkogMatt } from '@/lib/ekonomi/lasVarfor';
+import { stammerDatan, antalSomStammer, type StammerDatan } from '@/lib/ekonomi/stammerDatan';
 import type { CykelSammanstallning } from '@/lib/faktura/lassCykel';
 import { type PeriodType, getPeriodLabel } from '@/lib/ekonomi/period';
 import { getPeriodDates } from '@/lib/ekonomi/period';
@@ -190,17 +191,33 @@ export default function MotAckordClient() {
     });
   };
   const varforPerSkog = new Map(objektRader.map(o => [o.objekt_id, varforFor(o)] as const));
+  // Stämmer datan? — EN kontroll per skog, samma i listan och arket.
+  const datanFor = (o: ObjektRad): StammerDatan => {
+    const m = skogMatt[o.objekt_id];
+    return stammerDatan(o, maskinNamn, { cykel: cykler.get(o.objekt_id) ?? null, flyttar: m ? m.flyttar : 'laser' });
+  };
+  const datanPerSkog = new Map(objektRader.map(o => [o.objekt_id, datanFor(o)] as const));
+  const arCa = (oid: string) => datanPerSkog.get(oid)?.ca === true;
+  const datanAntal = antalSomStammer(skogar.map(r => datanPerSkog.get(r.nyckel)!).filter(Boolean));
+  const lasMatt = (o: ObjektRad) => {
+    lasSkogMatt(o).then(m => setSkogMatt(alla => ({ ...alla, [o.objekt_id]: m })));
+  };
   const oppnaSkog = (rad: SkogRad) => {
     setValt({ typ: 'skog', rad });
     const o = rad.objekt;
     if (skogMatt[o.objekt_id]) return;
-    lasSkogMatt(o).then(m => setSkogMatt(alla => ({ ...alla, [o.objekt_id]: m })));
+    lasMatt(o);
+  };
+  const lasOm = (o: ObjektRad) => {
+    setSkogMatt(alla => { const { [o.objekt_id]: _bort, ...rest } = alla; return rest; });
+    lasMatt(o);
   };
 
   const klassTimmar = (k: KlassRad) => k.skogar.reduce((s, r) => s + r.objekt.maskiner.reduce((t, d) => t + d.timmar, 0), 0);
 
-  const radUnder = (krTal: number, andel: number, text?: string | null) => (
+  const radUnder = (krTal: number, andel: number, text?: string | null, saknas?: string | null) => (
     <>
+      {saknas && <span style={{ color: FARG.orange }} data-saknas="">{saknas}{text ? ' · ' : ''}</span>}
       {text && <span>{text}</span>}
       <MittStapel kr={krTal} andel={andel} />
     </>
@@ -238,9 +255,16 @@ export default function MotAckordClient() {
             <SvarHuvud
               fraga="Tjänade vi mer på att få betalt per kubik?"
               svar={svar.svar}
-              under={<Belopp kr={total} />}
+              under={<Belopp kr={total} ca={datanAntal.stammer < datanAntal.av} />}
               vantar={vantarText(vantarNamn.length)}
             />
+          )}
+          {skogar.length > 0 && (
+            <p style={{ margin: `0 0 ${AVSTAND.xl}px`, ...TYP.meta, color: datanAntal.stammer < datanAntal.av ? FARG.orange : FARG.text2 }} data-datan-antal="">
+              {datanAntal.stammer === datanAntal.av
+                ? `Datan stämmer på ${datanAntal.av === 1 ? 'skogen' : `alla ${datanAntal.av} skogar`}`
+                : `Datan stämmer på ${datanAntal.stammer} av ${datanAntal.av} skogar – resten är ca`}
+            </p>
           )}
 
           {skogar.length > 0 && (
@@ -251,19 +275,19 @@ export default function MotAckordClient() {
 
               <Sektion rubrik={VY_RUBRIK[vy]} not={vy === 'skog' ? 'Grönt åt höger = mer än per timme. Rött åt vänster = mindre.' : undefined}>
                 {vy === 'skog' && skogar.map((r, i) => (
-                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} />}
-                    under={radUnder(r.kr, r.andel, [r.objekt.egenSkotning ? 'egen skotning' : null, varforPerSkog.get(r.nyckel)?.orsak].filter(Boolean).join(' · ') || null)}
+                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} ca={arCa(r.nyckel)} />}
+                    under={radUnder(r.kr, r.andel, [r.objekt.egenSkotning ? 'egen skotning' : null, varforPerSkog.get(r.nyckel)?.orsak].filter(Boolean).join(' · ') || null, datanPerSkog.get(r.nyckel)?.kort)}
                     onTryck={() => oppnaSkog(r)} sista={i === skogar.length - 1}
                     attr={{ 'data-rad': 'skog' }} />
                 ))}
                 {vy === 'klass' && klasser.map((r, i) => (
-                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} />}
+                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} ca={r.skogar.some(s => arCa(s.nyckel))} />}
                     under={radUnder(r.kr, r.andel, `${r.skogar.length} ${r.skogar.length === 1 ? 'skog' : 'skogar'}${klassTimmar(r) < OSAKER_TIM ? ' · få timmar, osäkert' : ''}`)}
                     onTryck={() => setValt({ typ: 'klass', rad: r })} sista={i === klasser.length - 1}
                     attr={{ 'data-rad': 'klass' }} />
                 ))}
                 {vy === 'maskin' && maskiner.map((r, i) => (
-                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} />}
+                  <Rad key={r.nyckel} titel={r.namn} hoger={<Belopp kr={r.kr} ca={r.skogar.some(s => arCa(s.objekt.objekt_id))} />}
                     under={radUnder(r.kr, r.andel, [r.roll, r.timmar < OSAKER_TIM ? 'få timmar, osäkert' : null, maskinVanligastOrsak(r, varforPerSkog)].filter(Boolean).join(' · '))}
                     onTryck={() => setValt({ typ: 'maskin', rad: r })} sista={i === maskiner.length - 1}
                     attr={{ 'data-rad': 'maskin' }} />
@@ -300,13 +324,35 @@ export default function MotAckordClient() {
         const o = valt.rad.objekt;
         const v = varforPerSkog.get(o.objekt_id) ?? varforFor(o);
         const laser = !skogMatt[o.objekt_id];
+        const dt = datanPerSkog.get(o.objekt_id) ?? datanFor(o);
+        const dRader = [
+          ...dt.fel.map(r => ({ ...r, slag: 'fel' as const })),
+          ...dt.problem.map(r => ({ ...r, slag: 'problem' as const })),
+          ...dt.info.map(r => ({ ...r, slag: 'info' as const })),
+        ];
         return (
           <Ark rubrik={o.namn} stang="Klar" onStang={stang} bred>
             <style>{TVA_KOLUMNER_CSS}</style>
-            <p style={{ margin: 0, ...TYP.rubrik }} data-skog-kr=""><Belopp kr={v.kr} /></p>
+            <p style={{ margin: 0, ...TYP.rubrik }} data-skog-kr=""><Belopp kr={v.kr} ca={dt.ca} /></p>
             <p style={{ margin: `${AVSTAND.xs}px 0 ${AVSTAND.xl}px`, ...TYP.meta, ...TNUM, color: FARG.text2 }}>
               än per timme · ackord {kr(v.ackord)} mot timpeng {kr(v.timpeng)} · {heltal(o.volym)} m³fub{o.egenSkotning ? ' · egen skotning – markägaren skotar själv' : ''}
             </p>
+
+            <Sektion rubrik="Stämmer datan?" kort={false} not={laser ? 'Läser flyttarna …' : dt.ca ? 'Kronorna är ca tills det som saknas finns.' : undefined}>
+              <div data-stammer-datan="">
+                {!dt.ca && dt.fel.length === 0 && (
+                  <Rad titel={<span style={{ color: FARG.gron }}>✓ Datan stämmer</span>} sista={dRader.length === 0} attr={{ 'data-datan': 'ok' }} />
+                )}
+                {dRader.map((r, i) => (
+                  <Rad key={r.nyckel}
+                    titel={r.slag === 'info' ? r.titel : <span style={{ color: FARG.orange }}>{r.titel}</span>}
+                    under={r.under}
+                    hoger={r.slag === 'fel' ? <span style={{ color: FARG.bla }}>Försök igen</span> : undefined}
+                    onTryck={r.slag === 'fel' ? () => lasOm(o) : undefined}
+                    sista={i === dRader.length - 1} attr={{ 'data-datan': r.slag }} />
+                ))}
+              </div>
+            </Sektion>
 
             <div className="ack-tva">
               {v.maskiner.map(m => <MaskinKortVy key={m.maskin_id} m={m} />)}
@@ -328,7 +374,7 @@ export default function MotAckordClient() {
                     ))}
                   </Sektion>
                 )}
-                <Sektion rubrik="Inte med än" kort={false} not={laser ? 'Läser lass, körspår och flyttar …' : undefined}>
+                <Sektion rubrik="Inte med än" kort={false} not={laser ? 'Läser lass och körspår …' : undefined}>
                   {v.inteMed.map((r, i) => (
                     <Rad key={r.titel} titel={<span style={{ color: FARG.orange }}>{r.titel}</span>} under={r.under} sista={i === v.inteMed.length - 1}
                       attr={{ 'data-inte-med': '' }} />
