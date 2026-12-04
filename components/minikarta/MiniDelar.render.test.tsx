@@ -5,6 +5,8 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from './MiniDelar';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import { VARN_FARG } from '@/lib/minikarta/varning';
+import { LarmAvstandContext } from '@/lib/larm/avstandSteg';
+import { skapaGpsLive } from '@/lib/gpsLive';
 
 let rot: ReturnType<typeof createRoot> | null = null;
 let el: HTMLDivElement | null = null;
@@ -179,9 +181,16 @@ describe('MiniLarm — närhetslarmet i minifönstret (samma larm som stora kart
   it('smal rad: symbol, namn, avstånd, första meningen av kommentaren och Sett', async () => {
     await rita();
     expect(q('mini-larm-rad')!.textContent).toContain('Fornlämning (RAÄ)');
-    expect(q('mini-larm-meter')!.textContent).toBe('23 m');
+    expect(q('mini-larm-meter')!.textContent).toBe('25 m');   // stegat som stora kortet: 5-tal över 20 m (lib/larm/avstandSteg)
     expect(q('mini-larm-kommentar')!.textContent).toBe('Martin: Se upp för stenen!');
     expect(q('mini-larm-sett')).not.toBeNull();
+  });
+  it('LIVE-AVSTÅND: meterna i minirad följer positionen (förut stod kortets första värde kvar när maskinen närmade sig)', async () => {
+    const gps = skapaGpsLive(); let d = 25;
+    await montera(<LarmAvstandContext.Provider value={{ gps, hamta: () => d }}><MiniLarm kort={kort({ avstandM: 25 })} fler={[]} riktning="rakt fram" roll="skordare" kanSett onSett={() => {}} onVisaMalbild={() => {}} /></LarmAvstandContext.Provider>);
+    expect(q('mini-larm-meter')!.textContent).toBe('25 m');
+    d = 4; await act(async () => { gps.satt({ pos: { lat: 56.3, lon: 14.47 }, fixAt: Date.now() } as any); });
+    expect(q('mini-larm-meter')!.textContent).toBe('4 m');
   });
   it('raden är en remsa (inte kartan): fast höjd, absolut längst ner', async () => {
     await rita();

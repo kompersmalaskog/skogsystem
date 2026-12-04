@@ -13,7 +13,7 @@ import { VARN_FARG, type VarnHandelse } from '@/lib/minikarta/varning';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import type { Maskinroll } from '@/lib/malbilder';
 import { LarmIkon } from '@/components/SymbolIkon';
-import { LarmKortInre, KameraIkon, forstaMening, type LarmFoto } from '@/components/planering/LarmKort';
+import { LarmKortInre, MiniMeter, KameraIkon, forstaMening, type LarmFoto } from '@/components/planering/LarmKort';
 
 export const MINI_RAD_HOJD = 48;
 
@@ -203,7 +203,7 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
         <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: AVSTAND.s, minWidth: 0 }}>
             <b data-testid="mini-larm-namn" style={{ ...TYP.listtitel, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{kort.namn}</b>
-            {kort.avstandM != null && <b data-testid="mini-larm-meter" style={{ flexShrink: 0, ...TYP.listtitel, ...TNUM }}>{kort.avstandM} m</b>}
+            {kort.avstandM != null && <MiniMeter id={kort.id} reserv={kort.avstandM} />}
             {fler.length > 0 && <span data-testid="mini-larm-fler" style={{ flexShrink: 0, color: FARG.text2, ...TYP.meta }}>+{fler.length} till</span>}
             {foton && foton.length > 0 && <span data-testid="mini-larm-foto-ikon" style={{ flexShrink: 0, display: 'inline-flex' }}><KameraIkon storlek={18} /></span>}
           </span>

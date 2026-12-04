@@ -15,6 +15,7 @@ const MINI = "components/minikarta/MiniDelar.tsx";
 const BLAD = "components/malbild/Malbild.tsx";
 const SIDA = "app/planering/page.tsx";
 const INSTR = "components/planering/InstruktionKort.tsx";
+const MINILARM = "components/minikarta/MiniDelar.tsx";
 
 const TESTER = [
   "lib/hooks/useKorvyLarm.viktigt.test.tsx",
@@ -30,6 +31,8 @@ const TESTER = [
   "components/planering/LarmKort.settrad.render.test.tsx",
   "components/malbild/Malbild.render.test.tsx",
   "components/planering/InstruktionKort.render.test.tsx",
+  "lib/hooks/useKorvyLarm.brokamalaVag.test.tsx",
+  "components/minikarta/MiniDelar.render.test.tsx",
 ];
 
 const M = [
@@ -78,6 +81,11 @@ const M = [
   ["Uppfattat alla heter Sett alla", 'etikett="Uppfattat alla"', 'etikett="Sett alla"', INSTR],
   ["instruktionsknappen har egen storlek", "INSTRUKTION_SETT_MIN_PX = SETT_KNAPP_MIN_PX;", "INSTRUKTION_SETT_MIN_PX = 56;", INSTR],
   ["instruktionsknappens ikon har egen storlek", "fontSize: TYP.titel.fontSize }}>check", "fontSize: 26 }}>check", INSTR],
+
+  // ── testläget och minikartan (2026-12-04: "inget larmkort i testläge") ──
+  ["testläget glömmer inte 'varnat' när maskinen lämnat hindret", "if (inp.torr) {\n      let ny: VisatKarta | null = null;", "if (false as boolean) {\n      let ny: VisatKarta | null = null;", HOOK],
+  ["testläget glömmer inte Uppfattat när maskinen lämnat hindret", "if (Array.from(kvittRef.current.keys()).some((id) => !r.state.steg[id]))", "if (false as boolean)", HOOK],
+  ["minirad visar kortets första avstånd i stället för det levande", "{kort.avstandM != null && <MiniMeter id={kort.id} reserv={kort.avstandM} />}", "{kort.avstandM != null && <b data-testid=\"mini-larm-meter\">{kort.avstandM} m</b>}", MINILARM],
 
   // ── sidan ──
   ["sidan skickar inte Viktigt till larmet", "    viktigt: viktigtNu,   // Viktigt-raden per nyckel: en markering med Viktigt larmar vid närmande oavsett typ\n", "", SIDA],

@@ -10,7 +10,7 @@ import type { LarmKort as Kort, LarmNasta } from '@/lib/larm/larm';
 import { LarmIkon } from '@/components/SymbolIkon';
 import { MalbildLiten } from '@/components/malbild/Malbild';
 import { malbildNyckel, type Maskinroll } from '@/lib/malbilder';
-import { AVSTAND, FARG, RADIE, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
+import { AVSTAND, FARG, RADIE, TNUM, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
 import { useLarmAvstand } from '@/lib/larm/avstandSteg';
 import { ViktigtRad } from './KommentarRuta';
 
@@ -189,6 +189,12 @@ function LarmMeter({ id, reserv }: { id: string; reserv: number }) {
       <span style={{ ...TYP.listtitel, color: FARG.text2 }}>m</span>
     </span>
   );
+}
+
+/** Meterna i minifönstrets larmrad: samma levande avstånd som det stora kortet (förut stod där kortets första värde och rörde sig aldrig). */
+export function MiniMeter({ id, reserv }: { id: string; reserv: number }) {
+  const m = useLarmAvstand(id, reserv);
+  return m == null ? null : <b data-testid="mini-larm-meter" style={{ flexShrink: 0, ...TYP.listtitel, ...TNUM }}>{m} m</b>;
 }
 
 /** Meterna i den lilla raden ("+ Stenmur · 42 m"): samma regel som det stora kortet. */

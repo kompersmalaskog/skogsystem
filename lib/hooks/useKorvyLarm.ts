@@ -11,7 +11,7 @@ import { avstandTillLinjeM } from '../larm/geo';
 import { avstandTillGeom } from './useMinikarta';
 import { hamtaKvittens, medKvittens, sparaKvittens } from '../larm/kvittens';
 
-import { markeraSett, stegaLarm, TOMT_LARM, type KvittensKarta, type LarmKort, type LarmNasta, type LarmObjekt, type LarmPassage, type LarmRing, type LarmState } from '../larm/larm';
+import { arKvitterad, larmar, markeraSett, stegaLarm, TOMT_LARM, type KvittensKarta, type LarmKort, type LarmNasta, type LarmObjekt, type LarmPassage, type LarmRing, type LarmState } from '../larm/larm';
 import { arPlaneradVag, avstandTillPlaneradVagM, stegaPaVag } from '../larm/passage';
 import { skaSpelaLjud, spelaLarmLjud, type SenastLjud } from '../larm/ljud';
 import type { Puls } from '../larm/pulsKarta';
@@ -94,6 +94,29 @@ function loggaLarm(handelse: 'visat' | 'sett', detalj: Record<string, string | n
   try { laggTill({ slag: 'anrop', namn: `larm:${handelse}`, ms: 0, vy: typeof window !== 'undefined' ? vyNamn(window.location?.pathname ?? '/') : '/', detalj }); } catch { /* */ }
 }
 
+/**
+ * DIAGNOS (fart_logg 'larm:hinder'): för varje hinder med en Viktigt-rad inom 50 m (eller en yta maskinen är inne i) — vad larmet beslutade och varför. En rad per ändrat beslut, inte per GPS-fix.
+ * beslut: 'kort' (det stora kortet), 'fler' (raden "+ Namn" under ett annat kort), 'tyst' (inget kort) med orsak: kvitterad | varnad (redan visat, EN varning per hinder) | undantagen | regel (larmar inte).
+ * Så går det att läsa i efterhand varför ett Viktigt-larm inte kom (Martin 2026-12-04: "inget larmkort visas"), också i testläget.
+ */
+function loggaHinder(inp: KorvyLarmIn, objekt: readonly LarmObjekt[], r: ReturnType<typeof stegaLarm>, minne: Map<string, string>, kvitt: KvittensKarta, visade: ReadonlySet<string>): void {
+  try {
+    const nara = new Set<string>();
+    for (const o of objekt) {
+      if (!o.viktigt) continue;
+      const nu = o.kalla === 'yta' ? !!o.inne : (o.avstandM ?? Infinity) <= 50;
+      if (!nu) { minne.delete(o.id); continue; }
+      nara.add(o.id);
+      const beslut = r.kort?.id === o.id ? 'kort' : r.fler.some((f) => f.id === o.id) ? 'fler'
+        : o.undantagen ? 'tyst:undantagen' : visade.has(o.id) ? 'tyst:varnad' : arKvitterad(o, kvitt, inp.forare?.id ?? null) ? 'tyst:kvitterad' : !larmar(o, false) ? 'tyst:regel' : 'tyst:okand';
+      if (minne.get(o.id) === beslut) continue;
+      minne.set(o.id, beslut);
+      laggTill({ slag: 'anrop', namn: 'larm:hinder', ms: 0, vy: typeof window !== 'undefined' ? vyNamn(window.location?.pathname ?? '/') : '/', detalj: { id: o.id, typ: o.typ ?? null, kalla: o.kalla, avstand: o.avstandM != null && Number.isFinite(o.avstandM) ? Math.round(o.avstandM) : null, beslut, stor: r.kort?.id ?? null, torr: inp.torr ? 1 : 0 } });
+    }
+    for (const id of Array.from(minne.keys())) if (!nara.has(id)) minne.delete(id);
+  } catch { /* diagnosen får aldrig röra larmet */ }
+}
+
 /** Nyckel för larmets synliga resultat (utan geometrin). Två lika nycklar = samma kort, samma ringar, samma passage. */
 function larmUtNyckel(u: { kort: LarmKort | null; fler: LarmNasta[]; settRad: KorvyLarmUt['settRad']; puls: Puls | null; ringar: RingMedGeometri[]; passage: LarmPassage | null; faraYtaInne: boolean }): string {
   try {
@@ -126,6 +149,8 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   const visatRef = useRef<VisatKarta>({});
   const uppeRef = useRef<Map<string, { hash: string; sedan: number; forbjuden: boolean }>>(new Map());
   const visatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // DIAGNOS: vad larmet beslutade om varje hinder med en Viktigt-rad som maskinen närmar sig (id → senaste loggade beslut), så loggen inte fylls av samma rad vid varje GPS-fix.
+  const hinderLoggRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     uppeRef.current = new Map();
     faraYtaRef.current = {};
@@ -265,9 +290,20 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       // En förbjuden yta står kvar som kort så länge maskinen är inne första gången; övriga hinder släpper efter en halv minut.
       if (!kvar || (!u.forbjuden && nuMs - u.sedan >= VISAT_EFTER_MS)) { markeraVisat(id); uppeRef.current.delete(id); }
     }
-    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeNu(visatRef.current, objekt), nuMs, faraYta: faraYtaRef.current });
+    const visadeFore = visadeNu(visatRef.current, objekt);
+    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeFore, nuMs, faraYta: faraYtaRef.current });
     stateRef.current = r.state;
     faraYtaRef.current = r.faraYta;
+    // TESTLÄGET (/maskin?som=): "en varning per hinder" och Uppfattat gäller bara medan maskinen är kvar i närheten. Lämnar den radien glöms de, så nästa närmande larmar igen —
+    // annars blir varje upprepad provkörning tyst tills sidan laddas om (testläget minns bara i minnet, och kvittenser och visade larm skrivs aldrig). Riktig körning rörs inte.
+    if (inp.torr) {
+      let ny: VisatKarta | null = null;
+      for (const id of Object.keys(visatRef.current)) if (!r.state.steg[id]) { ny = ny ?? { ...visatRef.current }; delete ny[id]; }
+      if (ny) visatRef.current = ny;
+      // Samma för Uppfattat: en kvittens (i minnet, eller läst ur databasen) gäller bara medan maskinen är kvar — annars tystar ett enda tryck hindret för resten av provsessionen.
+      if (Array.from(kvittRef.current.keys()).some((id) => !r.state.steg[id])) kvittRef.current = new Map(Array.from(kvittRef.current).filter(([id]) => !!r.state.steg[id]));
+    }
+    loggaHinder(inp, objekt, r, hinderLoggRef.current, kvittRef.current, visadeFore);
     // Det stora kortet har nu visats: börja räkna. (Fara räknas aldrig — den larmar alltid.)
     if (r.kort && r.kort.okvitterad && r.kort.grupp !== 'fara' && !uppeRef.current.has(r.kort.id)) {
       const ko = objekt.find((x) => x.id === r.kort!.id);
