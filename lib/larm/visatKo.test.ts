@@ -95,7 +95,7 @@ describe('visade larm: lokal kö', () => {
 });
 
 describe('visade larm: synlighet (syntes larmet för föraren?)', () => {
-  const syn = { app_syntes: false, fonster_synligt: false, fonster_fokus: false, minikarta_oppen: true, karta_i_mini: false };
+  const syn = { app_syntes: false, fonster_synligt: false, fonster_aktivt: false, minikarta_oppen: true, karta_i_mini: false };
   let l: ReturnType<typeof lagring>;
   beforeEach(() => { l = lagring(); nollstallKolumnflagga(); });
 

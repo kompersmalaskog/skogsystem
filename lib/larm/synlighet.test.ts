@@ -5,18 +5,18 @@ const f = (synligt: boolean | null, fokus: boolean | null) => ({ synligt, fokus 
 
 describe('larmSynlighet: syntes larmet för föraren?', () => {
   it('stora kartan, huvudfönstret synligt och i fokus: syntes', () => {
-    expect(larmSynlighet({ miniOppen: false, kartaIMini: false }, f(true, true))).toEqual({ app_syntes: true, fonster_synligt: true, fonster_fokus: true, minikarta_oppen: false, karta_i_mini: false });
+    expect(larmSynlighet({ miniOppen: false, kartaIMini: false }, f(true, true))).toEqual({ app_syntes: true, fonster_synligt: true, fonster_aktivt: true, minikarta_oppen: false, karta_i_mini: false });
   });
   it('Opti ligger över (fönstret dolt): kortet ritades men syntes inte', () => {
     expect(larmSynlighet({ miniOppen: false, kartaIMini: false }, f(false, false)).app_syntes).toBe(false);
   });
   it('fönstret synligt men utan fokus räknas inte som sett (hellre "syntes inte" för mycket)', () => {
     const r = larmSynlighet({ miniOppen: false, kartaIMini: false }, f(true, false));
-    expect(r.app_syntes).toBe(false); expect(r.fonster_synligt).toBe(true); expect(r.fonster_fokus).toBe(false);
+    expect(r.app_syntes).toBe(false); expect(r.fonster_synligt).toBe(true); expect(r.fonster_aktivt).toBe(false);
   });
   it('kartan i minifönstret: syntes, trots att huvudfönstret är dolt (Picture-in-Picture ligger överst)', () => {
     const r = larmSynlighet({ miniOppen: true, kartaIMini: true }, f(false, false));
-    expect(r).toEqual({ app_syntes: true, fonster_synligt: false, fonster_fokus: false, minikarta_oppen: true, karta_i_mini: true });
+    expect(r).toEqual({ app_syntes: true, fonster_synligt: false, fonster_aktivt: false, minikarta_oppen: true, karta_i_mini: true });
   });
   it('minifönstret öppet men kartan i stora fönstret: stora fönstrets läge avgör, och att mini är öppet sparas ändå', () => {
     const r = larmSynlighet({ miniOppen: true, kartaIMini: false }, f(false, false));
@@ -38,6 +38,6 @@ describe('larmSynlighet: syntes larmet för föraren?', () => {
     expect(lasFonster(null)).toEqual(f(null, null));
   });
   it('kolumnlistan är exakt de fem som migrationen lägger till', () => {
-    expect([...SYNLIGHET_KOLUMNER].sort()).toEqual(['app_syntes', 'fonster_synligt', 'fonster_fokus', 'karta_i_mini', 'minikarta_oppen'].sort());
+    expect([...SYNLIGHET_KOLUMNER].sort()).toEqual(['app_syntes', 'fonster_synligt', 'fonster_aktivt', 'karta_i_mini', 'minikarta_oppen'].sort());
   });
 });

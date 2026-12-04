@@ -109,7 +109,7 @@ describe('larm_visat sparar om larmet syntes (2026-12-04)', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: false, kartaIMini: false }) })); await tom();
     expect(ut.kort).not.toBeNull();
-    expect((await visad())[0]).toMatchObject({ app_syntes: false, fonster_synligt: false, fonster_fokus: false, minikarta_oppen: false, karta_i_mini: false });
+    expect((await visad())[0]).toMatchObject({ app_syntes: false, fonster_synligt: false, fonster_aktivt: false, minikarta_oppen: false, karta_i_mini: false });
   });
   it('kartan i minifönstret: syntes, och att minifönstret var öppet sparas', async () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); vi.spyOn(document, 'hasFocus').mockReturnValue(false);
@@ -119,7 +119,7 @@ describe('larm_visat sparar om larmet syntes (2026-12-04)', () => {
   it('fönstret synligt och i fokus: syntes', async () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible'); vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: false, kartaIMini: false }) })); await tom();
-    expect((await visad())[0]).toMatchObject({ app_syntes: true, fonster_synligt: true, fonster_fokus: true });
+    expect((await visad())[0]).toMatchObject({ app_syntes: true, fonster_synligt: true, fonster_aktivt: true });
   });
   it('en synlighetsläsning som kastar tar aldrig larmet', async () => {
     mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => { throw new Error('nej'); } })); await tom();

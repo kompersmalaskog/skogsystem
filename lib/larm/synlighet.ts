@@ -3,7 +3,7 @@
 //
 // Rå fakta (sparas alla, så reglen kan ändras i efterhand utan att datan tappas):
 //   fonster_synligt — huvudfönstrets `document.visibilityState === 'visible'` (Chrome räknar ett helt övertäckt fönster som dolt)
-//   fonster_fokus   — `document.hasFocus()` i huvudfönstret
+//   fonster_aktivt   — `document.hasFocus()` i huvudfönstret
 //   minikarta_oppen — minifönstret (Picture-in-Picture) är öppet
 //   karta_i_mini    — kartan, och därmed larmet, ritas i minifönstret
 // Härlett, `app_syntes`: kartan i minifönstret → ja (PiP ligger alltid överst medan det är öppet); annars måste huvudfönstret vara synligt OCH ha fokus.
@@ -14,7 +14,7 @@ export interface SynlighetIn { miniOppen: boolean; kartaIMini: boolean }
 export interface LarmSynlighet {
   app_syntes: boolean | null;
   fonster_synligt: boolean | null;
-  fonster_fokus: boolean | null;
+  fonster_aktivt: boolean | null;
   minikarta_oppen: boolean;
   karta_i_mini: boolean;
 }
@@ -34,8 +34,8 @@ export function larmSynlighet(i: SynlighetIn, f: FonsterLage = lasFonster()): La
   if (karta_i_mini) app_syntes = true;
   else if (f.synligt === null || f.fokus === null) app_syntes = f.synligt === false || f.fokus === false ? false : null;   // ett känt nej räcker; annars okänt
   else app_syntes = f.synligt && f.fokus;
-  return { app_syntes, fonster_synligt: f.synligt, fonster_fokus: f.fokus, minikarta_oppen: i.miniOppen, karta_i_mini };
+  return { app_syntes, fonster_synligt: f.synligt, fonster_aktivt: f.fokus, minikarta_oppen: i.miniOppen, karta_i_mini };
 }
 
 /** Kolumnerna som kom med synlighetsmigrationen — tas bort ur en rad som skickas mot en databas där migrationen inte är körd än (visningen ska aldrig tappas för det). */
-export const SYNLIGHET_KOLUMNER = ['app_syntes', 'fonster_synligt', 'fonster_fokus', 'minikarta_oppen', 'karta_i_mini'] as const;
+export const SYNLIGHET_KOLUMNER = ['app_syntes', 'fonster_synligt', 'fonster_aktivt', 'minikarta_oppen', 'karta_i_mini'] as const;
