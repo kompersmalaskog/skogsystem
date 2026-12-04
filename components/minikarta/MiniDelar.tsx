@@ -3,7 +3,6 @@
 // MINIKARTANS delar som ritas i det lilla fönstret (React-portaler in i fönstrets dokument, se lib/minikarta/pipKarta):
 //   • MiniRad       — det enda som inte är karta: Högstubbar och Evighetsträd med räknare. Tryck sätter ut en på maskinens position; kort "Ångra".
 //   • MiniVarning   — fönstrets kant blinkar i färgen för vad det är (fara, kultur, hänsyn, gräns). Inget ljud, ingen ruta över kartan. EN gång per närmande.
-//   • MiniViktigt   — orange Viktigt-kommentar som lyfts när maskinen kommer nära (en rad längst ner, försvinner av sig själv).
 // Knappen längst till höger på raden växlar var kartan ligger: "Stora kartan" (kartan till stora fönstret, fönstret krymper till raden) och "Visa karta" (tillbaka). Ingen text, bara en ikon.
 // All text och alla färger kommer ur tokens; inget objektnamn, ingen titelrad, inga lagerknappar (det görs i stora kartan).
 
@@ -107,7 +106,6 @@ const PULS_STIL: Record<VarnHandelse['typ'], { tjock: number; namn: string; tid:
   kultur: { tjock: 4, namn: 'miniPulsTva', tid: 1.8, gange: 2 },          // två pulser
   hansyn: { tjock: 3, namn: 'miniPulsMjuk', tid: 3.2, gange: 1 },         // en mjuk
   grans: { tjock: 2, namn: 'miniPulsSvag', tid: 3.2, gange: 1 },          // en svag
-  viktigt: { tjock: 3, namn: 'miniPulsDiskret', tid: 3.6, gange: 1 },
 };
 
 /**
@@ -146,21 +144,6 @@ export function MiniVarning({ handelse, nyckel, onSlut, faraPagar = false }: { h
   );
 }
 
-/** Orange Viktigt-rad som lyfts när maskinen kommer nära. Tonar bort av sig själv. */
-export function MiniViktigt({ text, nyckel, lyft = 0 }: { text: string | null; nyckel: number; lyft?: number }) {
-  if (!text) return null;
-  return (
-    <>
-      <style>{`@keyframes miniViktigtUt { 0%,86% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }`}</style>
-      <div key={nyckel} data-testid="mini-viktigt" role="status"
-        style={{ position: 'absolute', left: AVSTAND.s, right: AVSTAND.s, bottom: AVSTAND.s + lyft, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.knapp, background: FARG.orange, color: FARG.bg, ...TYP.listtitel,
-          display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', pointerEvents: 'none', animation: 'miniViktigtUt 9s linear 1 forwards' }}>
-        {text}
-      </div>
-    </>
-  );
-}
-
 /** Stora vyn medan kartan ligger i minifönstret: ett lugnt besked i stället för en svart yta, och ett tryck flyttar kartan hit (samma som knappen Stora kartan i minifönstret). */
 export function MiniStorVy({ onTillbaka }: { onTillbaka: () => void }) {
   return (
@@ -191,7 +174,7 @@ export const MINI_LARM_RAD_HOJD = 64;
 
 /**
  * NÄRHETSLARMET i minifönstret (Martin 2026-11-30: stora fönstret ligger bakom Dasa/Opti, så föraren såg bara kantpulsen — inte vad det var eller hur långt).
- * EN smal rad längst ner (täcker bara en remsa): symbol, namn, avstånd, första meningen av kommentaren, "+N till" och Sett. Samma larm och samma logik som stora
+ * EN smal rad längst ner (täcker bara en remsa): symbol, namn, avstånd, Viktigt-raden (annars första meningen av kommentaren), "+N till" och Uppfattat. Samma larm och samma logik som stora
  * kartan (`larm` från useKorvyLarm) — inget eget. Tryck på raden = hela larmkortet (kommentarer + målbild + all text) i minifönstret. Sett stänger raden.
  */
 export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMalbild, foton }: {
@@ -210,6 +193,7 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
   if (!kort || dolt === kort.id) return null;
   const sett = () => { onSett(); setOppen(false); setDolt(kort.id); };
   const mening = forstaMening(kort.kommentar);
+  const viktigt = kort.viktigt ? forstaMening(kort.viktigt, 160) : '';
   return (
     <>
       {!oppen && <div data-testid="mini-larm-rad" data-grupp={kort.grupp} role="alert" onClick={() => setOppen(true)}
@@ -223,12 +207,14 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
             {fler.length > 0 && <span data-testid="mini-larm-fler" style={{ flexShrink: 0, color: FARG.text2, ...TYP.meta }}>+{fler.length} till</span>}
             {foton && foton.length > 0 && <span data-testid="mini-larm-foto-ikon" style={{ flexShrink: 0, display: 'inline-flex' }}><KameraIkon storlek={18} /></span>}
           </span>
-          {mening && <span data-testid="mini-larm-kommentar" style={{ color: FARG.text2, ...TYP.meta, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mening}</span>}
+          {/* Viktigt går före kommentaren: samma orange rad som i det stora kortet (hela texten syns i det uppfällda kortet). */}
+          {viktigt ? <span data-testid="mini-larm-viktigt" style={{ color: FARG.orange, ...TYP.listtitel, fontWeight: 700, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{viktigt}</span>
+            : mening && <span data-testid="mini-larm-kommentar" style={{ color: FARG.text2, ...TYP.meta, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mening}</span>}
         </span>
         {kanSett && (
-          <button type="button" data-testid="mini-larm-sett" aria-label={`Sett ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }} className="press-dim"
-            style={{ flexShrink: 0, minWidth: 76, minHeight: 48, border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>
-            ✓ Sett
+          <button type="button" data-testid="mini-larm-sett" aria-label={`Uppfattat ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }} className="press-dim"
+            style={{ flexShrink: 0, minWidth: 144, minHeight: 56, border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>
+            ✓ Uppfattat
           </button>
         )}
       </div>}
@@ -240,7 +226,7 @@ export function MiniLarm({ kort, fler, riktning, roll, kanSett, onSett, onVisaMa
             <div style={{ display: 'flex', gap: AVSTAND.s }}>
               {kanSett && (
                 <button type="button" data-testid="mini-larm-oppen-sett" onClick={sett} className="press-dim"
-                  style={{ flex: 1, minHeight: 48, border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>✓ Sett</button>
+                  style={{ flex: 1, minHeight: 56, border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>✓ Uppfattat</button>
               )}
               <button type="button" data-testid="mini-larm-stang" onClick={() => setOppen(false)} className="press-dim"
                 style={{ flex: 1, minHeight: 48, border: 'none', borderRadius: RADIE.knapp, background: 'rgba(255,255,255,0.10)', color: FARG.text, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', ...TYP.listtitel }}>Stäng</button>

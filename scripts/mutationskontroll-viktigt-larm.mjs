@@ -1,0 +1,79 @@
+// Mutationskontroll för "Viktigt larmar alltid" (2026-12-04): en markering med en Viktigt-rad larmar vid närmande oavsett typ, visar Viktigt överst, sparar om larmet syntes,
+// och knappen heter Uppfattat. Varje regel ska bli RÖD när EN sak ändras tillbaka. Motorn: scripts/mutationsmotor.mjs.
+//
+// Kör:  node scripts/mutationskontroll-viktigt-larm.mjs   (EN tung körning åt gången)
+import { kor } from "./mutationsmotor.mjs";
+
+const LARM = "lib/larm/larm.ts";
+const OBJ = "lib/larm/objekt.ts";
+const SYN = "lib/larm/synlighet.ts";
+const KO = "lib/larm/visatKo.ts";
+const HOOK = "lib/hooks/useKorvyLarm.ts";
+const KOMM = "lib/kartkommentar.ts";
+const KORT = "components/planering/LarmKort.tsx";
+const MINI = "components/minikarta/MiniDelar.tsx";
+const BLAD = "components/malbild/Malbild.tsx";
+const SIDA = "app/planering/page.tsx";
+
+const TESTER = [
+  "lib/hooks/useKorvyLarm.viktigt.test.tsx",
+  "lib/larm/objekt.viktigt.test.ts",
+  "lib/larm/larm.viktigt.test.ts",
+  "lib/larm/viktigtLarm.vakter.test.ts",
+  "lib/larm/synlighet.test.ts",
+  "lib/larm/visatKo.test.ts",
+  "lib/larm/larm.test.ts",
+  "lib/kartkommentar.test.ts",
+  "lib/kartkommentar.viktigt.test.ts",
+  "components/planering/LarmKort.viktigt.render.test.tsx",
+  "components/planering/LarmKort.settrad.render.test.tsx",
+  "components/malbild/Malbild.render.test.tsx",
+];
+
+const M = [
+  // ── regeln ──
+  ["Viktigt höjer inte 'aldrig' till larm", "return regel === 'aldrig' && o.viktigt ? 'tills_kvitterat' : regel;", "return regel;", LARM],
+  ["ringen kräver ingen Viktigt", "(o.forbjuden === true || effektivRegel(o) !== 'aldrig');", "(o.forbjuden === true || larmRegelFor(o) !== 'aldrig');", LARM],
+  ["larmar() ser inte Viktigt", "  const regel = effektivRegel(o);\n  if (regel === 'aldrig') return false;", "  const regel = larmRegelFor(o);\n  if (regel === 'aldrig') return false;", LARM],
+  ["Viktigt på Info är tyst", "if (arTystSymbol(o) && !o.viktigt) continue;", "if (arTystSymbol(o)) continue;", LARM],
+  ["hashen ignorerar Viktigt", "${m.viktigt ? `|viktigt:${m.viktigt}` : ''}", "", LARM],
+  ["kortet tappar Viktigt", "      viktigt: o.viktigt || null,\n      kommentar: o.kommentar || null,\n      kommentarer:", "      viktigt: null,\n      kommentar: o.kommentar || null,\n      kommentarer:", LARM],
+  ["+-raden tappar Viktigt", "    viktigt: o.viktigt || null,\n    kommentar: o.kommentar || null,\n    avstandM: o.kalla === 'yta'", "    viktigt: null,\n    kommentar: o.kommentar || null,\n    avstandM: o.kalla === 'yta'", LARM],
+  ["Info med Viktigt får inte orange färg", "return o.viktigt && o.grupp === 'info' ? FARG_VIKTIGT : GRUPPER[o.grupp].farg;", "return GRUPPER[o.grupp].farg;", LARM],
+
+  // ── byggarna ──
+  ["larmfri symbol förblir undantagen med Viktigt", "(!!typ && LARMFRIA_SYMBOLER.includes(typ) && !harViktigt)", "(!!typ && LARMFRIA_SYMBOLER.includes(typ))", OBJ],
+  ["linje utan grupp larmar inte med Viktigt", "const grupp = gruppForLinje(l.lineType) ?? (viktigt ? linjeKort(l.lineType).grupp : null);", "const grupp = gruppForLinje(l.lineType) ?? null;", OBJ],
+  ["traktgränsen blir ett larmobjekt", "const viktigt = l.lineType === 'boundary' ? null : (l.viktigt || null);", "const viktigt = l.viktigt || null;", OBJ],
+  ["ytor utan larm larmar inte med Viktigt", "if (!viktigt && (!d || d.larmar === false)) return null;", "if (!d || d.larmar === false) return null;", OBJ],
+  ["traktdelen larmar på sitt Viktigt", "const VIDA_UTAN_LARM = new Set(['L_TRAKTDEL', 'SV_FASTIGHET']);", "const VIDA_UTAN_LARM = new Set<string>([]);", OBJ],
+  ["Vidas Viktigt slås inte upp", "const viktigt = (nyckel && viktigtPer?.get(nyckel)) || null;", "const viktigt = null;", OBJ],
+  ["symbolen får inte Viktigt", "hash: innehallHash({ type: m.type, comment: m.comment, viktigt: m.viktigt }), kommentar: m.comment || null, viktigt: m.viktigt || null,", "hash: innehallHash({ type: m.type, comment: m.comment, viktigt: m.viktigt }), kommentar: m.comment || null, viktigt: null,", OBJ],
+
+  // ── kommentartexten ──
+  ["Viktigt-only-rader kommer med som kommentar", "const harOvrigt = (r: Pick<KommentarVy, 'text'>): boolean => r.text.trim() !== '';", "const harOvrigt = (_r: Pick<KommentarVy, 'text'>): boolean => true;", KOMM],
+
+  // ── synlighet ──
+  ["kartan i minifönstret räknas inte som sedd", "if (karta_i_mini) app_syntes = true;\n  else if", "if (false) app_syntes = true;\n  else if", SYN],
+  ["fokus krävs inte", "else app_syntes = f.synligt && f.fokus;", "else app_syntes = f.synligt;", SYN],
+  ["okänt blir ett ja", "app_syntes = f.synligt === false || f.fokus === false ? false : null;", "app_syntes = f.synligt === false || f.fokus === false ? false : true;", SYN],
+  ["minikartan 'öppen' ignoreras när kartan är i stora", "const karta_i_mini = i.kartaIMini && i.miniOppen;", "const karta_i_mini = i.kartaIMini;", SYN],
+  ["synlighet sparas inte på visningen", "        ...larmSynlighet(lasMini(i)),\n", "", HOOK],
+  ["saknade kolumner tappar visningen", "if (error && !utanSynlighet && arKolumnSaknas(error)) {", "if (false) {", KO],
+  ["försöket utan kolumner minns inte", "{ utanSynlighet = true; ({ error } =", "{ ({ error } =", KO],
+
+  // ── UI ──
+  ["stora kortet saknar Viktigt-rutan", "        {kort.viktigt && (\n          <div data-testid=\"larm-viktigt\"", "        {false && (\n          <div data-testid=\"larm-viktigt\"", KORT],
+  ["+-raden visar kommentaren i stället för Viktigt", "{en.viktigt ? <span data-testid=\"larm-fler-viktigt\"", "{false ? <span data-testid=\"larm-fler-viktigt\"", KORT],
+  ["stora knappen heter Sett", "          <span>Uppfattat</span>", "          <span>Sett</span>", KORT],
+  ["stora knappen bara 112 px bred", "SETT_KNAPP_MIN_PX = 64", "SETT_KNAPP_MIN_PX = 40", KORT],
+  ["minirad visar kommentar i stället för Viktigt", "{viktigt ? <span data-testid=\"mini-larm-viktigt\"", "{false ? <span data-testid=\"mini-larm-viktigt\"", MINI],
+  ["minirad-knappen heter Sett", "aria-label={`Uppfattat ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }}", "aria-label={`Sett ${kort.namn}`} onClick={(e) => { e.stopPropagation(); sett(); }}", MINI],
+  ["bladet heter Sett", ">✓ Uppfattat</button>", ">✓ Sett</button>", BLAD],
+
+  // ── sidan ──
+  ["sidan skickar inte Viktigt till larmet", "    viktigt: viktigtNu,   // Viktigt-raden per nyckel: en markering med Viktigt larmar vid närmande oavsett typ\n", "", SIDA],
+  ["sidan skickar inte minifönstrets läge", "    synlighet: () => ({ miniOppen: miniFonsterOppetRef.current, kartaIMini: miniOppenRef.current }),   // larm_visat: syntes larmet för föraren?\n", "", SIDA],
+];
+
+kor({ filer: [...new Set(M.map((m) => m[3]))], tester: TESTER, standardFil: LARM, mutationer: M });

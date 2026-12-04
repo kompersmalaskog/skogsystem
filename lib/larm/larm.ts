@@ -29,7 +29,7 @@
 //
 // Kvittensen gäller bara den förare som kvitterat (`forareId`). En annan förare får fullt larm.
 
-import { GRUPPER, arTystSymbol, larmRegelFor, type FargGrupp } from './grupper';
+import { FARG_VIKTIGT, GRUPPER, arTystSymbol, larmRegelFor, type FargGrupp, type LarmRegel } from './grupper';
 
 export const NARA_M = 40;
 export const MYCKET_NARA_M = 15;
@@ -56,6 +56,8 @@ export interface LarmObjekt {
   inne?: boolean;
   bearing?: number | null;
   kommentar?: string | null;
+  /** Viktigt-raden (en rad, ur kartkommentar.viktigt): larmar vid närmande oavsett typ (Martin 2026-12-04) och visas överst i larmet. Bara för markeringar med en egen plats — aldrig hela traktdelen/området. */
+  viktigt?: string | null;
   /** ALLA kommentarer på objektet, den senaste först (kommentar = första). Visas i larmkortet: den senaste, och "fler kommentarer" kan tryckas fram. */
   kommentarLista?: readonly string[];
   typ?: string;
@@ -92,8 +94,10 @@ export interface LarmKort {
   namn: string;
   /** Underrad: ytans "Du är inne i ytan …" eller markeringens kommentar. */
   text: string | null;
-  /** Den senaste kommentaren (alltid, också på ytor — `text` på en yta är "Du är inne i ytan"). Visas överst i kortet, före målbilden. */
+  /** Den senaste kommentaren (alltid, också på ytor — `text` på en yta är "Du är inne i ytan"). Visas i kortet, före målbilden. */
   kommentar: string | null;
+  /** Viktigt-raden: visas ÖVERST i kortet, tydligt, före kommentaren. Null = ingen. */
+  viktigt?: string | null;
   /** Alla kommentarer, den senaste först (index 0 = `kommentar`). Fler än en: "fler kommentarer" kan tryckas fram. */
   kommentarer: readonly string[];
   /** Meter som räknas ner live. Null för ytor. */
@@ -118,6 +122,8 @@ export interface LarmNasta {
   text: string | null;
   /** Den senaste kommentaren, också på ytor. */
   kommentar: string | null;
+  /** Viktigt-raden (står före kommentaren i den lilla raden). */
+  viktigt?: string | null;
   /** Meter. Null för ytor. */
   avstandM: number | null;
 }
@@ -155,8 +161,9 @@ export interface LarmUtfall {
 }
 
 /** Hash av typ + kommentar (djb2 → base36). */
-export function innehallHash(m: { type?: string; comment?: string }): string {
-  const s = `${m.type ?? ''}|${m.comment ?? ''}`;
+export function innehallHash(m: { type?: string; comment?: string; viktigt?: string | null }): string {
+  // Viktigt ingår bara när det finns: ett objekt utan Viktigt-rad behåller exakt sin gamla hash (gamla kvittenser gäller), en ny eller ändrad Viktigt-rad ger ett nytt larm.
+  const s = `${m.type ?? ''}|${m.comment ?? ''}${m.viktigt ? `|viktigt:${m.viktigt}` : ''}`;
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
@@ -169,11 +176,25 @@ export function arKvitterad(o: Pick<LarmObjekt, 'id' | 'hash'>, kvitt: KvittensK
   return !!k && k.forareId === forareId && k.hash === o.hash;
 }
 
+/**
+ * Larmregeln med Viktigt inräknat: en markering med en Viktigt-rad larmar alltid vid närmande, också när typen annars aldrig gör det (Manuell fällning, Fäll utanför, Info, linjer och ytor utan grupp).
+ * "Aldrig" blir "tills kvitterat" — samma regel som Natur/Kultur/Blött: EN varning per hinder, ingen Röd-nivå (Fara är redan alltid).
+ */
+export function effektivRegel(o: Pick<LarmObjekt, 'grupp' | 'typ' | 'kalla' | 'viktigt'>): LarmRegel {
+  const regel = larmRegelFor(o);
+  return regel === 'aldrig' && o.viktigt ? 'tills_kvitterat' : regel;
+}
+
+/** Färgen på kortet/ringen: gruppens egen — utom Info (mörk, syns inte på kartan) som får Viktigt-orange. */
+export function larmFarg(o: Pick<LarmObjekt, 'grupp' | 'viktigt'>): string {
+  return o.viktigt && o.grupp === 'info' ? FARG_VIKTIGT : GRUPPER[o.grupp].farg;
+}
+
 /** Larmar objektet (kort + ljud) givet kvitteringen? */
 export function larmar(o: LarmObjekt, kvitterad: boolean): boolean {
   if (o.undantagen) return false;
   if (o.forbjuden) return true;
-  const regel = larmRegelFor(o);
+  const regel = effektivRegel(o);
   if (regel === 'aldrig') return false;
   if (regel === 'alltid') return true;
   return !kvitterad;
@@ -181,7 +202,7 @@ export function larmar(o: LarmObjekt, kvitterad: boolean): boolean {
 
 /** Visar objektet en ring i gruppens färg när man är nära? Alla larmgrupper, även kvitterade. */
 export function harRing(o: LarmObjekt): boolean {
-  return !o.undantagen && (o.forbjuden === true || larmRegelFor(o) !== 'aldrig');
+  return !o.undantagen && (o.forbjuden === true || effektivRegel(o) !== 'aldrig');
 }
 
 /**
@@ -266,7 +287,7 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     if (o.undantagen) continue;
     // Passage på planerad väg: inget steg sparas (ytan räknas som "ute"), så kör maskinen av vägen kommer kortet och ljudet som vid en ny inkörning.
     if (arPassage(o, !!inp.paVag)) {
-      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: GRUPPER[o.grupp].farg };
+      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o) };
       continue;
     }
     const prev = inp.state.steg[o.id] ?? 'ute';
@@ -289,14 +310,14 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     const kvitterad = kvitteradSjalv || (!fara && !!inp.visade?.has(o.id));
     // Förbjuden yta som föraren redan varnats för: ingen ny varning, bara raden. (Sett i den här inkörningen räknas också — kortet ska inte stå kvar.)
     if (o.forbjuden && !fara && o.kalla === 'yta' && (kvitterad || inp.state.sett[o.id])) {
-      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, sedd: true };
+      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o), sedd: true };
       continue;
     }
-    if (harRing(o) && o.kalla !== 'yta') ringar.push({ id: o.id, kalla: o.kalla, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, steg, kvitterad, roll: 'ovrig' });
+    if (harRing(o) && o.kalla !== 'yta') ringar.push({ id: o.id, kalla: o.kalla, grupp: o.grupp, farg: larmFarg(o), steg, kvitterad, roll: 'ovrig' });
     if (!larmar(o, kvitterad)) continue;
     aktiva.push({ o, steg, kvitterad, sett: !fara && !!inp.state.sett[o.id] });
     // Ljud en gång per närmande: första gången objektet kommer in, och en gång till när Röd kommer inom 15 m.
-    if (arTystSymbol(o)) continue;                        // Info ("i"): kortet visas, men inget ljud och ingen vibration
+    if (arTystSymbol(o) && !o.viktigt) continue;          // Info ("i"): kortet visas, men inget ljud och ingen vibration — utom med en Viktigt-rad, som ska höras
     if (prev === 'ute' && steg === 'nara') {
       if (ljud !== 'mycket_nara') ljud = 'nara';
       vibration = vibration ?? (o.kalla === 'yta' ? VIBRATION_YTA : VIBRATION.nara);
@@ -315,8 +336,9 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   if (vinnare) {
     const o = vinnare.o;
     kort = {
-      id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, namn: o.namn,
+      id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: larmFarg(o), namn: o.namn,
       text: kortText(o),
+      viktigt: o.viktigt || null,
       kommentar: o.kommentar || null,
       kommentarer: o.kommentarLista?.length ? o.kommentarLista : (o.kommentar ? [o.kommentar] : []),
       avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
@@ -328,10 +350,11 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   }
   // "✓ Sett <Namn>" gäller första OKVITTERADE i rangordningen som kan få Sett: det stora kortet, eller — när en Röd (utan Sett) ligger överst — första i +-raden. Röd hoppas över.
   const sett = rang.find((x) => harSettRad(x.o) && !x.kvitterad && !nyaSett[x.o.id]);
-  if (sett) settRad = { id: sett.o.id, namn: sett.o.namn, farg: GRUPPER[sett.o.grupp].farg };
+  if (sett) settRad = { id: sett.o.id, namn: sett.o.namn, farg: larmFarg(sett.o) };
   const fler: LarmNasta[] = ovriga.map(({ o }) => ({
-    id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: GRUPPER[o.grupp].farg, namn: o.namn,
+    id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: larmFarg(o), namn: o.namn,
     text: o.kalla === 'yta' ? 'inne i ytan' : (o.kommentar || null),
+    viktigt: o.viktigt || null,
     kommentar: o.kommentar || null,
     avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
   }));

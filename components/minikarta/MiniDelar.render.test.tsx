@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from './MiniDelar';
+import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from './MiniDelar';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import { VARN_FARG } from '@/lib/minikarta/varning';
 
@@ -143,17 +143,6 @@ describe('MiniVarning — kanten, inget ljud, ingen ruta', () => {
   });
 });
 
-describe('MiniViktigt', () => {
-  it('orange rad med texten, utan knappar; inget utan text', async () => {
-    await montera(<MiniViktigt text="Rotvälta – kör inte här" nyckel={1} />);
-    expect(q('mini-viktigt')!.textContent).toBe('Rotvälta – kör inte här');
-    expect(q('mini-viktigt')!.querySelectorAll('button')).toHaveLength(0);
-    act(() => { rot?.unmount(); }); rot = null;
-    await montera(<MiniViktigt text={null} nyckel={2} />);
-    expect(q('mini-viktigt')).toBeNull();
-  });
-});
-
 describe('MiniStorVy — stora vyn medan kartan ligger i minifönstret', () => {
   it('lugnt besked och EN knapp som flyttar kartan hit; träffytan minst 44 px', async () => {
     let n = 0;
@@ -267,9 +256,5 @@ describe('MiniLarm — närhetslarmet i minifönstret (samma larm som stora kart
     await act(async () => { q('mini-larm-rad')!.click(); });
     await act(async () => { rot!.render(<MiniLarm kort={null} fler={[]} riktning={null} roll={null} kanSett onSett={() => {}} onVisaMalbild={() => {}} />); });
     expect(q('mini-larm-oppen')).toBeNull(); expect(q('mini-larm-rad')).toBeNull();
-  });
-  it('Viktigt-raden lyfts över larmraden', async () => {
-    await montera(<MiniViktigt text="Brant" nyckel={1} lyft={MINI_LARM_RAD_HOJD + 4} />);
-    expect(q('mini-viktigt')!.style.bottom).toBe(`${8 + MINI_LARM_RAD_HOJD + 4}px`);
   });
 });

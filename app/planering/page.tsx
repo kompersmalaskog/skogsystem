@@ -336,7 +336,7 @@ import MarkeringFoto from './MarkeringFoto'
 import MaskinMeny from '@/components/startsida/MaskinMeny'
 import { createPortal } from 'react-dom'
 import { useMinikarta } from '../../lib/hooks/useMinikarta'
-import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
+import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
 import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
@@ -10287,12 +10287,14 @@ export default function PlannerPage() {
     egna: korvyEgnaMarkorRef.current,
     vida: vidaLarm,
     kommentarLista: kk.larmKommentarListor,
+    viktigt: viktigtNu,   // Viktigt-raden per nyckel: en markering med Viktigt larmar vid närmande oavsett typ
     kommentarer: kk.larmKommentarer,   // senaste kommentaren med namn per objekt (Vidas objekt och egna markeringar): visas i larmkortet
     objektId: valtObjekt?.id ?? null,
     forare: currentMedarbetare?.id ? { id: String(currentMedarbetare.id), namn: currentMedarbetare.namn ?? null } : null,
     db: supabase,
     ljudCtx: () => korvyAudioCtxRef.current,
     torr: !!testlage,   // testläget skriver inga kvittenser
+    synlighet: () => ({ miniOppen: miniFonsterOppetRef.current, kartaIMini: miniOppenRef.current }),   // larm_visat: syntes larmet för föraren?
     maskinId: testlage?.maskinId ?? enhetMaskinId,   // sparas på varje visat larm (larm_visat)
   });
   // Vidas objekts stabila nycklar (samma index som larmets `vida:<lager>:<index>`): fotona i larmkortet hämtas under dem.
@@ -10350,8 +10352,6 @@ export default function PlannerPage() {
     gps,
     larmNu: larm.larmNu,
     granser: miniGranser,
-    viktigt: viktigtNu,
-    vidaFeatures: traktGeo?.features,
     aterFolj: aterFoljKarta,
     tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },   // kartan flyttades till stora fönstret (knappen i minifönstrets rad)
     borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
@@ -14476,7 +14476,6 @@ export default function PlannerPage() {
         <>
           <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
           {!harGpsPos && <MiniIngenPosition />}
-          <MiniViktigt text={mini.viktigtRad?.text ?? null} nyckel={mini.viktigtRad?.nyckel ?? 0} lyft={larm.kort ? MINI_LARM_RAD_HOJD + AVSTAND.xs : 0} />
           <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
             <MiniLarm
               kort={korvyActive ? larm.kort : null} fler={larm.fler}

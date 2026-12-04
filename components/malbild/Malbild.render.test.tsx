@@ -182,6 +182,7 @@ describe('MalbildBlad och den lilla bilden', () => {
     klick(q('malbild-blad-stang'));
     expect(stang).toHaveBeenCalledTimes(1);
     act(() => { rot!.render(<MalbildBlad nyckel="nyckelbiotop" roll="skordare" onStang={stang} onSett={sett} />); });
+    expect(q('malbild-blad-sett')!.textContent).toBe('✓ Uppfattat');
     klick(q('malbild-blad-sett'));
     expect(sett).toHaveBeenCalledTimes(1);
   });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { VISAT_KO_NYCKEL, laggSett, laggVisad, lasVisatKo, skickaVisatKo, type Lagring, type VisatRad } from './visatKo';
+import { VISAT_KO_NYCKEL, laggSett, laggVisad, lasVisatKo, nollstallKolumnflagga, skickaVisatKo, type Lagring, type VisatRad } from './visatKo';
 
 function lagring(): Lagring & { data: Record<string, string> } { const data: Record<string, string> = {}; return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }; }
 const rad = (id: string, extra: Partial<VisatRad> = {}): VisatRad => ({ id, objekt_id: 'o1', marker_id: 'm1', forare_id: 'f1', forare_namn: 'Oskar', maskin_id: 'R64428', marker_type: 'steep', marker_name: 'Brant', grupp: 'fara', avstand_m: 12, okvitterad: true, visad_at: '2026-12-01T07:20:00.000Z', ...extra });
@@ -93,3 +93,38 @@ describe('visade larm: lokal kö', () => {
     expect(() => lasVisatKo(l)).not.toThrow();
   });
 });
+
+describe('visade larm: synlighet (syntes larmet för föraren?)', () => {
+  const syn = { app_syntes: false, fonster_synligt: false, fonster_fokus: false, minikarta_oppen: true, karta_i_mini: false };
+  let l: ReturnType<typeof lagring>;
+  beforeEach(() => { l = lagring(); nollstallKolumnflagga(); });
+
+  it('synlighetsfälten följer med raden till databasen', async () => {
+    laggVisad(rad('s', syn), l);
+    const d = db(); await skickaVisatKo(d, l);
+    expect(d.tabell.s).toMatchObject(syn);
+  });
+  it('databasen saknar kolumnerna (migrationen inte körd): visningen skickas ändå, utan dem — och tappas aldrig', async () => {
+    laggVisad(rad('a', syn), l);
+    const tabell: Record<string, any> = {}; let forsok = 0;
+    const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { forsok++; if ('app_syntes' in r) return { error: { code: 'PGRST204' } }; tabell[r.id] = r; return { error: null }; } }) };
+    expect(await skickaVisatKo(d, l)).toBe(0);
+    expect(forsok).toBe(2);
+    expect(tabell.a.marker_name).toBe('Brant'); expect('app_syntes' in tabell.a).toBe(false);
+  });
+  it('kolumnerna saknas: nästa visning skickas direkt utan dem (ett försök, inte två)', async () => {
+    laggVisad(rad('a', syn), l); laggVisad(rad('b', syn), l);
+    const sedda: any[] = [];
+    const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { sedda.push(r); return 'app_syntes' in r ? { error: { code: '42703' } } : { error: null }; } }) };
+    await skickaVisatKo(d, l);
+    expect(sedda.map((r) => 'app_syntes' in r)).toEqual([true, false, false]);   // a: med → fel → utan; b: direkt utan
+  });
+  it('ett annat fel (inget nät) får inte tolkas som saknade kolumner', async () => {
+    laggVisad(rad('a', syn), l);
+    const sedda: any[] = [];
+    const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { sedda.push(r); return { error: { code: 'ETIMEDOUT' } }; } }) };
+    expect(await skickaVisatKo(d, l)).toBe(1);
+    expect(sedda).toHaveLength(1); expect('app_syntes' in sedda[0]).toBe(true);
+  });
+});
+

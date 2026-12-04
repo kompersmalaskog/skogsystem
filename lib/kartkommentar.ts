@@ -89,14 +89,17 @@ export function senasteKommentar<T extends KommentarVy>(rader: readonly T[]): T 
 /** Raden i larmkortet: "Daniel: Stolpe lutar". Utan namn bara texten. */
 export function larmKommentarText(r: Pick<KommentarVy, 'namn' | 'text' | 'aldre'> & { viktigt?: string | null }): string {
   const f = r.aldre ? '' : fornamn(r.namn);
-  const t = rensaViktigt(r.viktigt) ?? r.text;   // Viktigt är det som ska stå på en rad
-  return f ? `${f}: ${t}` : t;
+  // Bara Övrigt: Viktigt-raden följer larmet för sig (`viktigtPerNyckel` → LarmObjekt.viktigt) och visas överst, inte som en vanlig kommentar.
+  return f ? `${f}: ${r.text}` : r.text;
 }
+
+/** Har raden en vanlig kommentar (Övrigt)? En rad med bara Viktigt är ingen vanlig kommentar i larmet. */
+const harOvrigt = (r: Pick<KommentarVy, 'text'>): boolean => r.text.trim() !== '';
 
 /** Larmets kommentar per nyckel: den senaste, med namn. Nyckeln ingår i kvittensens hash, så en ny eller ändrad kommentar ger ett nytt larm. */
 export function senasteLarmKommentarer(rader: readonly KommentarVy[]): Record<string, string> {
   const per: Record<string, KommentarVy[]> = {};
-  for (const r of rader) (per[r.yta_nyckel] ||= []).push(r);
+  for (const r of rader) if (harOvrigt(r)) (per[r.yta_nyckel] ||= []).push(r);
   const ut: Record<string, string> = {};
   for (const [nyckel, lista] of Object.entries(per)) { const s = senasteKommentar(lista); if (s) ut[nyckel] = larmKommentarText(s); }
   return ut;
@@ -105,7 +108,7 @@ export function senasteLarmKommentarer(rader: readonly KommentarVy[]): Record<st
 /** ALLA kommentarer per nyckel, med namn, den senaste först (äldre kommentarer utan författare sist). Larmkortet visar den första och låter föraren trycka fram resten. */
 export function larmKommentarLista(rader: readonly KommentarVy[]): Record<string, string[]> {
   const per: Record<string, KommentarVy[]> = {};
-  for (const r of rader) (per[r.yta_nyckel] ||= []).push(r);
+  for (const r of rader) if (harOvrigt(r)) (per[r.yta_nyckel] ||= []).push(r);
   const ut: Record<string, string[]> = {};
   for (const [nyckel, lista] of Object.entries(per)) {
     const nya = sorteraKommentarer(lista.filter((r) => !r.aldre)).reverse();

@@ -52,8 +52,8 @@ describe('en gång per närmande', () => {
   it('hänsynsytan varnar bara när man kör in, en gång', () => {
     expect(kor([[k('h', 'hansyn', 30)], [k('h', 'hansyn', 0)], [k('h', 'hansyn', 0)], [k('h', 'hansyn', 20)], [k('h', 'hansyn', 0)]])).toEqual([[], ['h:1'], [], [], ['h:1']]);
   });
-  it('färgen är symbolens: fara röd, kultur brun, hänsyn grön, gräns gul (kartans snitsel, inte Viktigt-gult), Viktigt orange', () => {
-    expect(new Set(Object.values(VARN_FARG)).size).toBe(5);
+  it('färgen är symbolens: fara röd, kultur brun, hänsyn grön, gräns gul (kartans snitsel, inte Viktigt-gult). Viktigt har ingen egen puls — det larmar som kort (lib/larm)', () => {
+    expect(new Set(Object.values(VARN_FARG)).size).toBe(4);
     expect(VARN_FARG.grans).toBe(GRANS_FARG);
     expect(GRANS_FARG).toBe('#fbbf24');
     expect(stegaVarning({}, [k('f', 'fara', 10)]).handelser[0].farg).toBe(VARN_FARG.fara);

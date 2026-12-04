@@ -26,6 +26,8 @@ export const FARG_KULTUR = '#B5651D';
 export const FARG_BLOTT = '#0A84FF';
 export const FARG_ATT_GORA = '#AF52DE';
 export const FARG_INFO = '#1C1C1E';
+/** Viktigt-raden och ringen/kortet för en Info-markering med Viktigt: samma orange som den orange pratbubblan (lib/kommentarTecken) och FARG.orange. */
+export const FARG_VIKTIGT = '#FF9F0A';
 
 export const GRUPPER: Record<FargGrupp, GruppDef> = {
   fara: { id: 'fara', namn: 'Fara', farg: FARG_FARA, larm: 'alltid', form: 'triangel' },

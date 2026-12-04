@@ -21,6 +21,7 @@ import { sammaMur, SAMMA_MUR_TYPER, type MurBit } from '../larm/sammaMur';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { lasVisat, sparaVisat, visadeNu, VISAT_EFTER_MS, type VisatKarta } from '../larm/visat';
 import { arFara, type FaraYtaMinne } from '../larm/larm';
+import { larmSynlighet, type SynlighetIn } from '../larm/synlighet';
 import { laggSett, laggVisad, nyttVisatId, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
 import { mt } from '../fart/matt';
 
@@ -49,6 +50,8 @@ export interface KorvyLarmIn {
   kommentarer?: Readonly<Record<string, string>>;
   /** ALLA kommentarer per nyckel, den senaste först: larmkortet visar den senaste och låter föraren trycka fram resten. */
   kommentarLista?: Readonly<Record<string, readonly string[]>>;
+  /** Viktigt-raden per nyckel (`viktigtPerNyckel`: `marker:<id>` för egna markeringar, lib/vidaNycklar för Vidas objekt). Ett objekt med en Viktigt-rad larmar vid närmande oavsett typ. */
+  viktigt?: ReadonlyMap<string, string>;
   objektId: string | null;
   /** Den RIKTIGA inloggade föraren (kvitteringen skrivs under hens id; en simulerad förare kan inte spara). */
   forare: { id: string; namn: string | null } | null;
@@ -58,6 +61,8 @@ export interface KorvyLarmIn {
   torr?: boolean;
   /** Maskinen som kör (enhetens maskin): sparas på varje visat larm, så uppföljningen kan visa maskinen också när föraren inte är inloggad som sig själv. */
   maskinId?: string | null;
+  /** Minifönstrets läge just nu (sparas på varje visat larm: syntes det för föraren?). Utan den räknas kartan ligga i stora fönstret. */
+  synlighet?: () => SynlighetIn;
 }
 
 export interface KorvyLarmUt {
@@ -142,6 +147,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   inpRef.current = inp;
 
   /** Sparar att ett larmkort visades (förare, maskin, objekt, markör, typ, avstånd, tid) — med eller utan Sett. Ett fel här rör aldrig larmet. */
+  const lasMini = (i: KorvyLarmIn): SynlighetIn => { try { return i.synlighet?.() ?? { miniOppen: false, kartaIMini: false }; } catch { return { miniOppen: false, kartaIMini: false }; } };
   const sparaVisad = useCallback((kort: LarmKort, ko: LarmObjekt | undefined, nuMs: number) => {
     const i = inpRef.current;
     if (i.torr || !i.forare?.id || !i.objektId) return;
@@ -155,6 +161,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
         id, objekt_id: i.objektId, marker_id: kort.id, forare_id: i.forare.id, forare_namn: i.forare.namn ?? null, maskin_id: i.maskinId ?? null,
         marker_type: ko?.typ ?? kort.typ ?? null, marker_name: kort.namn, grupp: kort.grupp,
         avstand_m: kort.avstandM != null ? Math.round(kort.avstandM) : null, okvitterad: kort.okvitterad, visad_at: new Date(nuMs).toISOString(),
+        ...larmSynlighet(lasMini(i)),
       });
       setTimeout(() => { void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ }); }, 1500);
     } catch { /* */ }
@@ -210,15 +217,16 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     for (const m of inp.markers) {
       // Larmkortets kommentar: den senaste med namn ("Daniel: Stolpe lutar"); finns ingen ny kommentar gäller markeringens äldre kommentarfält.
       const kommentar: string | undefined = inp.kommentarer?.[markerNyckel(m.id)] ?? m.comment;
+      const viktigt = inp.viktigt?.get(markerNyckel(m.id)) ?? null;
       if (m.isMarker && typeof m.x === 'number' && typeof m.y === 'number') {
         const ll = inp.svgToLatLon(m.x, m.y);
-        const o = symbolObjekt({ id: m.id, type: m.type, comment: kommentar, lat: ll.lat, lon: ll.lon }, inp.typNamn(m.type), pos, inp.egna.has(String(m.id)));
+        const o = symbolObjekt({ id: m.id, type: m.type, comment: kommentar, viktigt, lat: ll.lat, lon: ll.lon }, inp.typNamn(m.type), pos, inp.egna.has(String(m.id)));
         objekt.push(medLista(o, markerNyckel(m.id)));
         geom.set(o.id, { type: 'Point', coordinates: punkt(ll) });
       } else if (m.isLine && m.path?.length > 1) {
         const ring = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
         if (arPlaneradVag(m.lineType)) vagar.push(ring);
-        const o = linjeObjekt({ id: m.id, lineType: m.lineType, comment: kommentar, koordinater: ring }, pos);
+        const o = linjeObjekt({ id: m.id, lineType: m.lineType, comment: kommentar, viktigt, koordinater: ring }, pos);
         if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'LineString', coordinates: ring.map(punkt) }); if (SAMMA_MUR_TYPER.has(m.lineType)) murar.push({ id: o.id, typ: m.lineType, hash: o.hash, koordinater: ring }); }
         if (m.lineType === 'mainRoad' && m.risaPath?.length > 1) {
           const rp: LL[] = m.risaPath.map((p: any) => inp.svgToLatLon(p.x, p.y));
@@ -231,7 +239,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
         }
       } else if (m.isZone && m.path?.length > 2 && !larmarInte(m)) {   // "Larma inte" (lib/egenYtaLarm): ytan larmar inte
         const ring: LL[] = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
-        const o = ytaObjekt({ id: m.id, zoneType: m.zoneType, comment: kommentar, ring }, pos);
+        const o = ytaObjekt({ id: m.id, zoneType: m.zoneType, comment: kommentar, viktigt, ring }, pos);
         if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'Polygon', coordinates: [[...ring.map(punkt), punkt(ring[0])]] }); }
       }
     }
@@ -239,7 +247,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
 
     const vidaFeatures = inp.vida?.features ?? [];
     const vidaNyckelLista = vidaNycklar(vidaFeatures);
-    for (const o of vidaObjekt(inp.vida, pos, undefined, inp.kommentarer)) {
+    for (const o of vidaObjekt(inp.vida, pos, undefined, inp.kommentarer, inp.viktigt)) {
       const i = Number(o.id.split(':').pop());
       objekt.push(medLista(o, vidaNyckelLista[i] ?? undefined));
       const g = vidaFeatures[i]?.geometry;
@@ -300,7 +308,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     senastUtRef.current = { nyckel, markers: inp.markers, vida: inp.vida };
     setUt(nyUt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [inp.aktiv, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
+  }), [inp.aktiv, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.viktigt, inp.forare?.id, kvittVersion, settVersion]);
 
   const kvittera = useCallback(() => {
     const i = inpRef.current;
