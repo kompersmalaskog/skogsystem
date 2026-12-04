@@ -10,6 +10,8 @@ import {
   type Krock, type MarkeringSynk, type ServerBild, type ServerInfo, type ServerRad, type SynkLager, type VantandeMarkering,
 } from './markeringSynk';
 import { korFotoKo } from './markeringFotoKo';
+import { felText, loggaHamtning } from './hamtning';
+import { medAbortRetry } from './supabaseRetry';
 
 const lyssnare = new Set<() => void>();
 /** Något i kön ändrades (ny ändring, skickad, släppt). Ger en funktion som avprenumererar. */
@@ -34,12 +36,13 @@ async function lasInfo(objektId: string, ids: string[]): Promise<Map<string, Ser
   const ut = new Map<string, ServerInfo>();
   // En fråga per 100 id (URL-längd).
   for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await supabase
+    // Auth-lås-abort är övergående (lib/supabaseRetry): ta om direkt i stället för att räkna ett misslyckat försök med väntetid.
+    const { data, error } = await medAbortRetry(() => supabase
       .from('planering_markeringar')
       .select('marker_id, andradTs:data->>andradTs, photoPath:data->>photoPath, photoTs:data->>photoTs')
       .eq('objekt_id', objektId)
-      .in('marker_id', ids.slice(i, i + 100));
-    if (error) return null;
+      .in('marker_id', ids.slice(i, i + 100)));
+    if (error) { loggaHamtning('skicka-markering:fel', 0, { vad: 'info', fel: felText(error) }); return null; }
     for (const r of (data ?? []) as any[]) {
       const ts = Number(r.andradTs);
       const pts = Number(r.photoTs);
@@ -60,19 +63,21 @@ function hamtaSynk() {
         nu: () => serverNu(),
         lasInfo,
         skrivUpsert: async (rader) => {
-          const { error } = await supabase.from('planering_markeringar').upsert(rader, { onConflict: 'objekt_id,marker_id' });
-          if (error) { try { console.error('[Markeringssynk] upsert fel:', error); } catch { /* */ } }
+          const { error } = await medAbortRetry(() => supabase.from('planering_markeringar').upsert(rader, { onConflict: 'objekt_id,marker_id' }));
+          if (error) { try { console.error('[Markeringssynk] upsert fel:', error); } catch { /* */ } loggaHamtning('skicka-markering:fel', 0, { vad: 'upsert', antal: rader.length, fel: felText(error) }); }
           return !error;
         },
         skrivDelete: async (objektId, markerId) => {
-          const { error } = await supabase.from('planering_markeringar').delete().eq('objekt_id', objektId).eq('marker_id', markerId);
-          if (error) { try { console.error('[Markeringssynk] delete fel:', error); } catch { /* */ } }
+          const { error } = await medAbortRetry(() => supabase.from('planering_markeringar').delete().eq('objekt_id', objektId).eq('marker_id', markerId));
+          if (error) { try { console.error('[Markeringssynk] delete fel:', error); } catch { /* */ } loggaHamtning('skicka-markering:fel', 0, { vad: 'delete', fel: felText(error) }); }
           return !error;
         },
         paForandring: meddela,
         // Markeringarna ligger nu på servern → fotokön kan koppla sina foton direkt (annars väntar de på sin egen väntetid).
         paSynkad: () => { void korFotoKo(true); },
         paKrock: loggaKrock,
+        // Tid från att föraren satte ut symbolen tills servern har den (ms = väntan i kön, forsok = misslyckade försök före): syns i fart_logg.
+        paSkickad: (r) => loggaHamtning('skicka-markering:ok', r.vantatMs, { antal: r.antal, forsok: r.forsok }),
       });
       return { ko, lager, varaktig: !!idb };
     })();
@@ -144,6 +149,8 @@ export type HamtatMarkeringar = {
   /** ids som är lokala väntande ändringar (visas, men ligger inte på servern än) */
   lokala: Set<string>;
   krockar: Krock[];
+  /** Varför serverns rader inte lästes (null = de lästes). Loggas och styr "försök igen". */
+  fel: string | null;
 };
 
 /**
@@ -154,7 +161,9 @@ export type HamtatMarkeringar = {
 export async function hamtaMarkeringarSammanfogade(objektId: string, hamtaServer: () => Promise<ServerRad[] | null>): Promise<HamtatMarkeringar> {
   await skickaVantandeForst();
   const { ko, lager } = await hamtaSynk();
-  let rader = await hamtaServer();
+  let rader: ServerRad[] | null = null;
+  let fel: string | null = null;
+  try { rader = await hamtaServer(); if (rader == null) fel = 'inga rader'; } catch (e) { rader = null; fel = felText(e) || 'okänt fel'; }   // en hämtning som kastar är ett läsfel, aldrig ett avbrott av hela öppningen
   const farsk = rader != null;
   if (rader) { try { await lager.sparaBild({ objektId, rader, hamtad: serverNu() } as ServerBild); } catch { /* */ } }
   else rader = (await lager.lasBild(objektId).catch(() => null))?.rader ?? [];
@@ -164,7 +173,7 @@ export async function hamtaMarkeringarSammanfogade(objektId: string, hamtaServer
   for (const k of s.krockar) loggaKrock(k);
   if (s.ersatta.length) await ko.slapp(s.ersatta);
   const kvar = vantande.filter((v) => !s.ersatta.includes(v.nyckel));
-  return { markers: s.markers, farsk, serverRader: rader, lokala: new Set(kvar.filter((v) => v.op === 'upsert').map((v) => v.markerId)), krockar: s.krockar };
+  return { markers: s.markers, farsk, serverRader: rader, lokala: new Set(kvar.filter((v) => v.op === 'upsert').map((v) => v.markerId)), krockar: s.krockar, fel: farsk ? null : fel };
 }
 
 /** Startar triggers: nu, när nätet kommer tillbaka, när appen blir synlig och var 20:e sekund. Anropas EN gång (global startare). */

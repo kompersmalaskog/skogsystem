@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useRef, useState } from 'react';
 
-const net = vi.hoisted(() => ({ paus: null as Promise<void> | null, online: true, rader: new Map<string, { objekt_id: string; marker_id: string; typ: string; data: any }>(), anrop: { upsert: 0, delete: 0, select: 0 } }));
+const net = vi.hoisted(() => ({ paus: null as Promise<void> | null, online: true, kastaAbort: 0, hamtade: 0, rader: new Map<string, { objekt_id: string; marker_id: string; typ: string; data: any }>(), anrop: { upsert: 0, delete: 0, select: 0 } }));
 const nyckel = (o: string, m: string) => `${o}/${m}`;
 
 // Låtsas-klient med samma kedjor som koden använder: select/eq/in, upsert, delete/eq/eq.
@@ -64,7 +64,9 @@ async function montera(objektId = OBJ) {
     const h = useMarkeringarSynk<any>({
       objektId: oid, markers, markersLoaded: loaded, setMarkers, setMarkersLoaded: setLoaded, typAv: () => 'symbol',
       hamtaServer: async (id) => {
+        net.hamtade++;
         if (net.paus) await net.paus;   // testet kan hålla hämtningen "på väg"
+        if (net.kastaAbort > 0) { net.kastaAbort--; throw Object.assign(new Error('signal is aborted without reason'), { name: 'AbortError' }); }   // auth-lås-abort som sidans medAbortRetry inte lyckades ta om
         if (!net.online) return null;
         return Array.from(net.rader.values()).filter((r) => r.objekt_id === id).map((r) => ({ marker_id: r.marker_id, data: r.data }));
       },
@@ -80,7 +82,7 @@ async function montera(objektId = OBJ) {
 }
 const avmontera = async () => { await act(async () => { rot?.unmount(); }); behallare?.remove(); rot = null; };
 
-beforeEach(() => { vi.resetModules(); net.online = true; net.rader.clear(); net.anrop = { upsert: 0, delete: 0, select: 0 }; });
+beforeEach(() => { vi.resetModules(); net.kastaAbort = 0; net.hamtade = 0; net.online = true; net.rader.clear(); net.anrop = { upsert: 0, delete: 0, select: 0 }; });
 afterEach(async () => { await avmontera().catch(() => {}); });
 
 const ids = (a: { current: Api | null }) => a.current!.markers.map((m) => m.id).sort((x, y) => x - y);
@@ -147,7 +149,7 @@ describe('ändringar och borttagningar', () => {
     const api = await montera();
     let slapp!: () => void;
     net.paus = new Promise<void>((r) => { slapp = r; });
-    let r!: Promise<void>;
+    let r!: Promise<boolean>;
     await act(async () => { r = api.current!.h.refetch(true); await Promise.resolve(); });          // hämtningen är på väg (servern har inte svarat)
     await act(async () => { api.current!.set((m) => m.map((x) => (x.id === 10 ? { ...x, comment: 'skriven under hämtningen' } : x))); });
     net.paus = null;
@@ -230,5 +232,114 @@ describe('byte av trakt', () => {
     await act(async () => { api.current!.byt(OBJ); });                          // tillbaka: ändringen finns kvar
     await flush(30);
     expect(api.current!.markers.find((m) => m.id === 10)?.comment).toBe('ändrad');
+  });
+});
+
+// ── KRITISKT (2026-12-03): en första hämtning som avbryts får aldrig lämna trakten utan markeringar ───────────────────────────────
+describe('hämtningen av markeringar försöker igen tills den lyckas', () => {
+  // vi.resetModules() ger varje test egna modulinstanser: loggen läses ur samma instans som hooken använder.
+  const logg = async () => (await import('../fart/fartLogg')).taAllt().map((r) => ({ namn: r.namn, d: (r.detalj ?? {}) as Record<string, any> }));
+
+  it('första läsningen avbryts (auth-lås-abort) → markeringarna kommer ändå, loggen visar felet och återhämtningen', async () => {
+    serverMed(10); serverMed(11);
+    net.kastaAbort = 1;
+    const api = await montera();
+    expect(ids(api)).toEqual([]);                                                  // första läsningen föll: inget än (ingen sparad bild)
+    expect(api.current!.stamplar.at(-1)).toBe(false);
+    await vanta(1300);                                                             // backoff 1 s → andra försöket
+    expect(ids(api)).toEqual([10, 11]);                                            // symbolerna är där
+    expect(api.current!.stamplar.at(-1)).toBe(true);                               // läst från servern
+    const l = await logg();
+    expect(l.map((x) => x.namn)).toEqual(['hamtning:markeringar:fel', 'hamtning:markeringar:ok-efter-retry']);
+    expect(l[0].d).toMatchObject({ forsok: 1, fel: expect.stringContaining('AbortError') });
+    expect(l[1].d).toMatchObject({ forsok: 1, antal: 2 });
+  });
+
+  it('en lyckad läsning loggas EN gång per trakt-öppning med antalet markeringar', async () => {
+    serverMed(10); serverMed(11); serverMed(12);
+    const api = await montera();
+    expect(ids(api)).toEqual([10, 11, 12]);
+    const l = await logg();
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ namn: 'hamtning:markeringar:ok', d: { antal: 3, forsok: 0 } });
+    await act(async () => { await api.current!.h.refetch(true); });               // en senare omhämtning är inte en ny öppning
+    expect((await logg()).filter((x) => x.namn === 'hamtning:markeringar:ok')).toHaveLength(0);
+  });
+
+  it('läsningen föll flera gånger: väntetiden växer (1, 2 s …) och försöken fortsätter tills nätet är tillbaka — aldrig tyst tomt', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      serverMed(10);
+      net.online = false;
+      const api = await montera();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_100); });       // försök 2 (efter 1 s) faller
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });       // försök 3 (efter 2 s) faller
+      expect((await logg()).filter((x) => x.namn === 'hamtning:markeringar:fel').map((x) => x.d.forsok)).toEqual([1, 2, 3]);
+      expect(ids(api)).toEqual([]);
+      net.online = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(4_100); });       // försök 4 lyckas
+      expect(ids(api)).toEqual([10]);
+      expect((await logg()).map((x) => x.namn).at(-1)).toBe('hamtning:markeringar:ok-efter-retry');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('inte lästa efter 10 s → laddarInte (raden "Symbolerna laddas inte"), och den försvinner när läsningen lyckats', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      serverMed(10);
+      net.online = false;
+      const api = await montera();
+      expect(api.current!.h.laddarInte).toBe(false);                               // inte än
+      await act(async () => { await vi.advanceTimersByTimeAsync(9_000); });
+      expect(api.current!.h.laddarInte).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
+      expect(api.current!.h.laddarInte).toBe(true);                                // 10 s utan markeringar
+      expect((await logg()).some((x) => x.namn === 'hamtning:markeringar:saknas-10s')).toBe(true);
+      net.online = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(16_000); });
+      expect(ids(api)).toEqual([10]);
+      expect(api.current!.h.laddarInte).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('raden visas inte när läsningen går bra', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      serverMed(10);
+      const api = await montera();
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(api.current!.h.laddarInte).toBe(false);
+      expect((await logg()).some((x) => x.namn === 'hamtning:markeringar:saknas-10s')).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('byte av trakt MEDAN den gamla traktens återförsök sover: bara den nya traktens försök läser (inte båda)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      net.online = false;
+      const api = await montera();                                              // objekt-1: läsningen misslyckas → återförsöket sover (1 s)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { api.current!.byt('objekt-2'); });                  // objekt-2 startar sitt eget försök (misslyckas också, sover 1 s)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      net.online = true;
+      const fore = net.hamtade;
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_200); });      // båda sömnerna går ut
+      // Bara objekt-2:s loop får läsa: objekt-1:s loop ska ha avbrutits. (Utan avbrytandet blir det två läsningar.)
+      expect(net.hamtade - fore).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('byte av trakt avbryter försöken för den gamla (ingen läsning av fel trakt)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      net.online = false;
+      const api = await montera();
+      await act(async () => { api.current!.byt('objekt-2'); });
+      const fore = net.anrop.select;
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+      // det som läses efter bytet gäller objekt-2 (inget av försöken kör för objekt-1)
+      expect(net.anrop.select).toBe(fore);
+      expect((await logg()).every((x) => x.d.lokala === 0 || x.d.lokala === undefined)).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 });

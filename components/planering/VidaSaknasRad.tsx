@@ -10,19 +10,19 @@ import { AVSTAND, FARG, RADIE, TYP } from '@/lib/design/tokens';
 /** Radens höjd: larmkortet läggs under den. */
 export const VIDA_RAD_HOJD_PX = 48;
 
-export function VidaSaknasRad({ top }: { top: string }) {
+export function VidaSaknasRad({ top, text = VIDA_SAKNAS_TEXT, testid = 'vida-saknas-rad' }: { top: string; text?: string; testid?: string }) {
   return (
     <div style={{ position: 'fixed', left: AVSTAND.m, right: AVSTAND.m, top, zIndex: 621, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <div
         role="status"
-        data-testid="vida-saknas-rad"
+        data-testid={testid}
         style={{
           boxSizing: 'border-box', width: '100%', maxWidth: 560, minHeight: VIDA_RAD_HOJD_PX, display: 'flex', alignItems: 'center', gap: AVSTAND.s,
           padding: `${AVSTAND.s}px ${AVSTAND.m}px`, background: FARG.kort, border: `2px solid ${FARG.orange}`, borderRadius: RADIE.sheet, color: FARG.text, ...TYP.text,
         }}
       >
         <span aria-hidden="true" style={{ width: AVSTAND.m, height: AVSTAND.m, borderRadius: RADIE.cirkel, background: FARG.orange, flexShrink: 0 }} />
-        <span>{VIDA_SAKNAS_TEXT}</span>
+        <span>{text}</span>
       </div>
     </div>
   );

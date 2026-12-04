@@ -3,6 +3,7 @@
 // (koppla_skordarobjekt: lägger skördarens — och skotarens — maskinobjekt som extra nummer, objekt_alt_nummer). Produktionen läses sedan
 // som för alla andra objekt: lib/objektNummer.ts hogarObjektIds. Förare får inte skriva objekt_alt_nummer direkt (RLS), därför RPC.
 
+import { arPermanentDbFel, hamtaMedBackoff } from './hamtning';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface SkordarForslag {
@@ -63,12 +64,13 @@ export function forslagText(f: SkordarForslag): { fraga: string; svar: string } 
   return { fraga: `Skördaren har kört ${avst}: ${delar}. Samma jobb?`, svar: 'Ja, koppla' };
 }
 
-/** Förslagen för ett objekt, bästa först. Fel eller saknad funktion → [] (loggas) — ett förslag är aldrig något föraren behöver. */
-export async function hamtaSkordarForslag(supabase: SupabaseClient, objektId: string): Promise<SkordarForslag[]> {
+/** Förslagen för ett objekt, bästa först. Ett övergående fel (auth-lås-abort, nät) tas om med växande väntetid och loggas (lib/hamtning) — högst `maxForsok`
+ *  gånger, eftersom ett förslag aldrig är något föraren behöver; ett permanent fel (saknad funktion) och allt annat ger [] (loggas). */
+export async function hamtaSkordarForslag(supabase: SupabaseClient, objektId: string, o: { avbruten?: () => boolean; maxForsok?: number; sov?: (ms: number) => Promise<void> } = {}): Promise<SkordarForslag[]> {
   try {
-    const { data, error } = await supabase.rpc('foresla_skordarobjekt', { p_objekt: objektId });
-    if (error) { console.warn('foresla_skordarobjekt:', error.message); return []; }
-    return ((data ?? []) as any[]).map(tolkaForslag).filter((f): f is SkordarForslag => !!f);
+    const res = await hamtaMedBackoff('foresla_skordarobjekt', () => supabase.rpc('foresla_skordarobjekt', { p_objekt: objektId }), { avbruten: o.avbruten, maxForsok: o.maxForsok ?? 6, sov: o.sov, permanent: arPermanentDbFel });
+    if (res.error) { console.warn('foresla_skordarobjekt:', (res.error as any)?.message ?? res.error); return []; }
+    return ((res.data ?? []) as any[]).map(tolkaForslag).filter((f): f is SkordarForslag => !!f);
   } catch (e) {
     console.warn('foresla_skordarobjekt:', e);
     return [];

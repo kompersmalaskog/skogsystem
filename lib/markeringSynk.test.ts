@@ -304,3 +304,79 @@ describe('orsaken, återskapad: den gamla sidan tappade symbolen', () => {
     expect(minne.map((m) => m.id)).toEqual([10]);   // symbolen är borta, och inget finns kvar att skicka
   });
 });
+
+// ── KRITISKT (2026-12-03): en ny symbol ska nå servern inom några sekunder när det finns täckning — också när det första försöket avbryts ──
+describe('kön väcker sig själv: en misslyckad skrivning väntar inte på nästa jämna trigger', () => {
+  /** Styr tiden för hand: `planera` samlar nästa varv, `kor()` hoppar fram klockan dit och kör. */
+  function drivna(lasInfoFalleri: number) {
+    const klocka = { t: 1_000 };
+    const f = fake({ klocka });
+    const planerade: { ms: number; fn: () => void }[] = [];
+    let infoFall = lasInfoFalleri;
+    const lasInfoOrig = f.deps.lasInfo;
+    f.deps.lasInfo = async (o, ids) => { if (infoFall > 0) { infoFall--; f.sv.anrop.info++; return null; } return lasInfoOrig(o, ids); };   // auth-lås-abort: serverns tider gick inte att läsa
+    f.deps.planera = (ms, fn) => { planerade.push({ ms, fn }); };
+    const skickade: { antal: number; vantatMs: number; forsok: number }[] = []; const misslyckade: any[] = [];
+    f.deps.paSkickad = (r) => { skickade.push(r); }; f.deps.paMisslyckad = (r) => { misslyckade.push(r); };
+    const ko = skapaMarkeringSynk(f.deps);
+    return { ...f, ko, klocka, planerade, skickade, misslyckade };
+  }
+
+  it('lasInfo avbryts två gånger: symbolen ligger på servern ~6 s efter tryck (3 försök), inte efter en minut', async () => {
+    const d = drivna(2);
+    const start = d.klocka.t;
+    await d.ko.laggUpsert(OBJ, mk(1), 'symbol');
+    await d.ko.kor(true);                                                    // försök 1: servern oläsbar → backoff + egen omstart
+    expect(d.server.has('1')).toBe(false);
+    expect(d.planerade).toHaveLength(1);
+    expect(d.planerade[0].ms).toBeLessThanOrEqual(synkBackoffMs(1) + 100);   // ~2 s
+    for (let i = 0; i < 5 && !d.server.has('1') && d.planerade.length; i++) {
+      const nasta = d.planerade.shift()!;
+      d.klocka.t += nasta.ms;
+      nasta.fn(); await d.ko.kor(false);                                     // det som `planera` väcker: ett vanligt varv utan tvång
+    }
+    expect(d.server.has('1')).toBe(true);
+    expect(d.klocka.t - start).toBeLessThan(10_000);                         // några sekunder — inte 60–70
+    expect(d.misslyckade.map((m) => m.vad)).toEqual(['info', 'info']);
+    expect(d.skickade).toHaveLength(1);
+    expect(d.skickade[0]).toMatchObject({ antal: 1, forsok: 2 });
+    expect(d.skickade[0].vantatMs).toBeGreaterThanOrEqual(5_000);            // väntan i kön är loggad
+  });
+
+  it('en misslyckad upsert rapporteras med antal och antal försök (så fart_logg visar att det är en SKRIVNING som fastnar)', async () => {
+    const d = drivna(0);
+    d.sv.online = false;                                                     // servern svarar men skrivningen nekas
+    d.deps.lasInfo = async () => new Map();
+    await d.ko.laggUpsert(OBJ, mk(1), 'symbol');
+    await d.ko.kor(true);
+    const upsertFel = d.misslyckade.filter((m) => m.vad === 'upsert');
+    expect(upsertFel.length).toBeGreaterThan(0);
+    expect(upsertFel[0]).toMatchObject({ antal: 1 });
+    expect(upsertFel[0].forsok).toBeGreaterThanOrEqual(1);                   // 0 skulle säga "aldrig försökt"
+  });
+
+  it('skrivningen själv misslyckas (nätfel): omstart planeras efter backoff och skrivningen går ut när nätet är tillbaka', async () => {
+    const d = drivna(0);
+    d.sv.online = false;
+    await d.ko.laggUpsert(OBJ, mk(1), 'symbol');
+    await d.ko.kor(true);
+    expect(d.planerade).toHaveLength(1);
+    d.sv.online = true;
+    const n = d.planerade.shift()!; d.klocka.t += n.ms; n.fn(); await d.ko.kor(false);
+    expect(d.server.has('1')).toBe(true);
+    expect(await d.lager.alla()).toEqual([]);
+  });
+
+  it('allt skickat: ingen omstart planeras (ingen snurra), och en ny post utan försök väntar inte på backoff', async () => {
+    const d = drivna(0);
+    await d.ko.laggUpsert(OBJ, mk(1), 'symbol');
+    await d.ko.kor(true);
+    expect(d.server.has('1')).toBe(true);
+    expect(d.planerade).toHaveLength(0);
+  });
+
+  it('backoff: 2, 4, 8 s … högst 2 min', () => {
+    expect([1, 2, 3, 4].map(synkBackoffMs)).toEqual([2_000, 4_000, 8_000, 16_000]);
+    expect(synkBackoffMs(30)).toBe(120_000);
+  });
+});

@@ -61,8 +61,17 @@ describe('läsning och koppling', () => {
     expect(f.map((x) => x.stamObjektId)).toEqual(['PONS20SDJAA270231_132', '11251428']);
   });
   it('fel eller saknad funktion ger inga förslag och inget kast', async () => {
-    expect(await hamtaSkordarForslag(klient({ error: { message: 'finns inte' } }), 'obj')).toEqual([]);
-    expect(await hamtaSkordarForslag({ rpc: async () => { throw new Error('nät'); } } as any, 'obj')).toEqual([]);
+    const direkt = { sov: async () => {} };
+    expect(await hamtaSkordarForslag(klient({ error: { code: 'PGRST202', message: 'finns inte' } }), 'obj')).toEqual([]);   // permanent: ett försök
+    expect(await hamtaSkordarForslag(klient({ error: { message: 'nätfel' } }), 'obj', direkt)).toEqual([]);                 // övergående: tar om, ger sedan upp
+    expect(await hamtaSkordarForslag({ rpc: async () => { throw new Error('nät'); } } as any, 'obj', direkt)).toEqual([]);
+  });
+  it('en auth-lås-abort på första försöket ger ändå förslaget (inte []): tas om', async () => {
+    let n = 0;
+    const k = { rpc: async () => (++n === 1 ? { data: null, error: { name: 'AbortError', message: 'signal is aborted without reason' } } : { data: [VALLUST], error: null }) } as any;
+    const f = await hamtaSkordarForslag(k, 'obj', { sov: async () => {} });
+    expect(n).toBe(2);
+    expect(f.map((x) => x.stamObjektId)).toEqual(['PONS20SDJAA270231_132']);
   });
   it('koppla skickar objekt och skördarens nyckel, och ett fel kommer tillbaka som fel', async () => {
     const anrop: any[] = [];
