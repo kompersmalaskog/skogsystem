@@ -132,6 +132,7 @@ describe('andningen utan klocka (pulsLeg, PulsDrivning)', () => {
     });
     it('lager som inte finns hoppas över och start två gånger startar inte två klockor', () => {
       const { k, skrivningar } = karta(['larm-puls-fill', 'larm-puls-punkt']);
+      vi.setSystemTime(0);   // nästa omgång räknas ur klockan: utan fast tid kan två hinna gå i fönstret
       const d = new PulsDrivning(k, () => Date.now());
       d.start(); d.start();
       expect(new Set(skrivningar.map((s) => s.lager))).toEqual(new Set(['larm-puls-glod']));
