@@ -49,6 +49,8 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     kompletteraRunda: async () => ({ tillagda: [] }),
     kompletteraVader: async () => ({ fyllt: false, skal: 'test' }),
     hamtaFoton: async () => [],
+    // Orsaken: vädret och vem som körde hämtas från servern; i testet finns inget att hämta.
+    hamtaOrsakKontext: async () => null,
     hamtaProvytor: async () => [],
     hamtaNoteringar: async () => [],
     hamtaKartkommentarer: async () => [],

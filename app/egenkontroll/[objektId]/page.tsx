@@ -135,7 +135,7 @@ import KartHuvud, { underKartHuvud } from '@/components/design/KartHuvud';
 import KartKnapp from '@/components/design/KartKnapp';
 import Ikon from '@/components/design/Ikon';
 import { CentreraKnapp } from '@/components/planering/CentreraKnapp';
-import RundArk from '../RundArk';
+import RundArk, { RUND_PANEL_FRAN_PX, RUND_PANEL_YTA } from '../RundArk';
 import FragorArk, { type Fraga } from '../FragorArk';
 import BrickaRad from '../BrickaRad';
 import AvslutaRad from '../AvslutaRad';
@@ -373,6 +373,16 @@ export default function EgenkontrollRundaPage() {
   const malRef = useRef<HTMLDivElement>(null);
   const [matNyckel, setMatNyckel] = useState('');
   const [drar, setDrar] = useState(false);
+  // BRED SKÄRM (tavla 14): rundan som panel till höger, kartan fyller resten. Följer fönstret (en iPad som vrids byter direkt).
+  const [panel, setPanel] = useState(() => typeof window !== 'undefined' && window.innerWidth >= RUND_PANEL_FRAN_PX);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia(`(min-width: ${RUND_PANEL_FRAN_PX}px)`);
+    const byt = () => setPanel(mq.matches);
+    byt();
+    mq.addEventListener?.('change', byt);
+    return () => mq.removeEventListener?.('change', byt);
+  }, []);
   const [centreraPa, setCentreraPa] = useState<{ lat: number; lng: number } | null>(null);
   // Angra efter ett svar som ett FOTO skrev (fotoBesvarar, ANGRA_MS): appen svarade at besiktaren, sa svaret ska ga att ta tillbaka.
   // Ett svar man sjalv gett i Fragor har ingen Angra - det andras med en annan knapp pa raden.
@@ -1052,7 +1062,7 @@ export default function EgenkontrollRundaPage() {
     if (p) void svara(p, status);
   };
 
-  const sidoknapparSynliga = arkLage !== 'hel' && !drar;
+  const sidoknapparSynliga = panel || (arkLage !== 'hel' && !drar);
   const sidoBottom = (extra: number) => `${mat.bottom + AVSTAND.m + extra}px`;
   /** En rad ovanfor arket, i arkets kolumn: tryck gar igenom mellan knapparna (pointerEvents none) och varje knapp slar pa sin egen. */
   const kolumnStil = (bottom: string): React.CSSProperties => ({
@@ -1239,7 +1249,9 @@ export default function EgenkontrollRundaPage() {
       {kartaSynlig && vy?.egenkontroll ? (
         // KARTAN AR HELA VYN. z 40: under felbannern (900), formularen och dialogen (1100) och ga-vyn (1200), sa ingenting de visar hamnar
         // bakom kartan. Huvud, ark och sidoknappar ligger i samma lager (ovanpa kartan).
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, background: FARG.bg }}>
+        // På bred skärm slutar rutan RUND_PANEL_YTA från högerkanten och blir ram för sina fixed-barn (transform): huvudet, sidoknapparna och
+        // Centrera hamnar då över KARTAN, och panelen står till höger om rutan (RundArk panel).
+        <div style={{ position: 'fixed', top: 0, left: 0, right: panel ? RUND_PANEL_YTA : 0, bottom: 0, zIndex: 40, background: FARG.bg, ...(panel ? { transform: 'translateZ(0)' } : null) }}>
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
             <RundKarta
               objekt={vy.kartObjekt}
@@ -1419,6 +1431,7 @@ export default function EgenkontrollRundaPage() {
             malRef={malRef}
             onMatt={setMatNyckel}
             onDrar={setDrar}
+            panel={panel}
             topp={
               // Ingen brickvägg (2026-12-03): dockan bär bara raden för en planpunkt man tryckt på på kartan. Utförandefrågorna
               // besvaras i Frågor (huvudets "N kvar") och med fotot.
