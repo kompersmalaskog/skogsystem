@@ -1128,12 +1128,18 @@ export default function OversiktV2Page() {
     setMenyOppen(false); setTrakterOppen(false); setTkOppen(true);
     if (k) { setTkStart({ ar: Number(k.datum.slice(0, 4)), man: Number(k.datum.slice(5, 7)) }); setTkValt(k.id); }
   }, [tidskravLas, laddar, tidskrav]);
-  // A4:ns maskinrad = Trakter-listans rad under namnet ("Giant · nästa", "Giant står här", "Ingen maskin") — samma ord på papperet som i listan.
+  // Vem har trakten (A4:n och Lovat markägarna): KÖN själv — samma ord som traktens ark ("H8E -26 · 1:a i kön"), och "står här" när
+  // maskinen står på trakten (Trakter-listans pågår-rad). Förut lästes Trakter-listans rad, som är tom för oplanerade trakter, så en
+  // oplanerad trakt i H8E:s kö stod som "Ingen maskin" (Martin 2026-12-04, Hönshylte).
   const tkMaskin = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of [...trakter.pagar, ...trakter.planerade, ...trakter.oplanerade]) if (r.under && !r.underOrange) m.set(r.id, r.under);
-    return (id: string) => m.get(id) ?? null;
-  }, [trakter]);
+    const plats = new Map<string, string[]>();
+    const perMaskin = new Map<string, typeof maskinKo>();
+    for (const k of maskinKo) perMaskin.set(k.maskin_id, [...(perMaskin.get(k.maskin_id) ?? []), k]);
+    perMaskin.forEach((rader, mid) => [...rader].sort((a, b) => a.ordning - b.ordning).forEach((k, i) =>
+      plats.set(k.objekt_id, [...(plats.get(k.objekt_id) ?? []), `${maskinNamnAv(mid)} · ${ordningstal(i + 1)} i kön`])));
+    const star = new Map(trakter.pagar.filter((r) => r.under && !r.underOrange).map((r) => [r.id, r.under as string]));
+    return (id: string) => star.get(id) ?? (plats.get(id)?.sort((a, b) => a.localeCompare(b, 'sv')).join(' · ') || null);
+  }, [maskinKo, trakter, maskinNamnAv]);
   const oppnaTidskrav = useCallback((k: Tidskrav) => {
     // Kopplat krav: trakten öppnas (kraven står i dess ark). Okopplat: kravets eget ark (där kopplas det till trakten).
     if (k.objekt_id && objektById.has(k.objekt_id)) { setTkValt(null); valjTrakt(k.objekt_id); } else setTkValt(k.id);
@@ -1802,6 +1808,12 @@ type KobarMaskin = { id: string; namn: string; roll: MaskinTyp };
 // förare och förman. onTillbaka finns när arket öppnats från en rad i maskin-arket (pilen går tillbaka dit).
 // Köåtgärderna är verifierade och svarar null när det landade, annars ett meddelande som visas här under knapparna (aldrig tyst).
 // Sms-knappen öppnar telefonens sms-app med färdig text — appen skickar ALDRIG något själv.
+/** Svenska ordningstal: 1:a, 2:a, 3:e … 11:e, 12:e, 21:a, 22:a. */
+function ordningstal(n: number): string {
+  const t = n % 100; const e = n % 10;
+  return `${n}:${(e === 1 || e === 2) && t !== 11 && t !== 12 ? 'a' : 'e'}`;
+}
+
 function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, tillbakaText = 'Tillbaka till maskinen', koFokus = false, onClose, fran, onGrotKlar, tidskrav = null }: {
   /** Din position, för km i Kör dit. */
   fran?: { lat: number; lng: number } | null;
@@ -1855,7 +1867,9 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   // Lägg-i-kö-kandidater: skördare (klarar_typ) + skotare (skotar_roll mot objekttyp).
   const eligible: KobarMaskin[] = [
     ...skordare.filter((s) => klararObjekt(s.klararTyp, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skordare' as const })),
-    ...skotare.filter((s) => rollMatcharTyp(s.skotarRoll, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skotare' as const })),
+    // Egen skotning (markägaren skotar själv, objekt.egen_skotning — Martin 2026-12-04, Hönshylte): ingen skotare erbjuds.
+    // En skotare som redan står i kön syns kvar i raderna ovanför och kan tas bort; den läggs bara inte till igen.
+    ...((o as { egen_skotning?: boolean | null }).egen_skotning === true ? [] : skotare.filter((s) => rollMatcharTyp(s.skotarRoll, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skotare' as const }))),
   ];
   // Att lägga i kö: bara maskiner vars roll inte redan har objektet. En annan roll än den som har det går bra.
   const attLagga = eligible.filter((s) => koLaget({ objektId: o.id, maskinId: s.id, roll: s.roll, ko: maskinKo, rollAv: maskinRoll, namnAv: maskinNamn }).spar.length === 0);
@@ -1958,7 +1972,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
             return (
               <div key={r.id} style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s, minHeight: 44, ...TYP.text }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>{maskinNamn(r.maskin_id)} <span style={{ color: FARG.text2 }}>· {plats}:a i kön</span></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>{maskinNamn(r.maskin_id)} <span style={{ color: FARG.text2 }}>· {ordningstal(plats)} i kön</span></div>
                   {mal.length > 0 && <button disabled={arbetar} onClick={() => setValjFlytt((x) => (x === r.id ? null : r.id))} style={knappStil({ ...KNAPP_LITEN, flexGrow: 0, padding: `0 ${AVSTAND.m}px` })}>Flytta</button>}
                   <button disabled={arbetar} onClick={() => kor(() => onTaBort(r.id))} aria-label={`Ta bort ur ${maskinNamn(r.maskin_id)}s kö`} style={knappStil({ minHeight: 44, padding: `0 ${AVSTAND.s}px`, border: 'none', background: 'none', color: FARG.rod, fontFamily: 'inherit', ...TYP.text, cursor: 'pointer' })}>Ta bort</button>
                 </div>
