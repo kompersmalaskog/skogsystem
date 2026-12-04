@@ -9,8 +9,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import klarOkt from '../_lib/__fixtures__/klar_2026-10-17.json'
 import { lasKlar } from '../_lib/klar'
 
-const q = vi.hoisted(() => ({ hamtaKlar: vi.fn(), hamtaPrognosUtfall: vi.fn(), params: '' }))
-vi.mock('../_lib/queries', () => ({ hamtaKlar: q.hamtaKlar, hamtaPrognosUtfall: q.hamtaPrognosUtfall, hamtaSkogKort: async () => ({ data: new Map(), error: null }) }))
+const q = vi.hoisted(() => ({ hamtaKlar: vi.fn(), hamtaPrognosUtfall: vi.fn(), params: '', loften: { tidskrav: [] as any[] | null, egen: new Set<string>() as Set<string> | null } }))
+vi.mock('../_lib/queries', () => ({ hamtaKlar: q.hamtaKlar, hamtaPrognosUtfall: q.hamtaPrognosUtfall, hamtaSkogKort: async () => ({ data: new Map(), error: null }), hamtaLoftenOchEgenSkotning: async () => q.loften }))
 vi.mock('../_lib/manadsplanDela', () => ({ skapaManadsplanPdf: vi.fn(), delaManadsplan: vi.fn() }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(q.params) }))
 // Sidan ska gå genom SAMMA kedja som HelikopterVy (medPrognoser: G15-förslag → uppmätt volym → följande prognos). Spionen märker Giants trakter som G15-förslag

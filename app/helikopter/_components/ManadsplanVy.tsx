@@ -14,7 +14,7 @@ import { arHelgEllerRod } from '../_lib/klarRutnat'
 import { planModell } from '../_lib/manadsplan'
 import { medPrognoser } from '../_lib/klar'
 import type { SkogKort } from '@/lib/skogsdata/las'
-import { hamtaPrognosUtfall, hamtaSkogKort } from '../_lib/queries'
+import { hamtaLoftenOchEgenSkotning, hamtaPrognosUtfall, hamtaSkogKort } from '../_lib/queries'
 import type { UtfallRad } from '@/lib/g15Forslag'
 import { useKlar } from '../_lib/useKlar'
 import type { DelaResultat } from '../_lib/veckolageDela'
@@ -24,6 +24,7 @@ import DelaRad from './DelaRad'
 import PdfForhandsvisning from './PdfForhandsvisning'
 import { HK_CSS } from './Lista'
 import Ikon from '@/components/design/Ikon'
+import type { Tidskrav } from '@/lib/tidskrav/tidskrav'
 
 export default function ManadsplanVy() {
   const sp = useSearchParams()
@@ -62,9 +63,24 @@ export default function ManadsplanVy() {
     })
     return () => { avbruten = true }
   }, [])
+  // MARKÄGARENS LÖFTEN och EGEN SKOTNING (Martin 2026-12-04). Ett läsfel stoppar aldrig planen: löftena sägs saknas under Att göra
+  // (null), egen skotning visas inte. Tabellen som inte finns än (migrationen) = inga löften, inget fel.
+  const [tidskrav, setTidskrav] = useState<Tidskrav[] | null | undefined>(undefined)
+  const [egen, setEgen] = useState<Set<string> | null | undefined>(undefined)
+  useEffect(() => {
+    let avbruten = false
+    hamtaLoftenOchEgenSkotning().then(r => {
+      if (avbruten) return
+      setTidskrav(r.tidskrav)
+      setEgen(r.egen)
+    })
+    return () => { avbruten = true }
+  }, [])
   const modell = useMemo(
-    () => (data && utfall !== undefined && skog !== undefined ? planModell(medPrognoser(data, utfall, skog), { idag }) : null),
-    [data, utfall, skog, idag],
+    () => (data && utfall !== undefined && skog !== undefined && tidskrav !== undefined && egen !== undefined
+      ? planModell(medPrognoser(data, utfall, skog), { idag, tidskrav, egenSkotning: egen })
+      : null),
+    [data, utfall, skog, idag, tidskrav, egen],
   )
 
   async function delaBild() {

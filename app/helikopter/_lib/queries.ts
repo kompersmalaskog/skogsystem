@@ -802,3 +802,22 @@ export async function hamtaKorNu(fran: string): Promise<Svar<KorNu[]>> {
     return { data: null, error: felText(e) }
   }
 }
+
+
+/**
+ * Månadsplanen: markägarens löften (lib/tidskrav) och vilka objekt som har egen skotning (objekt.egen_skotning) — Martin 2026-12-04.
+ * null = kunde inte läsas (planen säger det); tabellen som inte finns än = inga löften. Läses en gång när planen öppnas.
+ */
+export async function hamtaLoftenOchEgenSkotning(): Promise<{ tidskrav: import('@/lib/tidskrav/tidskrav').Tidskrav[] | null; egen: Set<string> | null }> {
+  const { lasTidskrav } = await import('@/lib/tidskrav/data')
+  const [krav, egen] = await Promise.all([
+    lasTidskrav(supabase),
+    supabase.from('objekt').select('id').eq('egen_skotning', true),
+  ])
+  if (krav.typ === 'fel') console.error('[manadsplan] markagare_tidskrav')
+  if (egen.error) console.error('[manadsplan] objekt.egen_skotning', egen.error)
+  return {
+    tidskrav: krav.typ === 'ok' ? krav.krav : krav.typ === 'saknas' ? [] : null,
+    egen: egen.error ? null : new Set(((egen.data ?? []) as { id: string }[]).map(x => x.id)),
+  }
+}
