@@ -29,6 +29,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Stickprov } from './egenkontrollStickprov';
+import { EGENKONTROLL_START, foreStart } from './egenkontrollStart';
 import { svgToLatLon, type Origo } from './kartkoordinater';
 import { beslutaOrigo, lasVidaGrans, markeringsPunkter, type VidaGrans } from './egenkontrollOrigo';
 import { lottaProvytor, PROVYTA_RADIE_M, type LatLng } from './provytor';
@@ -1238,8 +1239,18 @@ export type VantandeRad = {
 export type VantandeOversikt = {
   /** Vantande forst (aldst overst), darefter klara. */
   rader: VantandeRad[];
-  /** Antalet som faktiskt vantar - badgens och rubrikens siffra. */
+  /**
+   * Antalet som faktiskt vantar - badgens och rubrikens siffra. Raknar BARA
+   * objekt som avslutats 1 december 2026 eller senare (lib/egenkontrollStart):
+   * en ko pa 47 resor ar ingen uppgift. Se `antalFore`.
+   */
   antalVantande: number;
+  /**
+   * Avslutade fore startdatumet och utan klar runda. De listas som forut och
+   * gar att starta - de raknas bara inte som ko. Antalet returneras sa att
+   * listan kan SAGA att de inte raknas, i stallet for att tyst utelamna dem.
+   */
+  antalFore: number;
   /**
    * Avslutade objekt UTAN kant avslutsdatum. De listas inte och raknas inte,
    * men antalet returneras sa att listan kan saga varfor de saknas i stallet
@@ -1268,8 +1279,9 @@ function valjRunda(rundor: Egenkontroll[]): Egenkontroll | null {
  * objektet, och antalet returneras sa att listan kan saga att de finns.
  */
 export async function hamtaVantande(
-  options: KlientOptions = {},
+  options: KlientOptions & { start?: string } = {},
 ): Promise<VantandeOversikt> {
+  const start = options.start ?? EGENKONTROLL_START;
   const { klient } = await kravSession(options);
 
   const { data: objektRader, error: objektFel } = await klient
@@ -1298,7 +1310,7 @@ export async function hamtaVantande(
   const antalUtanDatum = alla.length - medDatum.length;
 
   if (medDatum.length === 0) {
-    return { rader: [], antalVantande: 0, antalUtanDatum };
+    return { rader: [], antalVantande: 0, antalFore: 0, antalUtanDatum };
   }
 
   const { data: rundRader, error: rundFel } = await klient
@@ -1359,9 +1371,13 @@ export async function hamtaVantande(
     return a.avslutat < b.avslutat ? -1 : a.avslutat > b.avslutat ? 1 : 0;
   });
 
+  // Startdatumet styr BARA den har raknaren (markets siffra). Raderna,
+  // kategorierna och stickprovet ar oforandrade - se lib/egenkontrollStart.
+  const vantar = rader.filter((r) => r.rundstatus !== 'klar');
   return {
     rader,
-    antalVantande: rader.filter((r) => r.rundstatus !== 'klar').length,
+    antalVantande: vantar.filter((r) => !foreStart(r.avslutat, start)).length,
+    antalFore: vantar.filter((r) => foreStart(r.avslutat, start)).length,
     antalUtanDatum,
   };
 }

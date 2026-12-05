@@ -32,6 +32,7 @@ vi.mock('@/lib/egenkontroll', async () => {
 });
 
 import Page from './page';
+import { foreStart } from '@/lib/egenkontrollStart';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,7 +47,17 @@ function rad(namn: string, rundstatus: Rundstatus, avslutat: string, extra: Reco
     lat: 56.4 + nr * 0.01, lng: 14.8, typ: 'slutavverkning', areal: 4.2, ...extra,
   };
 }
-const oversikt = (rader: ReturnType<typeof rad>[], antalUtanDatum = 0) => ({ rader, antalVantande: rader.filter((r) => r.rundstatus !== 'klar').length, antalUtanDatum });
+// Samma delning som riktiga hamtaVantande: startdatumet (lib/egenkontrollStart)
+// avgor vad som raknas som ko och vad som bara star i den dampade raden.
+const oversikt = (rader: ReturnType<typeof rad>[], antalUtanDatum = 0) => {
+  const vantar = rader.filter((r) => r.rundstatus !== 'klar');
+  return {
+    rader,
+    antalVantande: vantar.filter((r) => !foreStart(r.avslutat)).length,
+    antalFore: vantar.filter((r) => foreStart(r.avslutat)).length,
+    antalUtanDatum,
+  };
+};
 
 const kandidat = (id: string) => ({ id, namn: id, typ: 'slutavverkning', lat: 56.4, lng: 14.8, avslutat: '2026-10-05T10:00:00Z' });
 function dragning(valdaNamn: string[], extra: Record<string, unknown> = {}) {
@@ -115,7 +126,7 @@ describe('listan före första dragningen', () => {
 
   it('säger när stickprovet börjar i stället för att tiga, och visar ingen "Den här månaden"', async () => {
     await montera_och_vanta();
-    expect(text()).toContain('Månadens stickprov dras första gången 1 november.');
+    expect(text()).toContain('Månadens stickprov dras första gången appen öppnas i en ny månad.');
     expect(tid('manad')).toBeNull();
   });
 
@@ -345,5 +356,42 @@ describe('fel säger det', () => {
     expect(tid('stickprov-fel')!.textContent).toContain('rpc nere');
     expect(tid('beslutskort')).not.toBeNull();
     expect(text()).not.toContain('dras första gången');   // ett fel är inte "inget stickprov än"
+  });
+});
+
+// STARTDATUMET (lib/egenkontrollStart, Martin 2026-12-01): ett objekt som
+// avslutades före 1 december räknas inte som kö. Märket på startsidan läser
+// antalVantande; raden här säger hur många som är tystade.
+describe('objekt avslutade före startdatumet', () => {
+  it('räknas inte som kö, men står i en dämpad rad och ligger kvar i listan', async () => {
+    const svar = oversikt([
+      rad('Gammal ett', 'ej_startad', '2026-09-10T10:00:00Z'),
+      rad('Gammal två', 'ej_startad', '2026-11-28T10:00:00Z'),
+      rad('Ny', 'ej_startad', '2026-12-01T08:00:00Z'),
+    ]);
+    expect(svar.antalVantande).toBe(1);   // bara december-objektet är kö
+    expect(svar.antalFore).toBe(2);
+
+    h.lista = async () => svar;
+    await montera_och_vanta();
+
+    const raden = tid('fore-start')!;
+    expect(raden.textContent).toContain('2 objekt avslutades före 1 december 2026');
+    expect(raden.textContent).toContain('räknas inte som kö');
+    expect(raden.textContent).toContain('Starta på ett annat objekt');
+
+    // ÄRLIGHETEN: fakturans ord gäller inte här — de 47 är inte besiktade
+    // någon annanstans, och raden får inte påstå det.
+    expect(text()).not.toContain('utanför appen');
+    expect(text()).not.toContain('besiktade');
+
+    // Ingenting försvinner ur vyn: alla tre finns kvar att välja.
+    expect(text()).toContain('Gammal ett');
+  });
+
+  it('inga gamla objekt → ingen rad alls (en tom förklaring är brus)', async () => {
+    h.lista = async () => oversikt([rad('Ny', 'ej_startad', '2026-12-02T08:00:00Z')]);
+    await montera_och_vanta();
+    expect(tid('fore-start')).toBeNull();
   });
 });
