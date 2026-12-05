@@ -10,6 +10,7 @@ import { formateraVeckoNotis, formateraVeckoNotisKort, veckoNotisTitel } from "@
 import { formateraManadNotis, manadNotisLank } from "@/app/helikopter/_lib/manadsfacit";
 import { idagStockholm } from "@/lib/grotvy/format";
 import { PAMINNELSE_TYP, paminnelseMeddelande } from "@/lib/grotvy/paminnelse";
+import { TIDSKRAV_NOTIS_TYP, tidskravMeddelande } from "@/lib/tidskrav/paminnelse";
 import { arLedighetNotis, byggLedighetNotis, flushUrval, type HamtaRad } from "@/lib/ledighet/notis";
 import { LASS_MASKIN, arLassNotis, byggLassNotis, type HamtaLass } from "@/lib/lastbil/lass/notis";
 import { EGENKONTROLL_STICKPROV, arStickprovNotis, byggStickprovNotis, type HamtaStickprov } from "@/lib/egenkontrollStickprovNotis";
@@ -668,6 +669,12 @@ export async function byggMeddelande(n: any): Promise<{ title: string; body: str
     // GROT: markägarens datum närmar sig (7 och 2 dagar före). Köas av /api/grot/paminnelse (lib/grotvy/paminnelse-ko);
     // payload = { namn, senast, dagar_fore, mark_begransning }. Texten byggs här, färskt, av den rena funktionen.
     return paminnelseMeddelande(n.payload, idagStockholm());
+  }
+
+  if (n.typ === TIDSKRAV_NOTIS_TYP) {
+    // Markägarens tidskrav närmar sig (30/14/7 dagar före) eller tiden gick ut igår. Köas av /api/tidskrav/paminnelse
+    // (lib/tidskrav/paminnelse-ko) till alla admin; texten byggs här, färskt, av den rena funktionen.
+    return tidskravMeddelande(n.payload, idagStockholm());
   }
 
   // Okänd typ: ingen generisk "Notis" med rå JSON — anroparen markerar raden och skickar inget.
