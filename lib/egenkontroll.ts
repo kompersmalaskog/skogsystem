@@ -1424,6 +1424,8 @@ export type RundVy = {
   punkter: EgenkontrollPunkt[];
   /** Det besiktaren sag ute och sjalv noterade. Tillagg, inte punkter att beta av. Aldst forst. */
   observationer: EgenkontrollPunkt[];
+  /** Objektraden för kortet "Innan du börjar" (lib/egenkontrollTraktKort): typ, cert, Vidas text, traktanalysen, larmkoordinaten. Saknas = visas inte. */
+  objektInfo?: Record<string, unknown> | null;
 };
 
 /** Hamtar objektets runda med punkter. Skapar ALDRIG nagot. */
@@ -1435,7 +1437,7 @@ export async function hamtaRunda(
 
   const { data: objekt, error: objektFel } = await klient
     .from('objekt')
-    .select('id, namn, status, vo_nummer, lat, lng, kartbild_url, kartbild_bounds, areal')
+    .select('id, namn, status, vo_nummer, lat, lng, kartbild_url, kartbild_bounds, areal, typ, cert, anteckningar, vida_struket, trakt_analys, larmkoordinat_lat, larmkoordinat_lng, larmkoordinat_beskrivning')
     .eq('id', objektId)
     .maybeSingle();
 
@@ -1453,6 +1455,7 @@ export async function hamtaRunda(
   const runda = valjRunda((rundRader ?? []) as unknown as Egenkontroll[]);
   const o = objekt as unknown as Record<string, unknown>;
   const bas = {
+    objektInfo: o,
     objektNamn: (o.namn as string) ?? 'Objekt utan namn',
     objektStatus: (o.status as string) ?? null,
     kartObjekt: {
