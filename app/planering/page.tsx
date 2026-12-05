@@ -4,7 +4,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
 import { medAbortRetry } from '@/lib/supabaseRetry'
-import { arPermanentDbFel, hamtaMedBackoff, markeringarSaknasText } from '@/lib/hamtning'
+import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning, markeringarSaknasText } from '@/lib/hamtning'
 import { lasStruket, vaxlaStruken, giltigVidaText, type Struken } from '@/lib/vidaStruket'
 import { LjudSpelare } from '@/components/LjudSpelare'
 import { gpsGuardAccepts, haversineMeters } from '@/lib/gps-guard'
@@ -134,6 +134,8 @@ import { utanAvverkade, kanMarkeraAvverkas } from '../../lib/vidaAvverkas'
 import { kanStangaAvLarm, larmarInte, medLarmaInte, LARMA_INTE } from '../../lib/egenYtaLarm'
 import { forfattarText, kanAndraKommentar, kanRaderaKommentar, kommentarSigText, kommentarerForRadering, kortKommentarer, markerNyckel, viktigtPerNyckel, type KommentarRaderingsRad } from '../../lib/kartkommentar'
 import RaderaKommentarFraga from '../../components/planering/RaderaKommentarFraga'
+import { finnDubblett, foraldralosaKommentarer, raderadTypNamn, raderingsVy, markeringUrLogg, type ForaldralosKommentar, type RaderingsLogg } from '../../lib/markeringSkydd'
+import ForaldralosaKommentarer from '../../components/planering/ForaldralosaKommentarer'
 import { GLYF, GRUPP_FORKLARING, SYMBOL_ALIAS, LINJE_FORKLARING, MENY_KATEGORIER, UR_MENYN, symbolDef, ytaForklaring, linjeKort, vidaLinjeKort, traktKortBetydelse } from '../../lib/symboler'
 import { LarmIkon, SymbolGlyf, SymbolIkon } from '../../components/SymbolIkon'
 import { vidaSlagIFeatures } from '../../lib/teckenforklaring';
@@ -1060,6 +1062,11 @@ export default function PlannerPage() {
       id: currentMedarbetare.id,
       namn: andradAvNamn({ upplastNamn: maskinKonto.upplast?.namn ?? null, konto: currentMedarbetare, maskinNamn: maskinModell(dimMaskiner.find((m) => m.maskin_id === (testlage?.maskinId ?? enhetMaskinId))) }),
     } : null,
+    // Vem/vilken maskin/vilken vy raderingen görs från: raderingsloggen sparar det (lib/markeringSkydd, migration 20261205213000). Läses först när något raderas.
+    raderingsKontext: () => ({
+      vy: raderingsVy({ testlage: !!testlage, maskinlage, korvyActive, skotarKorvy }),
+      maskin: testlage?.maskinId ?? enhetMaskinId ?? null,
+    }),
     markers, markersLoaded, setMarkers, setMarkersLoaded, typAv: getMarkerTyp,
     // En auth-lås-abort (lib/supabaseRetry) tas om direkt; allt annat som felar KASTAR — hooken försöker då igen med växande väntetid tills raderna lästs
     // (lib/hamtning) och loggar felet. Förut: ett fel gav null, och trakten stod tom tills något annat råkade hämta om.
@@ -12440,16 +12447,84 @@ export default function PlannerPage() {
     }
   };
 
-  // RADERA EN MARKERING SOM HAR EN KOMMENTAR (Martin 2026-11-26): fråga först, med kommentarens text synlig ("Den här har en kommentar – radera ändå?"), Avbryt förvalt.
-  // Utan kommentar (eller Viktigt-rad) raderas den direkt som förut. `utfor` gör själva raderingen och körs först när man svarat Radera.
-  const [raderaKommentarFraga, setRaderaKommentarFraga] = useState<{ rader: KommentarRaderingsRad[]; utfor: () => void } | null>(null);
+  // RADERA EN MARKERING SOM HAR EN KOMMENTAR (Martin 2026-11-26, utökad 2026-12-05): fråga först, med kommentarens text synlig ("Den här har en kommentar – radera ändå?"),
+  // Avbryt förvalt. Utan kommentar (eller Viktigt-rad) raderas den direkt som förut. `utfor` gör själva raderingen och körs först när man svarat.
+  // INGEN KOMMENTAR FÅR BLI FÖRÄLDRALÖS: man väljer Flytta (kommentaren följer med NÄSTA symbol som sätts) eller Ta bort (kommentaren raderas med symbolen). Kan man inte ta bort
+  // kommentaren (någon annans) återstår Avbryt och Flytta. Lösa kommentarer som ändå uppstår (äldre, eller en radering från en annan skärm) syns i listan "Kommentarer utan symbol".
+  const [raderaKommentarFraga, setRaderaKommentarFraga] = useState<{ rader: KommentarRaderingsRad[]; utfor: () => void; nyckel: string; markerId: string; omrade: boolean } | null>(null);
+  const kkRef = useRef(kk); kkRef.current = kk;
+  const parkeradKommentarRef = useRef<{ fran: string; objektId: string; sedda: Set<string>; tid: number } | null>(null);
+  const kommentarStadRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());   // väntar på att Ångra-tiden går ut innan kommentarerna raderas med symbolen
+  const nyckelFor = (marker: any): string => (marker && marker.isLine && marker.lineType === 'boundary' ? `omrade:${marker.id}` : markerNyckel(marker?.id));
   const medKommentarFraga = (marker: any, utfor: () => void) => {
     const id = marker?.id;
-    const nyckel = marker && marker.isLine && marker.lineType === 'boundary' ? `omrade:${id}` : markerNyckel(id);
-    const rader = valtObjekt ? kommentarerForRadering({ rader: kk.rader, nyckel, objektId: String(valtObjekt.id), aldreText: marker?.comment ?? anteckningarRef.current[nyckel]?.text ?? null }) : [];
+    const nyckel = nyckelFor(marker);
+    const rader = valtObjekt ? kommentarerForRadering({ rader: kk.rader, nyckel, objektId: String(valtObjekt.id), aldreText: marker?.comment ?? anteckningarRef.current[nyckel]?.text ?? null, minId: currentMedarbetare?.id ?? null, arAdmin: isAdminRiktig }) : [];
     if (rader.length === 0) { utfor(); return; }
-    setRaderaKommentarFraga({ rader, utfor });
+    setRaderaKommentarFraga({ rader, utfor, nyckel, markerId: String(id), omrade: nyckel.startsWith('omrade:') });
   };
+  // "Radera och ta bort kommentaren": symbolen raderas nu; kommentarerna (kartkommentar-raderna) när Ångra-tiden gått ut — Ångra ger tillbaka symbolen MED kommentaren.
+  // Ett område/en traktgräns har ingen Ångra, så där tas kommentarerna bort direkt.
+  const raderaMedKommentar = () => {
+    const f = raderaKommentarFraga; setRaderaKommentarFraga(null);
+    if (!f) return;
+    f.utfor();
+    const ider = f.rader.filter((r) => !r.aldre).map((r) => r.id);
+    const stada = () => { kommentarStadRef.current.delete(f.markerId); for (const id of ider) kkRef.current.radera(id); };
+    if (ider.length === 0) return;
+    if (f.omrade) { stada(); return; }
+    const gammal = kommentarStadRef.current.get(f.markerId); if (gammal) clearTimeout(gammal);
+    kommentarStadRef.current.set(f.markerId, setTimeout(stada, BORTTAGEN_MS + 700));
+  };
+  // "Radera och flytta": symbolen raderas nu; nästa symbol/linje/yta som sätts HÄR (ny, av oss, efter nu) får kommentarerna via kartkommentar_flytta.
+  const raderaOchFlytta = () => {
+    const f = raderaKommentarFraga; setRaderaKommentarFraga(null);
+    if (!f || !valtObjekt) return;
+    f.utfor();
+    parkeradKommentarRef.current = { fran: f.nyckel, objektId: String(valtObjekt.id), sedda: new Set((markersRef.current as any[]).map((m: any) => String(m.id))), tid: Date.now() };
+    visaHornKvitto('Kommentaren följer med nästa symbol du sätter', 'ok');
+  };
+  useEffect(() => {
+    const p = parkeradKommentarRef.current;
+    if (!p) return;
+    if (!valtObjekt?.id || String(valtObjekt.id) !== p.objektId) { parkeradKommentarRef.current = null; return; }   // annat objekt: det som är kvar syns i "Kommentarer utan symbol"
+    // En NY markering som den här enheten satte efter raderingen (id = tidpunkten den sattes; en markering som kommit från en annan skärm bär andradAv).
+    const ny = (markers as any[]).find((m: any) => !p.sedda.has(String(m.id)) && Number(m.id) >= p.tid && !m.andradAv && (m.isMarker || m.isLine || m.isZone || m.isArrow));
+    if (!ny) return;
+    parkeradKommentarRef.current = null;
+    void kkRef.current.flytta(p.fran, nyckelFor(ny)).then((n) => { if (n && n > 0) visaHornKvitto('Kommentaren följde med', 'ok'); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markers, valtObjekt?.id]);
+  useEffect(() => () => { for (const t of kommentarStadRef.current.values()) clearTimeout(t); }, []);
+
+  // KOMMENTARER UTAN SYMBOL (Martin 2026-12-05): kommentarer på marker:/omrade: vars markering inte finns. Bara planeraren ser listan (raderingsloggen säger vem som raderade).
+  // Räknas först när markeringarna är lästa FRÅN SERVERN (markersUppdateradAt) och kommentarerna lästa — annars är allt "föräldralöst" medan något laddas.
+  const foraldralosa = useMemo(() => {
+    if (!isAdminRiktig || !valtObjekt?.id || !kk.laddad || kk.lasFel || !markersLoaded || markeringarLaddarInte || markersUppdateradAt == null) return [];
+    const oid = String(valtObjekt.id);
+    return foraldralosaKommentarer(kk.rader.filter((r) => r.objekt_id === oid && !r.vantar), new Set((markers as any[]).map((m: any) => String(m.id))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdminRiktig, valtObjekt?.id, kk.laddad, kk.lasFel, kk.rader, markers, markersLoaded, markeringarLaddarInte, markersUppdateradAt]);
+  const [foraldralosOppen, setForaldralosOppen] = useState(false);
+  const [foraldralosLogg, setForaldralosLogg] = useState<RaderingsLogg[] | null | 'fel'>(null);
+  const foraldralosIds = foraldralosa.map((g) => g.markerId).join(',');
+  useEffect(() => {
+    if (!foraldralosOppen || !valtObjekt?.id || !foraldralosIds) return;
+    let avbruten = false;
+    setForaldralosLogg(null);
+    fetch(`/api/markeringar/foraldralosa?objekt=${encodeURIComponent(String(valtObjekt.id))}&ids=${encodeURIComponent(foraldralosIds)}`)
+      .then((r) => r.json()).then((j) => { if (!avbruten) setForaldralosLogg(j?.ok ? (j.rader as RaderingsLogg[]) : 'fel'); })
+      .catch(() => { if (!avbruten) setForaldralosLogg('fel'); });
+    return () => { avbruten = true; };
+  }, [foraldralosOppen, valtObjekt?.id, foraldralosIds]);
+  // Lägg tillbaka symbolen exakt där den satt (raderingsloggens data, samma id): kommentaren hittar den igen. Går som en vanlig ny markering genom kön.
+  const aterstallForaldralos = (grupp: ForaldralosKommentar, logg: RaderingsLogg) => {
+    const m = markeringUrLogg(logg);
+    if (!m) return;
+    setMarkers((prev: any[]) => (prev.some((x: any) => String(x.id) === grupp.markerId) ? prev : [...prev, m]));
+    visaHornKvitto(`${raderadTypNamn(logg)} återställd`, 'ok');
+  };
+  const taBortForaldralos = (grupp: ForaldralosKommentar) => { for (const k of grupp.kommentarer) kkRef.current.radera(k.id); };
   const deleteMarker = (id: string | number) => medKommentarFraga((markers as any[]).find((m: any) => m.id === id) ?? { id }, () => raderaMarkering(id));
   const raderaMarkering = (id: string | number) => {
     const marker = markers.find((m: any) => m.id === id);
@@ -12825,6 +12900,10 @@ export default function PlannerPage() {
     if (borttagenTimerRef.current) { clearTimeout(borttagenTimerRef.current); borttagenTimerRef.current = null; }
     setBorttagenKvitto(null);
     if (!b) return;
+    // Ångra ger tillbaka symbolen MED sin kommentar: kommentarerna som skulle raderas med den raderas inte, och en parkerad flytt avbryts.
+    const stadId = String(b.marker?.id);
+    const stad = kommentarStadRef.current.get(stadId); if (stad) { clearTimeout(stad); kommentarStadRef.current.delete(stadId); }
+    if (parkeradKommentarRef.current?.fran === nyckelFor(b.marker)) parkeradKommentarRef.current = null;
     setMarkers((prev: any[]) => aterstallMarkering(prev, b.marker));
     if (navigator.vibrate) navigator.vibrate(15);
   };
@@ -12868,9 +12947,23 @@ export default function PlannerPage() {
     setMarkers((prev: any[]) => angraMarkering(prev, id));
     deleteMarkerFromDb(id);
   };
+  // DUBBELTRYCK (Martin 2026-12-05): samma symboltyp på samma punkt (högst 2 m) inom 3 s är EN symbol. Santhe hade sex högstubbar dubbelt eller tredubbelt på exakt samma
+  // punkt, satta med sekunders mellanrum från H8 — tryck som registrerades flera gånger när appen frös. Jämförs mot det som är satt (markeringarna) OCH det som nyss
+  // sattes men inte hunnit in i listan (senastSattRef): två tryck i samma bildruta ser inte varandras setMarkers.
+  const senastSattRef = useRef<{ id: number; type: string; x: number; y: number }[]>([]);
   const placeraSymbol = (typ: string, lat: number, lon: number, osakerM?: number) => {
     const { x, y } = latLonToSvg(lat, lon);
-    const id = Date.now();
+    const nuMs = Date.now();
+    senastSattRef.current = senastSattRef.current.filter((m) => nuMs - m.id <= 10_000);
+    const dubblett = finnDubblett<any>([...(markersRef.current as any[]), ...senastSattRef.current], { typ, lat, lon }, nuMs,
+      (m) => (harXY(m) ? (() => { const ll = svgToLatLon(m.x, m.y); return { lat: ll.lat, lon: ll.lon }; })() : null));
+    if (dubblett) {
+      loggaHamtning('markering:dubbeltryck', 0, { typ, aldreMs: nuMs - Number(dubblett.id) });
+      if (korvyActive || (klarGaller && typ !== 'firewood')) visaKvitto(kvittoRubrik(symbolNamn(typ)), 'ok', Number(dubblett.id));   // samma kvitto, med Ångra på den som redan sattes
+      return;
+    }
+    const id = nuMs;
+    senastSattRef.current.push({ id, type: typ, x, y });
     const m: any = nyMarkering(typ, id, x, y);
     if (typ === 'landing') m.roadCheck = { status: 'loading', tillstand: 'ej_sokt' };
     if (!korvyActive) saveToHistory([...markers]);
@@ -13343,10 +13436,13 @@ export default function PlannerPage() {
   const taBortPrick = () => {
     if (!prickValt) return;
     const id = prickValt.id;
-    setMarkers((prev: any[]) => angraMarkering(prev, id));
-    deleteMarkerFromDb(id);
-    setPrickValt(null);
-    if (navigator.vibrate) navigator.vibrate(15);
+    const gor = () => {
+      setMarkers((prev: any[]) => angraMarkering(prev, id));
+      deleteMarkerFromDb(id);
+      setPrickValt(null);
+      if (navigator.vibrate) navigator.vibrate(15);
+    };
+    medKommentarFraga((markersRef.current as any[]).find((m: any) => String(m.id) === String(id)) ?? { id }, gor);   // har pricken en kommentar: fråga först (ingen kommentar blir föräldralös)
   };
 
   // ── LAGER: EN lista för Lager-menyn och för "Alla" i plusraden ──
@@ -13935,6 +14031,7 @@ export default function PlannerPage() {
     try {
       await updateMarkerDataInDb(sammanslagen);
       await deleteMarkerFromDb(absorberad.id);
+      void kkRef.current.flytta(markerNyckel(absorberad.id), markerNyckel(overlevare.id));   // den absorberades kommentarer följer med överlevaren (ingen blir föräldralös)
     } finally {
       sparPagarRef.current = false;
     }
@@ -14707,9 +14804,15 @@ export default function PlannerPage() {
 
       {/* In-app PDF-läsvy — traktdirektiv/stämplingslängd öppnas HÄR, aldrig via nedladdning/extern flik. */}
       {pdfDok && <PdfLasare signedUrl={pdfDok.url} titel={pdfDok.titel} onClose={() => setPdfDok(null)} />}
+      {foraldralosOppen && (
+        <ForaldralosaKommentarer grupper={foraldralosa} logg={foraldralosLogg} minId={currentMedarbetare?.id ?? null} arAdmin={isAdminRiktig}
+          onAterstall={aterstallForaldralos} onTaBort={taBortForaldralos} onStang={() => setForaldralosOppen(false)} />
+      )}
       {raderaKommentarFraga && (
         <RaderaKommentarFraga rader={raderaKommentarFraga.rader} onAvbryt={() => setRaderaKommentarFraga(null)}
-          onRadera={() => { const f = raderaKommentarFraga; setRaderaKommentarFraga(null); f.utfor(); }} />
+          onRadera={raderaMedKommentar}
+          onFlytta={raderaKommentarFraga.rader.some((r) => !r.aldre) ? raderaOchFlytta : undefined}
+          kanTaBort={raderaKommentarFraga.rader.filter((r) => !r.aldre).every((r) => r.kanRadera)} />
       )}
 
       {/* === OBJEKTINFO (ⓘ) — kortet, Om trakten och Mer (components/planering/{ObjektInfo,ObjektKort,OmTrakten,MerMeny}.tsx, lib/objektKort.ts).
@@ -15120,6 +15223,8 @@ export default function PlannerPage() {
             brickor: faktaBrickor({ areal: infoAreal || valtObjekt.areal, volym: volymTxt, grot: valtObjekt.grot ?? null }),
             extraBrickor: extraBrickor({ barighet: infoBarighet, terrang: infoTerrang, basvag: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM)) ?? paTrakten.basvagKm, avverkat: avverkatText }),
             paTrakten: sammanf.antal > 0 ? markeringsRad(sammanf) : null,
+            // Kommentarer vars symbol raderats (bara planeraren, bara när något finns): lista med Återställ symbolen / Ta bort kommentaren.
+            foraldralosa: foraldralosa.length > 0 && kortRoll === 'planerare' && !maskinlage && !maskinSomParam ? { antal: foraldralosa.reduce((n, g) => n + g.kommentarer.length, 0), onOppna: efter(() => setForaldralosOppen(true)) } : null,
             brand: Number.isFinite(Number(valtObjekt.lat)) && Number.isFinite(Number(valtObjekt.lng)) && valtObjekt.lat != null && valtObjekt.lng != null ? { lat: Number(valtObjekt.lat), lng: Number(valtObjekt.lng) } : null,
             onBrand: efter(() => { setActiveCategory('brandrisk'); setMenuOpen(true); }),
             planerare: kortRoll === 'planerare' && !maskinlage && !maskinSomParam,
@@ -18111,10 +18216,12 @@ export default function PlannerPage() {
                   setDrawType(marker.lineType ?? null);
                   setIsDrawMode(true);
                   setDrawPaused(true);
-                  saveToHistory([...markers]);
-                  deleteMarkerFromDb(marker.id);
-                  setMarkers(prev => prev.filter(m => m.id !== marker.id));
-                  setMarkerMenuOpen(null);
+                  medKommentarFraga(marker, () => {   // linjen ritas om som en NY: har den en kommentar får man välja att den följer med den nya
+                    saveToHistory([...markers]);
+                    deleteMarkerFromDb(marker.id);
+                    setMarkers(prev => prev.filter(m => m.id !== marker.id));
+                    setMarkerMenuOpen(null);
+                  });
                 }} />
               )}
               {(marker.type === 'eternitytree' || marker.type === 'naturecorner' || marker.type === 'highstump') && (

@@ -211,6 +211,8 @@ export interface KortKommentar {
   vantar: boolean;
   kanAndra: boolean;
   kanRadera: boolean;
+  /** Markeringens äldre kommentarfält (ingen kartkommentar-rad): försvinner med markeringen och kan inte flyttas. */
+  aldre?: boolean;
 }
 
 /** Kommentarerna för ETT objekt på kartan som rader på kortet: markeringens äldre kommentarfält först (om det finns), sedan en rad per kommentar, äldst först. */
@@ -227,21 +229,28 @@ export function kortKommentarer(i: {
     vantar: r.vantar,
     kanAndra: !r.aldre && kanAndraKommentar(r, i.minId),
     kanRadera: kanRaderaKommentar(r, i.minId, i.arAdmin) && (!r.aldre || i.arAdmin),
+    aldre: !!r.aldre,
   }));
   // Viktigt överst (stabil sortering: äldst först inom varje grupp).
   return [...rader.filter((r) => r.viktigt), ...rader.filter((r) => !r.viktigt)];
 }
 
-export interface KommentarRaderingsRad { id: string; text: string; viktigt: string | null; forfattare: string | null }
+export interface KommentarRaderingsRad {
+  id: string; text: string; viktigt: string | null; forfattare: string | null;
+  /** Får den som raderar ta bort just den här kommentaren (egen, eller admin)? */
+  kanRadera?: boolean;
+  /** Markeringens äldre kommentarfält — följer med markeringen i graven, är aldrig föräldralös och kan inte flyttas. */
+  aldre?: boolean;
+}
 
 /**
  * Kommentarerna som ska synas i frågan "Den här har en kommentar – radera ändå?" (Martin 2026-11-26): alla kommentarer på markeringens nyckel (kartkommentarer och den äldre
  * kommentaren i markeringens eget fält) som har något innehåll — Övrigt eller en Viktigt-rad. Tom lista = ingen fråga, markeringen raderas som förut.
  */
-export function kommentarerForRadering(i: { rader: readonly KommentarVy[]; nyckel: string; objektId: string; aldreText?: string | null; nu?: Date }): KommentarRaderingsRad[] {
-  return kortKommentarer({ rader: i.rader, nyckel: i.nyckel, objektId: i.objektId, aldreText: i.aldreText, minId: null, arAdmin: false, nu: i.nu })
+export function kommentarerForRadering(i: { rader: readonly KommentarVy[]; nyckel: string; objektId: string; aldreText?: string | null; minId?: string | null; arAdmin?: boolean; nu?: Date }): KommentarRaderingsRad[] {
+  return kortKommentarer({ rader: i.rader, nyckel: i.nyckel, objektId: i.objektId, aldreText: i.aldreText, minId: i.minId ?? null, arAdmin: !!i.arAdmin, nu: i.nu })
     .filter((r) => r.text.trim() !== '' || !!r.viktigt)
-    .map((r) => ({ id: r.id, text: r.text, viktigt: r.viktigt ?? null, forfattare: r.forfattare ?? null }));
+    .map((r) => ({ id: r.id, text: r.text, viktigt: r.viktigt ?? null, forfattare: r.forfattare ?? null, kanRadera: r.kanRadera, aldre: r.aldre }));
 }
 
 /** Texten som "nytt/ändrat"-signaturer (Hela trakten, instruktioner) räknar på: Övrigt som förut, med Viktigt först när den finns — så en ny eller ändrad Viktigt-rad räknas som nytt, och en kommentar utan Viktigt behåller sin signatur. */

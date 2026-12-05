@@ -49,3 +49,34 @@ describe('RaderaKommentarFraga', () => {
     klick(t('radera-kommentar-ja')); expect(a.onRadera).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RaderaKommentarFraga — flytta eller ta bort (Martin 2026-12-05)', () => {
+  const rader = [{ id: '1', text: 'Här kör vi inte', viktigt: null, forfattare: 'Martin · idag 08:00' }];
+  function med(props: any) {
+    const cont = document.createElement('div'); document.body.appendChild(cont);
+    const root = createRoot(cont);
+    const onAvbryt = vi.fn(), onRadera = vi.fn(), onFlytta = vi.fn();
+    act(() => { root.render(<RaderaKommentarFraga rader={rader} onAvbryt={onAvbryt} onRadera={onRadera} onFlytta={props.flytta === false ? undefined : onFlytta} {...(props.kanTaBort === undefined ? {} : { kanTaBort: props.kanTaBort })} />); });
+    return { onAvbryt, onRadera, onFlytta };
+  }
+  it('med Flytta-valet: tre val — Avbryt (förvalt), Flytta och Ta bort kommentaren — och förklaringen', () => {
+    const a = med({});
+    expect(t('radera-kommentar-flytt-text')!.textContent).toContain('följer den med nästa symbol');
+    expect(t('radera-kommentar-ja')!.textContent).toBe('Radera och ta bort kommentaren');
+    expect(t('radera-kommentar-flytta')!.textContent).toContain('flytta kommentaren till nästa symbol');
+    expect(document.activeElement).toBe(t('radera-kommentar-avbryt'));
+    klick(t('radera-kommentar-flytta')); expect(a.onFlytta).toHaveBeenCalledTimes(1); expect(a.onRadera).not.toHaveBeenCalled();
+    klick(t('radera-kommentar-ja')); expect(a.onRadera).toHaveBeenCalledTimes(1);
+  });
+  it('kan man inte ta bort kommentaren (någon annans) finns bara Avbryt och Flytta — den kan inte lämnas kvar utan symbol', () => {
+    med({ kanTaBort: false });
+    expect(t('radera-kommentar-ja')).toBeNull();
+    expect(t('radera-kommentar-flytta')).not.toBeNull();
+    expect(t('radera-kommentar-avbryt')).not.toBeNull();
+  });
+  it('utan Flytta-valet är frågan som förut (Radera ändå)', () => {
+    med({ flytta: false });
+    expect(t('radera-kommentar-flytta')).toBeNull();
+    expect(t('radera-kommentar-ja')!.textContent).toBe('Radera ändå');
+  });
+});

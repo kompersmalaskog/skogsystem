@@ -47,7 +47,7 @@ describe('inget skriver markeringar direkt mot nätet — allt går via det loka
   });
   it('raderingen lägger en grav lokalt och glömmer "känd"-status (Ångra/undo sparar igen)', () => {
     const del = hook.slice(hook.indexOf('const deleteMarker = useCallback'), hook.indexOf('// ── Ladda när objektet byts'));
-    expect(del).toContain('await laggMarkeringDelete(oid, mid)');
+    expect(del).toContain('await laggMarkeringDelete(oid, mid,');
     expect(del.indexOf('refs.persistedIds.current.delete(mid)')).toBeLessThan(del.indexOf('await laggMarkeringDelete'));
   });
 });
