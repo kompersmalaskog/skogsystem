@@ -102,6 +102,14 @@ export async function skicka(p: KoPost): Promise<Utfall> {
         .update({ kommentar: p.kommentar }).eq('id', p.rundaId).eq('status', 'pagaende').select('*').maybeSingle();
       return dbUtfall(error, data, 'Rundan är avslutad — kommentaren går inte att ändra.');
     }
+    case 'observation': {
+      const { data, error } = await supabase.from('egenkontroll_punkt').insert({
+        id: p.punktId, egenkontroll_id: p.rundaId, ordning: 0, del: 'observation', kalla: 'observation', rubrik: 'Observation',
+        status: p.ton, avvikelse_typ: p.obsTyp, kommentar: p.kommentar, lat: p.lat, lng: p.lng, besvarad: p.tid,
+      }).select('*').maybeSingle();
+      if (error?.code === '23505') return { typ: 'ok' };   // raden finns redan: förra försöket kom fram
+      return dbUtfall(error, data, 'Observationen kunde inte läsas tillbaka.');
+    }
     case 'foto': {
       let uppladdad = p.uppladdad;
       if (!uppladdad) {
@@ -116,6 +124,8 @@ export async function skicka(p: KoPost): Promise<Utfall> {
         id: p.fotoId, egenkontroll_id: p.rundaId, punkt_id: p.punktId, sokvag: p.sokvag, lat: p.lat, lng: p.lng, tagen: p.tagen,
       }).select('*').maybeSingle();
       if (error?.code === '23505') return { typ: 'ok' };   // raden finns redan: förra försöket kom fram
+      // Punkten finns inte än (en observation som väntar i kön): försök igen, ge inte upp.
+      if (error?.code === '23503') return { typ: 'igen', orsak: 'punkten är inte sparad än', uppladdad };
       if (error) {
         const u = dbUtfall(error, data, '');
         return u.typ === 'igen' ? { ...u, uppladdad } : u;

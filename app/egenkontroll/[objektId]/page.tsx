@@ -32,7 +32,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { medVantande, vantandeRundKommentar, koLage, vantarText, tomtEllerNull, type KoPost } from '@/lib/egenkontrollKo';
+import { medVantande, vantandeObservationer, vantandeRundKommentar, koLage, vantarText, tomtEllerNull, type KoPost } from '@/lib/egenkontrollKo';
 import {
   laggIEgenkontrollKo, egenkontrollKoPoster, prenumereraEgenkontrollKo, korEgenkontrollKo, slangEgenkontrollPost,
   EGENKONTROLL_KO_SKICKAD, type SkickadDetalj,
@@ -67,7 +67,7 @@ import {
   type EgenkontrollFoto,
   type EgenkontrollProvyta,
 } from '@/lib/egenkontroll';
-import { signeraFoto } from '@/lib/egenkontrollfoto';
+import { signeraFoto, komprimeraBild } from '@/lib/egenkontrollfoto';
 import AvvikelseSheet, { type SheetLage } from '../AvvikelseSheet';
 import RundKarta from '../RundKarta';
 import KommentarKort from '../KommentarKort';
@@ -76,6 +76,7 @@ import { forfattarText, viktigtPerNyckel, type KommentarVy } from '@/lib/kartkom
 import StubbeSheet from '../StubbeSheet';
 import ProvytaSheet from '../ProvytaSheet';
 import ObservationSheet from '../ObservationSheet';
+import FotoObservationSheet from '../FotoObservationSheet';
 import NoteringSheet from '../NoteringSheet';
 import FotoNoteringYta from '../FotoNoteringYta';
 import RitaRad from '../RitaRad';
@@ -325,9 +326,12 @@ export default function EgenkontrollRundaPage() {
     const egna = vyServer.egenkontroll ? koPoster.filter((p) => p.rundaId === vyServer.egenkontroll!.id) : [];
     if (egna.length === 0) return vyServer;
     const rk = vantandeRundKommentar(egna);
+    // En observation som sparats utan täckning (Foto-knappen) syns direkt, innan servern har den.
+    const nyaObs = vantandeObservationer(egna, new Set(vyServer.observationer.map((o) => o.id))) as unknown as EgenkontrollPunkt[];
     return {
       ...vyServer,
       punkter: medVantande(vyServer.punkter, egna),
+      observationer: nyaObs.length > 0 ? [...vyServer.observationer, ...nyaObs] : vyServer.observationer,
       egenkontroll: vyServer.egenkontroll && rk !== undefined ? { ...vyServer.egenkontroll, kommentar: rk } : vyServer.egenkontroll,
     };
   }, [vyServer, koPoster]);
@@ -998,6 +1002,25 @@ export default function EgenkontrollRundaPage() {
    * "Notera har": positionen tas NU, i trycket. Saknas den (ingen fix an) startar bevakningen om i samma tryck -
    * i en installerad PWA pa iOS ges ingen platsprompt utan en riktig gest - och arket tar forsta duglig fix.
    */
+  // En observation som bara finns i kön (sparad utan täckning) kan inte ändras än: raden finns inte på servern.
+  const arVantande = (o: EgenkontrollPunkt) => (o as { vantar?: boolean }).vantar === true;
+
+  // FOTO FÖRST (2026-12-03): kameran öppnas i SAMMA tryck (iOS kräver en riktig gest), bilden komprimeras och arket kommer upp.
+  const fotoInput = useRef<HTMLInputElement>(null);
+  const [fotoObs, setFotoObs] = useState<Blob | null>(null);
+  const taFoto = () => {
+    setSparFel(null);
+    if (pos.status === 'saknas') pos.forsokIgen();
+    fotoInput.current?.click();
+  };
+  const fotoValt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fil = e.target.files?.[0];
+    e.target.value = '';
+    if (!fil) return;
+    try { setFotoObs(await komprimeraBild(fil)); }
+    catch (err) { setSparFel(err instanceof Error ? err.message : 'Bilden kunde inte behandlas.'); }
+  };
+
   const noteraHar = () => {
     setSparFel(null);
     if (pos.status === 'saknas') pos.forsokIgen();
@@ -1170,7 +1193,7 @@ export default function EgenkontrollRundaPage() {
           <ObservationLista
             observationer={observationer}
             fotoPerPunkt={fotoVisade}
-            onOppna={rundanKlar ? undefined : (o) => setObservationSheet({ lage: 'andra', observation: o })}
+            onOppna={rundanKlar ? undefined : (o) => { if (!arVantande(o)) setObservationSheet({ lage: 'andra', observation: o }); }}
           />
         </div>
       )}
@@ -1271,7 +1294,7 @@ export default function EgenkontrollRundaPage() {
               // En observation oppnas for andring bara medan rundan ar oppen - en klar runda ar last.
               onValjObservation={rundanKlar ? undefined : (id) => {
                 const o = observationer.find((q) => q.id === id);
-                if (o) setObservationSheet({ lage: 'andra', observation: o });
+                if (o && !arVantande(o)) setObservationSheet({ lage: 'andra', observation: o });
               }}
             />
             {/* PLANERARENS KOMMENTAR: ett tryck pa en pratbubbla pa kartan oppnar texten. Bara lasning. */}
@@ -1339,10 +1362,12 @@ export default function EgenkontrollRundaPage() {
                     {!rundanKlar ? (
                       <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'flex-end', gap: AVSTAND.s }}>
                         <KartKnapp ikon="add_location_alt" etikett="Notera här" onClick={noteraHar} stor smalt />
+                        <KartKnapp ikon="photo_camera" etikett="Foto" onClick={taFoto} ordSmalt />
+                        <input ref={fotoInput} type="file" accept="image/*" capture="environment" onChange={fotoValt} style={{ display: 'none' }} data-testid="foto-input" />
                         <KartKnapp ikon="edit" etikett="Rita" onClick={startaRita} ordSmalt />
                       </div>
                     ) : <span />}
-                    <div style={{ pointerEvents: 'auto' }}><KartKnapp ikon="layers" etikett="Lager" ariaLabel="Kartlager" onClick={oppnaLagerMeny} smalt /></div>
+                    <div style={{ pointerEvents: 'auto' }}><KartKnapp ikon="layers" etikett="Lager" ariaLabel="Kartlager" onClick={oppnaLagerMeny} ordSmalt /></div>
                   </>
                 )}
               </div>
@@ -1539,6 +1564,15 @@ export default function EgenkontrollRundaPage() {
         )}
 
         {/* NOTERA HAR / ANDRA EN OBSERVATION. Bildens sokvag bar punktens id (lasbarande - ror inte byggSokvag). */}
+        {fotoObs && vy?.egenkontroll && (
+          <FotoObservationSheet
+            bild={fotoObs}
+            egenkontrollId={vy.egenkontroll.id}
+            position={pos.status === 'ok' ? pos.position : null}
+            onStang={() => setFotoObs(null)}
+            onSparad={() => setFotoObs(null)}
+          />
+        )}
         {observationSheet && vy?.egenkontroll && (
           <ObservationSheet
             key={observationSheet.lage === 'ny' ? 'ny' : observationSheet.observation.id}

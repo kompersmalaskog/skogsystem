@@ -38,6 +38,8 @@ describe('ingen laser egenkontroll_punkt forbi lib/egenkontroll.ts', () => {
     const kedjor = Array.from(kalla.matchAll(/\.from\(\s*'egenkontroll_punkt'\s*\)[\s\S]*?;/g)).map((m) => m[0]);
     expect(kedjor.length).toBeGreaterThanOrEqual(4);
     for (const k of kedjor) {
+      // Undantaget: fotoflödets observation skapas av kön (INSERT med appens id, en rad, alltid kalla 'observation').
+      if (/\.insert\(/.test(k)) { expect(k).toMatch(/kalla:\s*'observation'/); expect(k).not.toMatch(/\.(update|delete|upsert)\(/); continue; }
       expect(k).toMatch(/\.update\(/);
       expect(k).toMatch(/\.eq\(\s*'id'/);
     }

@@ -29,14 +29,20 @@ export const OBSERVATION_TON: Record<ObservationTon, { etikett: string; tecken: 
   avvikelse: { etikett: 'Avvikelse', tecken: '✕' },
 };
 
-/** CHECK egenkontroll_punkt_avvikelse_typ_check, observationens fyra. Fler blir en lista - och da ett eget beslut. */
-export const OBSERVATION_TYPER = ['korspar', 'stubbhojd', 'hansyn', 'annat'] as const;
+/**
+ * CHECK egenkontroll_punkt_avvikelse_typ_check, observationens sju (Gränser, Upplägg och Toppar sedan fotoflödet 2026-12-03,
+ * migration 20261203172957). Ordningen är den knapparna visas i.
+ */
+export const OBSERVATION_TYPER = ['korspar', 'stubbhojd', 'grans', 'upplagg', 'hansyn', 'toppar', 'annat'] as const;
 export type ObservationTyp = (typeof OBSERVATION_TYPER)[number];
 
 export const OBSERVATION_TYP_ETIKETT: Record<ObservationTyp, string> = {
   korspar: 'Körspår',
   stubbhojd: 'Stubbhöjd',
+  grans: 'Gränser',
+  upplagg: 'Upplägg',
   hansyn: 'Hänsyn',
+  toppar: 'Toppar',
   annat: 'Annat',
 };
 
