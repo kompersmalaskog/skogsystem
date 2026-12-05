@@ -28,7 +28,8 @@ export function rutnatDagar(d: KlarData, planer: Record<string, MaskinPlan>, fra
  * Block för EN maskin: en trakt = ett eller flera segment. Ett segment börjar och slutar på en ARBETSDAG (helger ligger bara inuti),
  * bryts vid en vardag maskinen inte arbetar (ledighet, stopp) och vid månadens slut (delen efter är orange). Text står på första biten.
  */
-export function maskinSegment(m: KlarMaskin, p: MaskinPlan, sistaArbetsdag: string, onTrakt?: (objektId: string, roll: KlarMaskin['roll']) => void): RutnatSegment[] {
+/** sistaLovad: markägarens sista lovade dag för trakten och rollen (lib/tidskrav) — dagar efter den blir orange, som efter månadens slut. */
+export function maskinSegment(m: KlarMaskin, p: MaskinPlan, sistaArbetsdag: string, onTrakt?: (objektId: string, roll: KlarMaskin['roll']) => void, sistaLovad?: (objektId: string, roll: KlarMaskin['roll']) => string | null): RutnatSegment[] {
   const arb = new Set(m.dagar)
   const ut: RutnatSegment[] = []
   for (const r of p.rader) {
@@ -36,6 +37,7 @@ export function maskinSegment(m: KlarMaskin, p: MaskinPlan, sistaArbetsdag: stri
     // GROT och energiklippning ligger i kön (RPC version 2) och får typen i namnet, som i Klar-kortet.
     const titel = `${arVirke(r.trakt.typ) ? '' : `${KLAR_TYP_NAMN[r.trakt.typ]} `}${kortNamn(r.trakt.namn)}`
     const klick = onTrakt ? () => onTrakt(r.trakt.objekt_id, r.trakt.roll) : undefined
+    const lovad = sistaLovad?.(r.trakt.objekt_id, r.trakt.roll) ?? null
     let bit: { fran: string; senast: string; ton: 'normal' | 'orange' } | null = null
     let forsta = true
     const stang = () => {
@@ -46,7 +48,7 @@ export function maskinSegment(m: KlarMaskin, p: MaskinPlan, sistaArbetsdag: stri
     }
     for (let iso = r.fran; iso <= r.till; iso = plusDag(iso, 1)) {
       if (arb.has(iso)) {
-        const ton = iso > sistaArbetsdag ? 'orange' : 'normal'
+        const ton = iso > sistaArbetsdag || (lovad != null && iso > lovad) ? 'orange' : 'normal'
         if (bit && bit.ton !== ton) stang()
         if (!bit) bit = { fran: iso, senast: iso, ton }
         else bit.senast = iso
