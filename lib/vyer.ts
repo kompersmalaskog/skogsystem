@@ -59,6 +59,7 @@ export const VYER: Vy[] = [
   { id: 'uppfoljning', namn: 'Uppföljning', href: '/uppfoljning', ikon: 'monitoring', grupp: 'produktion', sokord: ['kpi', 'g15', 'produktion'] },
   { id: 'aptering', namn: 'Aptering', href: '/uppfoljning/fordelning', ikon: 'content_cut', grupp: 'produktion', sokord: ['fördelning', 'sortiment'] },
   { id: 'oversikt', namn: 'Översikt', href: '/oversikt', ikon: 'dashboard', grupp: 'produktion', sokord: ['karta', 'grot'] },
+  { id: 'overblick', namn: 'Överblick', href: '/oversikt?overblick=1', ikon: 'checklist', grupp: 'produktion', sokord: ['trakter', 'planerat', 'oplanerat', 'ordning', 'volym'] },
   { id: 'gallring', namn: 'Gallring', href: '/gallring', ikon: 'forest', grupp: 'produktion' },
   { id: 'massaved', namn: 'Massaved', href: '/massaved', ikon: 'straighten', grupp: 'produktion', bara: 'admin', sokord: ['massa', 'längd', 'medellängd', 'gallring'] },
   { id: 'helikopter', namn: 'Helikopter', href: '/helikopter', ikon: 'flight', grupp: 'produktion', sokord: ['beställt', 'prognos'] },
