@@ -42,11 +42,28 @@ describe('sidan frågar före radering', () => {
   });
   it('utan kommentar raderas direkt; med kommentar visas frågan och raderingen körs först vid Radera ändå', () => {
     expect(sida).toContain('if (rader.length === 0) { utfor(); return; }');
-    expect(sida).toContain('setRaderaKommentarFraga({ rader, utfor });');
+    expect(sida).toContain('setRaderaKommentarFraga({ rader, utfor, nyckel, markerId: String(id), omrade: nyckel.startsWith(\'omrade:\') });');
     expect(sida).toMatch(/<RaderaKommentarFraga rader=\{raderaKommentarFraga\.rader\} onAvbryt=\{\(\) => setRaderaKommentarFraga\(null\)\}/);
-    expect(sida).toContain('f.utfor(); }}');
+    expect(sida).toContain('onRadera={raderaMedKommentar}');   // utfor() körs först när man svarat (raderaMedKommentar / raderaOchFlytta)
+    expect(sida).toMatch(/const raderaMedKommentar = \(\) => \{[\s\S]*?f\.utfor\(\);/);
   });
   it('egna områden frågar på sin nyckel omrade:<id>, övriga på marker:<id>', () => {
-    expect(sida).toContain("marker.lineType === 'boundary' ? `omrade:${id}` : markerNyckel(id)");
+    expect(sida).toContain("marker.lineType === 'boundary' ? `omrade:${marker.id}` : markerNyckel(marker?.id)");
+  });
+});
+
+describe('kommentarerForRadering bär vem som får radera och vad som följer med markeringen (Martin 2026-12-05)', () => {
+  const kv = (id: string, skapad_av: string | null) => ({ id, objekt_id: 'o1', yta_nyckel: 'marker:9', text: 'Kör sakta', viktigt: null, skapad_av, namn: 'Martin', skapad_at: '2026-11-01T10:00:00Z', andrad_at: '2026-11-01T10:00:00Z', vantar: false });
+  it('en egen kommentar får raderas; någon annans inte (utom av admin)', () => {
+    const rader = [kv('a', 'jag'), kv('b', 'annan')];
+    const forare = kommentarerForRadering({ rader, nyckel: 'marker:9', objektId: 'o1', minId: 'jag', arAdmin: false });
+    expect(forare.map((r) => [r.id, r.kanRadera])).toEqual([['a', true], ['b', false]]);
+    const admin = kommentarerForRadering({ rader, nyckel: 'marker:9', objektId: 'o1', minId: 'jag', arAdmin: true });
+    expect(admin.every((r) => r.kanRadera)).toBe(true);
+  });
+  it('markeringens äldre kommentarfält är märkt aldre: det följer med markeringen och kan inte flyttas', () => {
+    const r = kommentarerForRadering({ rader: [kv('a', 'jag')], nyckel: 'marker:9', objektId: 'o1', aldreText: 'Gammal text', minId: 'jag', arAdmin: false });
+    expect(r.find((x) => x.aldre)?.text).toBe('Gammal text');
+    expect(r.find((x) => x.id === 'a')?.aldre).toBe(false);
   });
 });

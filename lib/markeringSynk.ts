@@ -9,7 +9,15 @@
 // Den här filen är ren logik: lagret (IndexedDB / minne) och skrivningarna mot Supabase kommer in utifrån, så allt går att testa utan webbläsare.
 // Samma mönster som fotokön (./fotoKo).
 
+import type { RaderingsKontext } from './markeringSkydd';
+
 export type SynkOp = 'upsert' | 'delete';
+
+/** Raderingens vy/maskin ur en väntande delete-post (äldre poster har ingen). */
+export const kontextUr = (v: { data: Record<string, any> | null }): RaderingsKontext | null => {
+  const r = v.data?.raderad;
+  return r && typeof r.vy === 'string' ? { vy: r.vy, maskin: typeof r.maskin === 'string' ? r.maskin : null } : null;
+};
 
 export interface VantandeMarkering {
   /** `${objektId}/${markerId}` — EN väntande ändring per markering (den senaste vinner lokalt) */
@@ -114,7 +122,8 @@ export interface SynkDeps {
   /** UPSERT av raderna. true = skrivet. */
   skrivUpsert: (rader: { objekt_id: string; marker_id: string; typ: string; data: Record<string, any> }[]) => Promise<boolean>;
   /** DELETE av en rad. true = borttagen (eller fanns inte). */
-  skrivDelete: (objektId: string, markerId: string) => Promise<boolean>;
+  /** `kontext` = vem/vilken vy raderingen gjordes från (loggas av databasen); saknas när en äldre kö-post inte bar den. */
+  skrivDelete: (objektId: string, markerId: string, kontext?: RaderingsKontext | null) => Promise<boolean>;
   nu?: () => number;
   /** något i kön ändrades (ny ändring, skickad, släppt) — driver indikatorn "N väntar" */
   paForandring?: () => void;
@@ -163,10 +172,10 @@ export function skapaMarkeringSynk(d: SynkDeps) {
     andrad();
   }
 
-  /** Markerar en markering som borttagen lokalt (grav tills servern bekräftat). Ersätter en väntande ändring av den. */
-  async function laggDelete(objektId: string, markerId: string): Promise<void> {
+  /** Markerar en markering som borttagen lokalt (grav tills servern bekräftat). Ersätter en väntande ändring av den. `kontext` (vy, maskin) följer med graven till servern. */
+  async function laggDelete(objektId: string, markerId: string, kontext?: RaderingsKontext | null): Promise<void> {
     await d.lager.put({
-      nyckel: markeringNyckel(objektId, markerId), objektId, markerId: String(markerId), op: 'delete', typ: '', data: null,
+      nyckel: markeringNyckel(objektId, markerId), objektId, markerId: String(markerId), op: 'delete', typ: '', data: kontext ? { raderad: { vy: kontext.vy, maskin: kontext.maskin } } : null,
       andrad: stampel(), forsok: 0, nastaForsok: 0,
     });
     andrad();
@@ -206,7 +215,7 @@ export function skapaMarkeringSynk(d: SynkDeps) {
       // Raderingar: en i taget.
       for (const v of forfallna.filter((x) => x.op === 'delete')) {
         try {
-          if (await d.skrivDelete(v.objektId, v.markerId)) { if (await kvittera(v)) andrad(); try { d.paSkickad?.({ antal: 1, vantatMs: nu() - v.andrad, forsok: v.forsok }); } catch { /* */ } }
+          if (await d.skrivDelete(v.objektId, v.markerId, kontextUr(v))) { if (await kvittera(v)) andrad(); try { d.paSkickad?.({ antal: 1, vantatMs: nu() - v.andrad, forsok: v.forsok }); } catch { /* */ } }
           else { await misslyckades(v); try { d.paMisslyckad?.({ antal: 1, forsok: v.forsok + 1, vad: 'delete' }); } catch { /* */ } }
         } catch { await misslyckades(v); try { d.paMisslyckad?.({ antal: 1, forsok: v.forsok + 1, vad: 'delete' }); } catch { /* */ } }
       }

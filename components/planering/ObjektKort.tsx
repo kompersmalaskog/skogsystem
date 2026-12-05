@@ -62,6 +62,8 @@ export interface ObjektKortProps {
   onPaTrakten: () => void;
   /** MASKINLÄGET: "Instruktioner på trakten (N) ›" — alla kommentarer per område, med förarens "✓ Uppfattat". Saknas/null = ingen rad (planeringsvyn och trakter utan instruktioner). */
   instruktioner?: { antal: number; nya: number; onOppna: () => void } | null;
+  /** PLANERAREN: "Kommentarer utan symbol · N" — kommentarer vars symbol raderats; öppnar listan med Återställ symbolen / Ta bort kommentaren. null/saknas = ingen rad. */
+  foraldralosa?: { antal: number; onOppna: () => void } | null;
   /** "Vad betyder kartan ›" — öppnar teckenförklaringen. Saknas = ingen rad. */
   onKarta?: () => void;
   /** "PEFC – vad gäller?" — kraven för traktens certifiering. Saknas = ingen rad. */
@@ -243,6 +245,9 @@ export default function ObjektKort(p: ObjektKortProps) {
           )}
           {paTrakten && (
             <RadKnapp forstaRad={!(p.instruktioner && p.instruktioner.antal > 0) && !(p.riskRad && p.onRisker) && !p.besok} testid="kort-pa-trakten" etikett={`På trakten · ${paTrakten}`} onTryck={p.onPaTrakten} />
+          )}
+          {p.foraldralosa && (
+            <RadKnapp testid="kort-foraldralosa" ikon="comments_disabled" farg={FARG.orange} etikett={`Kommentarer utan symbol · ${p.foraldralosa.antal}`} onTryck={p.foraldralosa.onOppna} under="Symbolen har raderats — återställ den eller ta bort kommentaren" />
           )}
           {p.onKarta && (
             <RadKnapp forstaRad={!paTrakten && !(p.instruktioner && p.instruktioner.antal > 0) && !(p.riskRad && p.onRisker) && !p.besok} testid="kort-vad-betyder-kartan" etikett="Vad betyder kartan" onTryck={p.onKarta} />
