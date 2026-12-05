@@ -154,3 +154,24 @@ export function byggEkTraktKort(i: {
     markeringar: ekKartMarkeringar({ kontext: i.kontext, origo: i.origo, kommentarer: i.kommentarer, objektId: i.objektId }),
   };
 }
+
+// ── Vilken maskin körde här (Martin 2026-12-05: "jag vill ju veta vilken maskin som var där") ────────────────────────────
+const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const dag = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return { d, m: MAN[m - 1] ?? '' }; };
+/** "19 nov", "19–20 nov", "30 nov–2 dec". */
+export function dagSpann(fran: string, till: string): string {
+  const a = dag(fran); const b = dag(till);
+  if (fran === till) return `${a.d} ${a.m}`;
+  return a.m === b.m ? `${a.d}–${b.d} ${a.m}` : `${a.d} ${a.m}–${b.d} ${b.m}`;
+}
+/** En rad per roll: "Skördare · Giant 19–20 nov" (flera maskiner i samma roll på samma rad). Inget spår = ingen rad, aldrig en gissning. */
+export function maskinRader(maskiner: ReadonlyArray<{ roll: 'skordare' | 'skotare'; namn: string; fran: string; till: string }> | null | undefined): { id: string; etikett: string; text: string }[] {
+  if (!maskiner?.length) return [];
+  const ut: { id: string; etikett: string; text: string }[] = [];
+  for (const roll of ['skordare', 'skotare'] as const) {
+    const m = maskiner.filter((x) => x.roll === roll);
+    if (!m.length) continue;
+    ut.push({ id: `maskin-${roll}`, etikett: roll === 'skordare' ? 'Skördare' : 'Skotare', text: m.map((x) => `${x.namn} ${dagSpann(x.fran, x.till)}`).join(', ') });
+  }
+  return ut;
+}

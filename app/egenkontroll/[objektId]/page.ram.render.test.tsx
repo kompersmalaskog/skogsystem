@@ -676,8 +676,10 @@ describe('INNAN DU BÖRJAR: förarens kort Hela trakten, en gång per runda', ()
 
   it('kommer av sig själv med Vidas text; "Börja rundan" stänger det och det kommer inte igen för samma runda', async () => {
     vyn.objektInfo = info;
+    vyn.maskinerPaTrakten = [{ roll: 'skordare', maskinId: 'G', namn: 'Giant', fran: '2026-11-19', till: '2026-11-20', dagar: 2 }];
     await montera();
     expect(text()).toContain('Spara alla ekar');
+    expect(text()).toContain('Giant 19–20 nov');
     const knapp = document.querySelector('[data-testid=oversikt-last]') as HTMLElement;
     expect(knapp.textContent).toBe('Börja rundan');
     await klick(knapp);

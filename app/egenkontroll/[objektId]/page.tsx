@@ -158,7 +158,7 @@ import { fagelKm, kmText } from '@/lib/objektVal';
 import { GUL } from '../svar';
 import { avslutaStatus, sistaSvaret, visaAvslutaRad } from '@/lib/egenkontrollAvsluta';
 import { forval, lasSett, naraPunkt, sparaSett, stegaSett } from '@/lib/egenkontrollSett';
-import { byggEkTraktKort, lasTraktLast, sparaTraktLast } from '@/lib/egenkontrollTraktKort';
+import { byggEkTraktKort, lasTraktLast, maskinRader, sparaTraktLast } from '@/lib/egenkontrollTraktKort';
 import InfoRam from '@/components/planering/InfoRam';
 import TraktOversikt from '@/components/planering/TraktOversikt';
 import { SymbolIkon } from '@/components/SymbolIkon';
@@ -1176,7 +1176,7 @@ export default function EgenkontrollRundaPage() {
 
       {/* Forutsattningarna ses en gang och scrollas bort - aldrig nere vid svarsknapparna (se filhuvudet i Forutsattningar.tsx). */}
       {!gaTill && (
-        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} />
+        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} kordaMaskiner={maskinRader(vy.maskinerPaTrakten)} />
       )}
 
       {/* RUNDANS KOMMENTAR: texten syns, ett tryck oppnar arket. En klar runda visar den skrivskyddad (ingen text = ingen rad). */}
@@ -1329,7 +1329,7 @@ export default function EgenkontrollRundaPage() {
               certLage={traktKort.certLage}
               tillForaren={traktKort.tillForaren}
               helaTrakten={traktKort.helaTrakten}
-              infor={[]}
+              infor={maskinRader(vy.maskinerPaTrakten)}
               markeringar={traktKort.markeringar}
               miljo={[]}
               ikon={(m: KartMarkering) => (m.slag === 'symbol' ? <SymbolIkon typ={m.typ} storlek={AVSTAND.xl + AVSTAND.xs} /> : <Ikon namn={m.slag === 'linje' ? 'timeline' : 'pentagon'} />)}

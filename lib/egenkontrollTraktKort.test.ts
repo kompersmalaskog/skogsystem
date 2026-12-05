@@ -46,3 +46,31 @@ describe('byggEkTraktKort', () => {
     expect(lasTraktLast('b')).toBe(false);
   });
 });
+
+import { dagSpann, maskinRader } from './egenkontrollTraktKort';
+import { maskinerUrSpar } from './egenkontroll';
+
+describe('vilken maskin körde här', () => {
+  it('körspårets dagar per roll och maskin — Tröjemåla: Giant 19–20 nov, 810E 20–24 nov', () => {
+    const m = maskinerUrSpar([
+      { maskin_id: 'JD810E', roll: 'skotare', datum: '2026-11-24' },
+      { maskin_id: 'PONS20SDJAA270231', roll: 'skordare', datum: '2026-11-19' },
+      { maskin_id: 'JD810E', roll: 'skotare', datum: '2026-11-20' },
+      { maskin_id: 'PONS20SDJAA270231', roll: 'skordare', datum: '2026-11-20' },
+      { maskin_id: 'X', roll: 'lastbil', datum: '2026-11-20' },
+    ], new Map([['PONS20SDJAA270231', 'Giant'], ['JD810E', '810E']]));
+    expect(maskinRader(m)).toEqual([
+      { id: 'maskin-skordare', etikett: 'Skördare', text: 'Giant 19–20 nov' },
+      { id: 'maskin-skotare', etikett: 'Skotare', text: '810E 20–24 nov' },
+    ]);
+  });
+  it('inget spår eller läsfel = ingen rad; okänt namn sägs', () => {
+    expect(maskinRader(null)).toEqual([]);
+    expect(maskinRader([])).toEqual([]);
+    expect(maskinerUrSpar([{ maskin_id: 'Z', roll: 'skordare', datum: '2026-11-01' }], new Map())[0].namn).toBe('Okänd maskin');
+  });
+  it('datumspann', () => {
+    expect(dagSpann('2026-11-19', '2026-11-19')).toBe('19 nov');
+    expect(dagSpann('2026-11-30', '2026-12-02')).toBe('30 nov–2 dec');
+  });
+});
