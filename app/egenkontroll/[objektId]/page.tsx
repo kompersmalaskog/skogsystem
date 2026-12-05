@@ -103,7 +103,7 @@ import { ritningTillKoordinater, type Notering, type NoteringVerktyg } from '@/l
 import ObservationLista, { observationAntalText } from '../ObservationLista';
 import ProvyteLista, { type MinPosition } from '../ProvyteLista';
 import Forutsattningar from '../Forutsattningar';
-import KartLagerMeny from '@/components/KartLagerMeny';
+import LagerArk from '../LagerArk';
 import { BASKARTOR, BASKARTA_DEFAULT, type BaskartaId } from '@/lib/mapLayers';
 import { useMapLayers, useStringSetting } from '@/lib/hooks/useMapLayers';
 import { useEgenkontrollLager } from '@/lib/hooks/useEgenkontrollLager';
@@ -1486,21 +1486,17 @@ export default function EgenkontrollRundaPage() {
 
       {/* Allt nedan ligger UTANFOR kartans omslag: formularen, dialogen och menyn ska oppnas OVANPA kartan och arket (z-index over 1000). */}
 
-        {/* MENYN - samma komponent som planeringsvyn ska anvanda i PR B.
-            Bara de props som hor till egenkontrollen skickas; planeringens sex
-            sektioner far inga och ritas darfor inte alls. */}
-        <KartLagerMeny
+        {/* LAGER - samma ark/panel som planeringsvyns Lager (components/planering/PlusArk, bara="lager").
+            OVER toppfaltet (1000) och kartan (1150): ett lager under sitt eget underlag ar en knapp som fyrar utan att nagot syns. */}
+        <LagerArk
           oppen={lagerMeny}
           onStang={() => setLagerMeny(false)}
-          // OVER toppfaltet (1000) och kartlagret (40). Menyn oppnas fran kartan, och
-          // en meny under sitt eget underlag ar en knapp som fyrar utan att
-          // nagot syns - se doc-kommentaren i KartLagerMeny.
           zIndex={1250}
           mapType={baskarta}
           setMapType={setBaskarta}
           overlays={overlays}
           setOverlays={setOverlays}
-          egnaLager={lagerRaderLista}
+          egna={lagerRaderLista}
           egnaVarden={egnaVarden}
           setEgnaVarden={setEgnaVarden}
         />

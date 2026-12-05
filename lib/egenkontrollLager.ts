@@ -167,7 +167,7 @@ export function sparLasningUr(rader: { roll: SparRoll; linjer: unknown[]; dagar?
 // Raderna i menyn
 // ---------------------------------------------------------------------------
 
-/** Samma form som EgetLager i components/KartLagerMeny.tsx (de ar strukturellt lika; lib importerar aldrig en komponent). */
+/** Samma form som EgetLager i app/egenkontroll/LagerArk.tsx (de ar strukturellt lika; lib importerar aldrig en komponent). */
 export type LagerRad = {
   id: LagerNyckel;
   namn: string;

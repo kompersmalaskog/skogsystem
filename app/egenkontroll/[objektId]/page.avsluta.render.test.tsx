@@ -92,7 +92,7 @@ vi.mock('../AvvikelseSheet', () => ({
 }));
 vi.mock('../Forutsattningar', () => ({ default: () => null }));
 vi.mock('../GaTillYta', () => ({ default: () => null }));
-vi.mock('@/components/KartLagerMeny', () => ({ default: () => null }));
+vi.mock('@/app/egenkontroll/LagerArk', () => ({ default: () => null }));
 
 import Sida from './page';
 

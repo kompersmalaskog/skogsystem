@@ -66,6 +66,8 @@ export interface LagerRad {
   segment?: { varde: string; alternativ: { id: string; namn: string }[]; onVal: (id: string) => void };
   /** Ett reglage under raden (Kartan tydligare): visas bara när raden är påslagen/vald. Sparas per enhet av sidan. */
   reglage?: LagerReglage;
+  /** Lagret finns inte här eller går inte att läsa: raden är grå, visar "av" och går inte att trycka på. `under` säger varför. */
+  avstangd?: boolean;
   onTryck: () => void;
 }
 /** Reglaget under en lagerrad: ett värde mellan min och max (steg), med en ord-ände åt vardera hållet. Gäller direkt när man drar. */
@@ -143,10 +145,12 @@ function Cirkel({ p, px = CIRKEL_PX }: { p: PlusPostVy; px?: number }) {
   );
 }
 
-export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppen = true, dockRad, dockNu, onPost, onSparaDocka, onAterstall, onStang }: {
+const ingenting = () => {};
+
+export function PlusArk({ data, flik: flikProp, onFlik = ingenting, bred: bredProp, lage = 'ark', oppen = true, dockRad, dockNu = [], onPost = ingenting, onSparaDocka = ingenting, onAterstall = ingenting, onStang, bara, zIndex = 650 }: {
   data: ArkData;
   flik: FlikId;
-  onFlik: (f: FlikId) => void;
+  onFlik?: (f: FlikId) => void;
   /** minst 760 px brett: allt i en rad överst och två kolumner av kategorier/grupper (ignoreras i panelen — den är smal) */
   bred: boolean;
   /** 'ark' = nerifrån (under 900 px, som förut), 'panel' = från höger (900 px och bredare) */
@@ -156,14 +160,20 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
   /** panelen: dockans symboler som en rad överst, ovanför flikarna (sidan/PlusRad bygger knapparna — samma som i dockan) */
   dockRad?: React.ReactNode;
   /** dockans platser just nu (fasta först, sedan mest använda) */
-  dockNu: PlusPostVy[];
-  onPost: (nyckel: string) => void;
+  dockNu?: PlusPostVy[];
+  onPost?: (nyckel: string) => void;
   /** Klar i Redigera: dockans nya platser (nycklar, i ordning). Anropas bara om något ändrats. */
-  onSparaDocka: (nycklar: string[]) => void;
+  onSparaDocka?: (nycklar: string[]) => void;
   /** Återställ längst ner i Redigera: sidan frågar (appens egen dialog) och anropar `klart` först när dockan är återställd */
-  onAterstall: (klart: () => void) => void;
+  onAterstall?: (klart: () => void) => void;
   onStang: () => void;
+  /** 'lager' = bara Lager-fliken, utan flikrad: rubriken "Lager" och krysset. Samma ark/panel och samma rader som planeringsvyns Lager
+   *  (egenkontrollens Lager-knapp, 2026-12-05: "lager sidan ska vara samma som planeringsvyn"). */
+  bara?: 'lager';
+  /** Panelens/arkets z-index (bakgrundsfångsten ligger ett steg under). 650 i planeringsvyn; en vy vars karta ligger högre skickar ett högre. */
+  zIndex?: number;
 }) {
+  const flik: FlikId = bara ?? flikProp;
   const panel = lage === 'panel';
   const bred = panel ? false : bredProp;
   // Panelen startar utanför skärmen och glider in en bildruta efter monteringen (samma mönster som dockan).
@@ -426,18 +436,20 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
 
   // En rad i Lager: liten förhandsbild, namn (+ ev. under), strömbrytare / bock / pil till höger
   // Raden själv (knappen). Utan reglage är markupen EXAKT den gamla (kanten på knappen); med reglage bär omslaget kanten så att reglaget ligger innanför raden.
+  // En avstängd rad (lagret finns inte här) visar alltid "av", går inte att trycka på och är grå — `under` säger varför.
   const lagerKnapp = (r: LagerRad, gid: string, kantUnder: boolean) => (
-    <button key={r.id} type="button" data-testid={`plus-lager-${gid}-${r.id}`} data-pa={r.typ === 'knapp' ? undefined : r.pa ? '1' : '0'} data-typ={r.typ}
-      role={r.typ === 'vaxel' ? 'switch' : undefined} aria-checked={r.typ === 'vaxel' ? !!r.pa : undefined}
-      onClick={r.onTryck}
+    <button key={r.id} type="button" data-testid={`plus-lager-${gid}-${r.id}`} data-pa={r.typ === 'knapp' ? undefined : r.pa && !r.avstangd ? '1' : '0'} data-typ={r.typ}
+      data-avstangd={r.avstangd ? '1' : undefined} aria-disabled={r.avstangd ? true : undefined}
+      role={r.typ === 'vaxel' ? 'switch' : undefined} aria-checked={r.typ === 'vaxel' ? !!r.pa && !r.avstangd : undefined}
+      onClick={r.avstangd ? undefined : r.onTryck}
       style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.m, width: '100%', minHeight: BILD_H + AVSTAND.l + AVSTAND.s, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, textAlign: 'left', border: 'none', borderBottom: kantUnder ? `1px solid ${FARG.linje}` : 'none', background: 'transparent',
-        color: FARG.text, fontFamily: 'inherit', cursor: 'pointer', touchAction: 'manipulation' }}>
-      {r.bild && <span aria-hidden="true" style={{ flexShrink: 0, width: BILD_B, height: BILD_H, borderRadius: RADIE.rad - AVSTAND.xs / 2, background: r.bild, boxShadow: `inset 0 0 0 1px ${FARG.linje}` }} />}
+        color: r.avstangd ? FARG.text3 : FARG.text, fontFamily: 'inherit', cursor: r.avstangd ? 'default' : 'pointer', touchAction: 'manipulation' }}>
+      {r.bild && <span aria-hidden="true" style={{ flexShrink: 0, width: BILD_B, height: BILD_H, borderRadius: RADIE.rad - AVSTAND.xs / 2, background: r.bild, boxShadow: `inset 0 0 0 1px ${FARG.linje}`, opacity: r.avstangd ? 0.4 : 1 }} />}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', ...TYP.text }}>{r.namn}</span>
-        {r.under && <span style={{ display: 'block', ...TYP.meta, color: FARG.text2 }}>{r.under}</span>}
+        {r.under && <span style={{ display: 'block', ...TYP.meta, color: r.avstangd ? FARG.text3 : FARG.text2 }}>{r.under}</span>}
       </span>
-      {r.typ === 'vaxel' && <Brytare pa={!!r.pa} />}
+      {r.typ === 'vaxel' && <span style={{ display: 'flex', opacity: r.avstangd ? 0.4 : 1 }}><Brytare pa={!!r.pa && !r.avstangd} /></span>}
       {r.typ === 'val' && <span style={{ width: BADGE_PX, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>{r.pa && <Bock farg={FARG.bla} />}</span>}
       {r.typ === 'knapp' && <Pil />}
     </button>
@@ -507,11 +519,13 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
   // Rubrikraden (flikar, Redigera, kryss) och innehållet är DETSAMMA i arket och panelen — en uppsättning, två ramar.
   const rubrikRad = (
     <div style={{ flexShrink: 0, display: 'grid', alignItems: 'center', gap: `${AVSTAND.xs}px ${AVSTAND.m}px`, padding: `0 ${AVSTAND.l}px ${AVSTAND.s}px`,
-      ...(bred
+      ...(bred && !bara
         ? { gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gridTemplateAreas: '"redigera flikar stang"' }
         : { gridTemplateColumns: 'minmax(0, 1fr) auto', gridTemplateAreas: '"flikar stang"' }) }}>
-      {bred && <div style={{ gridArea: 'redigera', justifySelf: 'start' }}>{redigeraKnapp}</div>}
-      <div style={{ gridArea: 'flikar', minWidth: 0 }}>{flikRad}</div>
+      {bred && !bara && <div style={{ gridArea: 'redigera', justifySelf: 'start' }}>{redigeraKnapp}</div>}
+      <div style={{ gridArea: 'flikar', minWidth: 0 }}>{bara === 'lager'
+        ? <span data-testid="plus-ark-rubrik" style={{ display: 'block', ...TYP.rubrik, color: FARG.text }}>Lager</span>
+        : flikRad}</div>
       <div style={{ gridArea: 'stang', justifySelf: 'end' }}>{stangKnapp}</div>
     </div>
   );
@@ -531,11 +545,11 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
     const minskadRorelse = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return (
       <>
-        {oppen && <div data-testid="plus-bakgrund" onClick={stangBakgrund} style={{ position: 'fixed', inset: 0, zIndex: 640 }} />}
-        <div ref={arkRef} role="dialog" aria-label="Alla" data-testid="plus-alla-panel" data-lage="panel" data-oppen={oppen ? '1' : '0'} data-redigerar={redigerar ? '1' : '0'}
+        {oppen && <div data-testid="plus-bakgrund" onClick={stangBakgrund} style={{ position: 'fixed', inset: 0, zIndex: zIndex - 10 }} />}
+        <div ref={arkRef} role="dialog" aria-label={bara ? 'Lager' : 'Alla'} data-testid="plus-alla-panel" data-lage="panel" data-oppen={oppen ? '1' : '0'} data-redigerar={redigerar ? '1' : '0'}
           aria-hidden={oppen ? undefined : true}
           style={{ position: 'fixed', top: `calc(env(safe-area-inset-top, 0px) + ${AVSTAND.s}px)`, right: AVSTAND.s, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${AVSTAND.s}px)`,
-            width: `min(${PANEL_BREDD_PX}px, calc(100vw - ${2 * AVSTAND.s}px))`, zIndex: 650, boxSizing: 'border-box', background: FARG.kort, color: FARG.text, fontFamily: 'inherit',
+            width: `min(${PANEL_BREDD_PX}px, calc(100vw - ${2 * AVSTAND.s}px))`, zIndex, boxSizing: 'border-box', background: FARG.kort, color: FARG.text, fontFamily: 'inherit',
             display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain', paddingTop: AVSTAND.l, borderRadius: RADIE.sheet, border: `1px solid ${FARG.linje}`,
             transform: glidInne ? 'translateX(0)' : `translateX(calc(100% + ${2 * AVSTAND.s}px))`, pointerEvents: oppen ? 'auto' : 'none',
             transition: minskadRorelse ? 'none' : `transform ${RORELSE.byte}ms ${RORELSE.kurva}` }}>
@@ -555,9 +569,9 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
   // ── ARK (< 900 px): nerifrån, exakt som förut ──
   return (
     <>
-      <div data-testid="plus-bakgrund" onClick={stangBakgrund} style={{ position: 'fixed', inset: 0, zIndex: 640 }} />
-      <div ref={arkRef} role="dialog" aria-label="Alla" data-testid="plus-alla-panel" data-detent={detent} data-redigerar={redigerar ? '1' : '0'}
-        style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 650, boxSizing: 'border-box', background: FARG.kort, color: FARG.text, fontFamily: 'inherit', display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain',
+      <div data-testid="plus-bakgrund" onClick={stangBakgrund} style={{ position: 'fixed', inset: 0, zIndex: zIndex - 10 }} />
+      <div ref={arkRef} role="dialog" aria-label={bara ? 'Lager' : 'Alla'} data-testid="plus-alla-panel" data-detent={detent} data-redigerar={redigerar ? '1' : '0'}
+        style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex, boxSizing: 'border-box', background: FARG.kort, color: FARG.text, fontFamily: 'inherit', display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain',
           borderRadius: `${RADIE.sheet}px ${RADIE.sheet}px 0 0`, borderTop: `1px solid ${FARG.linje}`, height: hojd, maxHeight: '100%',
           transition: dragPx != null ? 'none' : `height ${RORELSE.sheet}ms ${RORELSE.kurva}` }}>
         <button type="button" aria-label={detent === 'halv' ? 'Dra upp arket' : 'Dra ned arket'} data-testid="plus-ark-grepp"
