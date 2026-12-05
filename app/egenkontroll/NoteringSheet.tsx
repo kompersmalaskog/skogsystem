@@ -30,6 +30,20 @@ const fotoInmatning = (fotoId: string, p: FotoPlats): NonNullable<NoteringInmatn
 /** Etikettens plats på bilden för en given text: det fotoytan räknat ut (ankare u/v, förskjutning klämd mot SKÄRMENS ruta, rutan). */
 export type FotoPlats = NoteringForskjutning;
 
+/**
+ * Var en notering sparas. Utelämnat = databasen (skapaNotering/andraNotering). Fotoarket innan fotot sparats (rita på fotot direkt) ger
+ * utkast i minnet i stället — de läggs i kön när fotot sparas (lib/egenkontrollFotoUtkast.ts).
+ */
+export type NoteringLagring = {
+  skapa: (i: NoteringInmatning) => Promise<void> | void;
+  andra: (id: string, nytt: { etikett: string; avsikt: NoteringAvsikt; forskjutning?: NoteringForskjutning }) => Promise<void> | void;
+};
+
+export const DATABAS_LAGRING: NoteringLagring = {
+  skapa: async (i) => { await skapaNotering(i); },
+  andra: async (id, nytt) => { await andraNotering(id, nytt); },
+};
+
 export type NoteringSheetProps =
   | {
     lage: 'ny'; egenkontrollId: string; verktyg: NoteringVerktyg; koordinater: [number, number][]; onStang: () => void; onSparad: () => void;
@@ -37,9 +51,11 @@ export type NoteringSheetProps =
     foto?: { fotoId: string; plats: (etikett: string) => FotoPlats };
     /** Förifylld text (punktens namn på ett foto). Går att ändra. */
     startText?: string;
+    lagring?: NoteringLagring;
   }
   | {
     lage: 'andra'; notering: Notering; onStang: () => void; onSparad: () => void;
+    lagring?: NoteringLagring;
     /** Ett foto: etikettens plats för den nya texten (en annan text är en annan ruta), klämd mot ytan. */
     plats?: (etikett: string) => FotoPlats;
   };
@@ -62,6 +78,7 @@ export default function NoteringSheet(props: NoteringSheetProps) {
   const taBort = !arNy && tom;
   const kanKlicka = !sparar && (arNy ? !tom : taBort || (andrad && !tom));
 
+  const lagring = props.lagring ?? DATABAS_LAGRING;
   const klar = async () => {
     if (!kanKlicka) return;
     setSparar(true);
@@ -72,11 +89,11 @@ export default function NoteringSheet(props: NoteringSheetProps) {
           id: idRef.current, egenkontrollId: props.egenkontrollId, verktyg: props.verktyg, etikett: text, avsikt, koordinater: props.koordinater,
           ...(props.foto ? { foto: fotoInmatning(props.foto.fotoId, props.foto.plats(rensaEtikett(text))) } : {}),
         };
-        await skapaNotering(i);
+        await lagring.skapa(i);
       } else {
         // En ny text är en ny ruta: på ett foto räknas platsen om och klämms mot bilden (samma funktion som renderar).
         const p = props.plats && !arTomEtikett(text) ? props.plats(rensaEtikett(text)) : null;
-        await andraNotering(props.notering.id, {
+        await lagring.andra(props.notering.id, {
           etikett: text, avsikt,
           ...(p ? { forskjutning: p } : {}),
         });

@@ -6,6 +6,7 @@
 // egenkontroll_last, bucketens policy): på en avslutad runda avvisar den skrivningen, och felet blir då "Rundan är avslutad" och posten ger upp.
 
 import { supabase } from '@/lib/supabase';
+import { skrivKoadFotoNotering } from './egenkontroll';
 import {
   skapaEgenkontrollKo, skapaIndexedDbKoLager, skapaMinnesKoLager,
   type EgenkontrollKo, type KoPost, type NyPost, type Utfall,
@@ -131,6 +132,13 @@ export async function skicka(p: KoPost): Promise<Utfall> {
         return u.typ === 'igen' ? { ...u, uppladdad } : u;
       }
       return { typ: 'ok', rad: data };
+    }
+    case 'notering': {
+      const { data, error } = await skrivKoadFotoNotering(supabase, p);
+      if (error?.code === '23505') return { typ: 'ok' };   // raden finns redan: förra försöket kom fram
+      // Fotots rad finns inte än (låstriggern säger "hör inte till rundan", annars främmande nyckel): försök igen, ge inte upp.
+      if (error && (error.code === '23503' || /hor inte till/i.test(error.message ?? ''))) return { typ: 'igen', orsak: 'fotot är inte sparat än' };
+      return dbUtfall(error, data, 'Noteringen kunde inte läsas tillbaka.');
     }
   }
 }

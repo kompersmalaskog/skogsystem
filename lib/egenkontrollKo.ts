@@ -18,7 +18,7 @@
 //  - Allt är idempotent: fotot har ett id från appen och laddas upp utan överskrivning (finns redan = kom fram förra gången), raden skrivs med
 //    samma id (23505 = finns redan). Uppdateringar sätter samma värden igen.
 
-export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation';
+export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation' | 'notering';
 
 interface KoBas {
   /** Postens id (också nyckeln i lagret). */
@@ -49,7 +49,15 @@ export type KoPost =
    * Den ligger i samma "fil" som punkten (`punkt:id`), och fotona som hör till den väntar på raden: ett foto vars punkt inte finns än får
    * 23503 och försöker igen i stället för att ge upp.
    */
-  | (KoBas & { typ: 'observation'; punktId: string; ton: string; obsTyp: string; kommentar: string | null; lat: number; lng: number; tid: string });
+  | (KoBas & { typ: 'observation'; punktId: string; ton: string; obsTyp: string; kommentar: string | null; lat: number; lng: number; tid: string })
+  /**
+   * En notering ritad på ett foto INNAN det sparades (2026-12-04). Den ligger i fotots fil (`foto:<id>`), så den skickas efter fotot,
+   * och har appens id (23505 = kom fram förra gången). [u, v] i bildens koordinater, förskjutningen redan klämd (lib/egenkontrollFotoUtkast.ts).
+   */
+  | (KoBas & {
+      typ: 'notering'; noteringId: string; fotoId: string; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
+      koordinater: [number, number][]; dx: number; dy: number;
+    });
 
 /** Det anroparen ger — resten fylls i av kön. */
 export type NyPost = KoPost extends infer P ? (P extends KoPost ? Omit<P, keyof KoBas> & { rundaId: string } : never) : never;
@@ -92,7 +100,7 @@ export const backoffMs = (forsok: number) => Math.min(120_000, 5_000 * 2 ** Math
 
 /** Vilken "fil" en post skriver i: posterna i samma fil skickas i ordning, olika filer oberoende av varandra. */
 export function koFil(p: Pick<KoPost, 'typ' | 'rundaId'> & { punktId?: string; fotoId?: string }): string {
-  if (p.typ === 'foto') return `foto:${p.fotoId}`;
+  if (p.typ === 'foto' || p.typ === 'notering') return `foto:${p.fotoId}`;
   if (p.typ === 'rundkommentar') return `runda:${p.rundaId}`;
   return `punkt:${p.punktId}`;
 }
@@ -228,7 +236,7 @@ type PunktFalt = { id: string; status: string | null; avvikelse_typ: string | nu
  * omläsning från servern aldrig "tar tillbaka" ett svar som väntar. Poster som gett upp läggs INTE på (de är inte sparade och ska inte se ut så).
  */
 export function medVantande<T extends PunktFalt>(punkter: T[], poster: KoPost[]): T[] {
-  const aktiva = poster.filter((p) => !p.fel && p.typ !== 'foto' && p.typ !== 'rundkommentar' && p.typ !== 'observation').sort((a, b) => a.seq - b.seq);
+  const aktiva = poster.filter((p) => !p.fel && (p.typ === 'svar' || p.typ === 'angra' || p.typ === 'avvikelse' || p.typ === 'kommentar')).sort((a, b) => a.seq - b.seq);
   if (aktiva.length === 0) return punkter;
   const perId = new Map<string, KoPost[]>();
   for (const p of aktiva) { const id = (p as { punktId: string }).punktId; (perId.get(id) ?? perId.set(id, []).get(id)!).push(p); }
@@ -281,7 +289,7 @@ export function koLage(poster: KoPost[]): { vantar: number; fotoVantar: number; 
 
 export const KO_ETIKETT: Record<KoTyp, string> = {
   svar: 'Ett svar', angra: 'Ett ångrat svar', avvikelse: 'En avvikelse', kommentar: 'En kommentar', foto: 'Ett foto', rundkommentar: 'Rundans kommentar',
-  observation: 'En observation',
+  observation: 'En observation', notering: 'En notering på ett foto',
 };
 
 /** Raden i rundan när något väntar. null = inget väntar. */

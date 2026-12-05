@@ -20,14 +20,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ikon from '@/components/design/Ikon';
 import { AVSTAND, FARG, KNAPP, LAYOUT, RADIE, TRAFFYTA, TYP, medSafeBotten } from '@/lib/design/tokens';
-import { andraNotering } from '@/lib/egenkontroll';
 import { arDubbeltryck, type TryckPunkt } from '@/lib/ritaPunkter';
 import { klamEtikett, type Notering, type NoteringVerktyg, verktygTillForm } from '@/lib/egenkontrollNotering';
 import {
   FOTO_ETIKETT_PAD_EM, FOTO_ETIKETT_RADHOJD_EM, FOTO_FORM, fotoKoordinaterGiltiga, fotoRitningTillKoordinater, ledarlinje, pilspets,
   planeraFotoEtiketter, skarmEtikettAndel, skarmEtikettPx, tryckTillUV, type FotoNoteringForm, type PlaceradFotoEtikett,
 } from '@/lib/egenkontrollFotoEtikett';
-import NoteringSheet, { type FotoPlats } from './NoteringSheet';
+import NoteringSheet, { DATABAS_LAGRING, type FotoPlats, type NoteringLagring } from './NoteringSheet';
 import RitaRad from './RitaRad';
 
 export type FotoNoteringYtaProps = {
@@ -47,6 +46,12 @@ export type FotoNoteringYtaProps = {
   onStang: () => void;
   /** Läs om rundans noteringar efter en ändring. Ytan väntar in den innan den släpper sin egen bild av läget. */
   onAndrad: () => Promise<void> | void;
+  /** Förifylld text på en ny notering. Utelämnat = rubriken (punktens namn). */
+  startText?: string;
+  /** Var noteringarna sparas. Utelämnat = databasen; fotoarket innan fotot sparats ger utkast i minnet. */
+  lagring?: NoteringLagring;
+  /** Text på knappen uppe till vänster (utkast: "Klar" — det man ritat följer med fotot). Utelämnat = "Stäng". */
+  klarText?: string;
 };
 
 /** Ett drag längre än så här (px) är ett drag; kortare är ett tryck på etiketten. */
@@ -64,7 +69,7 @@ function passa(box: Mal, nat: Mal): { x: number; y: number; b: number; h: number
   return { x: (box.w - b) / 2, y: (box.h - h) / 2, b, h };
 }
 
-export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, noteringar, noteringarFel = false, last, onStang, onAndrad }: FotoNoteringYtaProps) {
+export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, noteringar, noteringarFel = false, last, onStang, onAndrad, lagring = DATABAS_LAGRING, klarText, startText }: FotoNoteringYtaProps) {
   const [index, setIndex] = useState(Math.max(0, Math.min(start, foton.length - 1)));
   const [box, setBox] = useState<Mal | null>(null);
   const [nat, setNat] = useState<Record<string, Mal>>({});
@@ -203,7 +208,7 @@ export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, 
     setSparar(true);
     setFel(null);
     try {
-      await andraNotering(n.id, { etikett: n.etikett, avsikt: n.avsikt, forskjutning: { u: p.ankare.x, v: p.ankare.y / bildHojd, bildHojd, dx: k.dx, dy: k.dy, ruta: p.ruta } });
+      await lagring.andra(n.id, { etikett: n.etikett, avsikt: n.avsikt, forskjutning: { u: p.ankare.x, v: p.ankare.y / bildHojd, bildHojd, dx: k.dx, dy: k.dy, ruta: p.ruta } });
       await onAndrad();
     } catch (err) {
       setFel(err instanceof Error ? err.message : 'Etiketten gick inte att flytta.');
@@ -250,7 +255,7 @@ export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, 
     >
       {/* HUVUD: Stäng till vänster (blå = navigerar), namnet i mitten, bläddra om punkten har flera foton. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s, padding: `0 ${AVSTAND.l}px`, minHeight: TRAFFYTA.primar, flexShrink: 0 }}>
-        <button type="button" onClick={onStang} style={{ ...KNAPP.lank, width: 'auto', flexShrink: 0 }}>Stäng</button>
+        <button type="button" onClick={onStang} style={{ ...KNAPP.lank, width: 'auto', flexShrink: 0 }}>{klarText ?? 'Stäng'}</button>
         <span style={{ ...TYP.listtitel, flex: 1, minWidth: 0, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rubrikRad}</span>
         <span style={{ display: 'flex', flexShrink: 0, width: foton.length > 1 ? undefined : 'auto' }}>
           {foton.length > 1 ? (
@@ -423,7 +428,8 @@ export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, 
             egenkontrollId={egenkontrollId}
             verktyg={sheet.verktyg}
             koordinater={sheet.koordinater}
-            startText={rubrik}
+            startText={startText ?? rubrik}
+            lagring={lagring}
             foto={{
               fotoId: foto.id,
               plats: (text) => platsFor(text, { ...verktygTillForm(sheet.verktyg), punkter: sheet.koordinater }, null),
@@ -437,6 +443,7 @@ export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, 
             lage="andra"
             notering={sheet.notering}
             plats={(text) => platsFor(text, null, sheet.notering)}
+            lagring={lagring}
             onStang={() => setSheet(null)}
             onSparad={() => { setSheet(null); void onAndrad(); }}
           />

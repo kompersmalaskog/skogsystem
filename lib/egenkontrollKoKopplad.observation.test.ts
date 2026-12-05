@@ -41,3 +41,26 @@ describe('fotot på en observation som inte nått servern', () => {
     expect(await skicka(foto)).toEqual({ typ: 'igen', orsak: 'punkten är inte sparad än', uppladdad: true });
   });
 });
+
+describe('en notering ritad på fotot innan det sparades', () => {
+  const not: KoPost = {
+    ...bas, typ: 'notering', noteringId: 'n1', fotoId: 'f1', ntyp: 'linje', pil: true, etikett: 'Körskada', avsikt: 'blev',
+    koordinater: [[0.1, 0.1], [0.4, 0.4]], dx: 0.05, dy: 0.02,
+  };
+  it('skrivs med appens id på fotot', async () => {
+    expect((await skicka(not)).typ).toBe('ok');
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1', underlag: 'foto', foto_id: 'f1', typ: 'linje', pil: true, etikett_dx: 0.05 }));
+  });
+  it('fotots rad finns inte än (låstriggern) försöker igen', async () => {
+    svar.insert = { data: null, error: { code: '23514', message: 'Fotot hor inte till den har rundan' } };
+    expect((await skicka(not)).typ).toBe('igen');
+  });
+  it('23505 = redan sparad', async () => {
+    svar.insert = { data: null, error: { code: '23505', message: 'duplicate' } };
+    expect((await skicka(not)).typ).toBe('ok');
+  });
+  it('avslutad runda ger upp', async () => {
+    svar.insert = { data: null, error: { code: '23514', message: 'Egenkontrollen ar avslutad och noteringarna kan inte andras' } };
+    expect((await skicka(not)).typ).toBe('ge_upp');
+  });
+});
