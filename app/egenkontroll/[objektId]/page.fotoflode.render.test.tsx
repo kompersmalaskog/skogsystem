@@ -89,7 +89,7 @@ vi.mock('../RundKarta', () => ({
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
 vi.mock('../Forutsattningar', () => ({ default: () => null }));
 vi.mock('../GaTillYta', () => ({ default: () => null }));
-vi.mock('@/components/KartLagerMeny', () => ({ default: () => null }));
+vi.mock('@/app/egenkontroll/LagerArk', () => ({ default: () => null }));
 
 import Sida from './page';
 

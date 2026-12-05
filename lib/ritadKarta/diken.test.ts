@@ -88,7 +88,7 @@ describe('dikena (Naturvårdsverkets dikeskarta)', () => {
   });
 
   it('det beräknade lagret heter inte längre Diken', () => {
-    for (const f of ['../../app/planering/page.tsx', '../mapLayers.ts', '../../components/KartLagerMeny.tsx']) {
+    for (const f of ['../../app/planering/page.tsx', '../mapLayers.ts', '../../app/egenkontroll/LagerArk.tsx']) {
       expect(fs.readFileSync(path.resolve(__dirname, f), 'utf8')).not.toContain('Diken & vattendrag');
     }
   });

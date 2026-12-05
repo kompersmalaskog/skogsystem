@@ -112,8 +112,11 @@ const klick = async (el: Element) => { await act(async () => { (el as HTMLElemen
 const egna = () => JSON.parse(document.querySelector('[data-testid=karta]')!.getAttribute('data-egna')!) as Record<string, boolean>;
 const sparRoller = () => JSON.parse(document.querySelector('[data-testid=karta]')!.getAttribute('data-spar')!) as string[];
 const lagerKnapp = () => Array.from(document.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === 'Kartlager') as HTMLButtonElement;
-const oppnaMenyn = async () => { await klick(lagerKnapp()); await vantaTills(() => !!document.querySelector('[data-lager]')); };
-const menyRad = (id: string) => document.querySelector(`[data-lager=${id}]`) as HTMLElement | null;
+// Menyn är planeringsvyns Lager (PlusArk, bara="lager"): rundans rader ligger i grupperna `egna-<rubrik>`.
+const menyOppen = () => { const p = document.querySelector('[data-testid=plus-alla-panel]'); return !!p && p.getAttribute('data-oppen') !== '0'; };
+const oppnaMenyn = async () => { await klick(lagerKnapp()); await vantaTills(menyOppen); };
+const egnaRader = () => Array.from(document.querySelectorAll('[data-testid^="plus-lagergrupp-egna-"] button[data-typ]')) as HTMLElement[];
+const menyRad = (id: string) => egnaRader().find((b) => b.getAttribute('data-testid')!.endsWith(`-${id}`)) ?? null;
 const menyPa = (id: string) => menyRad(id)!.getAttribute('aria-checked') === 'true';
 const spColl = () => document.querySelector('[data-testid=spar-knapp]') as HTMLElement | null;
 const markera = async (id: string) => { await klick(document.querySelector(`[data-testid=karta-punkt-${id}]`)!); };
@@ -166,14 +169,14 @@ describe('MENYN: grupper, rader och gråa rader som säger varför', () => {
     await vantaTills(() => /4 dagar/.test(menyRad('ekSparSkordare')!.textContent ?? ''));
     expect(hamtaHyttspar).toHaveBeenCalledTimes(1);
     expect(hamtaHyttspar).toHaveBeenCalledWith('ob1');
-    const grupper = Array.from(document.querySelectorAll('[data-lager-grupp]')).map((g) => g.getAttribute('data-lager-grupp'));
-    expect(grupper).toEqual(['Egenkontrollen', 'Plan och körning']);
-    const ids = Array.from(document.querySelectorAll('[data-lager]')).map((r) => r.getAttribute('data-lager'));
+    const grupper = Array.from(document.querySelectorAll('[data-testid^="plus-lagergrupp-"]')).map((g) => g.getAttribute('data-testid')!.replace('plus-lagergrupp-', ''));
+    expect(grupper.slice(0, 3)).toEqual(['egna-Egenkontrollen', 'egna-Plan och körning', 'bakgrundskarta']);
+    const ids = egnaRader().map((r) => r.getAttribute('data-testid')!.split('-').pop());
     expect(ids).toEqual(['ekPunkter', 'ekProvytor', 'ekObservationer', 'ekNoteringar', 'ekPlanVagar', 'ekSparSkordare', 'ekSparSkotare', 'ekVidaGrans', 'ekStammar']);
     // Inget är avstängt på ett objekt som har allt; spår-raderna bär rollfärgen som en prick och rollen i ord.
     expect(document.querySelectorAll('[data-avstangd]')).toHaveLength(0);
     expect(menyRad('ekSparSkotare')!.textContent).toContain('Hyttspår · skotare');
-    expect(menyRad('ekSparSkotare')!.querySelector('[data-lager-farg]')).not.toBeNull();
+    expect(menyRad('ekSparSkotare')!.querySelector('span[aria-hidden="true"]')).not.toBeNull();   // förhandsbilden (spåret i rollfärgen)
     expect(menyRad('ekPlanVagar')!.textContent).toContain('2 basvägar · 1 stickväg');
   });
 
@@ -246,8 +249,8 @@ describe('FEL ÄR ETT FEL: spåret som inte gick att läsa, och ett nytt försö
     expect(hamtaHyttspar).toHaveBeenCalled();
     // Stäng och öppna igen - nu med ett lyckat svar: poangen ar att menyn gor ett NYTT forsok.
     const forsok = hamtaHyttspar.mock.calls.length;
-    await klick(document.querySelector('[data-lager]')!.closest('[style*="position: fixed"]')!.querySelector('div')!.firstElementChild!);
-    await vantaTills(() => !document.querySelector('[data-lager]'));
+    await klick(document.querySelector('[data-testid=plus-alla-stang]')!);
+    await vantaTills(() => !menyOppen());
     hamtaHyttspar.mockImplementation(async () => SPAR_BEGGE);
     await oppnaMenyn();
     await vantaTills(() => /4 dagar/.test(menyRad('ekSparSkordare')?.textContent ?? ''));

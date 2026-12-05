@@ -207,7 +207,7 @@ export const BASKARTA_DEFAULT: BaskartaId = 'lantmateriet'
  * Den pekar pa SAMMA Skogsstyrelsetjanst som `sumpskog` och finns bara i
  * planeringsvyns inline-lista, aldrig i grupperna ovan. Den kan inte tas bort
  * har: menyn har en egen kurerad "Overlay"-sektion dar `wetlands` ar ett
- * hardkodat id, och den sektionen kopieras ORDAGRANT till KartLagerMeny.
+ * hardkodat id (egenkontrollens Lager, app/egenkontroll/LagerArk.tsx, har samma id).
  *
  * VILKET VARDE VANN: proxy-varianten. Inline-listan anropade
  * geodpags.skogsstyrelsen.se direkt; har far bada ids samma proxade tiles som

@@ -64,16 +64,20 @@ describe('sidan: valet sparas per enhet, hyttsparet hamtas bara pa begaran, knap
   });
 
   it('menyn far sina rader fran lib (EN kalla for texterna) - inte en hardkodad lista', () => {
-    expect(sida).toMatch(/egnaLager=\{lagerRaderLista\}/);
+    expect(sida).toMatch(/egna=\{lagerRaderLista\}/);
     expect(sida).not.toMatch(/const EGNA_LAGER/);
   });
 });
 
 describe('lagermenyn: en avstangd rad gar inte att trycka pa och visar alltid "av"', () => {
-  const meny = las('components/KartLagerMeny.tsx');
-  it('onClick saknas pa en avstangd rad, och reglaget visar `pa` (som ar falskt for en avstangd rad)', () => {
-    expect(meny).toMatch(/onClick=\{lager\.avstangd \? undefined :/);
-    expect(meny).toMatch(/const pa = !lager\.avstangd && !!egnaVarden\[lager\.id\]/);
-    expect(meny).toMatch(/aria-disabled=\{lager\.avstangd \? true : undefined\}/);
+  const ark = las('components/planering/PlusArk.tsx');
+  const meny = las('app/egenkontroll/LagerArk.tsx');
+  it('raden: onClick saknas pa en avstangd rad, brytaren visar av och raden ar aria-disabled', () => {
+    expect(ark).toMatch(/onClick=\{r\.avstangd \? undefined : r\.onTryck\}/);
+    expect(ark).toMatch(/<Brytare pa=\{!!r\.pa && !r\.avstangd\} \/>/);
+    expect(ark).toMatch(/aria-disabled=\{r\.avstangd \? true : undefined\}/);
+  });
+  it('egenkontrollens rader: pa ar falskt for en avstangd rad', () => {
+    expect(meny).toMatch(/pa: !l\.avstangd && !!i\.egnaVarden\[l\.id\]/);
   });
 });

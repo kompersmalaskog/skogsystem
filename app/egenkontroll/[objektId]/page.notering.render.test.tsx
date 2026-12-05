@@ -98,7 +98,7 @@ vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => cre
 vi.mock('../Forutsattningar', () => ({ default: () => null }));
 vi.mock('../RapportDela', () => ({ default: (p: any) => { rapportModell = p.modell; return createElement('div', { 'data-testid': 'rapport-dela' }); } }));
 vi.mock('../GaTillYta', () => ({ default: () => null }));
-vi.mock('@/components/KartLagerMeny', () => ({ default: () => null }));
+vi.mock('@/app/egenkontroll/LagerArk', () => ({ default: () => null }));
 
 import Sida from './page';
 
