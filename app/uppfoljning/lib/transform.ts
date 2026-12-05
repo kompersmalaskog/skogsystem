@@ -47,6 +47,11 @@ export interface UppfoljningObjekt {
   // Tilldelad skotare (BARA maskinnamn, aldrig förare): planeringens
   // objekt.skotare_maskin_id primärt, dim-världens skotarrad som fallback
   tilldeladSkotare: string | null;
+  // Maskin-id för tilldeladSkotare (samma källa som namnet). Vem är var (lib/vemArVar).
+  tilldeladSkotareId?: string | null;
+  // Skotaren/skördaren på traktens egna rader och senaste dag där (lass resp. produktion).
+  skotarePaTrakt?: { namn: string; datum: string | null } | null;
+  skordarePaTrakt?: { namn: string; datum: string | null } | null;
   antalLass: number;
   dieselTotal: number;
   dagar: number | null;

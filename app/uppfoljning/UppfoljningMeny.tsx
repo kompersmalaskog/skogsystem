@@ -20,6 +20,7 @@ import { langstLegat, dagOrd } from './lib/iSkogen';
 import { skogenAvObjekt } from './lib/iSkogenSida';
 import { kvarM3, sektionAv, type Sektion } from './lib/sektion';
 import { svenskIdag } from './lib/datum';
+import { arNu, paTraktText, skotareStatus } from './lib/vemArVar';
 
 const sv = (n: number) => Math.round(n).toLocaleString('sv-SE');
 const TRAFFYTA_ROW = 56;
@@ -35,12 +36,12 @@ function liggetidText(o: UppfoljningObjekt): string {
 }
 
 type Vald = 'slutavverkning' | 'gallring' | 'ris' | null;
-type Grupp = { namn: string | null; objs: UppfoljningObjekt[]; summa: number };
+type Grupp = { namn: string | null; maskinId: string | null; objs: UppfoljningObjekt[]; summa: number };
 type Manad = { key: string; label: string; objs: UppfoljningObjekt[] };
 
 export default function UppfoljningMeny({ valt = null }: { valt?: string | null }) {
   const router = useRouter();
-  const { objekt, loading, error, forsokIgen } = useUppfoljningList();
+  const { objekt, aktivitet, loading, error, forsokIgen } = useUppfoljningList();
 
   const [vald, setVald] = useState<Vald>(null);
   const [sok, setSok] = useState('');
@@ -108,6 +109,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
     for (const o of uppdelning) { const k = o.tilldeladSkotare || ' ej'; if (!m.has(k)) m.set(k, []); m.get(k)!.push(o); }
     const lista = Array.from(m.entries()).map(([namn, objs]) => ({
       namn: namn === ' ej' ? null : namn,
+      maskinId: objs.map(o => o.tilldeladSkotareId).find(Boolean) || null,
       objs: objs.slice().sort((a, b) => {
         const sa = skordasSet.has(a), sb = skordasSet.has(b);
         if (sa !== sb) return sa ? 1 : -1; // oskotade först, skördas-ännu sist
@@ -175,6 +177,12 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', ...TYP.listtitel, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.namn}</span>
           <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{undertext}</span>
+          {hoger === 'kvar' && [
+            o.skotarePaTrakt && o.skotarePaTrakt.datum && arNu(o.skotarePaTrakt.datum, idag) ? paTraktText('Skotare', o.skotarePaTrakt, idag) : null,
+            paTraktText('Skördare', o.skordarePaTrakt ?? null, idag),
+          ].map((t, i) => t && (
+            <span key={i} data-vem={t.nu ? 'nu' : 'senast'} style={{ display: 'block', ...TYP.meta, color: t.nu ? FARG.gron : FARG.text2, marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.text}</span>
+          ))}
           {o.skotareAvvikelse && (
             <span style={{ display: 'block', ...TYP.micro, color: FARG.text3, marginTop: AVSTAND.xs, textTransform: 'none', letterSpacing: 0 }}>Skotad av {o.skotareAvvikelse.lass} · tilldelad {o.skotareAvvikelse.tilldelad}</span>
           )}
@@ -387,6 +395,17 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
                     <span style={{ ...TYP.listtitel, color: g.namn ? FARG.text : FARG.orange, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.namn || 'Ej tilldelad'}</span>
                     <span style={{ ...TYP.meta, color: FARG.text2, ...TNUM, flexShrink: 0 }}>{sv(g.summa)} m³ på backen</span>
                   </div>
+                  {(() => {
+                    if (!g.maskinId || !aktivitet) return null;
+                    const egna = new Set<string>(g.objs.flatMap(o => o.skotareObjektIds ?? (o.skotareObjektId ? [o.skotareObjektId] : [])));
+                    const st = skotareStatus(aktivitet.skotare.get(g.maskinId), egna, id => aktivitet.objektNamn.get(id) ?? null, idag);
+                    if (!st) return null;
+                    return (
+                      <div data-skotare-status={st.varning ? 'varning' : 'kor'} style={{ ...TYP.meta, color: st.varning ? FARG.orange : FARG.text2, padding: `0 ${AVSTAND.m}px ${AVSTAND.s}px` }}>
+                        {st.varning ? '● ' : ''}{st.text}
+                      </div>
+                    );
+                  })()}
                   <div style={{ background: FARG.kort, borderRadius: RADIE.kort, overflow: 'hidden' }}>
                     {g.objs.map(o => rad(o, 'kvar'))}
                   </div>

@@ -7,6 +7,7 @@ import { harledTyp } from '@/lib/objekt/typ';
 import { type UppfoljningObjekt } from '../lib/transform';
 import { objektSkotat, type SkotareManuellRad } from '@/lib/skotat';
 import { maskinVisningsnamn } from '@/lib/maskinNamn';
+import { skotareSenast, type SkotareSenast } from '../lib/vemArVar';
 
 // ── URL-identifierare för ett objekt ─────────────────────────────────────
 // Används av både listsidan (för router.push) och detaljsidan (för find).
@@ -48,8 +49,15 @@ async function hamtaAlla<T>(bygg: () => any): Promise<T[]> {
 }
 
 
+/** Vem är var: varje skotares senaste arbetsdag/trakt + namn per dim-objekt. */
+export interface Aktivitet {
+  skotare: Map<string, SkotareSenast>;
+  objektNamn: Map<string, string>;
+}
+
 export interface UseUppfoljningListResult {
   objekt: UppfoljningObjekt[];
+  aktivitet: Aktivitet;
   loading: boolean;
   error: Error | null;
   /** Läs om listan (efter ett läsfel). */
@@ -61,6 +69,7 @@ export function useUppfoljningList(): UseUppfoljningListResult {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [forsok, setForsok] = useState(0);
+  const [aktivitet, setAktivitet] = useState<Aktivitet>({ skotare: new Map(), objektNamn: new Map() });
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +97,7 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           supabase.from('skotare_objekt_manuell').select('objekt_id, maskin_id, volym_m3, g15_timmar, volym_egen_skotning, volym_omlastning, ar_omlastning'),
           // Skotarvolym per objekt+maskin ur helikopter_lass (Opti+app sammanslaget,
           // skalat, mappat) — paginerad. För den delade skotat-regeln (lib/skotat).
-          hamtaAlla<{ objekt_id: string; maskin_id: string | null; volym_m3sub: number | null }>(() => supabase.from('helikopter_lass').select('objekt_id, maskin_id, volym_m3sub').order('objekt_id')),
+          hamtaAlla<{ objekt_id: string; maskin_id: string | null; volym_m3sub: number | null; datum: string | null; kalla: string | null }>(() => supabase.from('helikopter_lass').select('objekt_id, maskin_id, volym_m3sub, datum, kalla').order('objekt_id')),
         ]);
 
         // Ett fel på någon källa får ALDRIG se ut som tom lista.
@@ -445,6 +454,9 @@ export function useUppfoljningList(): UseUppfoljningListResult {
             skotarG15Manuell,
             sistaAvverkning,
             tilldeladSkotare: namnFranLass || namnFranTilldelning || null,
+            tilldeladSkotareId: namnFranLass ? lassMaskinId : namnFranTilldelning ? tilldeladId : null,
+            skotarePaTrakt: namnFranLass ? { namn: namnFranLass, datum: stLastDate } : null,
+            skordarePaTrakt: skordareEntry && skMaskinId ? { namn: maskinVisningsnamn(maskinMap.get(skMaskinId)), datum: skLastDate } : null,
             skotareKalla,
             skotareAvvikelse,
             risskotningPagar: entries.some((e: any) => harPagaendeRis.has(e.objekt_id)),
@@ -494,7 +506,13 @@ export function useUppfoljningList(): UseUppfoljningListResult {
 
         result.sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
 
+        // Vem är var: varje skotares senaste arbetsdag och trakt (lib/vemArVar).
+        const klara = new Set<string>(dimObjekt.filter(d => d.skotning_avslutad).map(d => d.objekt_id));
+        const namnPerObjekt = new Map<string, string>();
+        dimObjekt.forEach(d => { if (d.objekt_id && d.object_name) namnPerObjekt.set(d.objekt_id, d.object_name); });
+
         if (cancelled) return;
+        setAktivitet({ skotare: skotareSenast(hlLassRows, klara), objektNamn: namnPerObjekt });
         setObjekt(result);
         setLoading(false);
       } catch (e) {
@@ -508,5 +526,5 @@ export function useUppfoljningList(): UseUppfoljningListResult {
     return () => { cancelled = true; };
   }, [forsok]);
 
-  return { objekt, loading, error, forsokIgen: () => setForsok(f => f + 1) };
+  return { objekt, aktivitet, loading, error, forsokIgen: () => setForsok(f => f + 1) };
 }
