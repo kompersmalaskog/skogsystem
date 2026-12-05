@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { buildUppfoljningData, buildEmptyData, type UppfoljningObjekt } from '../lib/transform';
+import { appLassPerDag, byggLassRader } from '../lib/lassRader';
 import { byggAvvikelser } from '../lib/avvikelser';
 import { lasAllaSidor } from '../lib/lasAllaSidor';
 import { svenskIdag, dagarFore } from '../lib/datum';
@@ -243,48 +244,33 @@ export function useObjektUppfoljning(obj: UppfoljningObjekt): UseObjektUppfoljni
         // så vi återskapar dem per dag: Opti-dag → de riktiga fakt_lass-raderna
         // (har korstracka + antal); app-dag → N rader (N = appens bekräftade lass
         // den dagen, jämnt delad dagsvolym; app-lass bär inget korstracka —
-        // skotningsavstånd via GPS är en egen punkt). Fel → faller tillbaka på Opti.
+        // skotningsavstånd via GPS är en egen punkt). En dag utan kända lass
+        // (manuell total, eller lassen hittas inte) är EN rad med bara volym som
+        // aldrig räknas som lass (lib/lassRader). Fel → faller tillbaka på Opti.
         let mergedLass: any[] = lassRes.data || [];
         if (stIds.length) {
           try {
             const { data: hl } = await supabase.from('helikopter_lass')
               .select('objekt_id, maskin_id, datum, volym_m3sub, kalla').in('objekt_id', stIds);
             if (hl && hl.length) {
-              // Antal bekräftade app-lass per maskin|dag — för att återskapa rader.
-              const appAntal = new Map<string, number>();
-              const { data: objRader } = await supabase.from('objekt').select('id').in('vo_nummer', stIds);
-              const uuids = (objRader || []).map((o: any) => String(o.id));
-              if (uuids.length) {
-                const { data: appRader } = await supabase.from('skotar_lass')
-                  .select('maskin_id, datum, status, bekraftad_av').in('objekt_id', uuids);
-                (appRader || []).filter((l: any) => l.status === 'bekraftat' && l.bekraftad_av !== 'auto')
-                  .forEach((l: any) => { const k = `${l.maskin_id}|${l.datum}`; appAntal.set(k, (appAntal.get(k) || 0) + 1); });
+              // Antal Klar-lass per maskin och lossningsdag i appen. Lassen hittas
+              // på VO-numret de registrerades under — samma koppling som
+              // helikopter_lass gör (lassets VO = dim-objektets objekt_id eller
+              // vo_nummer). Förut letades de via planeringsobjektets VO, och på
+              // trakter där skotaren har ett eget maskinobjekt hittades inga:
+              // varje dag blev "1 lass" med hela dagens volym.
+              let appAntal: Map<string, number> | null = null;
+              const { data: dimRader, error: dimFel } = await supabase.from('dim_objekt').select('objekt_id, vo_nummer').in('objekt_id', stIds);
+              if (!dimFel) {
+                const vo = new Set<string>(stIds.map(String));
+                (dimRader || []).forEach((d: any) => { if (d.vo_nummer) vo.add(String(d.vo_nummer).trim()); });
+                const { data: appRader, error: appFel } = await supabase.from('skotar_lass')
+                  .select('id, maskin_id, status, bekraftad_av, skotar_lass_del(lossad_tid)')
+                  .in('vo_nummer', Array.from(vo));
+                if (!appFel) appAntal = appLassPerDag((appRader || []) as any[]);
+                else console.error('[useObjektUppfoljning] appens lass kunde inte läsas:', appFel);
               }
-              const optiPerNyckel = new Map<string, any[]>();
-              for (const r of (lassRes.data || [])) {
-                if (r.maskin_id && r.datum) { const k = `${r.maskin_id}|${r.datum}`; (optiPerNyckel.get(k) ?? optiPerNyckel.set(k, []).get(k)!).push(r); }
-              }
-              const hlNycklar = new Set<string>();
-              const rader: any[] = [];
-              for (const d of hl) {
-                const k = `${d.maskin_id}|${d.datum}`;
-                hlNycklar.add(k);
-                if (d.kalla === 'app') {
-                  const n = Math.max(1, appAntal.get(k) || 1);
-                  const styck = (Number(d.volym_m3sub) || 0) / n;
-                  for (let i = 0; i < n; i++) rader.push({ objekt_id: d.objekt_id, maskin_id: d.maskin_id, datum: d.datum, volym_m3sub: styck, korstracka_m: null });
-                } else {
-                  const opti = optiPerNyckel.get(k);
-                  if (opti && opti.length) rader.push(...opti);
-                  else rader.push({ objekt_id: d.objekt_id, maskin_id: d.maskin_id, datum: d.datum, volym_m3sub: Number(d.volym_m3sub) || 0, korstracka_m: null });
-                }
-              }
-              // Opti-rader som helikoptern inte känner (borde inte hända) + grot-lass
-              // utan maskin/dag behålls.
-              for (const r of (lassRes.data || [])) {
-                if (!(r.maskin_id && r.datum) || !hlNycklar.has(`${r.maskin_id}|${r.datum}`)) rader.push(r);
-              }
-              mergedLass = rader;
+              mergedLass = byggLassRader(hl as any[], (lassRes.data || []) as any[], appAntal);
             }
           } catch (e) {
             console.error('[useObjektUppfoljning] helikopter_lass-sammanslagning misslyckades:', e);
