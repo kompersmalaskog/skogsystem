@@ -421,6 +421,11 @@ export default function ObjektLista({ oppen, kanStangas, valtId, onValj, onNavig
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: TRAFFYTA.min, height: TRAFFYTA.min, marginLeft: -AVSTAND.s, border: 'none', background: 'none', cursor: 'pointer' }}><Pil vanster /></button>
       )}
       <h2 style={{ flex: 1, margin: 0, ...TYP.rubrik, color: FARG.text }}>{visaAvslutade ? 'Avslutade' : 'Välj objekt'}</h2>
+      {/* ÖVERBLICK (2026-12-05): allt som är inlagt per månad och maskin, utan karta — en länk, aldrig i maskinen. */}
+      {!visaAvslutade && !maskin && (
+        <a href="/oversikt?overblick=1" data-testid="objekt-lista-overblick"
+          style={{ display: 'flex', alignItems: 'center', minHeight: TRAFFYTA.min, padding: `0 ${AVSTAND.xs}px`, ...TYP.meta, color: FARG.bla, textDecoration: 'none', whiteSpace: 'nowrap' }}>Överblick ›</a>
+      )}
       {kanStangas && (
         <button type="button" aria-label="Stäng" data-testid="objekt-lista-stang" onClick={onStang}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: TRAFFYTA.min, height: TRAFFYTA.min, borderRadius: RADIE.cirkel, border: 'none', background: FARG.upphojt, cursor: 'pointer' }}><Kryss /></button>
