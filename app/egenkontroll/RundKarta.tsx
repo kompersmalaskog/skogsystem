@@ -235,6 +235,8 @@ export default function RundKarta({
   origo,
   origoText,
   punkter,
+  settIds,
+  naraId,
   kontext,
   provytor,
   observationer = INGA_OBSERVATIONER,
@@ -272,6 +274,10 @@ export default function RundKarta({
   /** Varfor origo ar null, i klartext (origoForklaring). Visas under kartan. */
   origoText?: string | null;
   punkter: EgenkontrollPunkt[];
+  /** Planpunkter man varit vid (GPS, lib/egenkontrollSett) — grå ring när de är obesvarade. */
+  settIds?: ReadonlySet<string>;
+  /** Närmaste punkt man inte varit vid, inom 30 m — en vit stilla ring. */
+  naraId?: string | null;
   /** Ravt data ur planering_markeringar - bara orientering. */
   kontext: { data: any; marker_id?: string | null }[];
   provytor: EgenkontrollProvyta[];
@@ -415,6 +421,9 @@ export default function RundKarta({
       for (const p of punkter) {
         const r = kontrollFeatures(p, origo);
         if (r.feature) {
+          // LUGN RUNDA (lib/egenkontrollSett): besökt men obesvarad får en grå ring, närmaste obesökta en vit.
+          if (settIds?.has(p.id)) r.feature.properties.sett = true;
+          if (naraId === p.id) r.feature.properties.nara = true;
           // KOMMENTARTECKNET pa en kontrollpunkt: planerarens kommentar ligger i snapshoten (plan_kommentar), och
           // kartkommentarerna pa markeringens egen nyckel - samma nyckel som planeringsvyn och kortet skriver under.
           const nyckel = kommentarNyckel(p.geometri_snapshot, p.markering_marker_id);
@@ -434,7 +443,7 @@ export default function RundKarta({
       nummer: Array.from(new Set(nummerFeatures.map((f) => f.properties.nr as number))),
       kommentarEgna,
     };
-  }, [punkter, origo, kommentarNycklar, viktigtNycklar]);
+  }, [punkter, origo, kommentarNycklar, viktigtNycklar, settIds, naraId]);
   const punktGeo = kontroll.punktGeo;
   const nummerGeo = kontroll.nummerGeo;
   // Latest-varden for init-effekten, som bara kor vid mount.

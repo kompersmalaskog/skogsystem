@@ -175,11 +175,10 @@ describe('kartan: Notera här', () => {
 });
 
 describe('raknarna: observationer ar tillagg, inte punkter', () => {
-  it('"N kvar" (huvudet och avslutsknappen) raknar bara punkterna - tva observationer andrar inte talet', async () => {
+  it('observationerna räknas aldrig som något kvar att svara på (lugn runda: huvudet räknar inte alls)', async () => {
     await montera();
-    // En obesvarad punkt kvar. Hade observationerna raknats blev det 3.
-    expect(document.querySelector('[data-testid=kart-huvud]')!.textContent).toContain('1 kvar');
-    expect(text()).toContain('Avsluta rundan — 1 punkt kvar');
+    expect(document.querySelector('[data-testid=kart-huvud]')!.textContent).not.toContain('kvar');
+    expect(text()).toContain('Avsluta rundan');
     expect(text()).not.toContain('3 kvar');
     expect(text()).not.toContain('3 punkter kvar');
   });
