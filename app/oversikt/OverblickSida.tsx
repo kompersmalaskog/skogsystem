@@ -8,36 +8,45 @@ import React, { useState } from 'react';
 import { AVSTAND, FARG, KNAPP, KOLUMN, RADIE, TRAFFYTA, TYP, underTopbar } from '@/lib/design/tokens';
 import Sektion from '@/components/design/Sektion';
 import Flikkontroll from '@/components/design/Flikkontroll';
-import type { Overblick, Rad } from '@/lib/overblick/vy';
+import type { Del, Overblick, Rad } from '@/lib/overblick/vy';
 
 const CSS = `
 .overblick { position: fixed; top: ${underTopbar()}; left: 0; right: 0; bottom: 0; z-index: 30; overflow-y: auto; background: ${FARG.bg}; color: ${FARG.text}; container-type: inline-size; }
-.ob-rutnat { display: grid; grid-template-columns: 1fr; gap: ${AVSTAND.l}px; align-items: start; }
+.ob-rutnat { display: grid; grid-template-columns: 1fr; gap: ${AVSTAND.xl}px; align-items: start; }
 @container (min-width: 760px) { .ob-rutnat { grid-template-columns: 1fr 1fr; } }
 `;
 
 type Vinkel = 'manad' | 'maskin';
 
-function TraktRad({ r, nr, nu, sista, onTryck }: { r: Rad; nr?: number; nu?: boolean; sista: boolean; onTryck: (id: string) => void }) {
+/** En rad text: delarna med " · " emellan, orange bara på det som kräver något. */
+function Delar({ delar }: { delar: Del[] }) {
+  if (!delar.length) return null;
+  return (
+    <span style={{ ...TYP.meta, color: FARG.text2 }}>
+      {delar.map((d, i) => (
+        <React.Fragment key={i}>{i > 0 && ' · '}<span style={d.orange ? { color: FARG.orange } : undefined}>{d.text}</span></React.Fragment>
+      ))}
+    </span>
+  );
+}
+
+function TraktRad({ r, under, nr, sista, onTryck }: { r: Rad; under: Del[]; nr?: number; sista: boolean; onTryck: (id: string) => void }) {
   return (
     <button type="button" data-ob-rad={r.id} onClick={() => onTryck(r.id)}
       style={{ display: 'flex', width: '100%', gap: AVSTAND.m, alignItems: 'flex-start', minHeight: TRAFFYTA.min, padding: `${AVSTAND.m}px 0`, border: 'none', borderBottom: sista ? 'none' : `1px solid ${FARG.linje}`, background: 'none', color: FARG.text, fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-      {nr != null && <span style={{ ...TYP.meta, color: FARG.text2, width: AVSTAND.l, flexShrink: 0, paddingTop: 2 }}>{nr}</span>}
+      {nr != null && <span style={{ ...TYP.listtitel, color: FARG.text2, width: AVSTAND.l, flexShrink: 0 }}>{nr}</span>}
       <span style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs, minWidth: 0, flex: 1 }}>
-        <span style={{ ...TYP.listtitel, overflowWrap: 'anywhere' }}>{r.namn}</span>
-        <span style={{ ...TYP.meta, color: r.lageOrange ? FARG.orange : FARG.text2 }}>
-          {nu ? 'Står här nu · ' : ''}{r.lage}{nr != null ? ` · ${r.kategoriText}` : ''}
+        <span style={{ display: 'flex', gap: AVSTAND.m, alignItems: 'baseline' }}>
+          <span style={{ ...TYP.listtitel, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{r.namn}</span>
+          <span style={{ ...TYP.meta, color: r.volymSaknas ? FARG.text3 : FARG.text, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{r.volymText}</span>
         </span>
         {r.andel != null && (
           <span aria-hidden="true" style={{ display: 'block', height: AVSTAND.xs, borderRadius: RADIE.cirkel, background: FARG.linje, overflow: 'hidden' }}>
             <span style={{ display: 'block', height: '100%', width: `${Math.round(r.andel * 100)}%`, background: FARG.text2 }} />
           </span>
         )}
-        {r.extra && <span style={{ ...TYP.meta, color: FARG.text2 }}>{r.extra}</span>}
-        {nr == null && <span style={{ ...TYP.meta, color: r.ingenMaskin ? FARG.orange : FARG.text2 }}>{r.maskiner}</span>}
-        {r.lofte && <span style={{ ...TYP.meta, color: r.lofteOrange ? FARG.orange : FARG.text2 }}>{r.lofte}</span>}
+        <Delar delar={under} />
       </span>
-      <span style={{ ...TYP.meta, color: r.volymText === 'volym saknas' ? FARG.text3 : FARG.text, flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.volymText}</span>
     </button>
   );
 }
@@ -49,12 +58,12 @@ export function OverblickSida({ vy, onOppnaTrakt, onStang }: { vy: Overblick | n
       <style>{CSS}</style>
       <div style={{ maxWidth: KOLUMN.bred, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: AVSTAND.l, padding: `${AVSTAND.l}px ${AVSTAND.sidmarginal}px ${AVSTAND.xxl}px` }}>
         <button type="button" onClick={onStang} style={{ ...KNAPP.lank, alignSelf: 'flex-start', padding: 0 }}>‹ Kartan</button>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
-          <h1 style={{ margin: 0, ...TYP.titel }}>Överblick</h1>
+        <div data-ob-svar="" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
+          <div style={{ ...TYP.meta, color: FARG.text2 }}>Kvar att köra</div>
           {vy ? (
             <>
-              <div data-ob-svar="" style={{ ...TYP.text }}>{vy.svar}</div>
-              {vy.summa && <div style={{ ...TYP.meta, color: FARG.text2 }}>{vy.summa}</div>}
+              <div style={{ ...TYP.tal }}>{vy.tal ?? 'Inga trakter'}</div>
+              <Delar delar={vy.under} />
               {vy.framstegFel && <div role="alert" style={{ ...TYP.meta, color: FARG.orange }}>Skördat och skotat kunde inte läsas – hur långt trakterna kommit visas inte.</div>}
             </>
           ) : <div style={{ ...TYP.text, color: FARG.text2 }}>Läser trakterna …</div>}
@@ -67,12 +76,15 @@ export function OverblickSida({ vy, onOppnaTrakt, onStang }: { vy: Overblick | n
                 {vy.perManad.map((k) => (
                   <div key={k.kategori} data-ob-kategori={k.kategori} style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
                     <div>
-                      <h2 style={{ margin: 0, ...TYP.rubrik }}>{k.rubrik}</h2>
-                      {k.summa && <div style={{ ...TYP.meta, color: FARG.text2 }}>{k.summa}</div>}
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: AVSTAND.m }}>
+                        <h2 style={{ margin: 0, ...TYP.rubrik, flex: 1 }}>{k.rubrik}</h2>
+                        <span style={{ ...TYP.rubrik, fontVariantNumeric: 'tabular-nums' }}>{k.tal}</span>
+                      </div>
+                      <Delar delar={k.under} />
                     </div>
                     {k.grupper.map((g) => (
-                      <Sektion key={g.nyckel} rubrik={g.rubrik} not={g.summa || undefined}>
-                        {g.rader.map((r, i) => <TraktRad key={r.id} r={r} sista={i === g.rader.length - 1} onTryck={onOppnaTrakt} />)}
+                      <Sektion key={g.nyckel} rubrik={g.rubrik}>
+                        {g.rader.map((r, i) => <TraktRad key={r.id} r={r} under={r.underManad} sista={i === g.rader.length - 1} onTryck={onOppnaTrakt} />)}
                       </Sektion>
                     ))}
                   </div>
@@ -80,11 +92,11 @@ export function OverblickSida({ vy, onOppnaTrakt, onStang }: { vy: Overblick | n
               </div>
             ) : (
               <div className="ob-rutnat">
-                {vy.perMaskin.flatMap((s) => s.maskiner.map((m) => (
-                  <Sektion key={m.id} rubrik={`${s.rubrik} · ${m.namn}`} not={m.under}>
-                    {m.rader.map((r, i) => <TraktRad key={r.id} r={r} nr={r.nr} nu={r.nu} sista={i === m.rader.length - 1} onTryck={onOppnaTrakt} />)}
+                {vy.perMaskin.map((m) => (
+                  <Sektion key={m.id} rubrik={m.namn} not={m.under}>
+                    {m.rader.map((r, i) => <TraktRad key={r.id} r={r} under={r.underMaskin} nr={r.nr} sista={i === m.rader.length - 1} onTryck={onOppnaTrakt} />)}
                   </Sektion>
-                )))}
+                ))}
                 {vy.perMaskin.length === 0 && <div style={{ ...TYP.text, color: FARG.text2 }}>Ingen maskin har något i kön.</div>}
               </div>
             )}

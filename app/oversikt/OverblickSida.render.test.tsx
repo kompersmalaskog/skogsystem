@@ -28,7 +28,7 @@ const klick = async (e: Element) => { await act(async () => { (e as HTMLElement)
 describe('Överblick', () => {
   it('per månad: kategorier, grupper och hur långt de kommit', async () => {
     await render(<OverblickSida vy={vy} onOppnaTrakt={() => {}} onStang={() => {}} />);
-    for (const t of ['Slutavverkning', 'Gallring', 'Skördat 1 654 av 4 314 m³', 'Oplanerad', 'Pågår nu', 'December']) expect(text()).toContain(t);
+    for (const t of ['Slutavverkning', 'Gallring', 'Kvar att köra', 'Skördat 38 %', 'skotat 1 %', 'Oplanerad', 'Pågår nu', 'December']) expect(text()).toContain(t);
   });
   it('per maskin: kön i ordning, och ett tryck öppnar trakten', async () => {
     const oppna = vi.fn();

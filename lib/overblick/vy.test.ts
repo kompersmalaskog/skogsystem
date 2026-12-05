@@ -55,74 +55,75 @@ describe('raknadVolym', () => {
   });
 });
 
+const txt = (d: { text: string }[]) => d.map((x) => x.text).join(' · ');
+
 describe('byggOverblick', () => {
   const v = byggOverblick(bas());
 
   it('avslutade är inte med', () => {
     expect(JSON.stringify(v)).not.toContain('"Klar"');
-    expect(v.svar).toBe('6 trakter · 2 pågår · 1 oplanerade');
+  });
+
+  it('svaret är ETT tal: det som är kvar att köra, oplanerat i orange', () => {
+    // Brokamåla kvar 2660 + Hönshylte 600 + Åker 900 + Santhe kvar 475 + GROT 200; Utan saknar volym
+    expect(v.tal).toBe('4 835 m³');
+    expect(v.under).toEqual([{ text: 'varav 600 oplanerat', orange: true }, { text: '1 utan volym' }]);
   });
 
   it('kategorier i fast ordning, bara de som har trakter', () => {
     expect(v.perManad.map((k) => k.rubrik)).toEqual(['Slutavverkning', 'Gallring', 'GROT']);
+    expect(v.perManad[0].tal).toBe('4 160 m³');
   });
 
   it('Pågår nu först, sedan månaderna, Ingen månad sist', () => {
-    const sl = v.perManad[0];
-    expect(sl.grupper.map((g) => g.rubrik)).toEqual(['Pågår nu', 'December', 'Januari 2027', 'Ingen månad']);
+    expect(v.perManad[0].grupper.map((g) => g.rubrik)).toEqual(['Pågår nu', 'December', 'Januari 2027', 'Ingen månad']);
+    expect(v.perManad[0].grupper[3].rader[0].volymText).toBe('volym saknas');
   });
 
-  it('planerat och oplanerat i summan, utan volym sägs', () => {
-    const sl = v.perManad[0];
-    // Brokamåla kvar 2660 + Hönshylte 600 (opl) + Åker 900, Utan saknar volym
-    expect(sl.summa).toBe('4 160 m³ · planerat 3 560 · oplanerat 600 · 1 utan volym');
-    expect(sl.grupper[3].rader[0].volymText).toBe('volym saknas');
-  });
-
-  it('pågående visar hur långt den kommit', () => {
+  it('pågående: hur långt i procent, en rad', () => {
     const r = v.perManad[0].grupper[0].rader[0];
-    expect(r.lage).toBe('Skördat 1 654 av 4 314 m³');
+    expect(txt(r.underManad)).toBe('Skördat 38 % · skotat 1 %');
     expect(r.andel).toBeCloseTo(1654 / 4314);
-    expect(r.extra).toBe('Skotat 54 m³');
-    expect(r.volymText).toBe('2 660 m³ kvar');
+    expect(r.volymText).toBe('2 660 m³');
   });
 
-  it('köplats räknar bara öppna trakter, och oplanerat är orange', () => {
+  it('allt skördat står i ord, inte 0 m³', () => {
+    const x = byggOverblick(bas({ framsteg: new Map([['broka', { skordat: 4400, skotat: 100 }]]) }));
+    expect(x.perManad[0].grupper[0].rader[0].volymText).toBe('skördad');
+  });
+
+  it('inplanerad: maskinen och platsen i kön i ord, oplanerad orange', () => {
     const aker = v.perManad[0].grupper[2].rader[0];
-    expect(aker.maskiner).toBe('Giant · 2:a'); // "Klar" räknas inte
+    expect(txt(aker.underManad)).toBe('Nästa för Giant'); // Brokamåla körs redan och "Klar" räknas inte — Åker är nästa
     const hons = v.perManad[0].grupper[1].rader[0];
-    expect(hons.lage).toBe('Oplanerad');
-    expect(hons.lageOrange).toBe(true);
-    expect(hons.extra).toBe('Egen skotning');
-    expect(hons.maskiner).toBe('H8E -26 · 2:a');
+    expect(hons.underManad).toEqual([{ text: 'Oplanerad', orange: true }, { text: 'Nästa för H8E -26' }, { text: 'egen skotning' }]);
   });
 
-  it('ingen maskin sägs', () => {
-    const grot = v.perManad[2].grupper[0].rader[0];
-    expect(grot.ingenMaskin).toBe(true);
-    expect(grot.maskiner).toBe('Ingen maskin');
+  it('ingen maskin sägs i orange', () => {
+    expect(v.perManad[2].grupper[0].rader[0].underManad).toEqual([{ text: 'Ingen maskin', orange: true }]);
   });
 
   it('per maskin: kön i ordning, maskiner utan kö visas inte', () => {
-    expect(v.perMaskin.map((s) => s.rubrik)).toEqual(['Skördare']);
-    const giant = v.perMaskin[0].maskiner.find((m) => m.namn === 'Giant')!;
-    expect(giant.rader.map((r) => [r.nr, r.namn, r.nu])).toEqual([[1, 'Brokamåla', true], [2, 'Åker', false]]);
-    expect(giant.under).toBe('2 trakter · 3 560 m³ · står på Brokamåla');
+    expect(v.perMaskin.map((m) => m.namn)).toEqual(['Giant', 'H8E -26']);
+    const giant = v.perMaskin[0];
+    expect(giant.rader.map((r) => [r.nr, r.namn])).toEqual([[1, 'Brokamåla'], [2, 'Åker']]);
+    expect(giant.under).toBe('Skördare · står på Brokamåla');
+    expect(txt(giant.rader[1].underMaskin)).toBe('Slutavverkning');
   });
 
   it('framsteg som inte gick att läsa sägs, inget gissas', () => {
     const x = byggOverblick(bas({ framsteg: null }));
     expect(x.framstegFel).toBe(true);
-    expect(x.perManad[0].grupper[0].rader[0].lage).toBe('Pågår');
+    expect(txt(x.perManad[0].grupper[0].rader[0].underManad)).toBe('Pågår');
   });
 
-  it('markägarens löfte står på raden, orange när det närmar sig', () => {
-    const x = byggOverblick(bas({
-      krav: [{ id: 'k', objekt_id: 'aker', markagare: null, plats_text: null, lat: null, lng: null, vad: 'slutavverkning', nar_typ: 'senast', datum: '2026-12-15', anteckning: null, skapad_av: null, skapad_at: '', klar_at: null }],
-    }));
-    const aker = x.perManad[0].grupper[2].rader[0];
-    expect(aker.lofte).toMatch(/^Lovat senast 15 dec/);
-    expect(aker.lofteOrange).toBe(true);
+  it('markägarens löfte står bara när det närmar sig', () => {
+    const krav = (datum: string) => [{ id: 'k', objekt_id: 'aker', markagare: null, plats_text: null, lat: null, lng: null, vad: 'slutavverkning', nar_typ: 'senast', datum, anteckning: null, skapad_av: null, skapad_at: '', klar_at: null }] as any;
+    const nara = byggOverblick(bas({ krav: krav('2026-12-15') })).perManad[0].grupper[2].rader[0];
+    expect(nara.underManad.at(-1)).toMatchObject({ orange: true });
+    expect(nara.underManad.at(-1)!.text).toMatch(/^Lovat senast 15 dec/);
+    const langt = byggOverblick(bas({ krav: krav('2027-06-30') })).perManad[0].grupper[2].rader[0];
+    expect(txt(langt.underManad)).toBe('Nästa för Giant');
   });
 });
 
@@ -150,7 +151,7 @@ describe('framsteg (facit prod 2026-12-05)', () => {
 
 describe('maskinerna på raden', () => {
   it('skördaren står före skotaren', () => {
-    const v = byggOverblick(bas({ ko: [{ maskin_id: 'wisent', objekt_id: 'broka', ordning: 1 }, { maskin_id: 'giant', objekt_id: 'broka', ordning: 1 }] }));
-    expect(v.perManad[0].grupper[0].rader[0].maskiner).toBe('Giant · 1:a · Wisent · 1:a');
+    const v = byggOverblick(bas({ ko: [{ maskin_id: 'wisent', objekt_id: 'aker', ordning: 1 }, { maskin_id: 'giant', objekt_id: 'aker', ordning: 1 }] }));
+    expect(txt(v.perManad[0].grupper[2].rader[0].underManad)).toBe('Nästa för Giant, Nästa för Wisent');
   });
 });
