@@ -12,8 +12,8 @@ describe('iPad som maskin — koppling i page.tsx', () => {
   it('platsfrågan ställs i SAMMA tryck som maskinvalet (iOS kräver en gest)', () => {
     expect(sida).toMatch(/onVal=\{\(id\) => \{ valjEnhetMaskin\(id\); if \(id && !platsAktiverad && !gps\.pos\(\)\) aktiveraPlats\(\); \}\}/)
   })
-  it('Starta som maskin laddar om /planering (startsekvensen går som på en Ponsse-dator)', () => {
-    expect(sida).toContain("onStarta={() => window.location.assign('/planering')}")
+  it('Starta som maskin laddar om maskinens sida, /maskin (startsekvensen går som på en Ponsse-dator)', () => {
+    expect(sida).toContain('onStarta={() => window.location.assign(MASKIN_SIDA)}')
   })
   it('skärmen hålls vaken av lib/skarmVaken medan körvyn eller ett objekt är öppet — ingen egen låsning kvar', () => {
     expect(sida).toMatch(/if \(!valtObjekt && !korvyActive\) return;\s*return hallSkarmenVakenIWebblasare\(\);/)

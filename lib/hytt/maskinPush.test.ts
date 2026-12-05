@@ -52,7 +52,7 @@ describe('besök → maskinens prenumerationer', () => {
     const sb = fakeSb(tabeller([sub('dator', 'A130743', 'daniel')]));
     let payload: any = null;
     await skickaBesokTillMaskiner(sb, async (_s, p) => { payload = JSON.parse(p); }, BESOK, NU);
-    const lokal = besokNotis({ id: BESOK.id, namn: BESOK.namn, besokstid: BESOK.besokstid }, { trakt: 'Skälviken', maskinId: 'A130743', test: false, url: '/planering', nu: NU, paminnelse: false });
+    const lokal = besokNotis({ id: BESOK.id, namn: BESOK.namn, besokstid: BESOK.besokstid }, { trakt: 'Skälviken', maskinId: 'A130743', test: false, url: '/maskin', nu: NU, paminnelse: false });
     expect(payload.hyttNotis).toEqual(JSON.parse(JSON.stringify(lokal)));
     expect(payload.hyttNotis.tag).toBe(`besok-${BESOK.id}`);
     expect(payload.hyttNotis.data).toMatchObject({ hytt: true, typ: 'besok', besokId: BESOK.id, maskinId: 'A130743' });
