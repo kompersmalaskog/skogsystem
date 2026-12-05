@@ -25,6 +25,13 @@ const G: TrakterGrupper = {
 };
 
 describe('Trakter', () => {
+  it('Överblick nås överst i listan (menyknappen ligger bakom traktens ark)', async () => {
+    let oppnad = 0;
+    await montera(<TrakterPanel grupper={G} valt={null} onValj={() => {}} onStang={() => {}} onOverblick={() => { oppnad += 1; }} />);
+    await act(async () => { (el.querySelector('[data-tp-overblick]') as HTMLButtonElement).click(); });
+    expect(oppnad).toBe(1);
+  });
+
   it('tre grupper som i Planeringen; oplanerade hopfällda; tryck väljer trakten; ‹ Kartan stänger', async () => {
     const valda: string[] = []; let stangd = 0;
     await montera(<div style={{ position: 'relative', height: 900 }}><TrakterPanel grupper={G} valt="l" onValj={(id) => valda.push(id)} onStang={() => { stangd += 1; }} /></div>);

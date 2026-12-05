@@ -1340,7 +1340,7 @@ export default function OversiktV2Page() {
         ]} />
       )}
       {trakterOppen && !laddar && !fel && (
-        <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} />
+        <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} onOverblick={() => setObOppen(true)} />
       )}
       {tkOppen && !laddar && !fel && (
         <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
