@@ -111,22 +111,18 @@ begin
   return new;
 end $$;
 
-drop trigger if exists egenkontroll_orsak_vakt on public.egenkontroll_orsak;
 create trigger egenkontroll_orsak_vakt
   before insert or update or delete on public.egenkontroll_orsak
   for each row execute function public.egenkontroll_orsak_vakt();
 
 alter table public.egenkontroll_orsak enable row level security;
 
-drop policy if exists egenkontroll_orsak_las on public.egenkontroll_orsak;
 create policy egenkontroll_orsak_las on public.egenkontroll_orsak for select to authenticated
   using (public.aktuell_medarbetare_id() is not null);
 
-drop policy if exists egenkontroll_orsak_skriv on public.egenkontroll_orsak;
 create policy egenkontroll_orsak_skriv on public.egenkontroll_orsak for insert to authenticated
   with check (public.aktuell_medarbetare_id() is not null);
 
-drop policy if exists egenkontroll_orsak_andra on public.egenkontroll_orsak;
 create policy egenkontroll_orsak_andra on public.egenkontroll_orsak for update to authenticated
   using (public.aktuell_medarbetare_id() is not null)
   with check (public.aktuell_medarbetare_id() is not null);
