@@ -215,3 +215,28 @@ describe('notering ritad på ett foto', () => {
     expect(medVantande([{ id: 'p1', status: null, avvikelse_typ: null, kommentar: null, lat: null, lng: null, besvarad: null }], [{ ...not, nyckel: 'k', seq: 1, skapad: 0, forsok: 0, nastaForsok: 0, fel: null } as KoPost])[0].status).toBeNull();
   });
 });
+
+describe('orsaken på ett Dåligt foto', () => {
+  const obs: NyPost = { typ: 'observation', rundaId: R, punktId: 'o1', ton: 'avvikelse', obsTyp: 'korspar', kommentar: null, lat: 56, lng: 14, tid: 't' };
+  const orsak = (orsaker: string[]): NyPost => ({ typ: 'orsak', rundaId: R, punktId: 'o1', orsaker, foreslaget: ['skotare'], atgard: null });
+  it('skickas efter observationen och väntar när den inte kommit fram', async () => {
+    const { ko, skickade } = rigg(async (p) => (p.typ === 'observation' ? { typ: 'igen' } : { typ: 'ok' }));
+    await ko.laggTill(obs);
+    await ko.laggTill(orsak(['skotare']));
+    await ko.kor(true);
+    expect(skickade.map((p) => p.typ)).toEqual(['observation']);
+  });
+  it('ett nytt val ersätter det väntande, observationen står kvar', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(obs);
+    await ko.laggTill(orsak(['skotare']));
+    await ko.laggTill(orsak(['planering', 'skotare']));
+    const poster = await ko.poster(R);
+    expect(poster.map((p) => p.typ)).toEqual(['observation', 'orsak']);
+    expect((poster[1] as any).orsaker).toEqual(['planering', 'skotare']);
+  });
+  it('räknas inte som ett svar på punkten', () => {
+    const p = { ...orsak(['skotare']), nyckel: 'k', seq: 1, skapad: 0, forsok: 0, nastaForsok: 0, fel: null } as KoPost;
+    expect(medVantande([{ id: 'o1', status: null, avvikelse_typ: null, kommentar: null, lat: null, lng: null, besvarad: null }], [p])[0].status).toBeNull();
+  });
+});

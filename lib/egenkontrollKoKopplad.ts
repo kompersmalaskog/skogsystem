@@ -140,6 +140,17 @@ export async function skicka(p: KoPost): Promise<Utfall> {
       if (error && (error.code === '23503' || /hor inte till/i.test(error.message ?? ''))) return { typ: 'igen', orsak: 'fotot är inte sparat än' };
       return dbUtfall(error, data, 'Noteringen kunde inte läsas tillbaka.');
     }
+    case 'orsak': {
+      const { data, error } = await supabase.from('egenkontroll_orsak').upsert({
+        punkt_id: p.punktId, egenkontroll_id: p.rundaId, orsaker: p.orsaker, foreslaget: p.foreslaget, atgard: p.atgard,
+      }, { onConflict: 'punkt_id' }).select('*').maybeSingle();
+      // Observationen finns inte än (främmande nyckel / "hör inte till"), eller tabellen finns inte än (migrationen inte körd):
+      // orsaken ligger kvar i telefonen och skickas när det går. Den kastas aldrig.
+      if (error && (error.code === '23503' || error.code === '42P01' || error.code === 'PGRST205' || /hor inte till/i.test(error.message ?? ''))) {
+        return { typ: 'igen', orsak: 'orsaken väntar på observationen' };
+      }
+      return dbUtfall(error, data, 'Orsaken kunde inte läsas tillbaka.');
+    }
   }
 }
 

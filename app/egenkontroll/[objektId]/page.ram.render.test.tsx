@@ -614,3 +614,31 @@ describe('en runda som inte är startad', () => {
     expect(text()).toContain('Starta egenkontroll');
   });
 });
+
+describe('BRED SKÄRM (tavla 14): rundan är en panel till höger, kartan fyller resten', () => {
+  const sattBredd = (bred: boolean) => {
+    (window as any).matchMedia = (q: string) => ({
+      matches: bred && q.includes('min-width'), media: q,
+      addEventListener: () => {}, removeEventListener: () => {},
+    });
+  };
+  afterEach(() => { delete (window as any).matchMedia; });
+
+  it('från 1100 px är arket en panel: inget grepp, kartan slutar före panelen och sidoknapparna syns', async () => {
+    sattBredd(true);
+    await montera();
+    expect(lage()).toBe('panel');
+    expect(grepp()).toBeNull();
+    const ram = document.querySelector('[data-testid=karta]')!.closest('div[style*="position: fixed"]') as HTMLElement;
+    expect(ram.style.right).not.toBe('0px');
+    expect(ram.style.transform).toBe('translateZ(0)');
+    expect(text()).toContain('Notera här');
+  });
+
+  it('under 1100 px är det arket som förut (börjar sänkt, med grepp)', async () => {
+    sattBredd(false);
+    await montera();
+    expect(lage()).toBe('sankt');
+    expect(grepp()).not.toBeNull();
+  });
+});

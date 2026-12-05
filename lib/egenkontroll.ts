@@ -42,6 +42,7 @@ import {
 import { fotoAnkare, fotoKoordinaterGiltiga } from './egenkontrollFotoEtikett';
 import { arViktigtKolumnSaknas, type KommentarVy } from './kartkommentar';
 import { kompletteraNamn } from './medarbetarNamn';
+import { lasKontext, type OrsakKontext } from './egenkontrollOrsak';
 import {
   OBSERVATION_ORDNING, OBSERVATION_RUBRIK, arObservationTon, arObservationTyp, delaObservationer,
   giltigPosition, type ObservationTon, type ObservationTyp,
@@ -2827,4 +2828,39 @@ export async function laggTillProvytaFoto(
 /** En yta ar avklarad nar den ar matt ELLER overhoppad med skal. */
 export function provytaAvklarad(y: EgenkontrollProvyta): boolean {
   return y.overhoppad || y.matt != null;
+}
+
+// ---------------------------------------------------------------------------
+// Orsaken till ett Dåligt foto (lib/egenkontrollOrsak.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Serverns fakta om platsen: vilka av våra maskiner som körde här, vem som körde och regnet dagen innan. Bara läsning — samma svar sparas
+ * på orsaksraden av databasen. Utan nät eller innan funktionen finns: null (arket visar då inga fakta och föreslår bara efter fotots ämne).
+ */
+export async function hamtaOrsakKontext(rundaId: string, lat: number, lng: number, klient?: SupabaseClient): Promise<OrsakKontext | null> {
+  try {
+    const kl = klient ?? (await import('./supabase')).supabase;
+    const { data, error } = await kl.rpc('egenkontroll_orsak_kontext', { p_runda: rundaId, p_lat: lat, p_lng: lng });
+    if (error) return null;
+    return lasKontext(data);
+  } catch {
+    return null;
+  }
+}
+
+export type SparadOrsak = { punkt_id: string; orsaker: string[]; foreslaget: string[]; atgard: string | null; kontext: OrsakKontext | null };
+
+/** Rundans orsaker per punkt. Tabellen saknas (migrationen inte körd) eller läsfel: tom karta — rundan visas som förut. */
+export async function hamtaOrsaker(rundaId: string, klient?: SupabaseClient): Promise<Map<string, SparadOrsak>> {
+  const ut = new Map<string, SparadOrsak>();
+  try {
+    const kl = klient ?? (await import('./supabase')).supabase;
+    const { data, error } = await kl.from('egenkontroll_orsak').select('punkt_id, orsaker, foreslaget, atgard, kontext').eq('egenkontroll_id', rundaId);
+    if (error || !data) return ut;
+    for (const r of data as { punkt_id: string; orsaker: string[]; foreslaget: string[]; atgard: string | null; kontext: unknown }[]) {
+      ut.set(r.punkt_id, { ...r, kontext: lasKontext(r.kontext) });
+    }
+  } catch { /* tom */ }
+  return ut;
 }

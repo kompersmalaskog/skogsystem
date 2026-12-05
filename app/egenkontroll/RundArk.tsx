@@ -12,7 +12,8 @@
 // Arket är alltid så högt som max och förskjuts nedåt med translateY, så ett läge är bara ett tal (hur många px som syns,
 // lib/egenkontrollArk.ts) och kartans padding kan räknas exakt. Det dras i greppet (44 px hög träffyta) och bara där: brickorna och
 // innehållet har egna tryck. Tryck på greppet går vidare ett läge varje gång (sänkt → dock → hel → sänkt); drag fungerar åt båda hållen.
-// Arket ligger nedtill på alla bredder (max KOLUMN.ark) — aldrig en panel från höger: den som går rundan har tummen nere.
+// Arket ligger nedtill (max KOLUMN.ark) — den som går rundan har tummen nere. UNDANTAG från 1100 px (tavla 14): där blir det en panel till
+// höger, se PANELEN nedan.
 //
 // INGET TRYCKBART FÅR FLYTTA SIG UNDER FINGRET. Arket är bottenförankrat, så det som ligger under något som växer ligger kvar — bara det som
 // är ovanför flyttar sig. Men layouten ändras direkt medan translateY måste mätas och animeras efter: därför hoppade brickorna +61 px (och
@@ -26,7 +27,7 @@
 // `env(safe-area-inset-top)` + 8 px (underKartHuvud). Kräver viewport-fit=cover (app/layout.tsx har det) — utan den är alla env() noll.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AVSTAND, FARG, KOLUMN, RADIE, TRAFFYTA, TYP, medSafeBotten, overgang } from '@/lib/design/tokens';
+import { AVSTAND, FARG, KOLUMN, LAYOUT, RADIE, TRAFFYTA, TYP, medSafeBotten, overgang } from '@/lib/design/tokens';
 import { underKartHuvud } from '@/components/design/KartHuvud';
 import {
   arkDragHojd, arkForskjutning, arkHojder, nastaGreppLage, radFaltMax, valjArkLage, type ArkLage,
@@ -42,6 +43,15 @@ const ANIMERING_MS = 450;
 /** Radens innehållsfält är aldrig lägre än två rader text, hur liten skärmen än är (kartan går före på en riktigt liten skärm, men inte under det). */
 const RAD_FALT_GOLV_PX = Math.ceil(TYP.meta.fontSize * TYP.meta.lineHeight * 2);
 
+// PANELEN (skiss tavla 14, 2026-12-04): på en bred skärm (iPad liggande, dator) står rundan som en panel till HÖGER, alltid uppe, och kartan
+// fyller resten. Där finns ingen tumme nere och ingen anledning att dölja det man läser — så inga lägen, inget grepp, inget drag.
+/** Från denna fönsterbredd blir arket en panel. Samma gräns som appens sidokolumner (markägarrapporten, fakturaunderlaget). */
+export const RUND_PANEL_FRAN_PX = 1100;
+/** Panelens bredd. Kartan får resten (1100 px skärm → ca 670 px karta). */
+export const RUND_PANEL_BREDD = 400;
+/** Hur mycket av skärmens högerkant panelen tar, med luft på båda sidor. Sidan drar in kartans yta så mycket. */
+export const RUND_PANEL_YTA = RUND_PANEL_BREDD + AVSTAND.s + AVSTAND.m;
+
 export type RundArkProps = {
   lage: ArkLage;
   onLage: (l: ArkLage) => void;
@@ -56,9 +66,11 @@ export type RundArkProps = {
   /** Anropas när ett drag börjar/slutar (sidan döljer sidoknapparna medan arket rör sig). */
   onDrar?: (drar: boolean) => void;
   ariaLabel?: string;
+  /** Bred skärm: panel till höger i stället för ark nederst. Sidan lägger arket i en ruta som slutar RUND_PANEL_YTA från högerkanten. */
+  panel?: boolean;
 };
 
-export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, onDrar, ariaLabel = 'Rundan' }: RundArkProps) {
+export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, onDrar, ariaLabel = 'Rundan', panel = false }: RundArkProps) {
   const rotRef = useRef<HTMLElement | null>(null);
   const toppRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -124,10 +136,11 @@ export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, 
   }, [lage]);
 
   // Det som ligger utanför skärmen är inte nåbart (varken med tryck, tab eller skärmläsare): innehållet under brickorna utom i hel, dockan i sänkt.
+  // Panelen visar allt, alltid.
   useEffect(() => {
-    innehallRef.current?.toggleAttribute('inert', lage !== 'hel');
-    dockRef.current?.toggleAttribute('inert', lage === 'sankt');
-  }, [lage]);
+    innehallRef.current?.toggleAttribute('inert', !panel && lage !== 'hel');
+    dockRef.current?.toggleAttribute('inert', !panel && lage === 'sankt');
+  }, [lage, panel]);
 
   const h = arkHojder({ fonsterHojd: mat.fonster, sanktPx: mat.sankt, dockPx: mat.dock, toppReservPx: Math.max(0, mat.fonster - mat.hel), innehallPx: mat.inre });
   const synlig = dy === null ? h[lage] : arkDragHojd(lage, dy, h);
@@ -136,7 +149,7 @@ export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, 
   const radMax = radFaltMax({ max: h.max, bas: mat.dock - mat.falt, golv: RAD_FALT_GOLV_PX, tak: Math.round((mat.fonster * RAD_MAX_DVH) / 100) });
 
   // Sidan mäter om kartans padding när det SLUTLIGA läget ändrats (inte under draget).
-  const nyckel = `${lage}:${h.sankt}:${h.dock}:${h.hel}`;
+  const nyckel = panel ? 'panel' : `${lage}:${h.sankt}:${h.dock}:${h.hel}`;
   useEffect(() => { onMatt?.(nyckel); }, [nyckel, onMatt]);
 
   const start = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -166,6 +179,35 @@ export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, 
     if (slukKlick.current) { slukKlick.current = false; return; }
     onLage(nastaGreppLage(lage));
   };
+
+  if (panel) {
+    // Sidan har lagt arket i kartans ruta (som slutar RUND_PANEL_YTA från högerkanten och är fixed-elementens ram): panelen står till höger
+    // OM rutan. Mätpunkten ligger nederst — kartan har inget ark nere, så dess nedre padding blir ingen.
+    return (
+      <>
+        <div ref={malRef} aria-hidden="true" data-testid="ark-mal" style={{ position: 'fixed', left: 0, width: 1, height: 1, bottom: 0, pointerEvents: 'none' }} />
+        <section
+          ref={rotRef}
+          aria-label={ariaLabel}
+          data-testid="rund-ark"
+          data-lage="panel"
+          style={{
+            position: 'fixed', left: `calc(100% + ${AVSTAND.s}px)`, width: RUND_PANEL_BREDD, top: `calc(${LAYOUT.safeTopp} + ${AVSTAND.s}px)`,
+            bottom: medSafeBotten(AVSTAND.s), zIndex: 10, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflowY: 'auto',
+            overscrollBehavior: 'contain', background: FARG.kort, color: FARG.text, fontFamily: 'inherit', borderRadius: RADIE.sheet,
+            ['--rad-max' as string]: 'none',
+          } as React.CSSProperties}
+        >
+          <div ref={toppRef} style={{ flexShrink: 0, paddingTop: AVSTAND.s }}>
+            <div ref={dockRef} data-testid="ark-dock">{topp}</div>
+          </div>
+          <div ref={innehallRef} data-testid="ark-innehall" style={{ flexShrink: 0, padding: `0 ${AVSTAND.l}px ${AVSTAND.xl}px` }}>
+            <div ref={inreRef} data-testid="ark-innehall-inre" style={{ display: 'flow-root' }}>{children}</div>
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

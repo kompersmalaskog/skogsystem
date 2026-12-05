@@ -22,6 +22,9 @@ import type { Notering } from '@/lib/egenkontrollNotering';
 import FotoNoteringYta from './FotoNoteringYta';
 import Ikon from '@/components/design/Ikon';
 import type { NoteringLagring } from './NoteringSheet';
+import OrsakVal from './OrsakVal';
+import { foreslaOrsaker, kontextRader, type Orsak, type OrsakKontext } from '@/lib/egenkontrollOrsak';
+import { hamtaOrsakKontext } from '@/lib/egenkontroll';
 
 type Position = { lat: number; lng: number };
 
@@ -74,7 +77,29 @@ export default function FotoObservationSheet({
   const url = useMemo(() => URL.createObjectURL(bild), [bild]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
 
-  const krav = fotoSparKrav({ ton, typ, position: plats });
+  // VAR UPPSTOD DET? (tavla 11) — bara på ett Dåligt foto. Serverns fakta om platsen hämtas en gång när platsen finns; utan nät: inga fakta.
+  const dalig = ton === 'avvikelse';
+  const [kontext, setKontext] = useState<OrsakKontext | null>(null);
+  const kontextFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!dalig || !plats) return;
+    const nyckel = `${plats.lat.toFixed(5)},${plats.lng.toFixed(5)}`;
+    if (kontextFor.current === nyckel) return;
+    kontextFor.current = nyckel;
+    let aktiv = true;
+    hamtaOrsakKontext(egenkontrollId, plats.lat, plats.lng).then((k) => { if (aktiv) setKontext(k); });
+    return () => { aktiv = false; };
+  }, [dalig, plats, egenkontrollId]);
+  const foreslaget = useMemo(() => foreslaOrsaker(typ, kontext), [typ, kontext]);
+  const [orsaker, setOrsaker] = useState<Orsak[]>([]);
+  const [orsakRord, setOrsakRord] = useState(false);
+  // Systemet föreslår, användaren godkänner: förslaget är förvalt tills man själv trycker på ett val.
+  const visadeOrsaker = orsakRord ? orsaker : foreslaget;
+  const [atgard, setAtgard] = useState('');
+  const fakta = dalig ? kontextRader(kontext) : [];
+
+  const grundKrav = fotoSparKrav({ ton, typ, position: plats });
+  const krav = grundKrav.kan && dalig && visadeOrsaker.length === 0 ? { kan: false, saknas: 'Välj var det uppstod.' } : grundKrav;
 
   const spara = async () => {
     if (!krav.kan || !plats || !ton || !typ) return;
@@ -95,6 +120,13 @@ export default function FotoObservationSheet({
       });
       // Det man skrivit på bilden: efter fotot, i fotots fil — skickas när fotots rad finns.
       for (const post of utkastTillPoster(utkast, egenkontrollId, fotoId)) await laggIEgenkontrollKo(post);
+      // Orsaken: i observationens fil, efter raden. Förslaget följer med, så det går att se hur ofta det stämde.
+      if (ton === 'avvikelse' && visadeOrsaker.length > 0) {
+        await laggIEgenkontrollKo({
+          typ: 'orsak', rundaId: egenkontrollId, punktId, orsaker: [...visadeOrsaker], foreslaget: [...foreslaget],
+          atgard: atgard.trim() === '' ? null : atgard.trim(),
+        });
+      }
       onSparad(ton, typ);
     } catch (e) {
       setFel(`Kunde inte spara i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
@@ -156,6 +188,16 @@ export default function FotoObservationSheet({
             <Ikon namn="edit" storlek={IKON.text} farg="inherit" />
             {utkastText(utkast.length)}
           </button>
+          {fakta.length > 0 && (
+            <div data-testid="fobs-fakta" style={{ marginTop: AVSTAND.s, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, background: FARG.upphojt, borderRadius: RADIE.rad }}>
+              {fakta.map((r, i) => (
+                <div key={i} style={{ ...TYP.meta, color: FARG.text2, display: 'flex', alignItems: 'center', gap: AVSTAND.s, minHeight: AVSTAND.xl }}>
+                  <Ikon namn={i === 0 && kontext?.regn ? 'rainy' : 'agriculture'} storlek={IKON.text} farg={FARG.text2} />
+                  {r}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="fobs-val" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.l }}>
           <div role="group" aria-label="Omdöme" style={{ display: 'flex', gap: AVSTAND.s }}>
@@ -194,8 +236,19 @@ export default function FotoObservationSheet({
               background: FARG.upphojt, color: FARG.text, border: 'none', borderRadius: RADIE.rad, fontFamily: 'inherit',
             }}
           />
+          {dalig && (
+            <OrsakVal
+              valda={visadeOrsaker}
+              foreslaget={foreslaget}
+              atgard={atgard}
+              onValda={(v) => { setOrsakRord(true); setOrsaker(v); }}
+              onAtgard={setAtgard}
+              last={sparar}
+            />
+          )}
           <div style={{ ...TYP.meta, color: plats ? FARG.text2 : FARG.orange }}>
             {reserv ? 'Ingen GPS – sparas mitt på trakten' : plats ? 'Platsen är sparad där du står' : 'Hämtar din position …'}
+            {dalig && plats && ' · Vädret och vem som körde läggs till av sig själv.'}
           </div>
         </div>
       </div>

@@ -18,7 +18,7 @@
 //  - Allt är idempotent: fotot har ett id från appen och laddas upp utan överskrivning (finns redan = kom fram förra gången), raden skrivs med
 //    samma id (23505 = finns redan). Uppdateringar sätter samma värden igen.
 
-export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation' | 'notering';
+export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation' | 'notering' | 'orsak';
 
 interface KoBas {
   /** Postens id (också nyckeln i lagret). */
@@ -57,7 +57,12 @@ export type KoPost =
   | (KoBas & {
       typ: 'notering'; noteringId: string; fotoId: string; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
       koordinater: [number, number][]; dx: number; dy: number;
-    });
+    })
+  /**
+   * Orsaken till ett Dåligt foto (2026-12-04, lib/egenkontrollOrsak.ts). Samma fil som observationen (`punkt:id`), så den skickas efter
+   * raden. En upsert på punkten: ändras valet ersätter den nya posten den gamla i telefonen, och servern behåller sin kontext.
+   */
+  | (KoBas & { typ: 'orsak'; punktId: string; orsaker: string[]; foreslaget: string[]; atgard: string | null });
 
 /** Det anroparen ger — resten fylls i av kön. */
 export type NyPost = KoPost extends infer P ? (P extends KoPost ? Omit<P, keyof KoBas> & { rundaId: string } : never) : never;
@@ -153,6 +158,7 @@ export function skapaEgenkontrollKo(d: KoDeps) {
       const obs = alla.find((p) => p.typ === 'observation' && p.punktId === ny.punktId);
       if (obs) { await d.lager.put({ ...obs, kommentar: ny.kommentar } as KoPost); andrad(); return true; }
     }
+    if (ny.typ === 'orsak') bort.push(...alla.filter((p) => p.typ === 'orsak' && p.punktId === ny.punktId));
     if (ny.typ === 'rundkommentar') bort.push(...alla.filter((p) => p.typ === 'rundkommentar' && p.rundaId === ny.rundaId));
 
     for (const p of bort) await d.lager.ta(p.nyckel);
@@ -289,7 +295,7 @@ export function koLage(poster: KoPost[]): { vantar: number; fotoVantar: number; 
 
 export const KO_ETIKETT: Record<KoTyp, string> = {
   svar: 'Ett svar', angra: 'Ett ångrat svar', avvikelse: 'En avvikelse', kommentar: 'En kommentar', foto: 'Ett foto', rundkommentar: 'Rundans kommentar',
-  observation: 'En observation', notering: 'En notering på ett foto',
+  observation: 'En observation', notering: 'En notering på ett foto', orsak: 'En orsak',
 };
 
 /** Raden i rundan när något väntar. null = inget väntar. */

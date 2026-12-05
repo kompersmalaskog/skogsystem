@@ -19,7 +19,7 @@ const skapaNotering = vi.fn();
 const andraNotering = vi.fn();
 vi.mock('@/lib/egenkontroll', async (orig) => {
   const verklig = await orig<typeof import('@/lib/egenkontroll')>();
-  return { ...verklig, skapaNotering: (i: any) => skapaNotering(i), andraNotering: (id: string, n: any) => andraNotering(id, n) };
+  return { ...verklig, hamtaOrsakKontext: async () => null, skapaNotering: (i: any) => skapaNotering(i), andraNotering: (id: string, n: any) => andraNotering(id, n) };
 });
 
 import FotoObservationSheet from './FotoObservationSheet';
@@ -121,11 +121,12 @@ describe('Rita på fotot innan det sparas', () => {
     await klick(knapp('Dåligt'));
     await klick(knapp('Körspår'));
     await klick(knapp(/^Spara/));
-    expect(koade.map((p) => p.typ)).toEqual(['observation', 'foto', 'notering']);
+    expect(koade.map((p) => p.typ)).toEqual(['observation', 'foto', 'notering', 'orsak']);
     const [, foto, not] = koade;
     expect(not.fotoId).toBe(foto.fotoId);
     expect(not).toMatchObject({ ntyp: 'punkt', pil: false, etikett: 'Körskada här', avsikt: 'blev', koordinater: [[0.5, 0.5]] });
     expect(Number.isFinite(not.dx) && Number.isFinite(not.dy)).toBe(true);
+    expect(koade[3]).toMatchObject({ punktId: koade[0].punktId, orsaker: ['skotare'], foreslaget: ['skotare'], atgard: null });
     expect(onSparad).toHaveBeenCalledWith('avvikelse', 'korspar');
   });
 
