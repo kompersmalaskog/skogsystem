@@ -32,6 +32,7 @@ const TESTER = [
   "components/malbild/Malbild.render.test.tsx",
   "components/planering/InstruktionKort.render.test.tsx",
   "lib/hooks/useKorvyLarm.brokamalaVag.test.tsx",
+  "lib/larm/larm.ytaNarmande.test.ts",
   "components/minikarta/MiniDelar.render.test.tsx",
 ];
 
@@ -43,7 +44,7 @@ const M = [
   ["Viktigt på Info är tyst", "if (arTystSymbol(o) && !o.viktigt) continue;", "if (arTystSymbol(o)) continue;", LARM],
   ["hashen ignorerar Viktigt", "${m.viktigt ? `|viktigt:${m.viktigt}` : ''}", "", LARM],
   ["kortet tappar Viktigt", "      viktigt: o.viktigt || null,\n      kommentar: o.kommentar || null,\n      kommentarer:", "      viktigt: null,\n      kommentar: o.kommentar || null,\n      kommentarer:", LARM],
-  ["+-raden tappar Viktigt", "    viktigt: o.viktigt || null,\n    kommentar: o.kommentar || null,\n    avstandM: o.kalla === 'yta'", "    viktigt: null,\n    kommentar: o.kommentar || null,\n    avstandM: o.kalla === 'yta'", LARM],
+  ["+-raden tappar Viktigt", "    viktigt: o.viktigt || null,\n    kommentar: o.kommentar || null,\n    avstandM: kortAvstand(o),", "    viktigt: null,\n    kommentar: o.kommentar || null,\n    avstandM: kortAvstand(o),", LARM],
   ["Info med Viktigt får inte orange färg", "return o.viktigt && o.grupp === 'info' ? FARG_VIKTIGT : GRUPPER[o.grupp].farg;", "return GRUPPER[o.grupp].farg;", LARM],
 
   // ── byggarna ──
@@ -86,6 +87,29 @@ const M = [
   ["testläget glömmer inte 'varnat' när maskinen lämnat hindret", "if (inp.torr) {\n      let ny: VisatKarta | null = null;", "if (false as boolean) {\n      let ny: VisatKarta | null = null;", HOOK],
   ["testläget glömmer inte Uppfattat när maskinen lämnat hindret", "if (Array.from(kvittRef.current.keys()).some((id) => !r.state.steg[id]))", "if (false as boolean)", HOOK],
   ["minirad visar kortets första avstånd i stället för det levande", "{kort.avstandM != null && <MiniMeter id={kort.id} reserv={kort.avstandM} />}", "{kort.avstandM != null && <b data-testid=\"mini-larm-meter\">{kort.avstandM} m</b>}", MINILARM],
+
+  // ── ytor med Viktigt larmar vid närmande utifrån (2026-12-05) ──
+  ["ytan larmar inte vid närmande (bara inne)", "    return !!o.viktigt && o.kantM != null && Number.isFinite(o.kantM) && o.kantM <= (prev === 'ute' ? NARA_M : NARA_M + HYSTERES_NARA_M);", "    return false;", LARM],
+  ["ytan larmar utan Viktigt-rad vid närmande", "    return !!o.viktigt && o.kantM != null", "    return o.kantM != null", LARM],
+  ["ytans radie saknar hysteres", "o.kantM <= (prev === 'ute' ? NARA_M : NARA_M + HYSTERES_NARA_M);", "o.kantM <= NARA_M;", LARM],
+  ["ytans radie är dubbelt så stor", "o.kantM <= (prev === 'ute' ? NARA_M : NARA_M + HYSTERES_NARA_M);", "o.kantM <= (prev === 'ute' ? 2 * NARA_M : 2 * NARA_M + HYSTERES_NARA_M);", LARM],
+  ["ytan räknas från mitten i stället för kanten i rangordningen", "if (o.kalla === 'yta') return o.inne ? 0 : (o.kantM != null && Number.isFinite(o.kantM) ? o.kantM : 0);", "if (o.kalla === 'yta') return 0;", LARM],
+  ["rangordningen ignorerar avståndet", "    || rangAvstand(a.o) - rangAvstand(b.o)\n", "\n", LARM],
+  ["Viktigt-hinder tävlar inte med Röd på avstånd", "if ((o.grupp === 'fara' && !o.forbjuden) || o.viktigt) return 0;", "if (o.grupp === 'fara' && !o.forbjuden) return 0;", LARM],
+  ["Röd tävlar inte på avstånd med Viktigt", "if ((o.grupp === 'fara' && !o.forbjuden) || o.viktigt) return 0;", "if (o.viktigt) return 0;", LARM],
+  ["utanför en redan varnad yta står raden 'Du är i …'", "      if (o.inne) passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o), sedd: true };", "      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o), sedd: true };", LARM],
+  ["fara-ytans röda kant startar vid närmande", "if (nuMs != null && arFaraYta(o) && o.inne) {", "if (nuMs != null && arFaraYta(o)) {", LARM],
+  ["kortet säger 'inne i ytan' fast maskinen är utanför", "  if (!o.inne) return o.forbjuden ? 'Du närmar dig ytan, kör inte in' : 'Du närmar dig ytan';\n", "", LARM],
+  ["kortet visar inga meter till kanten", "if (o.kalla === 'yta') return !o.inne && o.kantM != null && Number.isFinite(o.kantM) ? Math.round(o.kantM) : null;", "if (o.kalla === 'yta') return null;", LARM],
+  ["+-raden säger 'inne i ytan' fast maskinen är utanför", "(o.inne ? 'inne i ytan' : 'intill ytan')", "'inne i ytan'", LARM],
+  ["egen yta får inget kantavstånd", "...(viktigt && !inne ? { kantM: avstandTillYtaM(pos, [y.ring]) } : viktigt ? { kantM: 0 } : {}),", "", OBJ],
+  ["Vidas yta får inget kantavstånd", "if (viktigt) kant = Math.min(kant, avstandTillYtaM(pos, ringar));", "", OBJ],
+  ["Vidas yta tappar kantM på objektet", "...(viktigt ? { kantM: kant } : {}), ", "", OBJ],
+  ["kortets 'kvar' räknar bara inne (kortet försvinner under närmandet)", "const kvar = !!o && arNaraNu(o);", "const kvar = !!o && (o.kalla === 'yta' ? !!o.inne : (o.avstandM ?? Infinity) <= 50);", HOOK],
+  ["kortet kan inte räkna avståndet till ytans kant", "if (!pos || !o || (o.kalla === 'yta' && (o.inne || !o.viktigt))) return null;", "if (!pos || !o || o.kalla === 'yta') return null;", HOOK],
+  ["loggen räknar bara ytor man är inne i", "      const nu = arNaraNu(o);\n", "      const nu = o.kalla === 'yta' ? !!o.inne : arNaraNu(o);\n", HOOK],
+  ["loggen saknar ute/inne för ytor", "lage: o.kalla === 'yta' ? (o.inne ? 'inne' : 'ute') : null, ", "", HOOK],
+  ["loggen ger inget kantavstånd för ytor", "const d = o.kalla === 'yta' ? (o.inne ? 0 : o.kantM) : o.avstandM;", "const d = o.kalla === 'yta' ? 0 : o.avstandM;", HOOK],
 
   // ── sidan ──
   ["sidan skickar inte Viktigt till larmet", "    viktigt: viktigtNu,   // Viktigt-raden per nyckel: en markering med Viktigt larmar vid närmande oavsett typ\n", "", SIDA],

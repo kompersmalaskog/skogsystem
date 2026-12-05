@@ -7,7 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { useKorvyLarm, type KorvyLarmIn, type KorvyLarmUt } from './useKorvyLarm';
-import { arInnePolygon } from '../larm/geo';
+import { arInnePolygon, avstandTillYtaM } from '../larm/geo';
+import { vidaNycklar } from '../vidaNycklar';
 import { skapaGpsLive } from '../gpsLive';
 import { taAllt } from '../fart/fartLogg';
 import fixTryck from '../__fixtures__/brokamala_tryck_2026-11-23.json';
@@ -148,10 +149,11 @@ describe('Varje hinder varnar EN gång — och testläget glömmer det när mask
   it('UPPFATTAT PÅ HINDRET SJÄLVT: testläget glömmer även kvittensen när maskinen lämnat radien (riktig körning gör det inte)', async () => {
     for (const torr of [true, false]) {
       document.body.innerHTML = ''; try { localStorage.clear(); } catch { /* */ }
+      gps.satt({ pos: null, noggrannhet: null, kurs: null, fixAt: null });   // varje varv börjar utan position (annars står maskinen kvar vid målet från förra varvet)
       mount({ torr }); await tom();
       const p = mal(manual);
       for (const m of [150, 60, 25, 10]) await flytta(p.lat + m * M_LAT, p.lon);
-      for (let f = 0; f < 6 && ut.kort && ut.kort.id !== String(manual.id) && ut.settRad; f++) { act(() => ut.kvittera()); await tom(); }
+      for (let f = 0; f < 6 && ut.kort && ut.kort.id !== String(manual.id) && ut.settRad && ut.settRad.id !== String(manual.id); f++) { act(() => ut.kvittera()); await tom(); }
       expect(ut.kort?.id, `torr=${torr}: målet blev aldrig stort kort`).toBe(String(manual.id));
       act(() => ut.kvittera()); await tom();                                           // föraren trycker Uppfattat på just manuell fällning
       expect(ut.kort?.id).not.toBe(String(manual.id));
@@ -173,5 +175,131 @@ describe('Varje hinder varnar EN gång — och testläget glömmer det när mask
     expect(rader).toContain('kort');
     expect(new Set(rader).size).toBe(rader.length === 0 ? 0 : new Set(rader).size);
     for (let i = 1; i < rader.length; i++) expect(rader[i]).not.toBe(rader[i - 1]);
+  });
+});
+
+
+// ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// YTOR MED VIKTIGT (Martin 2026-12-05): "Kör inte in i hänsynsområdet" kom inte — ytor räknades bara när maskinen var INNE i dem, så fart_logg hade bara symboler. Nu larmar en yta med Viktigt-rad
+// vid närmande till KANTEN utifrån (som en symbol), och här körs varje Brokamåla-yta med Viktigt från UTSIDAN i steg, från fyra håll: kortet ska komma INNAN maskinen är inne.
+// ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const YTOR = RADER.filter((r) => r.m.isZone);
+const UT_STEG_M = [150, 100, 70, 50, 38, 30, 20, 12, 6, 2];          // meter UTANFÖR kanten
+const ringAv = (m: any) => m.path.map((p: any) => svgToLatLon(p.x, p.y));
+const ringVida = (f: any) => f.geometry.coordinates[0].map((c: [number, number]) => ({ lat: c[1], lon: c[0] }));
+
+/** Kanten i riktning `hak` från en punkt inne i ytan: går ut från insidan tills positionen är utanför, steg 0,25 m. */
+function kantPunkt(ring: { lat: number; lon: number }[], inre: { lat: number; lon: number }, hak: [string, number, number]) {
+  let p = inre;
+  for (let i = 0; i < 4000 && arInnePolygon(p, [ring]); i++) p = { lat: p.lat + hak[1] * 0.25 * M_LAT, lon: p.lon + hak[2] * 0.25 * M_LON };
+  return p;
+}
+function inrePunkt(ring: { lat: number; lon: number }[]) {
+  const la = ring.map((p: any) => p.lat), lo = ring.map((p: any) => p.lon);
+  const [a, b, c, d] = [Math.min(...la), Math.max(...la), Math.min(...lo), Math.max(...lo)];
+  for (let y = a; y <= b; y += 0.5 * M_LAT) for (let x = c; x <= d; x += 0.5 * M_LON) if (arInnePolygon({ lat: y, lon: x }, [ring])) return { lat: y, lon: x };
+  throw new Error('ingen punkt inne i ytan');
+}
+
+/** Närmar sig ytan utifrån, steg för steg. Föraren trycker Uppfattat på det stora kortet så länge det är något annat än målet (och målet inte är det som står på tur att kvitteras). */
+async function narma(id: string, ring: { lat: number; lon: number }[], hak: [string, number, number]) {
+  const kant = kantPunkt(ring, inrePunkt(ring), hak);
+  // `kantM` = det VERKLIGA avståndet till ytans närmaste kant (en yta med smal hals eller konkav form kan ligga närmare än sträckan längs riktningen).
+  const ut = { forstaSynligt: null as number | null, forstaStor: null as number | null, innanInne: false, stor: false, forstaSynligtKant: null as number | null, tystNara: [] as number[] };
+  for (const meter of UT_STEG_M) {
+    const pos = { lat: kant.lat + hak[1] * meter * M_LAT, lon: kant.lon + hak[2] * meter * M_LON };
+    await flytta(pos.lat, pos.lon);
+    expect(arInnePolygon(pos, [ring]), `testets egen kontroll: ${meter} m utanför kanten ska vara utanför`).toBe(false);
+    const kantM = avstandTillYtaM(pos, [ring]);
+    let sag = false;
+    for (let f = 0; f < 8; f++) {
+      const stor = ut_kort() === id, fler = ut_fler().includes(id);
+      if (stor || fler) { sag = true; ut.innanInne = true; ut.forstaSynligt = ut.forstaSynligt ?? meter; ut.forstaSynligtKant = ut.forstaSynligtKant ?? kantM; }
+      if (stor) { ut.stor = true; ut.forstaStor = ut.forstaStor ?? meter; }
+      if (!(ut_kort() && ut_kort() !== id && ut_sett() && ut_sett() !== id)) break;
+      act(() => ut_kvittera()); await tom();
+    }
+    // Inom 38 m från kanten (utanför) ska ytan synas — kortet får inte vänta tills maskinen är inne.
+    if (!sag && kantM <= 38) ut.tystNara.push(Math.round(kantM));
+  }
+  return ut;
+}
+const ut_kort = () => ut.kort?.id;
+const ut_fler = () => ut.fler.map((x) => x.id);
+const ut_sett = () => ut.settRad?.id;
+const ut_kvittera = () => ut.kvittera();
+
+describe('YTOR MED VIKTIGT: kortet kommer INNAN maskinen är inne (Brokamålas egna ytor, fyra håll)', () => {
+  it('fixturen har fem Viktigt-ytor: fyra hänsyn och en "Fäll inte ut här"', () => {
+    expect(YTOR.map((r) => r.viktigt).sort()).toEqual([
+      'Allt i detta hänsynsområde ska vara kvar', 'Kör inte i hänsynsytan,', 'Lämna allt innanför snitslarna', 'Mycket död ved så här ska vi fälla ut manuellt', 'Ta inga träd innanför hänsynsbanden,(Kantzon mot gyl)',
+    ].sort());
+  });
+
+  it.each(YTOR.map((r) => [r.viktigt as string, r] as const))('%s: syns som kort eller "+"-rad medan maskinen är UTANFÖR, från alla fyra håll — och inte längre bort än 40 m', async (_t, r) => {
+    for (const hak of HAK) {
+      document.body.innerHTML = ''; try { localStorage.clear(); } catch { /* */ }
+      gps.satt({ pos: null, noggrannhet: null, kurs: null, fixAt: null });
+      mount(); await tom();
+      const u = await narma(String(r.m.id), ringAv(r.m), hak);
+      act(() => root.unmount());
+      expect(u.innanInne, `${r.viktigt} från ${hak[0]}: aldrig synlig innan maskinen var inne`).toBe(true);
+      expect(u.forstaSynligtKant!, `${r.viktigt} från ${hak[0]}: kom redan ${Math.round(u.forstaSynligtKant!)} m från kanten (radien är 40 m)`).toBeLessThanOrEqual(40);
+      expect(u.tystNara, `${r.viktigt} från ${hak[0]}: utanför ytan och inom 38 m från kanten utan kort (m): ${u.tystNara.join(', ')}`).toEqual([]);
+    }
+  });
+
+  it('är det stora kortet utifrån i minst ett håll (med Uppfattat på det som kommer före)', async () => {
+    for (const r of YTOR) {
+      let stor = false;
+      for (const hak of HAK) {
+        document.body.innerHTML = ''; try { localStorage.clear(); } catch { /* */ }
+        gps.satt({ pos: null, noggrannhet: null, kurs: null, fixAt: null });
+        mount(); await tom();
+        stor = (await narma(String(r.m.id), ringAv(r.m), hak)).stor || stor;
+        act(() => root.unmount());
+      }
+      expect(stor, `${r.viktigt}: blev aldrig det stora kortet utifrån`).toBe(true);
+    }
+  });
+
+  it('VIDAS hänsynsyta (Hänsyn 1) med Viktigt larmar också från utsidan', async () => {
+    const i = 23; const f = (VIDA.features as any[])[i];
+    const nyckel = vidaNycklar(VIDA.features as any[])[i]!;
+    const id = `vida:${f.properties._lager}:${i}`;
+    for (const hak of HAK) {
+      document.body.innerHTML = ''; try { localStorage.clear(); } catch { /* */ }
+      gps.satt({ pos: null, noggrannhet: null, kurs: null, fixAt: null });
+      mount({ viktigt: new Map([...VIKTIGT, [nyckel, 'Kör inte in i Hänsyn 1']]) }); await tom();
+      const u = await narma(id, ringVida(f), hak);
+      act(() => root.unmount());
+      expect(u.innanInne, `Vidas yta från ${hak[0]}`).toBe(true);
+      expect(u.forstaSynligtKant!).toBeLessThanOrEqual(40);
+      expect(u.tystNara).toEqual([]);
+    }
+  });
+
+  it('LOGGEN larm:hinder bär ytor: avstånd till kanten, ute/inne — "ute" före "inne", kort från ≤ 40 m', async () => {
+    const r = YTOR.find((x) => x.viktigt === 'Kör inte i hänsynsytan,')!;
+    mount(); await tom(); taAllt();
+    await narma(String(r.m.id), ringAv(r.m), HAK[0]);
+    // kortets egen räkning av avståndet (kortet uppdaterar meterna själv): till kanten medan maskinen är utanför
+    const ute = ut.avstandNu(String(r.m.id));
+    expect(ute, 'avstandNu för en yta utanför').not.toBeNull();
+    expect(ute!).toBeGreaterThan(0); expect(ute!).toBeLessThan(10);
+    // och sedan in i ytan
+    const ring = ringAv(r.m);
+    await flytta(inrePunkt(ring).lat, inrePunkt(ring).lon);
+    const rader = taAllt().filter((x) => x.namn === 'larm:hinder' && (x.detalj as any)?.id === String(r.m.id)).map((x) => x.detalj as any);
+    expect(rader.length).toBeGreaterThan(0);
+    for (const d of rader) { expect(d.kalla).toBe('yta'); expect(['ute', 'inne']).toContain(d.lage); }
+    const forstaUte = rader.find((d) => d.lage === 'ute');
+    expect(forstaUte, `ingen rad för yta med lage=ute: ${JSON.stringify(rader)}`).toBeTruthy();
+    expect(forstaUte.avstand).toBeLessThanOrEqual(50);
+    expect(forstaUte.avstand).toBeGreaterThan(0);
+    expect(rader.findIndex((d) => d.lage === 'ute')).toBeLessThan(rader.findIndex((d) => d.lage === 'inne'));
+    expect(rader.find((d) => d.lage === 'inne')?.avstand).toBe(0);
+    expect(ut.avstandNu(String(r.m.id)), 'inne i ytan finns inget avstånd att visa').toBeNull();
+    expect(rader.some((d) => d.beslut === 'kort' || d.beslut === 'fler')).toBe(true);
   });
 });

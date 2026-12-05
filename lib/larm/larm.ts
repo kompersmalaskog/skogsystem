@@ -54,6 +54,8 @@ export interface LarmObjekt {
   avstandM: number | null;
   /** Yta: positionen ligger inne i ytan. */
   inne?: boolean;
+  /** Yta: avstånd till närmaste KANT utifrån (0 när positionen är inne). Sätts bara för en yta med Viktigt-rad (och bara när maskinen är i närheten): den larmar då vid närmande som en symbol, innan maskinen kör in. */
+  kantM?: number | null;
   bearing?: number | null;
   kommentar?: string | null;
   /** Viktigt-raden (en rad, ur kartkommentar.viktigt): larmar vid närmande oavsett typ (Martin 2026-12-04) och visas överst i larmet. Bara för markeringar med en egen plats — aldrig hela traktdelen/området. */
@@ -220,8 +222,27 @@ export function harSettRad(o: LarmObjekt): boolean {
   return !arFara(o) && larmar({ ...o, undantagen: false }, false) && !o.undantagen;
 }
 
+/**
+ * Är hindret inom larmradien just nu (med hysteresen)? Symbol/linje: avståndet. Yta: inne, eller — för en yta med Viktigt-rad — inom radien från kanten utifrån.
+ * EN funktion för larmet, för kortets "kvar" och för diagnosen, så de aldrig kan säga olika.
+ */
+export function arNaraNu(o: Pick<LarmObjekt, 'kalla' | 'inne' | 'viktigt' | 'kantM' | 'avstandM'>, prev: Steg = 'nara'): boolean {
+  if (o.kalla === 'yta') {
+    if (o.inne) return true;
+    return !!o.viktigt && o.kantM != null && Number.isFinite(o.kantM) && o.kantM <= (prev === 'ute' ? NARA_M : NARA_M + HYSTERES_NARA_M);
+  }
+  const d = o.avstandM;
+  return d != null && Number.isFinite(d) && d <= (prev === 'ute' ? NARA_M : NARA_M + HYSTERES_NARA_M);
+}
+
+/** Avståndet som avgör vem som vinner det stora kortet: symbol/linje = avståndet, yta = 0 när man är inne, annars avståndet till kanten. */
+export function rangAvstand(o: Pick<LarmObjekt, 'kalla' | 'inne' | 'kantM' | 'avstandM'>): number {
+  if (o.kalla === 'yta') return o.inne ? 0 : (o.kantM != null && Number.isFinite(o.kantM) ? o.kantM : 0);
+  return o.avstandM != null && Number.isFinite(o.avstandM) ? o.avstandM : 0;
+}
+
 function nastaSteg(o: LarmObjekt, prev: Steg): Steg {
-  if (o.kalla === 'yta') return o.inne ? 'nara' : 'ute';
+  if (o.kalla === 'yta') return arNaraNu(o, prev) ? 'nara' : 'ute';
   const d = o.avstandM;
   if (d == null || !Number.isFinite(d)) return 'ute';
   const fara = o.grupp === 'fara';
@@ -231,11 +252,17 @@ function nastaSteg(o: LarmObjekt, prev: Steg): Steg {
   return 'nara';
 }
 
-/** Vem vinner det stora kortet? Röd före förbjuden yta före övrigt (Martin 2026-10-20: Röd är faran), därefter närmast. */
+/** Lika avstånd (och för det som inte har Viktigt-rad): Röd före förbjuden yta före övrigt. */
 function prio(o: LarmObjekt): number {
   if (o.grupp === 'fara' && !o.forbjuden) return 0;
   if (o.forbjuden) return 1;
   return 2;
+}
+
+/** Nivå i rangordningen: Röd och allt med en Viktigt-rad (nivå 0, de tävlar på avstånd), sedan förbjuden yta (1), sedan övrigt (2). */
+function nivaRang(o: LarmObjekt): number {
+  if ((o.grupp === 'fara' && !o.forbjuden) || o.viktigt) return 0;
+  return o.forbjuden ? 1 : 2;
 }
 
 type Rangbar = { o: LarmObjekt; sett?: boolean; kvitterad?: boolean; steg?: Steg };
@@ -247,18 +274,31 @@ const arMycketNaraRod = (a: Rangbar) => a.steg === 'mycket_nara' && a.o.grupp ==
 const harSjunkit = (a: Rangbar) => !!a.sett;
 
 /**
- * Rangordningen: Röd inom 15 m först (alltid), sedan det som kvitterats sist, Röd → förbjuden yta → övrigt, inom samma nivå närmast först.
+ * Rangordningen: Röd inom 15 m först (alltid), sedan det som kvitterats sist, därefter nivå och NÄRMAST först.
+ * Martin 2026-12-05: "det NÄRMASTE får det stora kortet, resten +-raden — ett viktigt hinder får aldrig gömmas bakom ett som ligger längre bort".
+ * Nivå 0 = Röd och allt med en Viktigt-rad: de tävlar på avstånd (en yta räknas från kanten, 0 när man är inne), så en Viktigt-yta på 30 m inte tar kortet från en Röd som ligger närmare
+ * och en Röd på 30 m inte tar det från ett Viktigt-hinder på 5 m. Allt utan Viktigt-rad och utan Röd ligger kvar efter dem (förbjuden yta, sedan övrigt), som förut.
  */
 export function rangordna<T extends Rangbar>(aktiva: readonly T[]): T[] {
   return [...aktiva].sort((a, b) =>
     Number(!arMycketNaraRod(a)) - Number(!arMycketNaraRod(b))
     || Number(harSjunkit(a) && !arMycketNaraRod(a)) - Number(harSjunkit(b) && !arMycketNaraRod(b))
-    || prio(a.o) - prio(b.o)
-    || (a.o.avstandM ?? 0) - (b.o.avstandM ?? 0));
+    || nivaRang(a.o) - nivaRang(b.o)
+    || rangAvstand(a.o) - rangAvstand(b.o)
+    || prio(a.o) - prio(b.o));
 }
 
 function kortText(o: LarmObjekt): string | null {
-  return o.kalla === 'yta' ? (o.forbjuden ? 'Du är inne i ytan, kör inte här' : 'Du är inne i ytan') : (o.kommentar || null);
+  if (o.kalla !== 'yta') return o.kommentar || null;
+  // Maskinen är inte inne än: ytan med Viktigt-rad larmar när den närmar sig kanten (kortet visar meter till kanten).
+  if (!o.inne) return o.forbjuden ? 'Du närmar dig ytan, kör inte in' : 'Du närmar dig ytan';
+  return o.forbjuden ? 'Du är inne i ytan, kör inte här' : 'Du är inne i ytan';
+}
+
+/** Meter till hindret på kortet: symbol/linje avståndet, yta bara medan maskinen är utanför (avståndet till kanten). Inne i ytan: inget tal. */
+function kortAvstand(o: LarmObjekt): number | null {
+  if (o.kalla === 'yta') return !o.inne && o.kantM != null && Number.isFinite(o.kantM) ? Math.round(o.kantM) : null;
+  return Math.round(o.avstandM ?? 0);
 }
 
 const VIBRATION: Record<LarmLjud, number[]> = { nara: [30, 50, 30], mycket_nara: [80, 40, 80] };
@@ -296,7 +336,7 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     nyaSteg[o.id] = steg;
     // FARA-YTA: ett kort per inkörning. Nytt besök (aldrig inne, eller ute minst 30 min) och ett pågående sammanhängande besök visar kortet som vanligt;
     // en ny inkörning inom 30 min (GPS:en som hoppar över kanten) ger inget kort och inget ljud — bara den fasta kanten.
-    if (nuMs != null && arFaraYta(o)) {
+    if (nuMs != null && arFaraYta(o) && o.inne) {
       faraYtaInne = true;
       const r = inp.faraYta?.[o.id];
       const nyttBesok = !r || nuMs - r.senast >= FARAYTA_UTE_MS;
@@ -310,7 +350,8 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
     const kvitterad = kvitteradSjalv || (!fara && !!inp.visade?.has(o.id));
     // Förbjuden yta som föraren redan varnats för: ingen ny varning, bara raden. (Sett i den här inkörningen räknas också — kortet ska inte stå kvar.)
     if (o.forbjuden && !fara && o.kalla === 'yta' && (kvitterad || inp.state.sett[o.id])) {
-      passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o), sedd: true };
+      // Utanför ytan (närmandet) är en redan varnad yta tyst; raden "Du är i …" gäller bara när maskinen är inne.
+      if (o.inne) passage = passage ?? { id: o.id, namn: o.bricka ?? o.namn, grupp: o.grupp, farg: larmFarg(o), sedd: true };
       continue;
     }
     if (harRing(o) && o.kalla !== 'yta') ringar.push({ id: o.id, kalla: o.kalla, grupp: o.grupp, farg: larmFarg(o), steg, kvitterad, roll: 'ovrig' });
@@ -341,7 +382,7 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
       viktigt: o.viktigt || null,
       kommentar: o.kommentar || null,
       kommentarer: o.kommentarLista?.length ? o.kommentarLista : (o.kommentar ? [o.kommentar] : []),
-      avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
+      avstandM: kortAvstand(o),
       bearing: o.bearing ?? null,
       pulserar: vinnare.steg === 'mycket_nara',
       forbjuden: !!o.forbjuden,
@@ -353,10 +394,10 @@ export function stegaLarm(inp: { objekt: readonly LarmObjekt[]; kvitt: KvittensK
   if (sett) settRad = { id: sett.o.id, namn: sett.o.namn, farg: larmFarg(sett.o) };
   const fler: LarmNasta[] = ovriga.map(({ o }) => ({
     id: o.id, kalla: o.kalla, typ: o.typ, grupp: o.grupp, farg: larmFarg(o), namn: o.namn,
-    text: o.kalla === 'yta' ? 'inne i ytan' : (o.kommentar || null),
+    text: o.kalla === 'yta' ? (o.inne ? 'inne i ytan' : 'intill ytan') : (o.kommentar || null),
     viktigt: o.viktigt || null,
     kommentar: o.kommentar || null,
-    avstandM: o.kalla === 'yta' ? null : Math.round(o.avstandM ?? 0),
+    avstandM: kortAvstand(o),
   }));
   // Ringarnas roll: det stora kortets objekt pulserar; objektet i "+"-raden (bara när raden är en enda, namngiven) lyser utan puls; övriga som förut.
   const nastaId = fler.length === 1 ? fler[0].id : null;

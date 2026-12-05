@@ -1,7 +1,7 @@
 // Bygger larmobjekt (lib/larm/larm) av det sidan har: egna symboler, egna linjer och ytor, och Vidas geometri.
 // Rena funktioner: positionen och koordinaterna kommer in, avstånd och "inne" räknas här.
 
-import { arInnePolygon, avstandPunktM, avstandTillLinjeM, narRuta, type LatLon } from './geo';
+import { arInnePolygon, avstandPunktM, avstandTillLinjeM, avstandTillYtaM, narRuta, type LatLon } from './geo';
 import { LARMFRIA_SYMBOLER, LINJE_NAMN, VIDA, gruppForLinje, gruppForSymbol, ytaDef, type VidaSlag } from './grupper';
 import { innehallHash, type LarmObjekt } from './larm';
 import { vidaNycklar } from '../vidaNycklar';
@@ -64,10 +64,13 @@ export function ytaObjekt(y: YtaIn, pos: LatLon, risaInne?: boolean): LarmObjekt
   const d = ytaDef(y.zoneType);
   if (!viktigt && (!d || d.larmar === false)) return null;
   const def = d ?? { grupp: 'info' as const, namn: 'Yta', forbjuden: false };
+  const inne = risaInne ?? arInnePolygon(pos, [y.ring]);
   return {
     id: String(y.id), kalla: 'yta', grupp: def.grupp, namn: def.namn, typ: y.zoneType, forbjuden: def.forbjuden,
     hash: innehallHash({ type: y.zoneType, comment: y.comment, viktigt }), kommentar: y.comment || null, viktigt,
-    avstandM: null, inne: risaInne ?? arInnePolygon(pos, [y.ring]),
+    avstandM: null, inne,
+    // En yta med Viktigt-rad larmar när maskinen närmar sig KANTEN utifrån (som en symbol), innan den kör in. Avståndet räknas bara då (billigt för övriga ytor).
+    ...(viktigt && !inne ? { kantM: avstandTillYtaM(pos, [y.ring]) } : viktigt ? { kantM: 0 } : {}),
   };
 }
 
@@ -135,13 +138,16 @@ export function vidaObjekt(fc: { features?: any[] } | null | undefined, pos: Lat
     if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
       const polys: Pos[][][] = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
       let inne = false;
+      let kant = Infinity;
       for (const p of polys) {
         const ringar = p.map(ringLL);
         if (!narRuta(pos, ringar[0] ?? [], marginM)) continue;
-        if (arInnePolygon(pos, ringar)) { inne = true; break; }
+        if (arInnePolygon(pos, ringar)) { inne = true; kant = 0; break; }
+        // Avståndet till kanten behövs bara för en yta med Viktigt-rad (närmandet utifrån); för övriga sparas det inte.
+        if (viktigt) kant = Math.min(kant, avstandTillYtaM(pos, ringar));
       }
       const bricka = vidaYtaNamn(f.properties)?.bricka;   // "Hänsyn 6" — samma som kartans etikett och instruktionskortet (passageraden)
-      ut.push({ ...bas, kalla: 'yta', forbjuden: d.forbjuden, avstandM: null, inne, ...(bricka ? { bricka } : {}) });
+      ut.push({ ...bas, kalla: 'yta', forbjuden: d.forbjuden, avstandM: null, inne, ...(viktigt ? { kantM: kant } : {}), ...(bricka ? { bricka } : {}) });
     } else if (g.type === 'LineString' || g.type === 'MultiLineString') {
       const linjer: Pos[][] = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
       let min = Infinity;
