@@ -157,6 +157,7 @@ import { harKoordinat, startaNavigering } from '@/lib/navigera';
 import { fagelKm, kmText } from '@/lib/objektVal';
 import { GUL } from '../svar';
 import { avslutaStatus, sistaSvaret, visaAvslutaRad } from '@/lib/egenkontrollAvsluta';
+import { forval, lasSett, naraPunkt, sparaSett, stegaSett } from '@/lib/egenkontrollSett';
 
 /** Hela meter. GPS:en under krontak ar 5-15 m - decimaler hade latsats om en
  *  precision som inte finns. Over en kilometer: en decimal i km. */
@@ -367,7 +368,7 @@ export default function EgenkontrollRundaPage() {
   // Arket börjar SÄNKT (2026-12-03): kartan och fotot leder. Frågorna öppnas från "N kvar" i huvudet, inte en brickvägg över kartan.
   const [arkLage, setArkLage] = useState<ArkLage>('sankt');
   // FRÅGORNA (FragorArk): listan med svarsknappar på raden, eller genomgången (en fråga per skärm).
-  const [fragorOppen, setFragorOppen] = useState<{ genomgang: boolean } | null>(null);
+  const [fragorOppen, setFragorOppen] = useState<{ genomgang: boolean; avslut?: boolean } | null>(null);
   // Kartans padding mats om nar arket bytt lage (matNyckel); sidoknapparna doljs medan arket dras.
   const huvudRef = useRef<HTMLElement>(null);
   const malRef = useRef<HTMLDivElement>(null);
@@ -794,6 +795,29 @@ export default function EgenkontrollRundaPage() {
     [planpunkter, origo, minPosition],
   );
 
+  // LUGN RUNDA (lib/egenkontrollSett, Martin 2026-12-05): appen frågar ingenting ute på hygget. Den minns vilka planpunkter
+  // man VARIT VID (inom 25 m), vibrerar kort när man kommer fram, och ringar in närmaste punkt man inte varit vid (inom 30 m).
+  // Vid Avsluta är det man varit vid förvalt — det man aldrig var nära står överst utan förval.
+  const rundaIdSett = vy?.egenkontroll?.id ?? null;
+  const [sett, setSett] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => { setSett(rundaIdSett ? lasSett(rundaIdSett) : new Set()); }, [rundaIdSett]);
+  const rundanKlarSett = vy?.egenkontroll?.status === 'klar';
+  useEffect(() => {
+    if (!rundaIdSett || rundanKlarSett || avstandLive.size === 0) return;
+    setSett((fore) => {
+      const r = stegaSett(fore, avstandLive, minPosition?.noggrannhet ?? null);
+      if (r.nya.length === 0) return fore;
+      sparaSett(rundaIdSett, r.sett);
+      try { navigator.vibrate?.(150); } catch { /* inte alla enheter */ }
+      return r.sett;
+    });
+  }, [avstandLive, rundaIdSett, rundanKlarSett, minPosition?.noggrannhet]);
+  const naraId = useMemo(() => {
+    if (rundanKlarSett) return null;
+    const besvarade = new Set(planpunkter.filter((p) => p.status).map((p) => p.id));
+    return naraPunkt(avstandLive, sett, besvarade);
+  }, [avstandLive, sett, planpunkter, rundanKlarSett]);
+
   // Punkterna som FINNS pa kartan. De markeras genom att man trycker pa dem dar. Resten gissas aldrig in pa kartan - de far en egen,
   // snal lista i arket (planUtanPlats) sa att de inte blir omojliga att besvara.
   const harPlats = useMemo(() => {
@@ -1054,7 +1078,19 @@ export default function EgenkontrollRundaPage() {
     const plan = planUtanPlats.map((p) => ({ id: p.id, del: 'plan', rubrik: p.rubrik, namn: p.rubrik, status: p.status, kommentar: p.kommentar ?? null, fotoUrler: fotoVisade[p.id] ?? [] }));
     return [...ut, ...plan];
   }, [brickor, allaPunkter, planUtanPlats, fotoVisade]);
-  const fragorKvar = fragor.filter((f) => !f.status).length;
+  // AVSLUTET (lugn runda): ALLA frågor — utförandet och planens punkter, också de med plats på kartan — med förval efter
+  // var man gått (lib/egenkontrollSett forval). Det man aldrig var nära har inget förval och står överst.
+  const fragorAvslut: Fraga[] = useMemo(() => {
+    const ut = fragor.filter((f) => f.del === 'utforande');
+    const plan = [...planpunkter].sort((a, b) => a.ordning - b.ordning).map((p) => ({
+      id: p.id, del: 'plan' as const, rubrik: p.rubrik, namn: p.rubrik, status: p.status, kommentar: p.kommentar ?? null, fotoUrler: fotoVisade[p.id] ?? [],
+    }));
+    return [...ut, ...plan].map((f) => ({
+      ...f,
+      forval: forval({ id: f.id, del: f.del as 'plan' | 'utforande', status: f.status ?? null, harPlats: harPlats.has(f.id) }, sett),
+    }));
+  }, [fragor, planpunkter, fotoVisade, harPlats, sett]);
+  const avslutKvar = fragorAvslut.filter((f) => !f.status).length;
   // Obesvarade planpunkter som HAR en plats: de besvaras på kartan, och arket säger hur många.
   const kvarPaKartan = rundanKlar ? 0 : planpunkter.filter((p) => harPlats.has(p.id) && !p.status).length;
   const svaraFraga = (id: string, status: PunktStatus) => {
@@ -1222,10 +1258,11 @@ export default function EgenkontrollRundaPage() {
           )}
         </>
       ) : (
-        // Är frågor obesvarade leder knappen in i genomgången (en fråga per skärm) i stället för att stå grå.
-        fragorKvar > 0 ? (
-          <button type="button" onClick={() => setFragorOppen({ genomgang: true })} data-testid="avsluta-knapp" style={{ ...KNAPP.primar, marginTop: AVSTAND.xxl }}>
-            Gå igenom {fragorKvar} {fragorKvar === 1 ? 'fråga' : 'frågor'}
+        // LUGN RUNDA: ute på hygget frågar appen ingenting. Är något obesvarat öppnar Avsluta EN lista där det man varit vid
+        // är förvalt och "Resten stämmer" sparar det — i stället för att gå igenom fråga för fråga.
+        avslutKvar > 0 ? (
+          <button type="button" onClick={() => setFragorOppen({ genomgang: false, avslut: true })} data-testid="avsluta-knapp" style={{ ...KNAPP.primar, marginTop: AVSTAND.xxl }}>
+            Avsluta rundan
           </button>
         ) : (
           <button
@@ -1258,6 +1295,8 @@ export default function EgenkontrollRundaPage() {
               origo={origo}
               origoText={origoText}
               punkter={vy.punkter}
+              settIds={sett}
+              naraId={naraId}
               kontext={kontext}
               provytor={provytor}
               observationer={observationer}
@@ -1332,7 +1371,8 @@ export default function EgenkontrollRundaPage() {
             tillbakaHref="/egenkontroll"
             tillbakaEtikett="Tillbaka till egenkontroll"
             titel={vy.objektNamn}
-            meta={kvarText(kvarTotalt, rundanKlar)}
+            // Ingen räknare under rundan (lugn runda) — bara "Klart" när allt är besvarat och "Avslutad" efteråt.
+            meta={rundanKlar || kvarTotalt <= 0 ? kvarText(kvarTotalt, rundanKlar) : undefined}
             onTryck={() => setFragorOppen({ genomgang: false })}
             tryckEtikett="Visa frågorna"
             oppen={!!fragorOppen}
@@ -1559,7 +1599,8 @@ export default function EgenkontrollRundaPage() {
 
         {fragorOppen && vy?.egenkontroll && (
           <FragorArk
-            fragor={fragor}
+            fragor={fragorOppen.avslut ? fragorAvslut : fragor}
+            avslut={!!fragorOppen.avslut}
             startaGenomgang={fragorOppen.genomgang}
             last={rundanKlar}
             kvarPaKartan={kvarPaKartan}

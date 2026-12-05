@@ -162,7 +162,7 @@ describe('ramen: kartan är hela vyn, med huvud och ark — ingen brickvägg', (
     expect(document.querySelector('[data-testid=fraga-rad]')).toBeNull();   // listan är stängd tills man frågar efter den
   });
 
-  it('huvudets tal är vad som återstår: planpunkter + utförande + mätningen, aldrig observationer; listan har bara frågorna', async () => {
+  it('LUGN RUNDA: huvudet räknar inte under rundan; listan har bara frågorna', async () => {
     // p1 obesvarad (1) + 11 utförande + stubbehandlingen (mätningen måste göras före avslut) = 13 kvar. p2 är besvarad.
     vyn = {
       ...vyn,
@@ -170,7 +170,7 @@ describe('ramen: kartan är hela vyn, med huvud och ark — ingen brickvägg', (
       observationer: [{ ...rad('o1', { ordning: 0, del: 'observation', kalla: 'observation', grupp: null, status: 'bra', avvikelse_typ: 'korspar', lat: 56.05, lng: 14.05 }) }],
     };
     await montera();
-    expect(huvud().textContent).toContain('13 kvar');
+    expect(huvud().textContent).not.toContain('kvar');
     await oppnaFragor();
     expect(document.querySelectorAll('[data-testid=fraga-rad]')).toHaveLength(11);   // utförandet; p1 har en plats och besvaras på kartan
     expect(fragaRad('stubbe')).toBeNull();
@@ -253,7 +253,7 @@ describe('FRÅGORNA: tryck på talet, svara på raden', () => {
     const efter = Array.from(document.querySelectorAll('[data-testid=fraga-rad]')).map((r) => r.getAttribute('data-punkt-id'));
     expect(efter).toEqual(fore);
     expect(svarKnapp('u0', 'bra').getAttribute('aria-pressed')).toBe('true');
-    expect(huvud().textContent).toContain('11 kvar');
+    expect(text()).toContain('10 kvar');   // arkets rubrik — huvudet räknar inte längre
   });
 
   it('Foto och anteckning på en rad öppnar punktens formulär (arket "foto") — inget svar skrivs', async () => {
@@ -292,7 +292,7 @@ describe('FRÅGORNA: tryck på talet, svara på raden', () => {
     await klick(svarKnapp('u0', 'bra'));
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(svarKnapp('u0', 'bra').getAttribute('aria-pressed')).toBe('true');
-    expect(huvud().textContent).toContain('11 kvar');
+    expect(text()).toContain('10 kvar');
   });
 });
 
@@ -314,28 +314,46 @@ describe('GENOMGÅNGEN: en fråga per skärm, går vidare av sig själv', () => 
     expect(fraga()).toBe(rubriker[2]);
   });
 
-  it('i hel heter knappen "Gå igenom N frågor" medan något är kvar, och den öppnar genomgången direkt', async () => {
-    await montera();
+  it('i hel heter knappen "Avsluta rundan"; den öppnar EN lista där det man varit vid är förvalt, och avslutar inte', async () => {
+    await montera();   // positionen ligger ca 17 m från p1 — man har varit där
     await klick(grepp()); await klick(grepp());
     const knapp = document.querySelector('[data-testid=avsluta-knapp]') as HTMLButtonElement;
-    expect(knapp.textContent).toBe('Gå igenom 11 frågor');
-    expect(knapp.disabled).toBe(false);
+    expect(knapp.textContent).toBe('Avsluta rundan');
     await klick(knapp);
-    expect(document.querySelector('[data-testid=genomgang-fraga]')).not.toBeNull();
+    expect(document.querySelector('[data-testid=avslut-lista]')).not.toBeNull();
+    expect(svarKnapp('u0', 'bra').getAttribute('data-forvald')).toBe('1');
+    expect(svarKnapp('p1', 'ok').getAttribute('data-forvald')).toBe('1');
+    expect(svaraPaPunkt).not.toHaveBeenCalled();   // förval är inte ett svar
     expect(avslutaRunda).not.toHaveBeenCalled();
   });
 
-  it('när allt är besvarat och inget annat är kvar leder genomgångens sista skärm till bekräftelsen — aldrig ett avslut direkt', async () => {
-    vyn = { ...vyn, punkter: [rad('p1', { status: 'ok' }), ...utforande('slutavverkning', Object.fromEntries(utforandeKatalog('slutavverkning').slice(1).map((_, i) => [i + 1, { status: 'bra' }])))] };
+  it('"Resten stämmer" sparar förvalen — utförandet Bra, besökt planpunkt OK — och sedan leder Avsluta till bekräftelsen', async () => {
     await montera();
     await klick(grepp()); await klick(grepp());
-    await klick(document.querySelector('[data-testid=avsluta-knapp]')!);   // "Gå igenom 1 fråga"
-    await klick(document.querySelector('[data-testid=genomgang] [data-svar=bra]')!);
+    await klick(document.querySelector('[data-testid=avsluta-knapp]')!);
+    await klick(document.querySelector('[data-testid=resten-stammer]')!);
+    expect(svaraPaPunkt).toHaveBeenCalledWith('u0', 'bra', 'utforande');
+    expect(svaraPaPunkt).toHaveBeenCalledWith('u10', 'bra', 'utforande');
+    expect(svaraPaPunkt).toHaveBeenCalledWith('p1', 'ok', 'plan');
+    expect(svaraPaPunkt).toHaveBeenCalledTimes(12);
     const avsluta = document.querySelector('[data-testid=genomgang-avsluta]') as HTMLButtonElement;
     expect(avsluta).not.toBeNull();
     await klick(avsluta);
     expect(avslutaRunda).not.toHaveBeenCalled();
     expect(document.querySelector('[role=dialog][aria-label="Avsluta rundan"]')).not.toBeNull();
+  });
+
+  it('ÄRLIGT: en planpunkt man aldrig var nära har INGET förval, står under "Du var inte vid de här" och sparas inte av "Resten stämmer"', async () => {
+    positionen = { ...positionen, position: { lat: 56.06, lng: 14.06, noggrannhet: 6 } };   // över en km bort
+    await montera();
+    await klick(grepp()); await klick(grepp());
+    await klick(document.querySelector('[data-testid=avsluta-knapp]')!);
+    expect(text()).toContain('Du var inte vid de här');
+    expect(svarKnapp('p1', 'ok').getAttribute('data-forvald')).toBeNull();
+    await klick(document.querySelector('[data-testid=resten-stammer]')!);
+    expect(svaraPaPunkt).toHaveBeenCalledTimes(11);
+    expect(svaraPaPunkt).not.toHaveBeenCalledWith('p1', expect.anything(), expect.anything());
+    expect(document.querySelector('[data-testid=genomgang-avsluta]')).toBeNull();   // p1 är kvar
   });
 });
 
@@ -596,13 +614,16 @@ describe('AVSLUT: en bekräftelse som namnger konsekvensen', () => {
     expect(avslutaRunda).toHaveBeenCalledTimes(1);
   });
 
-  it('frågorna besvarade men en punkt på kartan kvar: knappen är låst och bekräftelsen kan inte öppnas', async () => {
+  it('frågorna besvarade men en punkt på kartan kvar: Avsluta öppnar listan med punkten, aldrig bekräftelsen', async () => {
+    positionen = { ...positionen, position: { lat: 56.06, lng: 14.06, noggrannhet: 6 } };
     vyn = { ...vyn, punkter: [rad('p1'), rad('p2', { status: 'ok' }), ...utforande('slutavverkning', Object.fromEntries(utforandeKatalog('slutavverkning').map((_, i) => [i, { status: 'bra' }])))] };
     await montera();
-    expect(avslutaKnapp().disabled).toBe(true);
     await klick(avslutaKnapp());
     expect(dialog()).toBeNull();
+    expect(fragaRad('p1')).not.toBeNull();
+    expect(document.querySelector('[data-testid=resten-stammer]')).toBeNull();
   });
+
 });
 
 describe('en runda som inte är startad', () => {
