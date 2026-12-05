@@ -87,6 +87,18 @@ describe('byggOverblick', () => {
     expect(r.volymText).toBe('2 660 m³');
   });
 
+  it('skördningen klar (Söftesmåla 2 dec): skotat mot det som skördats, inget kvar för skördaren', () => {
+    const x = byggOverblick(bas({
+      objekt: [o({ id: 'soft', namn: 'Söftesmåla', typ: 'gallring', status: 'pagaende', fas: 'vantar_skotare', volym: 265 })],
+      ko: [], framsteg: new Map([['soft', { skordat: 140, skotat: 35 }]]),
+    }));
+    const r = x.perManad[0].grupper[0].rader[0];
+    expect(txt(r.underManad)).toBe('Skördad · skotat 25 %');
+    expect(r.andel).toBeCloseTo(0.25);
+    expect(r.volymText).toBe('skördad');
+    expect(x.tal).toBe('0 m³');
+  });
+
   it('allt skördat står i ord, inte 0 m³', () => {
     const x = byggOverblick(bas({ framsteg: new Map([['broka', { skordat: 4400, skotat: 100 }]]) }));
     expect(x.perManad[0].grupper[0].rader[0].volymText).toBe('skördad');

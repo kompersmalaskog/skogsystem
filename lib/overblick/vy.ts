@@ -79,7 +79,12 @@ export function kategoriFor(typ: string | null | undefined): Kategori {
 }
 
 /** Volymen som räknas: pågående = kvar att skörda; okänd = null. */
+/** Skördningen är klar (objekt.fas ur timjobbet): det som återstår är skotarens. */
+const SKORDAD = new Set(['skotas', 'vantar_skotare']);
+export const arSkordad = (o: OverblickObjekt) => PAGAR.has(o.status ?? '') && SKORDAD.has(o.fas ?? '');
+
 export function raknadVolym(o: OverblickObjekt, f: Framsteg | undefined): number | null {
+  if (arSkordad(o)) return 0;
   if (o.volym == null || !(o.volym > 0)) return null;
   if (PAGAR.has(o.status ?? '') && f) return Math.max(0, o.volym - f.skordat);
   return o.volym;
@@ -128,7 +133,11 @@ export function byggOverblick(d: Indata): Overblick {
     const egen: Del[] = o.egen_skotning ? [{ text: 'egen skotning' }] : [];
     let hur: Del[] = []; let andel: number | null = null;
     if (pagar) {
-      if (!d.framsteg) hur = [{ text: 'Pågår' }];
+      if (arSkordad(o)) {
+        // Skördningen är klar: hur långt skotaren kommit mot det som skördats, aldrig mot Vidas volym.
+        hur = [{ text: 'Skördad' }];
+        if (!o.egen_skotning && d.framsteg && f && f.skordat > 0) { andel = Math.min(1, f.skotat / f.skordat); hur.push({ text: `skotat ${procent(f.skotat, f.skordat)}` }); }
+      } else if (!d.framsteg) hur = [{ text: 'Pågår' }];
       else if (o.volym && o.volym > 0) {
         const s = f?.skordat ?? 0; andel = Math.min(1, s / o.volym);
         hur = [{ text: `Skördat ${procent(s, o.volym)}` }];
