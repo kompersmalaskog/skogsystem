@@ -231,11 +231,12 @@ describe('kortet (ⓘ) — ark på telefon, panel på bred skärm', () => {
     expect(f(q('kort-till-foraren')!, q('kort-knappar')!)).toBe(true);
   });
 
-  it('Vidas direktiv har ✓ Sett under rutan i maskinläget (instruktion nr 1) — tills det setts; planeringsvyn har ingen knapp', async () => {
+  it('Vidas direktiv har ✓ Uppfattat under rutan i maskinläget (instruktion nr 1) — tills det setts; planeringsvyn har ingen knapp', async () => {
     const sett: string[][] = [];
     const p = props({ roll: 'forare' });
     p.instruktioner = { data: { antal: 1, nya: 1, omraden: [{ nyckel: 'direktiv', namn: 'Traktdirektiv', nya: 1, instruktioner: [] }] }, onSett: (n) => { sett.push(n); } };
     await montera(p);
+    expect(q('kort-direktiv-sett')!.textContent).toContain('Uppfattat');
     klicka(q('kort-direktiv-sett'));
     expect(sett).toEqual([['direktiv']]);
     await act(async () => { rot!.unmount(); }); behallare!.remove();

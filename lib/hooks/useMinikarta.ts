@@ -9,8 +9,6 @@ import { arMiniMojlig, lasMiniLage, sparaMiniLage, stodjerMinikarta, varOppen, t
 import { stegaVarning, type VarnKalla, type VarnHandelse, type VarnState } from '../minikarta/varning';
 import { arInnePolygon, avstandPunktM, avstandTillLinjeM, avstandTillYtaM, type LatLon } from '../larm/geo';
 import type { LarmObjekt } from '../larm/larm';
-import { vidaNycklar } from '../vidaNycklar';
-import { markerNyckel } from '../kartkommentar';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { mt } from '../fart/matt';
 import type { GpsLive } from '../gpsLive';
@@ -62,21 +60,6 @@ export function varnKallor(pos: LatLon, nu: LarmNu | null, granser: ReadonlyArra
   return ut;
 }
 
-/** Orange Viktigt-kommentarer med avstånd: bara de som larmets objektlista känner (egna markeringar och Vidas objekt). */
-export function viktigtKallor(pos: LatLon, nu: LarmNu | null, viktigt: ReadonlyMap<string, string>, vidaFeatures: readonly any[] | undefined): VarnKalla[] {
-  if (!nu || !viktigt.size) return [];
-  const nycklar = vidaFeatures ? vidaNycklar(vidaFeatures as any[]) : [];
-  const ut: VarnKalla[] = [];
-  for (const o of Array.from(nu.objekt.values())) {
-    const nyckel = o.id.startsWith('vida:') ? nycklar[Number(o.id.split(':').pop())] : markerNyckel(o.id);
-    const text = nyckel ? viktigt.get(nyckel) : undefined;
-    if (!text) continue;
-    const d = o.kalla === 'yta' && o.inne ? 0 : o.avstandM ?? avstandTillGeom(pos, nu.geom.get(o.id));
-    ut.push({ id: `viktigt:${o.id}`, typ: 'viktigt', avstandM: d, text });
-  }
-  return ut;
-}
-
 export interface UseMinikartaIn {
   /** Maskinläge eller testläget, och webbläsaren kan. */
   tillatet: boolean;
@@ -90,8 +73,6 @@ export interface UseMinikartaIn {
   gps: GpsLive;
   larmNu: () => LarmNu | null;
   granser: ReadonlyArray<readonly LatLon[]>;
-  viktigt: ReadonlyMap<string, string>;
-  vidaFeatures: readonly any[] | undefined;
   aterFolj: () => void;
   /** Maskinen började köra: kortet i minifönstret stängs (sidan äger kortet). */
   borjadeKora?: () => void;
@@ -125,10 +106,8 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const [kartaStora, setKartaStora] = useState(false);   // kartan ligger i stora fönstret, minifönstret är bara raden
   const [varning, setVarning] = useState<{ h: VarnHandelse; nyckel: number } | null>(null);
   const [faraPagar, setFaraPagar] = useState(false);
-  const [viktigtRad, setViktigtRad] = useState<{ text: string; nyckel: number } | null>(null);
   const fonsterRef = useRef<MiniFonster | null>(null);
   const varnStateRef = useRef<VarnState>({});
-  const viktigtStateRef = useRef<VarnState>({});
   const nyckelRef = useRef(0);
   const sistaFixRef = useRef<{ lat: number; lon: number; t: number } | null>(null);
 
@@ -150,13 +129,13 @@ export function useMinikarta(inp: UseMinikartaIn) {
         paOppnad: (h) => { if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = true; setKartaStora(false); setHandtag(h); setOppnaIgen(false); h.win.setTimeout(() => inpRef.current.aterFolj(), 350); },   // maskinen i mitten, minikartans egen zoom
         paStangd: (orsak: StangOrsak) => {
           if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = false;
-          setKartaStora(false); setHandtag(null); setVarning(null); setFaraPagar(false); setViktigtRad(null);
+          setKartaStora(false); setHandtag(null); setVarning(null); setFaraPagar(false);
           if (orsak !== 'omladdning') setTimeout(() => inpRef.current.aterFolj(), 350);   // stora kartan tillbaka på maskinen med sin egen zoom
-          varnStateRef.current = {}; viktigtStateRef.current = {};
+          varnStateRef.current = {};
           if (orsak === 'krysset' || orsak === 'omladdning' || orsak === 'kartan-borta') setOppnaIgen(true);
         },
         paKartaByte: (stora) => {
-          setKartaStora(stora); setVarning(null); setFaraPagar(false); setViktigtRad(null); varnStateRef.current = {}; viktigtStateRef.current = {};
+          setKartaStora(stora); setVarning(null); setFaraPagar(false); varnStateRef.current = {};
           // Kartan har bytt fönster: den följer maskinen med det fönstrets egen zoom (flaggan är redan satt, kartan omräknad).
           setTimeout(() => { if (stora) inpRef.current.tillStora(); else inpRef.current.aterFolj(); }, 350);
         },
@@ -200,17 +179,14 @@ export function useMinikarta(inp: UseMinikartaIn) {
     setFaraPagar((f) => (f === v.faraPagar ? f : v.faraPagar));
     const engang = v.handelser.filter((x) => !(x.typ === 'fara' && x.niva === 2));
     if (engang.length) { const h = engang[0]; nyckelRef.current++; setVarning({ h, nyckel: nyckelRef.current }); loggaVarning(loggRef.current!, h); }
-    const vv = stegaVarning(viktigtStateRef.current, viktigtKallor(pos, larm, inpRef.current.viktigt, inpRef.current.vidaFeatures));
-    viktigtStateRef.current = vv.state;
-    if (vv.handelser.length && vv.handelser[0].text) { nyckelRef.current++; setViktigtRad({ text: vv.handelser[0].text, nyckel: nyckelRef.current }); }
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ingen automatisk återgång (Martin 2026-11-30): nyp, drag och hjul pausar följet precis som i stora kartan, och Centrera-knappen (i minifönstret)
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.
 
   return useMemo(() => ({
-    mojlig, oppen: !!handtag, handtag, kartaStora, kartaIMini: !!handtag && !kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning, logg: loggRef.current,
-  }), [mojlig, handtag, kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, viktigtRad, nollaVarning]);
+    mojlig, oppen: !!handtag, handtag, kartaStora, kartaIMini: !!handtag && !kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, nollaVarning, logg: loggRef.current,
+  }), [mojlig, handtag, kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, nollaVarning]);
 }
 
 function loggaVarning(logg: Logg, h: VarnHandelse): void {

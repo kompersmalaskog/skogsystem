@@ -110,11 +110,10 @@ describe('signaturer och larmrad', () => {
     expect(kommentarSigText({ text: 'Hej', viktigt: 'Stopp' })).not.toBe('Hej');
     expect(kommentarSigText({ text: 'Hej', viktigt: 'Stopp' })).not.toBe(kommentarSigText({ text: 'Hej', viktigt: 'Stopp 2' }));
   });
-  it('larmraden visar Viktigt när den finns, annars Övrigt (och aldrig "Daniel: " med tom text)', () => {
-    expect(larmKommentarText({ namn: 'Daniel Nilsson', text: '', viktigt: 'Stolpe lutar', aldre: false })).toBe('Daniel: Stolpe lutar');
+  it('larmets vanliga kommentar är bara Övrigt (Viktigt visas för sig överst i larmet)', () => {
     expect(larmKommentarText({ namn: 'Daniel Nilsson', text: 'Lång text', viktigt: null, aldre: false })).toBe('Daniel: Lång text');
-    // Har kommentaren båda står Viktigt (det som ska stå på en rad), inte Övrigt.
-    expect(larmKommentarText({ namn: 'Daniel Nilsson', text: 'Lång text', viktigt: 'Stopp', aldre: false })).toBe('Daniel: Stopp');
+    // Har kommentaren båda står Övrigt här; Viktigt-raden går separat (viktigtPerNyckel → LarmObjekt.viktigt).
+    expect(larmKommentarText({ namn: 'Daniel Nilsson', text: 'Lång text', viktigt: 'Stopp', aldre: false })).toBe('Daniel: Lång text');
   });
 });
 

@@ -11,7 +11,7 @@ import { avstandTillLinjeM } from '../larm/geo';
 import { avstandTillGeom } from './useMinikarta';
 import { hamtaKvittens, medKvittens, sparaKvittens } from '../larm/kvittens';
 
-import { markeraSett, stegaLarm, TOMT_LARM, type KvittensKarta, type LarmKort, type LarmNasta, type LarmObjekt, type LarmPassage, type LarmRing, type LarmState } from '../larm/larm';
+import { arKvitterad, arNaraNu, larmar, markeraSett, stegaLarm, TOMT_LARM, type KvittensKarta, type LarmKort, type LarmNasta, type LarmObjekt, type LarmPassage, type LarmRing, type LarmState } from '../larm/larm';
 import { arPlaneradVag, avstandTillPlaneradVagM, stegaPaVag } from '../larm/passage';
 import { skaSpelaLjud, spelaLarmLjud, type SenastLjud } from '../larm/ljud';
 import type { Puls } from '../larm/pulsKarta';
@@ -21,6 +21,7 @@ import { sammaMur, SAMMA_MUR_TYPER, type MurBit } from '../larm/sammaMur';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { lasVisat, sparaVisat, visadeNu, VISAT_EFTER_MS, type VisatKarta } from '../larm/visat';
 import { arFara, type FaraYtaMinne } from '../larm/larm';
+import { larmSynlighet, type SynlighetIn } from '../larm/synlighet';
 import { laggSett, laggVisad, nyttVisatId, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
 import { mt } from '../fart/matt';
 
@@ -49,6 +50,8 @@ export interface KorvyLarmIn {
   kommentarer?: Readonly<Record<string, string>>;
   /** ALLA kommentarer per nyckel, den senaste först: larmkortet visar den senaste och låter föraren trycka fram resten. */
   kommentarLista?: Readonly<Record<string, readonly string[]>>;
+  /** Viktigt-raden per nyckel (`viktigtPerNyckel`: `marker:<id>` för egna markeringar, lib/vidaNycklar för Vidas objekt). Ett objekt med en Viktigt-rad larmar vid närmande oavsett typ. */
+  viktigt?: ReadonlyMap<string, string>;
   objektId: string | null;
   /** Den RIKTIGA inloggade föraren (kvitteringen skrivs under hens id; en simulerad förare kan inte spara). */
   forare: { id: string; namn: string | null } | null;
@@ -58,6 +61,8 @@ export interface KorvyLarmIn {
   torr?: boolean;
   /** Maskinen som kör (enhetens maskin): sparas på varje visat larm, så uppföljningen kan visa maskinen också när föraren inte är inloggad som sig själv. */
   maskinId?: string | null;
+  /** Minifönstrets läge just nu (sparas på varje visat larm: syntes det för föraren?). Utan den räknas kartan ligga i stora fönstret. */
+  synlighet?: () => SynlighetIn;
 }
 
 export interface KorvyLarmUt {
@@ -87,6 +92,35 @@ const punkt = (ll: LL): [number, number] => [ll.lon, ll.lat];
  */
 function loggaLarm(handelse: 'visat' | 'sett', detalj: Record<string, string | number | null>): void {
   try { laggTill({ slag: 'anrop', namn: `larm:${handelse}`, ms: 0, vy: typeof window !== 'undefined' ? vyNamn(window.location?.pathname ?? '/') : '/', detalj }); } catch { /* */ }
+}
+
+/**
+ * DIAGNOS (fart_logg 'larm:hinder'): för varje hinder med en Viktigt-rad inom 50 m (eller en yta maskinen är inne i) — vad larmet beslutade och varför. En rad per ändrat beslut, inte per GPS-fix.
+ * beslut: 'kort' (det stora kortet), 'fler' (raden "+ Namn" under ett annat kort), 'tyst' (inget kort) med orsak: kvitterad | varnad (redan visat, EN varning per hinder) | undantagen | regel (larmar inte).
+ * Så går det att läsa i efterhand varför ett Viktigt-larm inte kom (Martin 2026-12-04: "inget larmkort visas"), också i testläget.
+ */
+/** Avståndet i loggen: symbol/linje avståndet, yta avståndet till kanten (0 när maskinen är inne). */
+function loggAvstand(o: LarmObjekt): number | null {
+  const d = o.kalla === 'yta' ? (o.inne ? 0 : o.kantM) : o.avstandM;
+  return d != null && Number.isFinite(d) ? Math.round(d) : null;
+}
+
+function loggaHinder(inp: KorvyLarmIn, objekt: readonly LarmObjekt[], r: ReturnType<typeof stegaLarm>, minne: Map<string, string>, kvitt: KvittensKarta, visade: ReadonlySet<string>): void {
+  try {
+    const nara = new Set<string>();
+    for (const o of objekt) {
+      if (!o.viktigt) continue;
+      const nu = arNaraNu(o);
+      if (!nu) { minne.delete(o.id); continue; }
+      nara.add(o.id);
+      const beslut = r.kort?.id === o.id ? 'kort' : r.fler.some((f) => f.id === o.id) ? 'fler'
+        : o.undantagen ? 'tyst:undantagen' : visade.has(o.id) ? 'tyst:varnad' : arKvitterad(o, kvitt, inp.forare?.id ?? null) ? 'tyst:kvitterad' : !larmar(o, false) ? 'tyst:regel' : 'tyst:okand';
+      if (minne.get(o.id) === beslut) continue;
+      minne.set(o.id, beslut);
+      laggTill({ slag: 'anrop', namn: 'larm:hinder', ms: 0, vy: typeof window !== 'undefined' ? vyNamn(window.location?.pathname ?? '/') : '/', detalj: { id: o.id, typ: o.typ ?? null, kalla: o.kalla, avstand: loggAvstand(o), lage: o.kalla === 'yta' ? (o.inne ? 'inne' : 'ute') : null, beslut, stor: r.kort?.id ?? null, torr: inp.torr ? 1 : 0 } });
+    }
+    for (const id of Array.from(minne.keys())) if (!nara.has(id)) minne.delete(id);
+  } catch { /* diagnosen får aldrig röra larmet */ }
 }
 
 /** Nyckel för larmets synliga resultat (utan geometrin). Två lika nycklar = samma kort, samma ringar, samma passage. */
@@ -121,6 +155,8 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   const visatRef = useRef<VisatKarta>({});
   const uppeRef = useRef<Map<string, { hash: string; sedan: number; forbjuden: boolean }>>(new Map());
   const visatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // DIAGNOS: vad larmet beslutade om varje hinder med en Viktigt-rad som maskinen närmar sig (id → senaste loggade beslut), så loggen inte fylls av samma rad vid varje GPS-fix.
+  const hinderLoggRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     uppeRef.current = new Map();
     faraYtaRef.current = {};
@@ -142,6 +178,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
   inpRef.current = inp;
 
   /** Sparar att ett larmkort visades (förare, maskin, objekt, markör, typ, avstånd, tid) — med eller utan Sett. Ett fel här rör aldrig larmet. */
+  const lasMini = (i: KorvyLarmIn): SynlighetIn => { try { return i.synlighet?.() ?? { miniOppen: false, kartaIMini: false }; } catch { return { miniOppen: false, kartaIMini: false }; } };
   const sparaVisad = useCallback((kort: LarmKort, ko: LarmObjekt | undefined, nuMs: number) => {
     const i = inpRef.current;
     if (i.torr || !i.forare?.id || !i.objektId) return;
@@ -155,6 +192,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
         id, objekt_id: i.objektId, marker_id: kort.id, forare_id: i.forare.id, forare_namn: i.forare.namn ?? null, maskin_id: i.maskinId ?? null,
         marker_type: ko?.typ ?? kort.typ ?? null, marker_name: kort.namn, grupp: kort.grupp,
         avstand_m: kort.avstandM != null ? Math.round(kort.avstandM) : null, okvitterad: kort.okvitterad, visad_at: new Date(nuMs).toISOString(),
+        ...larmSynlighet(lasMini(i)),
       });
       setTimeout(() => { void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ }); }, 1500);
     } catch { /* */ }
@@ -210,15 +248,16 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     for (const m of inp.markers) {
       // Larmkortets kommentar: den senaste med namn ("Daniel: Stolpe lutar"); finns ingen ny kommentar gäller markeringens äldre kommentarfält.
       const kommentar: string | undefined = inp.kommentarer?.[markerNyckel(m.id)] ?? m.comment;
+      const viktigt = inp.viktigt?.get(markerNyckel(m.id)) ?? null;
       if (m.isMarker && typeof m.x === 'number' && typeof m.y === 'number') {
         const ll = inp.svgToLatLon(m.x, m.y);
-        const o = symbolObjekt({ id: m.id, type: m.type, comment: kommentar, lat: ll.lat, lon: ll.lon }, inp.typNamn(m.type), pos, inp.egna.has(String(m.id)));
+        const o = symbolObjekt({ id: m.id, type: m.type, comment: kommentar, viktigt, lat: ll.lat, lon: ll.lon }, inp.typNamn(m.type), pos, inp.egna.has(String(m.id)));
         objekt.push(medLista(o, markerNyckel(m.id)));
         geom.set(o.id, { type: 'Point', coordinates: punkt(ll) });
       } else if (m.isLine && m.path?.length > 1) {
         const ring = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
         if (arPlaneradVag(m.lineType)) vagar.push(ring);
-        const o = linjeObjekt({ id: m.id, lineType: m.lineType, comment: kommentar, koordinater: ring }, pos);
+        const o = linjeObjekt({ id: m.id, lineType: m.lineType, comment: kommentar, viktigt, koordinater: ring }, pos);
         if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'LineString', coordinates: ring.map(punkt) }); if (SAMMA_MUR_TYPER.has(m.lineType)) murar.push({ id: o.id, typ: m.lineType, hash: o.hash, koordinater: ring }); }
         if (m.lineType === 'mainRoad' && m.risaPath?.length > 1) {
           const rp: LL[] = m.risaPath.map((p: any) => inp.svgToLatLon(p.x, p.y));
@@ -231,7 +270,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
         }
       } else if (m.isZone && m.path?.length > 2 && !larmarInte(m)) {   // "Larma inte" (lib/egenYtaLarm): ytan larmar inte
         const ring: LL[] = m.path.map((p: any) => inp.svgToLatLon(p.x, p.y));
-        const o = ytaObjekt({ id: m.id, zoneType: m.zoneType, comment: kommentar, ring }, pos);
+        const o = ytaObjekt({ id: m.id, zoneType: m.zoneType, comment: kommentar, viktigt, ring }, pos);
         if (o) { objekt.push(medLista(o, markerNyckel(m.id))); geom.set(o.id, { type: 'Polygon', coordinates: [[...ring.map(punkt), punkt(ring[0])]] }); }
       }
     }
@@ -239,7 +278,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
 
     const vidaFeatures = inp.vida?.features ?? [];
     const vidaNyckelLista = vidaNycklar(vidaFeatures);
-    for (const o of vidaObjekt(inp.vida, pos, undefined, inp.kommentarer)) {
+    for (const o of vidaObjekt(inp.vida, pos, undefined, inp.kommentarer, inp.viktigt)) {
       const i = Number(o.id.split(':').pop());
       objekt.push(medLista(o, vidaNyckelLista[i] ?? undefined));
       const g = vidaFeatures[i]?.geometry;
@@ -253,13 +292,24 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     const nuMs = Date.now();
     for (const [id, u] of Array.from(uppeRef.current)) {
       const o = objekt.find((x) => x.id === id);
-      const kvar = !!o && (o.kalla === 'yta' ? !!o.inne : (o.avstandM ?? Infinity) <= 50);
+      const kvar = !!o && arNaraNu(o);
       // En förbjuden yta står kvar som kort så länge maskinen är inne första gången; övriga hinder släpper efter en halv minut.
       if (!kvar || (!u.forbjuden && nuMs - u.sedan >= VISAT_EFTER_MS)) { markeraVisat(id); uppeRef.current.delete(id); }
     }
-    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeNu(visatRef.current, objekt), nuMs, faraYta: faraYtaRef.current });
+    const visadeFore = visadeNu(visatRef.current, objekt);
+    const r = stegaLarm({ objekt, kvitt: kvittRef.current, forareId: inp.forare?.id ?? null, state: stateRef.current, paVag: paVagRef.current, visade: visadeFore, nuMs, faraYta: faraYtaRef.current });
     stateRef.current = r.state;
     faraYtaRef.current = r.faraYta;
+    // TESTLÄGET (/maskin?som=): "en varning per hinder" och Uppfattat gäller bara medan maskinen är kvar i närheten. Lämnar den radien glöms de, så nästa närmande larmar igen —
+    // annars blir varje upprepad provkörning tyst tills sidan laddas om (testläget minns bara i minnet, och kvittenser och visade larm skrivs aldrig). Riktig körning rörs inte.
+    if (inp.torr) {
+      let ny: VisatKarta | null = null;
+      for (const id of Object.keys(visatRef.current)) if (!r.state.steg[id]) { ny = ny ?? { ...visatRef.current }; delete ny[id]; }
+      if (ny) visatRef.current = ny;
+      // Samma för Uppfattat: en kvittens (i minnet, eller läst ur databasen) gäller bara medan maskinen är kvar — annars tystar ett enda tryck hindret för resten av provsessionen.
+      if (Array.from(kvittRef.current.keys()).some((id) => !r.state.steg[id])) kvittRef.current = new Map(Array.from(kvittRef.current).filter(([id]) => !!r.state.steg[id]));
+    }
+    loggaHinder(inp, objekt, r, hinderLoggRef.current, kvittRef.current, visadeFore);
     // Det stora kortet har nu visats: börja räkna. (Fara räknas aldrig — den larmar alltid.)
     if (r.kort && r.kort.okvitterad && r.kort.grupp !== 'fara' && !uppeRef.current.has(r.kort.id)) {
       const ko = objekt.find((x) => x.id === r.kort!.id);
@@ -280,7 +330,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
       visatKortRef.current = r.kort?.id ?? null;
       if (r.kort) {
         const ko = senastRef.current.objekt.get(r.kort.id);
-        loggaLarm('visat', { id: r.kort.id, typ: ko?.typ ?? null, grupp: ko?.grupp ?? null, okvitterad: r.kort.okvitterad ? 1 : 0, avstand: ko?.avstandM != null ? Math.round(ko.avstandM) : null });
+        loggaLarm('visat', { id: r.kort.id, typ: ko?.typ ?? null, grupp: ko?.grupp ?? null, okvitterad: r.kort.okvitterad ? 1 : 0, avstand: ko ? loggAvstand(ko) : null });
         sparaVisad(r.kort, ko, nuMs);
       }
     }
@@ -300,7 +350,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     senastUtRef.current = { nyckel, markers: inp.markers, vida: inp.vida };
     setUt(nyUt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [inp.aktiv, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.forare?.id, kvittVersion, settVersion]);
+  }), [inp.aktiv, inp.markers, inp.vida, inp.kommentarer, inp.kommentarLista, inp.viktigt, inp.forare?.id, kvittVersion, settVersion]);
 
   const kvittera = useCallback(() => {
     const i = inpRef.current;
@@ -335,7 +385,7 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     const pos = inpRef.current.gps.pos();
     const n = senastRef.current;
     const o = n.objekt.get(id);
-    if (!pos || !o || o.kalla === 'yta') return null;
+    if (!pos || !o || (o.kalla === 'yta' && (o.inne || !o.viktigt))) return null;   // en yta har bara ett avstånd när den närmas utifrån (Viktigt-rad): till kanten
     const g = n.geom.get(id);
     const d = g ? avstandTillGeom(pos, g) : (o.avstandM ?? Infinity);
     return Number.isFinite(d) ? d : null;

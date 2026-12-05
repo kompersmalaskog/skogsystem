@@ -5,15 +5,17 @@
 // en post i taget i ordning. Id:t skapas i klienten, så ett omförsök aldrig ger en dubblett (23505 = redan skickad). Ett fel som aldrig blir bättre ger upp posten.
 // Tiden på raden är enhetens (kön kan skickas timmar senare); servern kläms den till [nu − 7 dygn, nu]. Ett fel här får aldrig röra larmet.
 
+import { SYNLIGHET_KOLUMNER, type LarmSynlighet } from './synlighet';
+
 export const VISAT_KO_NYCKEL = 'larm_visat_ko_v1';
 export const VISAT_KO_MAX = 500;
 /** Samma markör visas högst en gång per så här lång tid i loggen (kortet som växlar fram och tillbaka mellan två objekt räknas som en varning, inte tjugo). */
 export const VISAT_DUBBLETT_MS = 20_000;
 
-export interface VisatRad {
+export type VisatRad = {
   id: string; objekt_id: string; marker_id: string; forare_id: string; forare_namn: string | null; maskin_id: string | null;
   marker_type: string | null; marker_name: string | null; grupp: string | null; avstand_m: number | null; okvitterad: boolean; visad_at: string;
-}
+} & Partial<LarmSynlighet>;
 export interface VisatPost { rad: VisatRad; radSkickad: boolean; sett_at: string | null; settSkickad: boolean; forsok: number }
 
 interface Db { from: (tabell: string) => any; rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data?: unknown; error: any }> }
@@ -79,6 +81,13 @@ const arDubblett = (e: any) => String(e?.code ?? '') === '23505';
 /** Fel som aldrig blir bättre av att försöka igen (behörighet, constraint, okänd kolumn/tabell): posten ges upp. */
 const arVaranFel = (e: any) => ['42501', '23514', '23503', '22P02', '42703', 'PGRST204', 'PGRST205', '42P01'].includes(String(e?.code ?? ''));
 
+/** Databasen saknar synlighetskolumnerna (migrationen inte körd än): visningen skickas då utan dem — den får aldrig tappas för det. */
+const arKolumnSaknas = (e: any) => ['PGRST204', '42703'].includes(String(e?.code ?? ''));
+let utanSynlighet = false;
+/** Bara för tester: glöm att databasen saknade kolumnerna. */
+export function nollstallKolumnflagga(): void { utanSynlighet = false; }
+const utanSynlighetKolumner = (rad: VisatRad): VisatRad => { const r: any = { ...rad }; for (const k of SYNLIGHET_KOLUMNER) delete r[k]; return r; };
+
 let pagar = false;
 /** Skickar kön, en post i taget i ordning. Stannar vid första felet som kan bli bättre (inget nät). Returnerar antal kvar. */
 export async function skickaVisatKo(db: Db, l: Lagring | null = lagring()): Promise<number> {
@@ -91,7 +100,8 @@ export async function skickaVisatKo(db: Db, l: Lagring | null = lagring()): Prom
       if (!p) return 0;
       let fel: any = null;
       if (!p.radSkickad) {
-        const { error } = await db.from('larm_visat').insert(p.rad);
+        let { error } = await db.from('larm_visat').insert(utanSynlighet ? utanSynlighetKolumner(p.rad) : p.rad);
+        if (error && !utanSynlighet && arKolumnSaknas(error)) { utanSynlighet = true; ({ error } = await db.from('larm_visat').insert(utanSynlighetKolumner(p.rad))); }
         if (error && !arDubblett(error)) fel = error; else p.radSkickad = true;
       }
       if (!fel && p.sett_at && !p.settSkickad) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { avstandTillGeom, avstandTillGrans, varnKallor, viktigtKallor } from './useMinikarta';
+import { avstandTillGeom, avstandTillGrans, varnKallor } from './useMinikarta';
 
 const P = { lat: 56.3, lon: 14.47 };
 const grader = (m: number) => m / 111_320;   // meter → grader latitud
@@ -44,18 +44,5 @@ describe('varnKallor', () => {
   });
   it('tom larmlista och ingen gräns ger inga källor', () => {
     expect(varnKallor(P, null, [])).toEqual([]);
-  });
-});
-
-describe('viktigtKallor', () => {
-  it('bara markeringar som har en Viktigt-rad, med texten', () => {
-    const viktigt = new Map([['marker:77', 'Rotvälta – kör inte här']]);
-    const k = viktigtKallor(P, nu([obj({ id: '77', avstandM: 40 }), obj({ id: '78', avstandM: 10 })]), viktigt, undefined);
-    expect(k).toHaveLength(1);
-    expect(k[0]).toMatchObject({ id: 'viktigt:77', typ: 'viktigt', avstandM: 40, text: 'Rotvälta – kör inte här' });
-  });
-  it('utan Viktigt eller utan larmlista: inget', () => {
-    expect(viktigtKallor(P, null, new Map([['marker:1', 'x']]), undefined)).toEqual([]);
-    expect(viktigtKallor(P, nu([obj({ id: '1' })]), new Map(), undefined)).toEqual([]);
   });
 });

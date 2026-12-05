@@ -131,9 +131,10 @@ describe('larmKommentarLista — alla kommentarer, den senaste först', () => {
     ]);
     expect(l['marker:1']).toEqual(['Martin: Sist', 'Martin: Först', 'Gammal']);
   });
-  it('Viktigt-raden är det som visas när den finns', () => {
-    const l = larmKommentarLista([r('a', 'Lång text', '2026-11-20T08:00:00Z', { viktigt: 'Kör inte här' })]);
-    expect(l['marker:1']).toEqual(['Martin: Kör inte här']);
+  it('Viktigt-raden följer larmet för sig: listan har bara Övrigt, och en rad med bara Viktigt är ingen vanlig kommentar', () => {
+    const l = larmKommentarLista([r('a', 'Lång text', '2026-11-20T08:00:00Z', { viktigt: 'Kör inte här' }), r('b', '', '2026-11-21T08:00:00Z', { viktigt: 'Bara viktigt' })]);
+    expect(l['marker:1']).toEqual(['Martin: Lång text']);
+    expect(senasteLarmKommentarer([r('b', '', '2026-11-21T08:00:00Z', { viktigt: 'Bara viktigt' })])).toEqual({});
   });
   it('första i listan = samma text som senasteLarmKommentarer (så kortet och kvittensens hash ser samma sak)', () => {
     const rader = [r('a', 'Först', '2026-11-20T08:00:00Z'), r('b', 'Sist', '2026-11-30T08:00:00Z')];

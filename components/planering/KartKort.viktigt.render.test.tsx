@@ -51,7 +51,7 @@ describe('KartKort — Viktigt-raden', () => {
     expect(rad.getAttribute('role')).toBe('note');
     expect(rad.style.color).toBe('rgb(255, 159, 10)');   // FARG.orange
     expect(FARG.orange.toLowerCase()).toBe('#ff9f0a');
-    expect(rad.querySelector('.material-symbols-outlined')!.textContent).toBe('warning');
+    expect(rad.querySelector('[data-testid="viktigt-ikon"]')).not.toBeNull();   // inline-SVG ⚠ (samma i alla fönster)
     const text = t('viktigt-text')!;
     expect(text.textContent).toBe('Kör inte över muren');
     expect(Number(text.style.fontWeight)).toBeGreaterThanOrEqual(700);

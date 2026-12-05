@@ -26,6 +26,8 @@ export const FARG_KULTUR = '#B5651D';
 export const FARG_BLOTT = '#0A84FF';
 export const FARG_ATT_GORA = '#AF52DE';
 export const FARG_INFO = '#1C1C1E';
+/** Viktigt-raden och ringen/kortet för en Info-markering med Viktigt: samma orange som den orange pratbubblan (lib/kommentarTecken) och FARG.orange. */
+export const FARG_VIKTIGT = '#FF9F0A';
 
 export const GRUPPER: Record<FargGrupp, GruppDef> = {
   fara: { id: 'fara', namn: 'Fara', farg: FARG_FARA, larm: 'alltid', form: 'triangel' },
@@ -99,7 +101,7 @@ export function larmRegelText(o: { grupp: FargGrupp; typ?: string | null; forbju
   if (o.typ && LARMFRIA_SYMBOLER.includes(o.typ)) return LARM_REGEL_TEXT.aldrig;
   if (o.typ && YTA[o.typ]?.larmar === false) return LARM_REGEL_TEXT.aldrig;
   if (o.forbjuden) return LARM_REGEL_TEXT.alltid;
-  if (o.typ && TYSTA_SYMBOLER.includes(o.typ)) return 'Visas tills du tryckt Sett, inget ljud';
+  if (o.typ && TYSTA_SYMBOLER.includes(o.typ)) return 'Visas tills du tryckt Uppfattat, inget ljud';
   return LARM_REGEL_TEXT[(o.typ && SYMBOL_LARM[o.typ]) || GRUPPER[o.grupp].larm];
 }
 

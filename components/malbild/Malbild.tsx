@@ -183,7 +183,7 @@ export function MalbildRegler({ sida, namn, onTillbaka }: { sida: Regelsida; nam
 
 /**
  * Bladet med bara målbilden: öppnas från den lilla bilden i larmkortet ("Visa"), från en rad i "Vad betyder kartan" och från "Alla målbilder".
- * `onSett` finns bara när bladet öppnats från ett larm som väntar på kvittering: samma "✓ Sett" som raden längst ner.
+ * `onSett` finns bara när bladet öppnats från ett larm som väntar på kvittering: samma "✓ Uppfattat" som raden längst ner.
  */
 /**
  * Källraden längst ner i bladet (under "Inte så här"): "Källa: <utgivare> · <ämne> ›". Bara en länk till utgivarens egen sida, öppnad i en ny flik — inga
@@ -223,7 +223,7 @@ export function MalbildBlad({ nyckel, roll, ikon, namn, onStang, onSett }: { nyc
       {/* Foten ligger utanför det som scrollar: Sett och Stäng syns alltid, också när bilden är hög (maskindatorn 1280×800). */}
       <div data-testid="malbild-blad-fot" style={{ flexShrink: 0, display: 'flex', gap: AVSTAND.m, padding: `${AVSTAND.m}px ${AVSTAND.xl}px ${AVSTAND.l}px`, borderTop: `1px solid ${FARG.linje}` }}>
         {onSett && (
-          <button type="button" data-testid="malbild-blad-sett" onClick={onSett} className="press-dim" style={{ ...KNAPP.primar, flex: 2, width: 'auto', fontFamily: 'inherit' }}>✓ Sett</button>
+          <button type="button" data-testid="malbild-blad-sett" onClick={onSett} className="press-dim" style={{ ...KNAPP.primar, flex: 2, width: 'auto', fontFamily: 'inherit' }}>✓ Uppfattat</button>
         )}
         <button type="button" data-testid="malbild-blad-stang" onClick={onStang} className="press-dim" style={{ ...KNAPP.sekundar, flex: 1, width: 'auto', fontFamily: 'inherit' }}>Stäng</button>
       </div>

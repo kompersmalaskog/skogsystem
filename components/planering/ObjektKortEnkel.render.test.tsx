@@ -110,9 +110,10 @@ describe('ObjektKortEnkel — "Det här gäller här"', () => {
     const etiketter = qa('kartkort-kommentar-kalla').map((e) => e.textContent);
     expect(etiketter).toEqual(['Hela trakten · Vida', 'Hela trakten · Planerare']);
   });
-  it('direktivets "Sett" visas tills det setts', async () => {
+  it('direktivets "Uppfattat" visas tills det setts', async () => {
     const sett = () => { spion.sett++; };
     await montera(<ObjektKortEnkel {...props({ direktivSett: { sedd: false, onSett: sett } })} />);
+    expect(q('kort-direktiv-sett')!.textContent).toContain('Uppfattat');
     act(() => { q('kort-direktiv-sett')!.click(); });
     expect(spion.sett).toBe(1);
     act(() => { rot!.unmount(); }); ruta!.remove();

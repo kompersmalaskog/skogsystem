@@ -2,9 +2,11 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { MiniRad, MiniVarning, MiniViktigt, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from './MiniDelar';
+import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from './MiniDelar';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import { VARN_FARG } from '@/lib/minikarta/varning';
+import { LarmAvstandContext } from '@/lib/larm/avstandSteg';
+import { skapaGpsLive } from '@/lib/gpsLive';
 
 let rot: ReturnType<typeof createRoot> | null = null;
 let el: HTMLDivElement | null = null;
@@ -143,17 +145,6 @@ describe('MiniVarning — kanten, inget ljud, ingen ruta', () => {
   });
 });
 
-describe('MiniViktigt', () => {
-  it('orange rad med texten, utan knappar; inget utan text', async () => {
-    await montera(<MiniViktigt text="Rotvälta – kör inte här" nyckel={1} />);
-    expect(q('mini-viktigt')!.textContent).toBe('Rotvälta – kör inte här');
-    expect(q('mini-viktigt')!.querySelectorAll('button')).toHaveLength(0);
-    act(() => { rot?.unmount(); }); rot = null;
-    await montera(<MiniViktigt text={null} nyckel={2} />);
-    expect(q('mini-viktigt')).toBeNull();
-  });
-});
-
 describe('MiniStorVy — stora vyn medan kartan ligger i minifönstret', () => {
   it('lugnt besked och EN knapp som flyttar kartan hit; träffytan minst 44 px', async () => {
     let n = 0;
@@ -190,9 +181,16 @@ describe('MiniLarm — närhetslarmet i minifönstret (samma larm som stora kart
   it('smal rad: symbol, namn, avstånd, första meningen av kommentaren och Sett', async () => {
     await rita();
     expect(q('mini-larm-rad')!.textContent).toContain('Fornlämning (RAÄ)');
-    expect(q('mini-larm-meter')!.textContent).toBe('23 m');
+    expect(q('mini-larm-meter')!.textContent).toBe('25 m');   // stegat som stora kortet: 5-tal över 20 m (lib/larm/avstandSteg)
     expect(q('mini-larm-kommentar')!.textContent).toBe('Martin: Se upp för stenen!');
     expect(q('mini-larm-sett')).not.toBeNull();
+  });
+  it('LIVE-AVSTÅND: meterna i minirad följer positionen (förut stod kortets första värde kvar när maskinen närmade sig)', async () => {
+    const gps = skapaGpsLive(); let d = 25;
+    await montera(<LarmAvstandContext.Provider value={{ gps, hamta: () => d }}><MiniLarm kort={kort({ avstandM: 25 })} fler={[]} riktning="rakt fram" roll="skordare" kanSett onSett={() => {}} onVisaMalbild={() => {}} /></LarmAvstandContext.Provider>);
+    expect(q('mini-larm-meter')!.textContent).toBe('25 m');
+    d = 4; await act(async () => { gps.satt({ pos: { lat: 56.3, lon: 14.47 }, fixAt: Date.now() } as any); });
+    expect(q('mini-larm-meter')!.textContent).toBe('4 m');
   });
   it('raden är en remsa (inte kartan): fast höjd, absolut längst ner', async () => {
     await rita();
@@ -267,9 +265,5 @@ describe('MiniLarm — närhetslarmet i minifönstret (samma larm som stora kart
     await act(async () => { q('mini-larm-rad')!.click(); });
     await act(async () => { rot!.render(<MiniLarm kort={null} fler={[]} riktning={null} roll={null} kanSett onSett={() => {}} onVisaMalbild={() => {}} />); });
     expect(q('mini-larm-oppen')).toBeNull(); expect(q('mini-larm-rad')).toBeNull();
-  });
-  it('Viktigt-raden lyfts över larmraden', async () => {
-    await montera(<MiniViktigt text="Brant" nyckel={1} lyft={MINI_LARM_RAD_HOJD + 4} />);
-    expect(q('mini-viktigt')!.style.bottom).toBe(`${8 + MINI_LARM_RAD_HOJD + 4}px`);
   });
 });

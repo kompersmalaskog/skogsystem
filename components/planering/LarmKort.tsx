@@ -2,7 +2,7 @@
 
 // LARMKORTET i körvyn och skotarläget: ETT kort högst upp med namn och meter som räknas ner live. Ingen knapp — det försvinner av sig självt
 // när man passerat eller lämnat ytan. Inom 15 m (bara Röd) pulserar det. Färgen kommer från larmmodulen (lib/larm/grupper), aldrig härifrån.
-// Kvitteringen ("Sett <Namn>") är en smal rad längst ner (SettRad) — inte en knapp i kortet.
+// Kvitteringen ("Uppfattat" — hette Sett till 2026-12-04) är en smal rad längst ner (SettRad) — inte en knapp i kortet.
 
 import React, { useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -10,8 +10,9 @@ import type { LarmKort as Kort, LarmNasta } from '@/lib/larm/larm';
 import { LarmIkon } from '@/components/SymbolIkon';
 import { MalbildLiten } from '@/components/malbild/Malbild';
 import { malbildNyckel, type Maskinroll } from '@/lib/malbilder';
-import { AVSTAND, FARG, RADIE, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
+import { AVSTAND, FARG, RADIE, TNUM, TYP, designCss, medSafeBotten } from '@/lib/design/tokens';
 import { useLarmAvstand } from '@/lib/larm/avstandSteg';
+import { ViktigtRad } from './KommentarRuta';
 
 /** Ikonens storlek i kortet: som en träffyta, tydlig på håll. */
 const LARM_IKON_PX = 56;
@@ -155,6 +156,12 @@ export function LarmKortInre({ kort, riktning, fler = [], roll = null, onVisaMal
         {kort.pulserar && !utanPuls && (
           <span aria-hidden="true" data-testid="larm-puls" className="puls" style={{ position: 'absolute', inset: -AVSTAND.s, border: `${AVSTAND.s}px solid ${kort.farg}`, borderRadius: RADIE.sheet + AVSTAND.s, pointerEvents: 'none' }} />
         )}
+        {/* VIKTIGT ÖVERST (Martin 2026-12-04): raden planeraren skrivit som föraren ska se direkt — samma orange rad som i kartkortet, instruktionskortet och Hela trakten. */}
+        {kort.viktigt && (
+          <div data-testid="larm-viktigt" style={{ padding: `${AVSTAND.s}px ${AVSTAND.m}px`, borderRadius: RADIE.knapp, background: FARG.upphojt, border: `2px solid ${FARG.orange}` }}>
+            <ViktigtRad text={kort.viktigt} />
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.l }}>
         {/* Ikonen = kartans symbol (form, glyf och färg ur lib/symboler + lib/larm/grupper): triangel med blixt för El-ledning, cirkel för resten. */}
         <span data-testid="larm-ikon" style={{ flexShrink: 0, display: 'flex' }}><LarmIkon kalla={kort.kalla} typ={kort.typ} grupp={kort.grupp} storlek={LARM_IKON_PX} /></span>
@@ -184,6 +191,12 @@ function LarmMeter({ id, reserv }: { id: string; reserv: number }) {
   );
 }
 
+/** Meterna i minifönstrets larmrad: samma levande avstånd som det stora kortet (förut stod där kortets första värde och rörde sig aldrig). */
+export function MiniMeter({ id, reserv }: { id: string; reserv: number }) {
+  const m = useLarmAvstand(id, reserv);
+  return m == null ? null : <b data-testid="mini-larm-meter" style={{ flexShrink: 0, ...TYP.listtitel, ...TNUM }}>{m} m</b>;
+}
+
 /** Meterna i den lilla raden ("+ Stenmur · 42 m"): samma regel som det stora kortet. */
 function FlerMeter({ id, reserv }: { id: string; reserv: number }) {
   const m = useLarmAvstand(id, reserv);
@@ -205,7 +218,7 @@ function FlerRad({ fler }: { fler: readonly LarmNasta[] }) {
         <>
           <span aria-hidden="true" data-testid="larm-fler-prick" style={{ width: AVSTAND.m, height: AVSTAND.m, borderRadius: RADIE.cirkel, background: en.farg, flexShrink: 0 }} />
           <span data-testid="larm-fler-namn" style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            + {en.namn}{en.text ? <span style={{ color: FARG.text2 }}> · {en.text}</span> : null}
+            + {en.namn}{en.viktigt ? <span data-testid="larm-fler-viktigt" style={{ color: FARG.orange, fontWeight: 700 }}> · {en.viktigt}</span> : en.text ? <span style={{ color: FARG.text2 }}> · {en.text}</span> : null}
           </span>
           {en.avstandM != null && <FlerMeter id={en.id} reserv={en.avstandM} />}
         </>
@@ -220,10 +233,10 @@ const PLUS_ZON_PX = 72;
 const PLUS_OVER_PX = 20 + 44 + AVSTAND.s;
 
 /** Minsta höjd på Sett-knappen: tummen i en skakande hytt, ofta med handske. */
-export const SETT_KNAPP_MIN_PX = 56;
+export const SETT_KNAPP_MIN_PX = 64;
 
 /**
- * Raden längst ner: namnet på det som larmar och en STOR knapp "✓ Sett". Samma plats som kvittot (KorvyKvitto): bredvid plus-knappen, på telefon
+ * Raden längst ner: namnet på det som larmar och en STOR knapp "✓ Uppfattat" (64 px hög, iOS-stil: fylld vit, rundad, tydlig i en hytt som skakar). Samma plats som kvittot (KorvyKvitto): bredvid plus-knappen, på telefon
  * ovanför den. Knappen är den enda träffytan (raden är bara text), så en trasig tumträff på namnet kvitterar aldrig något.
  */
 export function SettRad({ namn, farg, smal, onSett }: { namn: string; farg: string; smal: boolean; onSett: () => void }) {
@@ -246,16 +259,16 @@ export function SettRad({ namn, farg, smal, onSett }: { namn: string; farg: stri
         <button
           type="button"
           data-testid="larm-sett"
-          aria-label={`Sett ${namn}`}
+          aria-label={`Uppfattat ${namn}`}
           onClick={() => { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8); onSett(); }}
           className="press-dim"
           style={{
-            flexShrink: 0, minWidth: 124, minHeight: SETT_KNAPP_MIN_PX, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s, padding: `0 ${AVSTAND.l}px`,
+            flexShrink: 0, minWidth: 172, minHeight: SETT_KNAPP_MIN_PX, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s, padding: `0 ${AVSTAND.l}px`,
             border: 'none', borderRadius: RADIE.knapp, background: FARG.text, color: FARG.bg, fontFamily: 'inherit', cursor: 'pointer', touchAction: 'manipulation', ...TYP.rubrik,
           }}
         >
-          <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 26 }}>check</span>
-          <span>Sett</span>
+          <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: TYP.titel.fontSize }}>check</span>
+          <span>Uppfattat</span>
         </button>
       </div>
     </div>

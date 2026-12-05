@@ -19,7 +19,10 @@ import { arNumrerad, kommentarPunkter, vidaMeningar } from '@/lib/kommentarPunkt
 export function ViktigtRad({ text, kompakt = false }: { text: string; kompakt?: boolean }) {
   return (
     <div data-testid="viktigt-rad" role="note" style={{ display: 'flex', alignItems: 'flex-start', gap: AVSTAND.s, color: FARG.orange, overflowWrap: 'anywhere' }}>
-      <span className="material-symbols-outlined" aria-hidden style={{ fontSize: kompakt ? IKON.rad : IKON.rad + AVSTAND.xs, flexShrink: 0, marginTop: AVSTAND.xs / 2, fontVariationSettings: "'FILL' 1" }}>warning</span>
+      {/* Inline-SVG (inte ikonfonten): ritas lika i stora kartan, minifönstret och korten — samma ⚠ överallt. */}
+      <svg aria-hidden="true" data-testid="viktigt-ikon" width={kompakt ? IKON.rad : IKON.rad + AVSTAND.xs} height={kompakt ? IKON.rad : IKON.rad + AVSTAND.xs} viewBox="0 0 24 24" style={{ flexShrink: 0, marginTop: AVSTAND.xs / 2, display: 'block' }}>
+        <path fill="currentColor" d="M12 2.5 1.5 21h21L12 2.5Zm1 14.5h-2v-2h2v2Zm0-4h-2V9h2v4Z" />
+      </svg>
       <span data-testid="viktigt-text" style={{ ...(kompakt ? TYP.listtitel : TYP.rubrik), fontWeight: VIKT.fet }}>{text}</span>
     </div>
   );

@@ -4,6 +4,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstruktionKortVy, InstruktionLista, INSTRUKTION_SETT_MIN_PX } from './InstruktionKort';
+import { SETT_KNAPP_MIN_PX } from './LarmKort';
 import ObjektKort from './ObjektKort';
 import type { Instruktion, InstruktionKortData, InstruktionerPaTrakten } from '@/lib/instruktioner/instruktioner';
 import { FARG } from '@/lib/design/tokens';
@@ -47,15 +48,17 @@ describe('InstruktionKortVy', () => {
     expect(qa('kartkort-kommentar-punkt').map((x) => x.textContent!.replace(/^\d/, ''))).toEqual(['Stanna vid stenen', 'Gå runt', 'Lämna ris']);
     expect(qa('kartkort-kommentar-siffra')[0].style.borderRadius).not.toBe('');
   });
-  it('EN Sett-knapp för allt på kortet, minst 56 px, som larmets (bock + "Sett"), och ett tryck kvitterar en gång', () => {
+  it('EN Uppfattat-knapp för allt på kortet, minst 64 px, som larmets (bock + "Uppfattat"), och ett tryck kvitterar en gång', () => {
     const onSett = vi.fn();
     montera(<InstruktionKortVy kort={kort()} top="10px" onSett={onSett} />);
     expect(ruta!.querySelectorAll('button').length).toBe(1);
     const k = q('instruktion-sett')!;
     expect(k.textContent).toContain('check');
-    expect(k.textContent).toContain('Sett');
-    expect(INSTRUKTION_SETT_MIN_PX).toBeGreaterThanOrEqual(56);
-    expect(parseInt(k.style.minHeight, 10)).toBeGreaterThanOrEqual(56);
+    expect(k.textContent).toContain('Uppfattat');
+    expect(k.textContent).not.toMatch(/\bSett\b/);
+    expect(INSTRUKTION_SETT_MIN_PX).toBe(SETT_KNAPP_MIN_PX);   // EN storlek för samma sak: larmets och instruktionens
+    expect(INSTRUKTION_SETT_MIN_PX).toBeGreaterThanOrEqual(64);
+    expect(parseInt(k.style.minHeight, 10)).toBe(SETT_KNAPP_MIN_PX);
     act(() => { k.click(); });
     expect(onSett).toHaveBeenCalledTimes(1);
   });
@@ -101,12 +104,13 @@ describe('InstruktionLista (genomgången)', () => {
     act(() => { q('instruktion-sett-omrade')!.click(); });
     expect(onSett).toHaveBeenCalledWith(['hansyn:7']);
   });
-  it('"Sett alla" finns bara när mer än ett område har nya', () => {
+  it('"Uppfattat alla" finns bara när mer än ett område har nya', () => {
     montera(<InstruktionLista data={lista()} objektNamn="T" onSett={() => {}} onTillbaka={() => {}} onStang={() => {}} />);
     expect(q('instruktion-sett-alla')).toBeNull();
     const tva = lista({ nya: 3, omraden: [lista().omraden[0], { nyckel: 'punkt:01-1', namn: 'Avlägg', nya: 1, instruktioner: [{ ...aldre, sedd: false }] }] });
     const onSett = vi.fn();
     act(() => { rot!.render(<InstruktionLista data={tva} objektNamn="T" onSett={onSett} onTillbaka={() => {}} onStang={() => {}} />); });
+    expect(q('instruktion-sett-alla')!.textContent).toContain('Uppfattat alla');
     act(() => { q('instruktion-sett-alla')!.click(); });
     expect(onSett).toHaveBeenCalledWith(['hansyn:7', 'punkt:01-1']);
   });
