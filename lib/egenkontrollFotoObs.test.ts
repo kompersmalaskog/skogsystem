@@ -1,6 +1,7 @@
 // Fotoflödet: reglerna för arket och köns observationspost (observationen först, fotot väntar på raden).
 import { describe, it, expect } from 'vitest';
-import { fotoSparKrav, rensaFotoText, FOTO_OMDOMEN, FOTO_TEXT_MAX } from './egenkontrollFotoObs';
+import { fotoSparKrav, rensaFotoText, fotoBesvarar, FOTO_OMDOMEN, FOTO_TEXT_MAX, FOTO_TILL_PUNKT } from './egenkontrollFotoObs';
+import { utforandeKatalog } from './egenkontroll';
 import { skapaEgenkontrollKo, skapaMinnesKoLager, vantandeObservationer, medVantande, koFil, type KoPost, type NyPost, type Utfall } from './egenkontrollKo';
 
 const POS = { lat: 56.6, lng: 14.9 };
@@ -86,5 +87,30 @@ describe('skärmen visar observationen innan servern har den', () => {
     // Och planpunkterna påverkas inte av en observationspost.
     const punkt = { id: 'p1', status: null, avvikelse_typ: null, kommentar: null, lat: null, lng: null, besvarad: null };
     expect(medVantande([punkt], poster)).toEqual([punkt]);
+  });
+});
+
+describe('ett foto svarar på frågan med samma ämne (fotoBesvarar)', () => {
+  const punkt = (id: string, punkt_typ: string, status: string | null = null, del = 'utforande') => ({ id, del, punkt_typ, status });
+  const punkter = [punkt('k', 'korspar'), punkt('s', 'stubbhojder', 'godkant'), punkt('pl', 'korspar', null, 'plan')];
+
+  it('Bra-foto ger Bra, Dåligt-foto ger Kan bli bättre — aldrig en avvikelse på en utförandefråga', () => {
+    expect(fotoBesvarar('korspar', 'bra', punkter)).toEqual({ punktId: 'k', status: 'bra' });
+    expect(fotoBesvarar('korspar', 'avvikelse', punkter)).toEqual({ punktId: 'k', status: 'battre' });
+  });
+  it('en redan besvarad fråga skrivs aldrig över', () => {
+    expect(fotoBesvarar('stubbhojd', 'bra', punkter)).toBeNull();
+  });
+  it('bara utförandefrågor — en planpunkt med samma typ besvaras inte', () => {
+    expect(fotoBesvarar('korspar', 'bra', [punkt('pl', 'korspar', null, 'plan')])).toBeNull();
+  });
+  it('gränser, toppar och annat har ingen fråga', () => {
+    expect(fotoBesvarar('grans', 'bra', punkter)).toBeNull();
+    expect(fotoBesvarar('toppar', 'bra', punkter)).toBeNull();
+    expect(fotoBesvarar('annat', 'avvikelse', punkter)).toBeNull();
+  });
+  it('varje fråga fotot pekar på finns i katalogen för slutavverkning eller gallring (annars svarar fotot aldrig)', () => {
+    const slugs = new Set([...utforandeKatalog('slutavverkning'), ...utforandeKatalog('gallring')].map((m) => m.slug));
+    for (const [typ, slug] of Object.entries(FOTO_TILL_PUNKT)) expect(slugs.has(slug as string), `${typ} → ${slug}`).toBe(true);
   });
 });

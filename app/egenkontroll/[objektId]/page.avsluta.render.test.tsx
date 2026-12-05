@@ -115,6 +115,7 @@ const bricka = (id: string) => document.querySelector(`[data-bricka-id=${id}]`) 
 const raden = () => document.querySelector('[data-testid=bricka-rad]') as HTMLElement | null;
 const radKnapp = (svar: string) => document.querySelector(`[data-testid=bricka-rad] [data-svar=${svar}]`) as HTMLButtonElement | null;
 const ark = () => document.querySelector('[data-testid=rund-ark]') as HTMLElement;
+const huvudKnapp = () => document.querySelector('[data-testid=kart-huvud] [aria-label="Visa frågorna"]') as HTMLElement;
 const huvud = () => document.querySelector('[data-testid=kart-huvud]') as HTMLElement;
 
 // Klockan som dockvakten läser (Date.now): verklig tid + ett förskott testet själv skjuter fram. Utan förskott ligger två tryck i ett test
@@ -182,26 +183,27 @@ describe('rundan är klar: raden säger det där fingret är', () => {
     expect(avslutaRaden()).toBeNull();
   });
 
-  it('RADEN LIGGER UTANFÖR DOCKAN — annars flyttar sig varje bricka när sista punkten besvaras', async () => {
+  it('RADEN LIGGER UTANFÖR ARKET — annars flyttar sig arket när sista frågan besvaras', async () => {
     await montera();
-    const dock = document.querySelector('[data-testid=rund-dock]') as HTMLElement;
-    expect(dock).not.toBeNull();
-    expect(dock.contains(avslutaRaden())).toBe(false);
+    expect(ark()).not.toBeNull();
+    expect(ark().contains(avslutaRaden())).toBe(false);
   });
 
-  it('ÅNGRA-KVITTOT OCH RADEN STÅR ALDRIG SAMTIDIGT: svaret får tas tillbaka först', async () => {
-    // En punkt kvar; ett tryck på dess bricka skriver Bra -> rundan blir klar OCH Ångra-kvittot kommer upp.
+  it('SISTA FRÅGAN BESVARAS I LISTAN: inget Ångra-kvitto (man svarade själv), och raden kommer', async () => {
     const kvar = utforande().slice(-1)[0];
     vyn = { ...vyn, punkter: [...alltBesvarat(new Date().toISOString()).slice(0, -1), kvar] };
     await montera();
     expect(avslutaRaden()).toBeNull();
 
-    efterSkyddet();
-    await klick(bricka(kvar.id));
+    await klick(huvudKnapp());
+    const rad = document.querySelector(`[data-testid=fraga-rad][data-punkt-id="${kvar.id}"]`)!;
+    await klick(rad.querySelector('[data-svar=bra]')!);
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 
-    expect(document.querySelector('[data-testid=angra-kvitto]')).not.toBeNull();
-    expect(avslutaRaden()).toBeNull();
+    expect(svaraPaPunkt).toHaveBeenCalledWith(kvar.id, 'bra', 'utforande');
+    expect(document.querySelector('[data-testid=angra-kvitto]')).toBeNull();
+    await klick(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Klar' || b.textContent === 'Avbryt')!);
+    expect(avslutaRaden()).not.toBeNull();
   });
 
   it('HEL-LÄGET: raden göms (sidoknapparna göms där) och arkets egen Avsluta-knapp finns kvar', async () => {
@@ -209,6 +211,7 @@ describe('rundan är klar: raden säger det där fingret är', () => {
     expect(avslutaRaden()).not.toBeNull();
     const grepp = document.querySelector('[data-testid=ark-grepp]') as HTMLElement;
     expect(grepp).not.toBeNull();
+    await klick(grepp); // sänkt -> dock
     await klick(grepp); // dock -> hel
     expect(ark().getAttribute('data-lage')).toBe('hel');
     expect(avslutaRaden()).toBeNull();

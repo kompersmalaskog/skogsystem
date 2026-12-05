@@ -121,12 +121,12 @@ describe('Notera har - formularet', () => {
     expect(medAvvikelse).toEqual(['✕Avvikelse']); // bara tonen
   });
 
-  it('TON FORST: tre val i ordning Bra, Kan bli bättre, Avvikelse - sedan fyra typer', async () => {
+  it('TON FORST: tre val i ordning Bra, Kan bli bättre, Avvikelse - sedan typerna i brickornas ordning', async () => {
     await montera();
     const tonGrupp = document.querySelector('[role=group][aria-label="Hur ser det ut?"]')!;
     expect(Array.from(tonGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['✓Bra', '!Kan bli bättre', '✕Avvikelse']);
     const typGrupp = document.querySelector('[role=group][aria-label="Vad gäller det?"]')!;
-    expect(Array.from(typGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Körspår', 'Stubbhöjd', 'Gränser', 'Upplägg', 'Hänsyn', 'Toppar', 'Annat']);
+    expect(Array.from(typGrupp.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Körspår', 'Stubbhöjd', 'Upplägg', 'Avlägg', 'Risning', 'Natur', 'Gränser', 'Toppar', 'Annat']);
     // Tonen ligger ovanfor typen i dokumentet.
     expect(tonGrupp.compareDocumentPosition(typGrupp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -180,7 +180,7 @@ describe('Spara - vad som kravs', () => {
 
   it('bra och kan bli bättre sparas utan foto', async () => {
     await montera();
-    await valj('Kan bli bättre', 'Hänsyn');
+    await valj('Kan bli bättre', 'Natur');
     expect(arInaktiv(sparaKnapp())).toBe(false);
   });
 
@@ -231,7 +231,7 @@ describe('Spara - ordningen och felen', () => {
 
   it('raden far ton, typ, kommentar och positionen fran trycket', async () => {
     await montera();
-    await valj('Bra', 'Hänsyn');
+    await valj('Bra', 'Natur');
     const kommentar = document.querySelector('input[aria-label=Kommentar]') as HTMLInputElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(kommentar, 'Rishög som ligger perfekt');

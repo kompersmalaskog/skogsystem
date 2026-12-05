@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
-import { AVSTAND, FARG, KNAPP, KOLUMN, RADIE, TYP, medSafeBotten } from "@/lib/design/tokens";
+import { AVSTAND, FARG, KNAPP, KOLUMN, RADIE, TRAFFYTA, TYP, medSafeBotten } from "@/lib/design/tokens";
 
 /**
  * Ark (bottom sheet) — Arbetsrapports form (PeriodForm / rastFragaUI), ett ställe:
@@ -28,7 +28,7 @@ export default function Ark({ rubrik, onStang, fot, stang = "Avbryt", bred, chil
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: AVSTAND.s, padding: `0 ${AVSTAND.l}px`, flexShrink: 0 }}>
           <h2 style={{ margin: 0, ...TYP.rubrik, color: FARG.text }}>{rubrik}</h2>
-          <button onClick={onStang} style={KNAPP.lank}>{stang}</button>
+          <button onClick={onStang} style={{ ...KNAPP.lank, minWidth: TRAFFYTA.min, justifyContent: "flex-end" }}>{stang}</button>
         </div>
         <div style={{ overflowY: "auto", flex: 1, minHeight: 0, padding: `${AVSTAND.s}px ${AVSTAND.l}px ${fot ? `${AVSTAND.l}px` : medSafeBotten(AVSTAND.xl)}` }}>
           {children}

@@ -169,7 +169,7 @@ describe('rundvyn — origobeslutet', () => {
     expect(karta()).not.toBeNull();
     expect(karta()!.getAttribute('data-origo')).toBe('null');
     expect(karta()!.getAttribute('data-origotext')).toContain('stämmer inte med Vidas traktgräns');
-    expect(karta()!.getAttribute('data-origotext')).toContain('Be planeraren se över markeringarna');
+    expect(karta()!.getAttribute('data-origotext')).toContain('finns under Frågor');
     expect(text()).not.toContain('Hämtar rundan');
   });
 

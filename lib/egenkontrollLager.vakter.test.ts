@@ -60,7 +60,7 @@ describe('sidan: valet sparas per enhet, hyttsparet hamtas bara pa begaran, knap
     expect(sida).toMatch(/setEgnaVarden\(\(prev\) => tillampaSparKnapp\(lagerIndata, prev\)\)/);
     const rad = las('app/egenkontroll/BrickaRad.tsx');
     expect(rad).not.toMatch(/hyttsp/i);
-    expect(las('app/egenkontroll/RundDock.tsx')).not.toMatch(/hyttsp/i);
+    expect(las('app/egenkontroll/FragorArk.tsx')).not.toMatch(/hyttsp/i);
   });
 
   it('menyn far sina rader fran lib (EN kalla for texterna) - inte en hardkodad lista', () => {

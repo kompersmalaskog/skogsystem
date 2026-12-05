@@ -16,20 +16,26 @@ import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 
 type Position = { lat: number; lng: number };
 
+/** Så länge väntar arket på en GPS-fix innan kartans mitt får duga. */
+export const RESERV_EFTER_MS = 6000;
+
 const CSS = `
 .fobs-ram{display:flex;flex-direction:column;gap:${AVSTAND.l}px}
 @media (min-width:900px){.fobs-ram{flex-direction:row;align-items:flex-start}.fobs-bild{flex:1 1 55%;min-width:0}.fobs-val{flex:1 1 45%;min-width:0}}
 `;
 
 export default function FotoObservationSheet({
-  bild, egenkontrollId, position, onStang, onSparad,
+  bild, egenkontrollId, position, reservPosition = null, onStang, onSparad,
 }: {
   bild: Blob;
   egenkontrollId: string;
   /** Positionen just nu (följer GPS:en). Den första som finns frysas — det är där bilden togs. */
   position: Position | null;
+  /** Traktens mitt. Kommer ingen GPS-fix inom RESERV_EFTER_MS sparas fotot här i stället — Spara ska aldrig vara grå för alltid. */
+  reservPosition?: Position | null;
   onStang: () => void;
-  onSparad: () => void;
+  /** Kallas när fotot ligger i kön. Omdömet och kategorin följer med, så sidan kan svara på frågan med samma ämne (fotoBesvarar). */
+  onSparad: (ton: FotoOmdome, typ: ObservationTyp) => void;
 }) {
   const [ton, setTon] = useState<FotoOmdome | null>(null);
   const [typ, setTyp] = useState<ObservationTyp | null>(null);
@@ -38,7 +44,14 @@ export default function FotoObservationSheet({
   const [sparar, setSparar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
 
-  useEffect(() => { if (!plats && position) setPlats(position); }, [plats, position]);
+  // Ingen fix inom några sekunder (tät skog, iOS utan platsfråga): kartans mitt får duga — och arket säger det. Kommer en fix senare gäller den.
+  const [reserv, setReserv] = useState(false);
+  useEffect(() => { if (position && (!plats || reserv)) { setPlats(position); setReserv(false); } }, [plats, position, reserv]);
+  useEffect(() => {
+    if (plats || !reservPosition) return;
+    const t = setTimeout(() => { setPlats(reservPosition); setReserv(true); }, RESERV_EFTER_MS);
+    return () => clearTimeout(t);
+  }, [plats, reservPosition]);
 
   const url = useMemo(() => URL.createObjectURL(bild), [bild]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
@@ -61,7 +74,7 @@ export default function FotoObservationSheet({
         typ: 'foto', rundaId: egenkontrollId, punktId, fotoId: nyttPunktId(), sokvag: byggSokvag(egenkontrollId, punktId),
         buf: await bild.arrayBuffer(), mime: bild.type || 'image/jpeg', lat: plats.lat, lng: plats.lng, tagen: tid, uppladdad: false,
       });
-      onSparad();
+      onSparad(ton, typ);
     } catch (e) {
       setFel(`Kunde inte spara i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
       setSparar(false);
@@ -132,7 +145,7 @@ export default function FotoObservationSheet({
             }}
           />
           <div style={{ ...TYP.meta, color: plats ? FARG.text2 : FARG.orange }}>
-            {plats ? 'Platsen är sparad där du står' : 'Hämtar din position …'}
+            {reserv ? 'Ingen GPS – sparas mitt på trakten' : plats ? 'Platsen är sparad där du står' : 'Hämtar din position …'}
           </div>
         </div>
       </div>

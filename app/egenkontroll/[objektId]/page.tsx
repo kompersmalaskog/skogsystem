@@ -11,6 +11,23 @@
 // Del 2 = Utforandet, hantverket, svaras Bra/Godkant/Kan bli battre. De far
 // aldrig dela svarsskala: "Kan bli battre" ar ingen avvikelse.
 //
+// KARTAN AR HELA VYN, FOTOT LEDER (2026-12-03, Martin: "kör på det"). Huvud overst (pil, objektnamn, ETT tal: vad som aterstar), kartan
+// under, och ett ark NEDERST som borjar sankt. Ingen brickvagg over kartan: utforandefragorna besvaras i FRAGOR (FragorArk) - tryck pa
+// "N kvar" i huvudet ger en lista med svarsknapparna PA RADEN, och "Ga igenom" (eller Avsluta med nagot kvar) ger en fraga per skarm.
+// Ett FOTO svarar pa fragan med samma amne om den ar obesvarad (lib/egenkontrollFotoObs.ts, fotoBesvarar).
+//
+// Planpunkterna (kontroll MOT PLANEN, OK/Avvikelse) ligger pa kartan; ett tryck pa en markerar den och dockan bar dess rad (OK, Avvikelse,
+// Foto - Not). Planpunkter utan plats pa kartan besvaras i Fragor. Observationer ar tillagg och ingar aldrig i "N kvar".
+//
+// Rundan skapas FORST nar planeraren trycker "Starta egenkontroll" - aldrig
+// av att vyn oppnas. Att bara titta pa ett objekt far inte lamna spar i
+// databasen, och det partiella unika indexet gor en oavsiktlig runda dyr:
+// den blockerar varje nytt forsok tills nagon stadar bort den.
+//
+// TVA DELAR. Del 1 = planpunkterna, kontroll MOT PLANEN, svaras OK/Avvikelse.
+// Del 2 = Utforandet, hantverket, svaras Bra/Godkant/Kan bli battre. De far
+// aldrig dela svarsskala: "Kan bli battre" ar ingen avvikelse.
+//
 // KARTAN AR HELA VYN (PR 4, ramen). Huvud overst (pil, objektnamn, ETT tal: vad som aterstar), kartan under, och ett ark NEDERST
 // som kan dras upp. Arkets understa lage ar dockan: raden for det markerade och de tio eller elva brickorna (utforandet). Brickorna
 // ligger alltid overst i arket, sa man nar dem utan att byta lage och utan att tappa kartan. Rundan-innehallet (listan, kommentaren,
@@ -26,7 +43,7 @@
 // Rundan skapas FORST nar planeraren trycker "Starta egenkontroll" - aldrig av att vyn oppnas.
 //
 // SJU MEDVETNA AVSTEG FRAN PLANERINGSVYN star som kodkommentarer dar de goers, markta "AVSTEG n/7":
-//   1 RundDock.tsx (dockan med brickor)   2 Bricka.tsx (svarsstatus pa varje bricka)   3 har (kartan navigerar inte bort vid svar)
+//   1 (borttaget 2026-12-03: brickorna)   2 (borttaget)   3 har (kartan navigerar inte bort vid svar)
 //   4 RundArk.tsx (tre lagen)   5 lib/egenkontrollBricka.ts (katalogdriven, ej redigerbar lista)   6 har (avslut i arket)
 //   7 BrickaRad.tsx (lastriggern gor vyn helt lasbar nar rundan ar klar)
 
@@ -77,6 +94,7 @@ import StubbeSheet from '../StubbeSheet';
 import ProvytaSheet from '../ProvytaSheet';
 import ObservationSheet from '../ObservationSheet';
 import FotoObservationSheet from '../FotoObservationSheet';
+import { fotoBesvarar } from '@/lib/egenkontrollFotoObs';
 import NoteringSheet from '../NoteringSheet';
 import FotoNoteringYta from '../FotoNoteringYta';
 import RitaRad from '../RitaRad';
@@ -118,15 +136,15 @@ import KartKnapp from '@/components/design/KartKnapp';
 import Ikon from '@/components/design/Ikon';
 import { CentreraKnapp } from '@/components/planering/CentreraKnapp';
 import RundArk from '../RundArk';
-import RundDock from '../RundDock';
+import FragorArk, { type Fraga } from '../FragorArk';
 import BrickaRad from '../BrickaRad';
 import AvslutaRad from '../AvslutaRad';
 import { useKartPadding } from '../useKartPadding';
 import {
-  ANGRA_MS, DOCK_SKYDD_MS, brickaSkyddNyckel, brickaTryck, byggBrickor, inomDockSkydd, kvarText, radSkyddNyckel, svarsDel,
-  type Bricka as BrickaData, type DockSkydd,
+  ANGRA_MS, BRICKSTATUS, DOCK_SKYDD_MS, byggBrickor, inomDockSkydd, kvarText, radSkyddNyckel, svarsDel,
+  type DockSkydd,
 } from '@/lib/egenkontrollBricka';
-import { efterSymboltryck, nastaGreppLage, type ArkLage } from '@/lib/egenkontrollArk';
+import { efterSymboltryck, type ArkLage } from '@/lib/egenkontrollArk';
 import {
   UTAN_POSITION_MENING,
   avstandPerPunkt as beraknaAvstand,
@@ -137,7 +155,7 @@ import { Bil } from '../ListDelar';
 import { useVagavstand } from '@/lib/hooks/useVagavstand';
 import { harKoordinat, startaNavigering } from '@/lib/navigera';
 import { fagelKm, kmText } from '@/lib/objektVal';
-import { GUL, statusEtikett } from '../svar';
+import { GUL } from '../svar';
 import { avslutaStatus, sistaSvaret, visaAvslutaRad } from '@/lib/egenkontrollAvsluta';
 
 /** Hela meter. GPS:en under krontak ar 5-15 m - decimaler hade latsats om en
@@ -248,37 +266,6 @@ function MatningsKort({
  * genom att man trycker pa dem pa kartan - de ar aldrig med har. Raden svarar aldrig sjalv: ett tryck markerar punkten och raden i dockan
  * bar svarsknapparna, precis som for en punkt pa kartan.
  */
-function PunktRad({
-  punkt,
-  markerad,
-  onMarkera,
-}: {
-  punkt: EgenkontrollPunkt;
-  markerad: boolean;
-  onMarkera: () => void;
-}) {
-  const besvarad = punkt.status !== null;
-  const et = statusEtikett(punkt.status);
-  return (
-    <button
-      type="button"
-      onClick={onMarkera}
-      aria-pressed={markerad}
-      aria-label={`${punkt.rubrik} — markera`}
-      data-testid="plan-rad"
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: AVSTAND.m, width: '100%', minHeight: TRAFFYTA.primar + AVSTAND.s,
-        border: 'none', borderRadius: RADIE.kort, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer',
-        background: markerad ? FARG.text : FARG.upphojt, color: markerad ? FARG.bg : FARG.text, WebkitTapHighlightColor: 'transparent',
-      }}
-    >
-      <span style={{ ...TYP.listtitel }}>{punkt.rubrik}</span>
-      <span style={{ ...TYP.meta, color: markerad ? FARG.bg : besvarad ? et.farg : FARG.text2, whiteSpace: 'nowrap', flexShrink: 0 }}>
-        {besvarad ? `✓ ${et.text}` : 'Kvar'}
-      </span>
-    </button>
-  );
-}
 
 /**
  * Positionens tillstand i klartext. Sager rakt ut vad som saknas och varfor,
@@ -377,15 +364,19 @@ export default function EgenkontrollRundaPage() {
   const minPosition: MinPosition = pos.position;
 
   // ARKETS LAGE och det MARKERADE: val man gjort pa skarmen - ingenting harleds, ingenting lagras.
-  const [arkLage, setArkLage] = useState<ArkLage>('dock');
+  // Arket börjar SÄNKT (2026-12-03): kartan och fotot leder. Frågorna öppnas från "N kvar" i huvudet, inte en brickvägg över kartan.
+  const [arkLage, setArkLage] = useState<ArkLage>('sankt');
+  // FRÅGORNA (FragorArk): listan med svarsknappar på raden, eller genomgången (en fråga per skärm).
+  const [fragorOppen, setFragorOppen] = useState<{ genomgang: boolean } | null>(null);
   // Kartans padding mats om nar arket bytt lage (matNyckel); sidoknapparna doljs medan arket dras.
   const huvudRef = useRef<HTMLElement>(null);
   const malRef = useRef<HTMLDivElement>(null);
   const [matNyckel, setMatNyckel] = useState('');
   const [drar, setDrar] = useState(false);
   const [centreraPa, setCentreraPa] = useState<{ lat: number; lng: number } | null>(null);
-  // Angra efter ett svar som ett TRYCK pa en bricka skrev (ANGRA_MS). Bara det forsta svaret - att andra ett svar gors med raden.
-  const [angra, setAngra] = useState<{ punktId: string; rubrik: string } | null>(null);
+  // Angra efter ett svar som ett FOTO skrev (fotoBesvarar, ANGRA_MS): appen svarade at besiktaren, sa svaret ska ga att ta tillbaka.
+  // Ett svar man sjalv gett i Fragor har ingen Angra - det andras med en annan knapp pa raden.
+  const [angra, setAngra] = useState<{ punktId: string; rubrik: string; status: PunktStatus } | null>(null);
   // DOCKVAKTEN (lib/egenkontrollBricka.ts, DOCK_SKYDD_MS): vilken tryckyta (bricka eller radknapp) som skrev senast och till när den ar skyddad.
   // Ett ref, inte state: ingenting ritas om.
   const dockSkydd = useRef<DockSkydd>(null);
@@ -949,23 +940,8 @@ export default function EgenkontrollRundaPage() {
     return () => clearTimeout(t);
   }, [angra]);
   useEffect(() => {
-    if (angra && allaPunkter.find((p) => p.id === angra.punktId)?.status !== 'bra') setAngra(null);
+    if (angra && allaPunkter.find((p) => p.id === angra.punktId)?.status !== angra.status) setAngra(null);
   }, [angra, allaPunkter]);
-
-  /** Tryck pa en bricka: markera ALLTID; en obesvarad far Bra i samma tryck (lib/egenkontrollBricka.ts, brickaTryck). */
-  const trycktBricka = async (b: BrickaData) => {
-    // Samma bricka inom skyddstiden efter att den skrev: ett sent dubbeltryck. En ANNAN bricka går igenom direkt (inget flyttar sig under fingret).
-    const nyckel = brickaSkyddNyckel(b.id);
-    if (inomDockSkydd(Date.now(), dockSkydd.current, nyckel)) return;
-    const p = allaPunkter.find((q) => q.id === b.id);
-    if (!p) return;
-    const t = brickaTryck({ id: p.id, status: p.status }, rundanKlar);
-    setMarkeradId(t.markera);
-    // En bricka som håller pa att sparas skrivs inte en gång till (ett langsamt nät låter tryck 2 komma efter skyddstiden).
-    if (t.svara === null || sparStatus[p.id]) return;
-    dockSkydd.current = { nyckel, till: Date.now() + DOCK_SKYDD_MS };
-    if (await svara(p, t.svara)) setAngra({ punktId: p.id, rubrik: p.rubrik });
-  };
 
   // AVSTEG 3/7 FRAN PLANERINGSVYN: KARTAN NAVIGERAR INTE BORT NAR MAN SVARAR.
   // Planeringsvyn flyttar kameran till det man just gjort (en ny symbol, en ny markering). Den tidigare rundvyn gjorde likadant: efter ett
@@ -992,7 +968,7 @@ export default function EgenkontrollRundaPage() {
     setSparFel(null);
     if (!vy?.egenkontroll) return;
     try {
-      await laggIEgenkontrollKo({ typ: 'angra', rundaId: vy.egenkontroll.id, punktId: a.punktId, del: 'utforande', svar: 'bra' });
+      await laggIEgenkontrollKo({ typ: 'angra', rundaId: vy.egenkontroll.id, punktId: a.punktId, del: 'utforande', svar: a.status });
     } catch (e) {
       setSparFel(`Svaret kunde inte ångras. ${e instanceof Error ? e.message : ''}`.trim());
     }
@@ -1057,6 +1033,24 @@ export default function EgenkontrollRundaPage() {
   // en punkt har EN vag in, aldrig tva. Utan en betrodd kartplacering (t.ex. objekt vars traktgrans saknas, se lib/egenkontrollOrigo.ts) finns
   // ingen symbol att trycka pa, och da vore punkten omojlig att besvara och rundan omojlig att avsluta. Avslutad runda: ingen lista.
   const planUtanPlats = rundanKlar ? [] : planpunkter.filter((p) => !harPlats.has(p.id)).sort((a, b) => a.ordning - b.ordning);
+
+  // FRÅGORNA: utförandepunkterna (det som förut var brickorna) i rundans ordning, sedan planpunkterna utan plats på kartan.
+  // Status läses ur allaPunkter (kön lagd ovanpå), så ett svar syns direkt.
+  const fragor: Fraga[] = useMemo(() => {
+    const ut = brickor.map((b) => {
+      const p = allaPunkter.find((q) => q.id === b.id);
+      return { id: b.id, del: 'utforande', rubrik: b.rubrik, namn: b.namn, status: p ? p.status : b.status, kommentar: p?.kommentar ?? null, fotoUrler: fotoVisade[b.id] ?? [] };
+    });
+    const plan = planUtanPlats.map((p) => ({ id: p.id, del: 'plan', rubrik: p.rubrik, namn: p.rubrik, status: p.status, kommentar: p.kommentar ?? null, fotoUrler: fotoVisade[p.id] ?? [] }));
+    return [...ut, ...plan];
+  }, [brickor, allaPunkter, planUtanPlats, fotoVisade]);
+  const fragorKvar = fragor.filter((f) => !f.status).length;
+  // Obesvarade planpunkter som HAR en plats: de besvaras på kartan, och arket säger hur många.
+  const kvarPaKartan = rundanKlar ? 0 : planpunkter.filter((p) => harPlats.has(p.id) && !p.status).length;
+  const svaraFraga = (id: string, status: PunktStatus) => {
+    const p = allaPunkter.find((q) => q.id === id);
+    if (p) void svara(p, status);
+  };
 
   const sidoknapparSynliga = arkLage !== 'hel' && !drar;
   const sidoBottom = (extra: number) => `${mat.bottom + AVSTAND.m + extra}px`;
@@ -1148,21 +1142,6 @@ export default function EgenkontrollRundaPage() {
         <div style={{ margin: `${AVSTAND.s}px 0` }}><PositionRad pos={pos} /></div>
       )}
 
-      {/* PLANPUNKTER UTAN PLATS PA KARTAN - den enda punktlistan, och bara nar det finns sadana (se planUtanPlats). */}
-      {planUtanPlats.length > 0 && (
-        <div data-testid="plan-utan-plats">
-          <SectionHeader>Punkter utan markering på kartan</SectionHeader>
-          <div style={{ ...TYP.meta, color: FARG.text2, padding: `0 ${AVSTAND.l}px ${AVSTAND.s}px` }}>
-            De har ingen symbol på kartan. Tryck här och svara i raden under kartan.
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
-            {planUtanPlats.map((p) => (
-              <PunktRad key={p.id} punkt={p} markerad={markeradId === p.id} onMarkera={() => markeraPunkt(p.id)} />
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* MATNINGAR: stubbehandlingen ar en matning, inget betyg - den bor i arket, inte bland brickorna. */}
       {(antalMatning > 0 || provytor.length > 0) && (
         <div>
@@ -1233,15 +1212,22 @@ export default function EgenkontrollRundaPage() {
           )}
         </>
       ) : (
-        <button
-          type="button"
-          onClick={() => setVisaAvslutsdialog(true)}
-          disabled={!kanAvsluta}
-          data-testid="avsluta-knapp"
-          style={{ ...KNAPP.primar, marginTop: AVSTAND.xxl, ...(kanAvsluta ? {} : INAKTIV) }}
-        >
-          {avsl.etikett}
-        </button>
+        // Är frågor obesvarade leder knappen in i genomgången (en fråga per skärm) i stället för att stå grå.
+        fragorKvar > 0 ? (
+          <button type="button" onClick={() => setFragorOppen({ genomgang: true })} data-testid="avsluta-knapp" style={{ ...KNAPP.primar, marginTop: AVSTAND.xxl }}>
+            Gå igenom {fragorKvar} {fragorKvar === 1 ? 'fråga' : 'frågor'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setVisaAvslutsdialog(true)}
+            disabled={!kanAvsluta}
+            data-testid="avsluta-knapp"
+            style={{ ...KNAPP.primar, marginTop: AVSTAND.xxl, ...(kanAvsluta ? {} : INAKTIV) }}
+          >
+            {avsl.etikett}
+          </button>
+        )
       )}
     </>
   ) : null;
@@ -1335,9 +1321,9 @@ export default function EgenkontrollRundaPage() {
             tillbakaEtikett="Tillbaka till egenkontroll"
             titel={vy.objektNamn}
             meta={kvarText(kvarTotalt, rundanKlar)}
-            onTryck={() => setArkLage((l) => nastaGreppLage(l))}
-            tryckEtikett="Visa rundan"
-            oppen={arkLage === 'hel'}
+            onTryck={() => setFragorOppen({ genomgang: false })}
+            tryckEtikett="Visa frågorna"
+            oppen={!!fragorOppen}
           />
 
           {/* SIDOKNAPPARNA ligger ovanfor arket och foljer dess overkant (mat.bottom): Notera har till vanster, Lager och Centrera till hoger.
@@ -1419,7 +1405,7 @@ export default function EgenkontrollRundaPage() {
                       background: FARG.kort, color: FARG.text, ...TYP.text,
                     }}
                   >
-                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{angra.rubrik}: Bra</span>
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{angra.rubrik}: {BRICKSTATUS[angra.status]?.ord ?? angra.status}</span>
                     <button type="button" onClick={angraSvaret} style={{ ...KNAPP.lank }}>Ångra</button>
                   </div>
                 </div>
@@ -1434,27 +1420,22 @@ export default function EgenkontrollRundaPage() {
             onMatt={setMatNyckel}
             onDrar={setDrar}
             topp={
-              <RundDock
-                brickor={brickor}
-                markeradId={markeradId}
-                sparStatus={sparStatus}
-                onTryck={trycktBricka}
-                rad={
-                  // Raden finns ALLTID (utan markering med avstangda knappar), sa att dockan inte andrar hojd nar man markerar.
-                  <BrickaRad
-                    punkt={markerad && svarsDel(markerad.del) ? markerad : null}
-                    fotoUrler={markerad ? fotoVisade[markerad.id] ?? [] : []}
-                    sparar={markerad ? !!sparStatus[markerad.id] : false}
-                    last={rundanKlar}
-                    hjalp={!rundanKlar && brickor.length > 0 && brickor.every((b) => b.status === null)}
-                    avstandText={markerad && markerad.del === 'plan' && avstandLive.get(markerad.id) ? avstandText(avstandLive.get(markerad.id)!.m) : null}
-                    onSvara={radSvarar}
-                    onAvvikelse={() => { if (markerad) setSheet({ lage: 'avvikelse', punkt: markerad }); }}
-                    onFotoNot={() => { if (markerad) setSheet({ lage: 'foto', punkt: markerad }); }}
-                    onOppnaFoto={(i) => { if (markerad && i < (fotoMeta[markerad.id]?.length ?? 0)) setFotoYta({ punktId: markerad.id, index: i, rubrik: markerad.rubrik }); }}
-                  />
-                }
-              />
+              // Ingen brickvägg (2026-12-03): dockan bär bara raden för en planpunkt man tryckt på på kartan. Utförandefrågorna
+              // besvaras i Frågor (huvudets "N kvar") och med fotot.
+              markerad && svarsDel(markerad.del) ? (
+                <BrickaRad
+                  punkt={markerad}
+                  fotoUrler={fotoVisade[markerad.id] ?? []}
+                  sparar={!!sparStatus[markerad.id]}
+                  last={rundanKlar}
+                  hjalp={false}
+                  avstandText={markerad.del === 'plan' && avstandLive.get(markerad.id) ? avstandText(avstandLive.get(markerad.id)!.m) : null}
+                  onSvara={radSvarar}
+                  onAvvikelse={() => setSheet({ lage: 'avvikelse', punkt: markerad })}
+                  onFotoNot={() => setSheet({ lage: 'foto', punkt: markerad })}
+                  onOppnaFoto={(i) => { if (i < (fotoMeta[markerad.id]?.length ?? 0)) setFotoYta({ punktId: markerad.id, index: i, rubrik: markerad.rubrik }); }}
+                />
+              ) : null
             }
           >
             {rundanInnehall}
@@ -1563,14 +1544,52 @@ export default function EgenkontrollRundaPage() {
           />
         )}
 
+        {fragorOppen && vy?.egenkontroll && (
+          <FragorArk
+            fragor={fragor}
+            startaGenomgang={fragorOppen.genomgang}
+            last={rundanKlar}
+            kvarPaKartan={kvarPaKartan}
+            kvarProvytor={avsl.kvarProvytor}
+            kanAvsluta={kanAvsluta}
+            onSvara={svaraFraga}
+            onAvvikelse={(id) => {
+              const p = allaPunkter.find((q) => q.id === id);
+              setFragorOppen(null);
+              if (p) setSheet({ lage: 'avvikelse', punkt: p });
+            }}
+            onFotoNot={(id) => {
+              const p = allaPunkter.find((q) => q.id === id);
+              setFragorOppen(null);
+              if (p) setSheet({ lage: 'foto', punkt: p });
+            }}
+            onOppnaFoto={(id, i) => {
+              const p = allaPunkter.find((q) => q.id === id);
+              if (!p || i >= (fotoMeta[id]?.length ?? 0)) return;
+              setFragorOppen(null);
+              setFotoYta({ punktId: id, index: i, rubrik: p.rubrik });
+            }}
+            onAvsluta={() => { setFragorOppen(null); setVisaAvslutsdialog(true); }}
+            onStang={() => setFragorOppen(null)}
+          />
+        )}
+
         {/* NOTERA HAR / ANDRA EN OBSERVATION. Bildens sokvag bar punktens id (lasbarande - ror inte byggSokvag). */}
         {fotoObs && vy?.egenkontroll && (
           <FotoObservationSheet
             bild={fotoObs}
             egenkontrollId={vy.egenkontroll.id}
             position={pos.status === 'ok' ? pos.position : null}
+            reservPosition={harKoordinat({ lat: kartLat, lng: kartLng }) ? { lat: kartLat as number, lng: kartLng as number } : null}
             onStang={() => setFotoObs(null)}
-            onSparad={() => setFotoObs(null)}
+            onSparad={async (ton, typ) => {
+              setFotoObs(null);
+              // Fotot SVARAR på frågan med samma ämne om den är obesvarad (lib/egenkontrollFotoObs.ts, fotoBesvarar).
+              // Ångra visas först när svaret ligger i telefonen - annars ser vakten nedan ett obesvarat läge och tar bort kvittot.
+              const svar = fotoBesvarar(typ, ton, allaPunkter);
+              const p = svar ? allaPunkter.find((q) => q.id === svar.punktId) : undefined;
+              if (svar && p && (await svara(p, svar.status))) setAngra({ punktId: p.id, rubrik: p.rubrik, status: svar.status });
+            }}
           />
         )}
         {observationSheet && vy?.egenkontroll && (

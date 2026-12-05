@@ -33,15 +33,17 @@ export const OBSERVATION_TON: Record<ObservationTon, { etikett: string; tecken: 
  * CHECK egenkontroll_punkt_avvikelse_typ_check, observationens sju (Gränser, Upplägg och Toppar sedan fotoflödet 2026-12-03,
  * migration 20261203172957). Ordningen är den knapparna visas i.
  */
-export const OBSERVATION_TYPER = ['korspar', 'stubbhojd', 'grans', 'upplagg', 'hansyn', 'toppar', 'annat'] as const;
+export const OBSERVATION_TYPER = ['korspar', 'stubbhojd', 'upplagg', 'avlagg', 'risning', 'hansyn', 'grans', 'toppar', 'annat'] as const;
 export type ObservationTyp = (typeof OBSERVATION_TYPER)[number];
 
 export const OBSERVATION_TYP_ETIKETT: Record<ObservationTyp, string> = {
   korspar: 'Körspår',
   stubbhojd: 'Stubbhöjd',
-  grans: 'Gränser',
   upplagg: 'Upplägg',
-  hansyn: 'Hänsyn',
+  avlagg: 'Avlägg',
+  risning: 'Risning',
+  hansyn: 'Natur',
+  grans: 'Gränser',
   toppar: 'Toppar',
   annat: 'Annat',
 };
