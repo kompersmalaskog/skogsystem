@@ -95,6 +95,7 @@ export function OverblickSida({ vy, onOppnaTrakt, onStang }: { vy: Overblick | n
                 {vy.perMaskin.map((m) => (
                   <Sektion key={m.id} rubrik={m.namn} not={m.under}>
                     {m.rader.map((r, i) => <TraktRad key={r.id} r={r} under={r.underMaskin} nr={r.nr} sista={i === m.rader.length - 1} onTryck={onOppnaTrakt} />)}
+                    {m.tomKo && <div data-ob-tom-ko="" style={{ padding: `${AVSTAND.m}px ${AVSTAND.l}px`, ...TYP.text, color: FARG.orange }}>Inget i kön</div>}
                   </Sektion>
                 ))}
                 {vy.perMaskin.length === 0 && <div style={{ ...TYP.text, color: FARG.text2 }}>Ingen maskin har något i kön.</div>}

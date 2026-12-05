@@ -115,8 +115,11 @@ describe('byggOverblick', () => {
     expect(v.perManad[2].grupper[0].rader[0].underManad).toEqual([{ text: 'Ingen maskin', orange: true }]);
   });
 
-  it('per maskin: kön i ordning, maskiner utan kö visas inte', () => {
-    expect(v.perMaskin.map((m) => m.namn)).toEqual(['Giant', 'H8E -26']);
+  it('per maskin: kön i ordning, ALLA aktiva maskiner står med — en tom kö sägs', () => {
+    expect(v.perMaskin.map((m) => m.namn)).toEqual(['Giant', 'H8E -26', 'Wisent']);
+    expect(v.perMaskin.map((m) => m.tomKo)).toEqual([false, false, true]);
+    expect(v.perMaskin[2].rader).toEqual([]);
+    expect(v.perMaskin[2].under).toBe('Skotare');
     const giant = v.perMaskin[0];
     expect(giant.rader.map((r) => [r.nr, r.namn])).toEqual([[1, 'Brokamåla'], [2, 'Åker']]);
     expect(giant.under).toBe('Skördare · står på Brokamåla');

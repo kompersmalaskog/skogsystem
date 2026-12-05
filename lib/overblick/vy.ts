@@ -50,12 +50,12 @@ export interface Rad {
 }
 export interface Grupp { nyckel: string; rubrik: string; rader: Rad[] }
 export interface KategoriSektion { kategori: Kategori; rubrik: string; tal: string; under: Del[]; grupper: Grupp[] }
-export interface MaskinSektion { id: string; namn: string; under: string; rader: (Rad & { nr: number })[] }
+export interface MaskinSektion { id: string; namn: string; under: string; rader: (Rad & { nr: number })[]; /** Tom kö — maskinen har inget nästa jobb (Martin 2026-12-05: Giant och Elefanten försvann ur listan). */ tomKo: boolean }
 export interface Overblick {
   /** Svaret: "6 120 m³" kvar att köra (null när ingen trakt har volym). */
   tal: string | null; under: Del[];
   perManad: KategoriSektion[];
-  /** Skördare först, sedan skotare; bara maskiner med något i kön. */
+  /** Skördare först, sedan skotare; ALLA aktiva maskiner — en tom kö står med som "Inget i kön". */
   perMaskin: MaskinSektion[];
   /** Skördat/skotat kunde inte läsas: "hur långt" saknas och sägs. */
   framstegFel: boolean;
@@ -178,12 +178,12 @@ export function byggOverblick(d: Indata): Overblick {
 
   const perMaskin: MaskinSektion[] = (['skordare', 'skotare'] as const).flatMap((r) => d.maskiner.filter((m) => m.roll === r).flatMap((m) => {
     const lista = (perMaskinKo.get(m.id) ?? []).map((k) => oppna.find((o) => o.id === k.objekt_id)).filter((o): o is OverblickObjekt => !!o);
-    if (!lista.length) return [];
     const nuNamn = d.nu.get(m.id) ? d.objekt.find((o) => o.id === d.nu.get(m.id))?.namn : null;
     return [{
       id: m.id, namn: m.namn,
       under: [r === 'skordare' ? 'Skördare' : 'Skotare', nuNamn ? `står på ${nuNamn}` : null].filter(Boolean).join(' · '),
       rader: lista.map((o, i) => ({ ...rad(o), nr: i + 1 })),
+      tomKo: lista.length === 0,
     }];
   }));
 

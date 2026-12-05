@@ -12,7 +12,7 @@ const vy = byggOverblick({
     { id: 'c', namn: 'Santhe', typ: 'gallring', status: 'pagaende', ar: 2026, manad: 11, volym: 1620 },
   ],
   ko: [{ maskin_id: 'g', objekt_id: 'a', ordning: 1 }, { maskin_id: 'g', objekt_id: 'b', ordning: 2 }],
-  maskiner: [{ id: 'g', namn: 'Giant', roll: 'skordare' }],
+  maskiner: [{ id: 'g', namn: 'Giant', roll: 'skordare' }, { id: 'e', namn: 'Elefant 26', roll: 'skotare' }],
   nu: new Map([['g', 'a']]),
   framsteg: new Map([['a', { skordat: 1654, skotat: 54 }]]),
   krav: [], idag: '2026-12-05',
@@ -38,6 +38,10 @@ describe('Överblick', () => {
     expect([...rader].map((r) => r.getAttribute('data-ob-rad'))).toEqual(['a', 'b']);
     await klick(rader[1]);
     expect(oppna).toHaveBeenCalledWith('b');
+    // Elefanten har inget i kön men står ändå med
+    expect(text()).toContain('Elefant 26');
+    expect(document.querySelectorAll('[data-ob-tom-ko]').length).toBe(1);
+    expect(document.querySelector('[data-ob-tom-ko]')!.textContent).toBe('Inget i kön');
   });
   it('medan den läser står det, aldrig en tom sida', async () => {
     await render(<OverblickSida vy={null} onOppnaTrakt={() => {}} onStang={() => {}} />);
