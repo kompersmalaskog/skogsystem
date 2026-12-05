@@ -81,7 +81,9 @@ export interface TraktOversiktProps {
   onOppna: (m: KartMarkering) => void;
   onFoto: (src: string) => void;
   /** "Mer om trakten" — det vanliga kortet (dokument, kartans färger, Mer). */
-  onMer: () => void;
+  onMer?: () => void;
+  /** Knappens ord (kvittot). Maskinen: "Börja köra"; egenkontrollen: "Börja rundan". */
+  lastKnapp?: string;
   /** En sort med flera på kartan ("Stenmur · 3"): samma typvy som i Om trakten — alla markeras på kartan. En enda öppnas med onOppna. */
   onSort?: (nyckel: string) => void;
   /** "Alla symboler och färger" — det som finns på trakten, med symbolernas betydelse och målbilderna. */
@@ -449,10 +451,10 @@ export default function TraktOversikt(p: TraktOversiktProps) {
           </div>
         )}
 
-        <Gruppkort>
+        {(p.onKarta || p.onMer) && <Gruppkort>
           {p.onKarta && <RadKnapp ikon="map" forstaRad testid="oversikt-karta" etikett="Alla symboler och färger" onTryck={p.onKarta} />}
-          <RadKnapp ikon="more_horiz" forstaRad={!p.onKarta} testid="oversikt-mer" etikett="Mer om trakten" onTryck={p.onMer} />
-        </Gruppkort>
+          {p.onMer && <RadKnapp ikon="more_horiz" forstaRad={!p.onKarta} testid="oversikt-mer" etikett="Mer om trakten" onTryck={p.onMer} />}
+        </Gruppkort>}
       </div>
       </div>
       {/* "Börja köra" är kvittot: när föraren läst just det här finns bara krysset (Martin 2026-11-12). Ändras trakten kommer knappen tillbaka. */}
@@ -460,7 +462,7 @@ export default function TraktOversikt(p: TraktOversiktProps) {
         {fel && <div data-testid="oversikt-fel" style={{ ...TYP.text, color: FARG.orange, marginBottom: AVSTAND.s }}>Kunde inte spara – försök igen</div>}
         <button type="button" data-testid="oversikt-last" onClick={() => { void last(); }} disabled={sparar} className="press-scale"
           style={{ ...KNAPP.primar, width: '100%', minHeight: TRAFFYTA.primar, cursor: 'pointer', fontFamily: 'inherit', touchAction: 'manipulation', opacity: sparar ? 0.6 : 1 }}>
-          {sparar ? 'Sparar …' : 'Börja köra'}
+          {sparar ? 'Sparar …' : (p.lastKnapp ?? 'Börja köra')}
         </button>
       </div>}
     </>

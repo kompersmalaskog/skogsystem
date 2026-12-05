@@ -80,7 +80,11 @@ function Dygnsdiagram({ vader }: { vader: VaderSnapshot }) {
   );
 }
 
-function Innehall({ vader, maskiner }: { vader: VaderSnapshot | null; maskiner: MaskinSnapshot | null }) {
+type KordRad = { id: string; etikett: string; text: string };
+
+function Innehall({ vader, maskiner, korda = [] }: { vader: VaderSnapshot | null; maskiner: MaskinSnapshot | null; korda?: KordRad[] }) {
+  // Maskinen som KÖRDE här (appens körspår) går före det planeraren skrev; finns ingen av dem står "uppgift saknas".
+  const kord = (id: string) => korda.find((k) => k.id === id)?.text ?? null;
   const ok = vader?.status === 'ok';
   return (
     <div style={{ paddingTop: 10 }}>
@@ -139,12 +143,12 @@ function Innehall({ vader, maskiner }: { vader: VaderSnapshot | null; maskiner: 
           <div style={{ fontSize: 14.5, lineHeight: 1.6 }}>
             <div>
               <span style={{ color: T.t2 }}>Skördare </span>
-              {maskiner.skordare_maskin ?? 'uppgift saknas'}
+              {kord('maskin-skordare') ?? maskiner.skordare_maskin ?? 'uppgift saknas'}
               <span style={{ color: T.t2 }}> · {bandText(maskiner.skordare_band, maskiner.skordare_band_par)}</span>
             </div>
             <div>
               <span style={{ color: T.t2 }}>Skotare </span>
-              {maskiner.skotare_maskin ?? 'uppgift saknas'}
+              {kord('maskin-skotare') ?? maskiner.skotare_maskin ?? 'uppgift saknas'}
               <span style={{ color: T.t2 }}> · {bandText(maskiner.skotare_band, maskiner.skotare_band_par)}</span>
               {/* Breddat lastreder och extra vagn visas BARA nar de ar sanna.
                   Ett falskt varde kommer fran samma formularsdefault som
@@ -177,7 +181,10 @@ export default function Forutsattningar({
   rundaId,
   /** true = dokumentet: alltid utfallt, ingen knapp, ingen ihagkomst. */
   kompakt,
+  kordaMaskiner,
 }: {
+  /** Maskinerna som körde här enligt körspåret ("Giant 19–20 nov"). */
+  kordaMaskiner?: KordRad[];
   vader: VaderSnapshot | null;
   maskiner: MaskinSnapshot | null;
   rundaId: string;
@@ -223,7 +230,7 @@ export default function Forutsattningar({
   if (kompakt) {
     return (
       <div style={{ fontFamily: T.ff }}>
-        <Innehall vader={vader} maskiner={maskiner} />
+        <Innehall vader={vader} maskiner={maskiner} korda={kordaMaskiner} />
       </div>
     );
   }
@@ -251,7 +258,7 @@ export default function Forutsattningar({
         </span>
       </button>
 
-      {oppen && <Innehall vader={vader} maskiner={maskiner} />}
+      {oppen && <Innehall vader={vader} maskiner={maskiner} korda={kordaMaskiner} />}
     </div>
   );
 }

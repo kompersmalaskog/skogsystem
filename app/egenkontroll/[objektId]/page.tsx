@@ -158,6 +158,11 @@ import { fagelKm, kmText } from '@/lib/objektVal';
 import { GUL } from '../svar';
 import { avslutaStatus, sistaSvaret, visaAvslutaRad } from '@/lib/egenkontrollAvsluta';
 import { forval, lasSett, naraPunkt, sparaSett, stegaSett } from '@/lib/egenkontrollSett';
+import { byggEkTraktKort, lasTraktLast, maskinRader, sparaTraktLast } from '@/lib/egenkontrollTraktKort';
+import InfoRam from '@/components/planering/InfoRam';
+import TraktOversikt from '@/components/planering/TraktOversikt';
+import { SymbolIkon } from '@/components/SymbolIkon';
+import type { KartMarkering } from '@/lib/objektKort';
 
 /** Hela meter. GPS:en under krontak ar 5-15 m - decimaler hade latsats om en
  *  precision som inte finns. Over en kilometer: en decimal i km. */
@@ -818,6 +823,23 @@ export default function EgenkontrollRundaPage() {
     return naraPunkt(avstandLive, sett, besvarade);
   }, [avstandLive, sett, planpunkter, rundanKlarSett]);
 
+  // INNAN DU BÖRJAR (Martin 2026-12-05): samma kort som förarens Hela trakten — allt som är sagt om trakten. Kommer av sig självt
+  // när en pågående runda öppnas och man inte tryckt "Börja rundan" på just den rundan; sedan bara när man trycker på traktnamnet.
+  // Efter starten är panelen på bred skärm borta (kartan får hela bredden); "Rundan" tar fram den, och en markerad punkt gör det också.
+  const [traktLast, setTraktLast] = useState(false);
+  const [traktKortOppen, setTraktKortOppen] = useState(false);
+  const [panelOppen, setPanelOppen] = useState(false);
+  useEffect(() => {
+    if (!rundaIdSett) return;
+    const last = lasTraktLast(rundaIdSett);
+    setTraktLast(last);
+    if (!last && !rundanKlarSett && vy?.objektInfo) setTraktKortOppen(true);
+  }, [rundaIdSett, rundanKlarSett, !!vy?.objektInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const traktKort = useMemo(() => byggEkTraktKort({
+    objekt: vy?.objektInfo ?? null, objektTyp: vy?.egenkontroll?.objekt_typ ?? null,
+    kontext: kontextStatus === 'ok' ? kontext : [], origo: origo ?? null, kommentarer, vidaFeatures: vida.typ === 'ok' ? vida.features ?? [] : [], objektId,
+  }), [vy?.objektInfo, vy?.egenkontroll?.objekt_typ, kontext, kontextStatus, origo, kommentarer, vida, objektId]);
+
   // Punkterna som FINNS pa kartan. De markeras genom att man trycker pa dem dar. Resten gissas aldrig in pa kartan - de far en egen,
   // snal lista i arket (planUtanPlats) sa att de inte blir omojliga att besvara.
   const harPlats = useMemo(() => {
@@ -866,6 +888,8 @@ export default function EgenkontrollRundaPage() {
   // --- BRICKORNA OCH DET MARKERADE ------------------------------------------
   const brickor = useMemo(() => byggBrickor(vy?.punkter ?? []), [vy?.punkter]);
   const markerad = markeradId ? allaPunkter.find((p) => p.id === markeradId) ?? null : null;
+  /** Bred skärm: panelen syns bara när den tagits fram, när en punkt är markerad, eller när rundan är klar (rapporten). */
+  const panelVisas = panel && (panelOppen || !!markerad || vy?.egenkontroll?.status === 'klar');
 
   // --- LAGREN (PR 8a): hyttspar, planens vagar, Vidas traktgrans --------------------------------------------------------------------------
   // Hyttsparet hamtas forst nar nagon ber om det: menyn oppnas, Basvag-brickan markeras eller ett sparlager ar tant (sparat val). Ett helt
@@ -1112,6 +1136,11 @@ export default function EgenkontrollRundaPage() {
   // kommentaren, matningarna (stubbehandling och provytor, som inte ar brickor), observationerna och avslutet. Undantaget ar planUtanPlats.
   const rundanInnehall = vy?.egenkontroll ? (
     <>
+      {panel && panelOppen && !markerad && !rundanKlar && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" data-testid="panel-dolj" onClick={() => setPanelOppen(false)} style={{ ...KNAPP.lank, minHeight: TRAFFYTA.min }}>Dölj</button>
+        </div>
+      )}
       <div style={{ marginTop: AVSTAND.s }} data-testid="rund-rubrik">
         <div style={{ ...TYP.rubrik }}>{vy.objektNamn}</div>
         <div style={{ ...TYP.text, color: FARG.text2, margin: `${AVSTAND.xs}px 0 0` }}>{typLabel(vy.egenkontroll.objekt_typ)}</div>
@@ -1147,7 +1176,7 @@ export default function EgenkontrollRundaPage() {
 
       {/* Forutsattningarna ses en gang och scrollas bort - aldrig nere vid svarsknapparna (se filhuvudet i Forutsattningar.tsx). */}
       {!gaTill && (
-        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} />
+        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} kordaMaskiner={maskinRader(vy.maskinerPaTrakten)} />
       )}
 
       {/* RUNDANS KOMMENTAR: texten syns, ett tryck oppnar arket. En klar runda visar den skrivskyddad (ingen text = ingen rad). */}
@@ -1283,12 +1312,55 @@ export default function EgenkontrollRundaPage() {
     <div style={{ minHeight: '100vh', background: FARG.bg, color: FARG.text, fontFamily: T.ff }}>
       <style>{designCss}</style>
 
+      {/* INNAN DU BÖRJAR — förarens kort Hela trakten (components/planering/TraktOversikt), med "Börja rundan" som kvitto per runda. */}
+      {kartaSynlig && vy?.egenkontroll && (
+        <InfoRam oppen={traktKortOppen} vy="oversikt" ariaLabel="Innan du börjar" onStang={() => setTraktKortOppen(false)}>
+          {() => (
+            <TraktOversikt
+              namn={vy.objektNamn}
+              under={traktKort.under}
+              larm={traktKort.larm ? { ...traktKort.larm, onVisa: () => { setTraktKortOppen(false); } } : null}
+              faror={traktKort.faror}
+              risker={null}
+              skydd={traktKort.skydd}
+              brand={null}
+              onBrand={() => {}}
+              cert={null}
+              certLage={traktKort.certLage}
+              tillForaren={traktKort.tillForaren}
+              helaTrakten={traktKort.helaTrakten}
+              infor={maskinRader(vy.maskinerPaTrakten)}
+              markeringar={traktKort.markeringar}
+              miljo={[]}
+              ikon={(m: KartMarkering) => (m.slag === 'symbol' ? <SymbolIkon typ={m.typ} storlek={AVSTAND.xl + AVSTAND.xs} /> : <Ikon namn={m.slag === 'linje' ? 'timeline' : 'pentagon'} />)}
+              objektId={objektId}
+              nya={new Set()}
+              nyaTexter={new Set()}
+              last={traktLast}
+              lastKnapp="Börja rundan"
+              onLast={async () => {
+                if (rundaIdSett) sparaTraktLast(rundaIdSett);
+                setTraktLast(true);
+                setTraktKortOppen(false);
+                return true;
+              }}
+              onOppna={(m: KartMarkering) => {
+                setTraktKortOppen(false);
+                if (m.lat != null && m.lng != null) setCentreraPa({ lat: m.lat, lng: m.lng });
+              }}
+              onFoto={(src: string) => { try { window.open(src, '_blank'); } catch { /* inget */ } }}
+              onStang={() => setTraktKortOppen(false)}
+            />
+          )}
+        </InfoRam>
+      )}
+
       {kartaSynlig && vy?.egenkontroll ? (
         // KARTAN AR HELA VYN. z 40: under felbannern (900), formularen och dialogen (1100) och ga-vyn (1200), sa ingenting de visar hamnar
         // bakom kartan. Huvud, ark och sidoknappar ligger i samma lager (ovanpa kartan).
         // På bred skärm slutar rutan RUND_PANEL_YTA från högerkanten och blir ram för sina fixed-barn (transform): huvudet, sidoknapparna och
         // Centrera hamnar då över KARTAN, och panelen står till höger om rutan (RundArk panel).
-        <div style={{ position: 'fixed', top: 0, left: 0, right: panel ? RUND_PANEL_YTA : 0, bottom: 0, zIndex: 40, background: FARG.bg, ...(panel ? { transform: 'translateZ(0)' } : null) }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: panelVisas ? RUND_PANEL_YTA : 0, bottom: 0, zIndex: 40, background: FARG.bg, ...(panel ? { transform: 'translateZ(0)' } : null) }}>
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
             <RundKarta
               objekt={vy.kartObjekt}
@@ -1376,6 +1448,12 @@ export default function EgenkontrollRundaPage() {
             onTryck={() => setFragorOppen({ genomgang: false })}
             tryckEtikett="Visa frågorna"
             oppen={!!fragorOppen}
+            hoger={
+              <button type="button" data-testid="trakt-info" aria-label="Vad är sagt om trakten" onClick={() => setTraktKortOppen(true)}
+                style={{ flexShrink: 0, width: TRAFFYTA.min, height: TRAFFYTA.min, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: FARG.text, cursor: 'pointer', padding: 0 }}>
+                <Ikon namn="info" />
+              </button>
+            }
           />
 
           {/* SIDOKNAPPARNA ligger ovanfor arket och foljer dess overkant (mat.bottom): Notera har till vanster, Lager och Centrera till hoger.
@@ -1405,7 +1483,10 @@ export default function EgenkontrollRundaPage() {
                         <KartKnapp ikon="edit" etikett="Rita" onClick={startaRita} ordSmalt />
                       </div>
                     ) : <span />}
-                    <div style={{ pointerEvents: 'auto' }}><KartKnapp ikon="layers" etikett="Lager" ariaLabel="Kartlager" onClick={oppnaLagerMeny} ordSmalt /></div>
+                    <div style={{ pointerEvents: 'auto', display: 'flex', gap: AVSTAND.s }}>
+                      <KartKnapp ikon="layers" etikett="Lager" ariaLabel="Kartlager" onClick={oppnaLagerMeny} ordSmalt />
+                      {panel && !panelVisas && <KartKnapp ikon="view_sidebar" etikett="Rundan" ariaLabel="Visa rundan" onClick={() => setPanelOppen(true)} ordSmalt />}
+                    </div>
                   </>
                 )}
               </div>
@@ -1472,6 +1553,7 @@ export default function EgenkontrollRundaPage() {
             onMatt={setMatNyckel}
             onDrar={setDrar}
             panel={panel}
+            dold={panel && !panelVisas}
             topp={
               // Ingen brickvägg (2026-12-03): dockan bär bara raden för en planpunkt man tryckt på på kartan. Utförandefrågorna
               // besvaras i Frågor (huvudets "N kvar") och med fotot.
