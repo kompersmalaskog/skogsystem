@@ -29,8 +29,12 @@ import type { MapLayers } from '@/lib/hooks/useMapLayers';
  *   avstangd  lagret finns inte for det har objektet eller gar inte att lasa: raden ar gra, visar "av" och gar inte att trycka pa.
  *             beskrivning SAGER varfor - en gra rad som forklarar slar en rad som ser trasig ut.
  *   farg      en liten prick vid namnet (hyttsparens rollfarg). Farg ar aldrig ensam - namnet star pa raden.
+ *   forklaring en prick + text per rad under beskrivningen (forarlagret: "Daniel · Elefant 26 · 17–20 nov").
  */
-export type EgetLager = { id: string; namn: string; beskrivning: string; grupp?: string; avstangd?: boolean; farg?: string };
+export type EgetLager = {
+  id: string; namn: string; beskrivning: string; grupp?: string; avstangd?: boolean; farg?: string;
+  forklaring?: { farg: string; text: string }[];
+};
 
 type Typ = {
   oppen: boolean;
@@ -375,6 +379,16 @@ export default function KartLagerMeny(p: Typ) {
                         {lager.namn}
                       </div>
                       <div style={{ fontSize: '13px', opacity: 0.5, marginTop: '2px' }}>{lager.beskrivning}</div>
+                      {lager.forklaring && lager.forklaring.length > 0 && (
+                        <div data-lager-forklaring style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {lager.forklaring.map((f) => (
+                            <div key={f.text} style={{ fontSize: '13px', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span aria-hidden style={{ width: '10px', height: '10px', borderRadius: '50%', background: f.farg, flexShrink: 0 }} />
+                              {f.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </span>
                     <div style={{
                       width: '44px', height: '26px', borderRadius: '13px', padding: '2px',

@@ -22,6 +22,7 @@
 // origo = null: INGA markeringar ritas (hellre inga an nagra pa fel plats - PR 278 och 322)
 // och origoText sager varfor. GPS-positionen ar redan WGS84 och behover ingenting.
 
+import { FORARE_KALLA, forareGeo, forareLager, forareLagerIdn } from '@/lib/egenkontrollForare';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORARKARTA_ATTRIBUTION } from '@/app/oversikt/forarkarta-stil';
 import { BASKARTOR, BASKARTA_DEFAULT, buildKartStil, wmsTileLayers, type BaskartaId } from '@/lib/mapLayers';
@@ -221,6 +222,8 @@ function sakraNummerBilder(map: any, nummer: number[]): void {
  * bygget ar gront och lagret ar bara borta. Lib-testet validerar uttrycken, och
  * den har kontrollen fangar det som anda slank igenom.
  */
+const INGEN_FORARE: { linje: [number, number][]; namn: string; farg: string }[] = [];
+
 function laggTillLager(map: any, spec: any, fore?: string): void {
   try {
     map.addLayer(spec, fore);
@@ -259,6 +262,7 @@ export default function RundKarta({
   overlays,
   egnaVarden,
   spar = INGET_SPAR,
+  forare = INGEN_FORARE,
   vidaFeatures: vidaRaa = INGA_VIDA,
   kommentarNycklar = INGA_NYCKLAR,
   viktigtNycklar = INGA_NYCKLAR,
@@ -339,6 +343,8 @@ export default function RundKarta({
    * Basvag-brickan markeras, ett lager ar tant) och skickar dem hit; utan data (eller utan att lagret ar tant) ritas ingenting. Aldrig tom ruta.
    */
   spar?: { roll: 'skordare' | 'skotare'; linjer: LatLng[][] }[];
+  /** Lagret "Förare": spåret delat per förare (lib/egenkontrollForare). Tom = inget ritas. Bara admin får data. */
+  forare?: { linje: [number, number][]; namn: string; farg: string }[];
   /**
    * HELA Vidas geometri, oford och i leveransens ordning (lasVidaGrans().features). Ritas av lib/egenkontrollVidaLager:
    * hansynsytor, nyckelbiotoper, fornlamningar, RAA-lamningar, kraftledningen, avlagg, basvagar och traktdelens snitselgrans.
@@ -564,6 +570,7 @@ export default function RundKarta({
     };
   }, [spar]);
   const vidaData = useMemo(() => byggVidaFeatures(vidaRaa), [vidaRaa]);
+  const forareData = useMemo(() => forareGeo(forare) as Geo, [forare]);
 
   /** Avvikelsernas EGNA positioner - redan WGS84, ingen konvertering. */
   const avvikelseGeo = useMemo<Geo>(() => ({
@@ -845,6 +852,9 @@ export default function RundKarta({
         map.addSource(SPAR_KALLA[roll], { type: 'geojson', data: sparGeo[roll] });
         for (const spec of sparLager(roll)) laggTillLager(map, spec, 'ek-p-nummer');
       }
+      // FÖRARE: samma plats som hyttspåret (under punkternas nummer). Släckt tills lagret tänds.
+      map.addSource(FORARE_KALLA, { type: 'geojson', data: forareData });
+      for (const spec of forareLager()) laggTillLager(map, spec, 'ek-p-nummer');
 
       // PLANERARENS PILAR: fallträdet och "kor upp och backa", over sparen (en pil ska inte doljas av ett band) men FORE
       // kontrollpunkternas nummer och symboler. Alltid pa: det ar planerarens egna markeringar, och besiktaren ska kunna
@@ -968,10 +978,11 @@ export default function RundKarta({
     map.getSource('ek-stammar')?.setData(stamGeo);
     map.getSource(SPAR_KALLA.skordare)?.setData(sparGeo.skordare);
     map.getSource(SPAR_KALLA.skotare)?.setData(sparGeo.skotare);
+    map.getSource(FORARE_KALLA)?.setData(forareData);
     map.getSource(VIDA_KALLA.geo)?.setData(vidaData.geo);
     map.getSource(VIDA_KALLA.delar)?.setData(vidaData.delar);
     map.getSource(VIDA_KALLA.etikett)?.setData(vidaData.etikett);
-  }, [punktGeo, nummerGeo, kontextGeo, pilGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, vidaData, laddad]);
+  }, [punktGeo, nummerGeo, kontextGeo, pilGeo, backvagGeo, kontroll.nummer, avvikelseGeo, provyteGeo, observationGeo, noteringar, noteringGeo, ritningGeo, stamGeo, sparGeo, forareData, vidaData, laddad]);
 
   // --- Bakgrundskartan ------------------------------------------------------
   // Alla fyra ligger redan i stilen; vi tander en och slacker de andra. Att
@@ -1028,12 +1039,15 @@ export default function RundKarta({
     for (const id of planVagLagerIdn()) satt(id, planPa);
     // Lyfts planens vagar lyfts tvarstrecken med (opacitet 1); annars ar kontextens nedtonade, som forut.
     if (map.getLayer(BACKVAG_LAGER_ID)) map.setPaintProperty(BACKVAG_LAGER_ID, 'icon-opacity', planPa ? 1 : BACKVAG_OPACITET);
+    // Förarlagret ERSÄTTER rollspåren medan det är tänt: två färgsystem på samma spår går inte att läsa.
+    const forarePa = egnaVarden.ekForare === true;
+    for (const id of forareLagerIdn()) satt(id, forarePa);
     for (const roll of ['skordare', 'skotare'] as const) {
       const nyckel = roll === 'skordare' ? 'ekSparSkordare' : 'ekSparSkotare';
-      for (const id of sparLagerIdn(roll)) satt(id, egnaVarden[nyckel] === true);
+      for (const id of sparLagerIdn(roll)) satt(id, egnaVarden[nyckel] === true && !forarePa);
     }
     // Den vita mittlinjen = skotaren har kort i skordarens band: den syns bara nar BADA sparen ar pa (som i planeringen).
-    satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true);
+    satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true && !forarePa);
     for (const id of vidaKartLagerIdn()) satt(id, egnaVarden.ekVidaGrans === true);
   }, [egnaVarden, laddad]);
 

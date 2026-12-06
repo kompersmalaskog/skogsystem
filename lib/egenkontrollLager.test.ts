@@ -208,8 +208,21 @@ describe('raderna i menyn', () => {
 });
 
 describe('tillganglighet och det som ritas', () => {
-  it('allt finns -> allt gar att tanda', () => {
-    expect(Object.values(lagerTillgangliga(indata())).every(Boolean)).toBe(true);
+  it('allt finns -> allt gar att tanda (forarlagret bara for admin)', () => {
+    const ok = { typ: 'ok' as const, forklaring: [{ namn: 'Daniel', farg: '#64d2ff', text: 'Elefant 26 · 17–20 nov' }] };
+    expect(Object.values(lagerTillgangliga(indata({ forare: ok }))).every(Boolean)).toBe(true);
+    expect(lagerTillgangliga(indata()).ekForare).toBe(false);
+  });
+
+  it('FÖRARE: ingen rad utan admin; laddar/fel/inget = grå rad; ok = förklaring med namn + maskin + period', () => {
+    expect(lagerRader(indata()).some((r) => r.id === 'ekForare')).toBe(false);
+    expect(rad(indata({ forare: null }), 'ekForare').avstangd).toBe(true);
+    expect(rad(indata({ forare: { typ: 'fel' } }), 'ekForare').beskrivning).toBe(LAGER_TEXT.forareFel);
+    expect(rad(indata({ forare: { typ: 'ok', forklaring: [] } }), 'ekForare').beskrivning).toBe(LAGER_TEXT.forareIngen);
+    const r = rad(indata({ forare: { typ: 'ok', forklaring: [{ namn: 'Daniel', farg: '#64d2ff', text: 'Elefant 26 · 17–20 nov' }] } }), 'ekForare');
+    expect(r.avstangd).toBeFalsy();
+    expect(r.forklaring).toEqual([{ farg: '#64d2ff', text: 'Daniel · Elefant 26 · 17–20 nov' }]);
+    expect(LAGER_STANDARD.ekForare).toBe(false);
   });
 
   it('en avstangd rad gar inte att tanda - aven om det sparade valet sager ja (valet ligger kvar for ett annat objekt)', () => {

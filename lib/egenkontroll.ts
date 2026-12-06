@@ -34,6 +34,8 @@ import { svgToLatLon, type Origo } from './kartkoordinater';
 import { beslutaOrigo, lasVidaGrans, markeringsPunkter, type VidaGrans } from './egenkontrollOrigo';
 import { lottaProvytor, PROVYTA_RADIE_M, type LatLng } from './provytor';
 import { korsparLinjer } from './korspar';
+import { delaPerForare, type ForarLager, type ForarSvar, type SparRad } from './egenkontrollForare';
+import { maskinNamnMap, DIM_MASKIN_NAMN_KOLUMNER, type MaskinNamnKalla } from './maskinNamn';
 import { hamtaVader, type Arbetsfonster, type VaderSnapshot } from './egenkontrollvader';
 import {
   NOTERING_ETIKETT_MAX, arAvsikt, kartaKoordinaterGiltiga, klamEtikett, rensaEtikett, verktygTillForm,
@@ -2721,6 +2723,33 @@ export async function hamtaHyttspar(
   return (['skordare', 'skotare'] as const)
     .filter((roll) => per[roll].length > 0)
     .map((roll) => ({ roll, linjer: per[roll], dagar: dagar[roll] }));
+}
+
+/**
+ * Lagret "Förare": vem som körde var på objektet. Spåren (samma rader som `hamtaHyttspar`) delas per förare med Optis pass
+ * (`egenkontroll_forarspar`, bara admin) — se lib/egenkontrollForare.ts. Svarar funktionen null är anroparen inte admin: då
+ * finns inget lager (null), aldrig en gissning. Ett läsfel kastas.
+ */
+export async function hamtaForarspar(objektId: string, options: KlientOptions = {}): Promise<ForarLager | null> {
+  const { klient } = await kravSession(options);
+  const [spar, forare] = await Promise.all([
+    klient.from('hyttspar').select('maskin_id, roll, datum, points').eq('objekt_id', objektId)
+      .order('datum', { ascending: true }).order('id', { ascending: true }),
+    klient.rpc('egenkontroll_forarspar', { p_objekt: objektId }),
+  ]);
+  if (spar.error) throw new Error(`Kunde inte läsa hyttsparet: ${spar.error.message}`);
+  if (forare.error) throw new Error(`Kunde inte läsa förarna: ${forare.error.message}`);
+  const svar = forare.data as ForarSvar | null;
+  if (!svar || !Array.isArray(svar.pass) || !Array.isArray(svar.dag)) return null;
+  const rader = (spar.data ?? []) as unknown as SparRad[];
+  const ids = [...new Set(rader.map((r) => r.maskin_id).filter((m): m is string => !!m))];
+  let namn: Record<string, string> = {};
+  if (ids.length) {
+    const { data, error } = await klient.from('dim_maskin').select(DIM_MASKIN_NAMN_KOLUMNER).in('maskin_id', ids);
+    if (error) throw new Error(`Kunde inte läsa maskinerna: ${error.message}`);
+    namn = maskinNamnMap(data as unknown as MaskinNamnKalla[]);
+  }
+  return delaPerForare(rader, svar, namn);
 }
 
 /** Provytorna for en runda, i nummerordning. */

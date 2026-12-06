@@ -33,7 +33,7 @@ export type { SparRoll };
 /** Lagrens nycklar. De fyra forsta fanns innan 8a; id:na ar kontrakt mot lagermenyn, kartan och det sparade valet. */
 export const LAGER_NYCKLAR = [
   'ekPunkter', 'ekProvytor', 'ekObservationer', 'ekNoteringar',
-  'ekPlanVagar', 'ekSparSkordare', 'ekSparSkotare', 'ekVidaGrans', 'ekStammar',
+  'ekPlanVagar', 'ekSparSkordare', 'ekSparSkotare', 'ekVidaGrans', 'ekStammar', 'ekForare',
 ] as const;
 export type LagerNyckel = (typeof LAGER_NYCKLAR)[number];
 export type LagerVarden = Record<LagerNyckel, boolean>;
@@ -53,6 +53,8 @@ export type LagerVarden = Record<LagerNyckel, boolean>;
 export const LAGER_STANDARD: Readonly<LagerVarden> = {
   ekPunkter: true, ekProvytor: true, ekObservationer: true, ekNoteringar: true,
   ekPlanVagar: true, ekSparSkordare: true, ekSparSkotare: true, ekVidaGrans: true, ekStammar: false,
+  // Förare (vem körde var) är ett granskningslager för admin, inte kartan föraren hittar på: av från start.
+  ekForare: false,
 };
 
 /**
@@ -177,7 +179,18 @@ export type LagerRad = {
   grupp: string;
   /** Rollfarg for en spar-rad: sa man ser vilken farg som ar vilken maskin. Farg ar aldrig ensam - namnet star pa raden. */
   farg?: string;
+  /** Forklaring under raden (Forare-lagret): en prick + text per forare. Farg ar aldrig ensam - namnet star bredvid. */
+  forklaring?: { farg: string; text: string }[];
 };
+
+/**
+ * Lasningen av forarlagret. undefined i LagerIndata = anroparen ar inte admin: raden finns inte alls (vem som korde var ar
+ * personuppgifter om kollegor). 'fel' ar ett fel, aldrig "inga forare".
+ */
+export type ForarLasning =
+  | { typ: 'laddar' }
+  | { typ: 'fel' }
+  | { typ: 'ok'; forklaring: { namn: string; farg: string; text: string }[] };
 
 export type LagerIndata = {
   /** Origot som markeringarna laser med ar betrott (beslutaOrigo). Annars ritas inga markeringar alls. */
@@ -190,6 +203,8 @@ export type LagerIndata = {
   stammarText: string;
   /** Rollfargerna (lib/sparStil). Skickas in sa den har filen inte beror pa kartstilen. */
   rollFarg: Record<SparRoll, string>;
+  /** Forarlagret. Utelamnat = inte admin = ingen rad. null = inte begard an. */
+  forare?: ForarLasning | null;
 };
 
 export const GRUPP_RUNDAN = 'Egenkontrollen';
@@ -208,6 +223,9 @@ export const LAGER_TEXT = {
   vidaLaddar: 'Läser Vidas traktgräns …',
   vidaFel: 'Kunde inte läsas – ladda om sidan',
   vidaIngen: 'Vida har ingen traktgräns för det här objektet',
+  forareLaddar: 'Läser vem som körde …',
+  forareFel: 'Kunde inte läsas – öppna menyn igen för att försöka på nytt',
+  forareIngen: 'Inget hyttspår för det här objektet',
 } as const;
 
 const antal = (n: number, en: string, flera: string) => `${n.toLocaleString('sv-SE')} ${n === 1 ? en : flera}`;
@@ -281,6 +299,21 @@ export function vidaBeskrivning(vida: Extract<LagerIndata['vida'], { typ: 'ok' }
   return `Ur Vidas leverans: ${delar.join(', ')}`;
 }
 
+/** Forare: en farg per forare pa samma spar. Bara admin (raden finns inte annars). */
+function forareRad(i: LagerIndata): LagerRad | null {
+  if (i.forare === undefined) return null;
+  const bas = { id: 'ekForare' as const, namn: 'Förare', grupp: GRUPP_PLAN };
+  const f = i.forare;
+  if (f === null || f.typ === 'laddar') return { ...bas, beskrivning: LAGER_TEXT.forareLaddar, avstangd: true };
+  if (f.typ === 'fel') return { ...bas, beskrivning: LAGER_TEXT.forareFel, avstangd: true };
+  if (f.forklaring.length === 0) return { ...bas, beskrivning: LAGER_TEXT.forareIngen, avstangd: true };
+  return {
+    ...bas,
+    beskrivning: 'Vem som körde var – en färg per förare',
+    forklaring: f.forklaring.map((x) => ({ farg: x.farg, text: x.text ? `${x.namn} · ${x.text}` : x.namn })),
+  };
+}
+
 /** Alla rader i menyn, i den ordning de ritas. Gruppen "Egenkontrollen" forst: det rundan handlar om. */
 export function lagerRader(i: LagerIndata): LagerRad[] {
   return [
@@ -290,6 +323,7 @@ export function lagerRader(i: LagerIndata): LagerRad[] {
     { id: 'ekNoteringar', namn: 'Noteringar', beskrivning: 'Ord och streck du ritat på kartan', grupp: GRUPP_RUNDAN },
     planRad(i),
     ...sparRader(i),
+    ...(() => { const r = forareRad(i); return r ? [r] : []; })(),
     vidaRad(i),
     { id: 'ekStammar', namn: 'Avverkade stammar', beskrivning: i.stammarText, grupp: GRUPP_PLAN },
   ];
@@ -302,7 +336,10 @@ export function lagerRader(i: LagerIndata): LagerRad[] {
 export function lagerTillgangliga(i: LagerIndata): Record<LagerNyckel, boolean> {
   const ut = { ...LAGER_STANDARD } as Record<LagerNyckel, boolean>;
   for (const k of LAGER_NYCKLAR) ut[k] = true;
-  for (const rad of lagerRader(i)) if (rad.avstangd) ut[rad.id] = false;
+  const rader = lagerRader(i);
+  for (const rad of rader) if (rad.avstangd) ut[rad.id] = false;
+  // En rad som inte finns (forarlagret for den som inte ar admin) gar inte att tanda.
+  if (!rader.some((r) => r.id === 'ekForare')) ut.ekForare = false;
   // Spar-raden delas inte alltid upp: ar den gemensam (laddar/fel/inget) ar BADA rollerna otillgangliga, inte bara den som har raden.
   const s = i.spar;
   if (s === null || s.typ !== 'ok') { ut.ekSparSkordare = false; ut.ekSparSkotare = false; }
