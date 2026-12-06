@@ -95,6 +95,7 @@ export default function TopBar() {
     || (pathname.startsWith('/objekt/') ? 'Objekt'
     : pathname.startsWith('/affarsuppfoljning/') ? 'Affärsuppföljning'
     : pathname.startsWith('/gallring/') ? 'Gallring'
+    : pathname.startsWith('/egenkontroll-bild/') ? 'Egenkontroll'
     // /utbildning/typ/<id> och /utbildning/person/<id>: sidans EGEN etikett säger
     // vilken utbildning eller person det gäller — toppfältet säger bara var man är.
     : pathname.startsWith('/utbildning/') ? 'Utbildning'
