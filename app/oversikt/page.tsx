@@ -43,6 +43,12 @@ import { MinPlan } from './MinPlan';
 import { kortNamn, kortaNamn } from './kortNamn';
 import { trakterGrupper } from './trakterLista';
 import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } from './TrakterPanel';
+import { TidskravInmatning, TidskravPanel, TidskravSektion, TidskravKravArk } from './Tidskrav';
+import { LovatSida } from './LovatSida';
+import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
+import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
+import { tidskravDokument } from '@/lib/tidskrav/a4';
+import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
 import { FARG, TYP, AVSTAND, RADIE, FONT, TNUM, INAKTIV, designCss, KNAPP as TOKEN_KNAPP, KOLUMN } from '@/lib/design/tokens';
@@ -1077,6 +1083,68 @@ export default function OversiktV2Page() {
     if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTrakterOppen(false); // telefon: kartan med trakten är nästa skärm
   }, [objekt]);
 
+  // MARKÄGAREN VILL (Martin 2026-12-03): markägarens tidskrav — EN tabell för hela appen (lib/tidskrav). Läses en gång; varje skrivning
+  // läser tillbaka raden och lägger den i listan (ingen gissad lista efter en skrivning som inte landat).
+  const [tidskrav, setTidskrav] = useState<Tidskrav[]>([]);
+  const [tidskravLas, setTidskravLas] = useState<'laddar' | 'ok' | 'saknas' | 'fel'>('laddar');
+  const [tkOppen, setTkOppen] = useState(false);
+  const [tkNytt, setTkNytt] = useState<{ forval: { id: string; namn: string; typ?: string | null } | null } | null>(null);
+  const [tkValt, setTkValt] = useState<string | null>(null);
+  const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
+  const [tkA4, setTkA4] = useState(false);
+  const [tkLista, setTkLista] = useState(false);
+  // Trakten öppnad från Lovat markägarna för att välja maskin: pilen i traktens ark går tillbaka till listan, och arket rullar till Kön.
+  const [tkFranLista, setTkFranLista] = useState(false);
+  const laddaTidskrav = useCallback(async () => {
+    setTidskravLas('laddar');
+    const r = await lasTidskrav(supabase);
+    if (r.typ === 'ok') { setTidskrav(r.krav); setTidskravLas('ok'); } else setTidskravLas(r.typ);
+  }, []);
+  useEffect(() => { void laddaTidskrav(); }, [laddaTidskrav]);
+  // Pushen "Markägaren vill · Bondeskog" öppnar /oversikt?tidskrav=<id>: kalendern på kravets månad, och kravet (trakten eller dess ark).
+  // Parametern tas bort ur adressen efteråt så att en omladdning inte öppnar igen. Ett krav som inte finns längre: bara kalendern.
+  const tkFranPush = useRef(false);
+  const objektById = useMemo(() => new Map(objekt.map((o) => [o.id, o] as const)), [objekt]);
+  const tkTrakt = useCallback((id: string): TidskravTrakt | null => (objektById.get(id) as TidskravTrakt | undefined) ?? null, [objektById]);
+  const tkNamn = useCallback((id: string): string | null => objektById.get(id)?.namn ?? null, [objektById]);
+  const tkBehover = useMemo(() => tidskrav.filter((k) => { const t = tidskravLage(k, k.objekt_id ? tkTrakt(k.objekt_id) : null, todayISO).ton; return t === 'rod' || t === 'orange'; }).length, [tidskrav, tkTrakt, todayISO]);
+  const tkSok = useMemo(() => objekt.map((o) => ({ id: o.id, namn: o.namn, markagare: (o as any).markagare ?? null, vo_nummer: o.vo_nummer ?? null, status: o.status, typ: o.typ ?? null })), [objekt]);
+  const ersattKrav = (k: Tidskrav) => setTidskrav((l) => [...l.filter((x) => x.id !== k.id), k].sort((a, b) => a.datum.localeCompare(b.datum)));
+  const sparaTidskrav = useCallback(async (rad: Record<string, unknown>): Promise<string | null> => {
+    const svar = await skapaTidskrav(supabase, rad);
+    if (!svar.ok) return svar.text;
+    ersattKrav(svar.krav);
+    setTkStart({ ar: Number(svar.krav.datum.slice(0, 4)), man: Number(svar.krav.datum.slice(5, 7)) }); // kalendern visar månaden det hamnade i
+    return null;
+  }, []);
+  const tkValtKrav = tkValt ? tidskrav.find((k) => k.id === tkValt) ?? null : null;
+  useEffect(() => {
+    if (tkFranPush.current || tidskravLas !== 'ok' || laddar || typeof window === 'undefined') return;
+    const u = new URL(window.location.href); const id = u.searchParams.get('tidskrav');
+    if (!id) return;
+    tkFranPush.current = true;
+    u.searchParams.delete('tidskrav'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+    const k = tidskrav.find((x) => x.id === id);
+    setMenyOppen(false); setTrakterOppen(false); setTkOppen(true);
+    if (k) { setTkStart({ ar: Number(k.datum.slice(0, 4)), man: Number(k.datum.slice(5, 7)) }); setTkValt(k.id); }
+  }, [tidskravLas, laddar, tidskrav]);
+  // Vem har trakten (A4:n och Lovat markägarna): KÖN själv — samma ord som traktens ark ("H8E -26 · 1:a i kön"), och "står här" när
+  // maskinen står på trakten (Trakter-listans pågår-rad). Förut lästes Trakter-listans rad, som är tom för oplanerade trakter, så en
+  // oplanerad trakt i H8E:s kö stod som "Ingen maskin" (Martin 2026-12-04, Hönshylte).
+  const tkMaskin = useMemo(() => {
+    const plats = new Map<string, string[]>();
+    const perMaskin = new Map<string, typeof maskinKo>();
+    for (const k of maskinKo) perMaskin.set(k.maskin_id, [...(perMaskin.get(k.maskin_id) ?? []), k]);
+    perMaskin.forEach((rader, mid) => [...rader].sort((a, b) => a.ordning - b.ordning).forEach((k, i) =>
+      plats.set(k.objekt_id, [...(plats.get(k.objekt_id) ?? []), `${maskinNamnAv(mid)} · ${ordningstal(i + 1)} i kön`])));
+    const star = new Map(trakter.pagar.filter((r) => r.under && !r.underOrange).map((r) => [r.id, r.under as string]));
+    return (id: string) => star.get(id) ?? (plats.get(id)?.sort((a, b) => a.localeCompare(b, 'sv')).join(' · ') || null);
+  }, [maskinKo, trakter, maskinNamnAv]);
+  const oppnaTidskrav = useCallback((k: Tidskrav) => {
+    // Kopplat krav: trakten öppnas (kraven står i dess ark). Okopplat: kravets eget ark (där kopplas det till trakten).
+    if (k.objekt_id && objektById.has(k.objekt_id)) { setTkValt(null); valjTrakt(k.objekt_id); } else setTkValt(k.id);
+  }, [objektById, valjTrakt]);
+
   // '+ Lägg till objekt'-väljaren: kandidater för vald maskin (highlightObjekt-state deklareras ovan).
   const laggKandidater = useMemo<LaggKand[]>(() => {
     if (!valt || !selMaskin) return [];
@@ -1219,19 +1287,62 @@ export default function OversiktV2Page() {
 
       {/* MENYN — EN knapp nere till höger; listorna (Trakter, GROT, Min plan) väljs här. Orange prick = något behöver dig. */}
       {!laddar && !fel && kanOppnaArk && !selMaskin && !selObjekt && !grotOppen && !menyOppen && !(planF && planMaskinId) && (
-        <KartMenyKnapp onClick={() => setMenyOppen(true)} prick={kanRedigera && (grotSnart > 0 || trakter.utanMaskin > 0)} />
+        <KartMenyKnapp onClick={() => setMenyOppen(true)} prick={kanRedigera && (grotSnart > 0 || trakter.utanMaskin > 0 || tkBehover > 0)} />
       )}
       {menyOppen && (
         <KartMeny onStang={() => setMenyOppen(false)} rader={[
           { id: 'trakter', text: `Trakter · ${trakter.antal}`, under: kanRedigera && trakter.utanMaskin > 0 ? `${trakter.utanMaskin} planerade utan maskin` : null, underOrange: true,
-            onClick: () => { setMenyOppen(false); setSelMaskin(null); setTrakterOppen(true); } },
+            onClick: () => { setMenyOppen(false); setSelMaskin(null); setTkOppen(false); setTrakterOppen(true); } },
           ...(kanRedigera && grotLista && grotLista.alla.length > 0 ? [{ id: 'grot', text: `GROT · ${grotLista.alla.length}`, under: grotSnart > 0 ? `${grotSnart} snart` : null, underOrange: true,
-            onClick: () => { setMenyOppen(false); setTrakterOppen(false); oppnaGrot(); } }] : []),
-          ...(egenMaskinId ? [{ id: 'plan', text: 'Min plan', onClick: () => { setMenyOppen(false); setTrakterOppen(false); setVisaKarta(false); } }] : []),
+            onClick: () => { setMenyOppen(false); setTrakterOppen(false); setTkOppen(false); oppnaGrot(); } }] : []),
+          ...(egenMaskinId ? [{ id: 'plan', text: 'Min plan', onClick: () => { setMenyOppen(false); setTrakterOppen(false); setTkOppen(false); setVisaKarta(false); } }] : []),
+          // MARKÄGAREN VILL: kalendern (alla läser), och för admin genvägen under telefonsamtalet — rutan öppnas direkt.
+          { id: 'tidskrav', text: tidskravLas === 'ok' ? `Markägaren vill · ${tidskrav.filter((k) => !k.klar_at).length}` : 'Markägaren vill',
+            under: tkBehover > 0 ? `${tkBehover} behöver dig` : null, underOrange: true,
+            onClick: () => { setMenyOppen(false); setTrakterOppen(false); setSelMaskin(null); setSelObjekt(null); setTkOppen(true); } },
+          ...(kanRedigera && tidskravLas === 'ok' ? [{ id: 'tidskrav-ny', text: '+ Markägare vill …', onClick: () => { setMenyOppen(false); setTkNytt({ forval: null }); } }] : []),
         ]} />
       )}
       {trakterOppen && !laddar && !fel && (
         <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} />
+      )}
+      {tkOppen && !laddar && !fel && (
+        <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
+          start={tkStart ?? tidskravStart(tidskrav, tkTrakt, todayISO)}
+          onNytt={() => setTkNytt({ forval: null })} onOppnaKrav={(k) => { oppnaTidskrav(k); if (k.objekt_id && typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} onLista={() => setTkLista(true)} />
+      )}
+      {tkLista && tidskravLas === 'ok' && (
+        <LovatSida underlag={{ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }} objekt={tkSok} kanRedigera={kanRedigera}
+          onAndra={async (k, p) => { const r = await andraTidskrav(supabase, k.id, p); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onKoppla={async (k, id) => { const r = await kopplaTidskrav(supabase, k.id, id); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onBocka={async (k) => { const r = await bockaTidskrav(supabase, k.id, true); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onTaBort={async (k) => { const r = await taBortTidskrav(supabase, k.id); if (!r.ok) return r.text; setTidskrav((l) => l.filter((x) => x.id !== k.id)); return null; }}
+          onOppnaTrakt={(id) => { setTkLista(false); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onMaskin={(id) => { setTkLista(false); setTkFranLista(true); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onA4={() => setTkA4(true)} onNytt={kanRedigera ? () => setTkNytt({ forval: null }) : null}
+          onStang={() => setTkLista(false)} />
+      )}
+      {tkA4 && (
+        <PdfForhandsvisning
+          skapa={async () => {
+            const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf');
+            return skapaArbetsmiljoPdf(tidskravDokument({ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }));
+          }}
+          filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
+      )}
+      {tkNytt && (
+        <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}
+          onSpara={sparaTidskrav} onStang={() => setTkNytt(null)} />
+      )}
+      {tkValtKrav && (
+        <TidskravKravArk k={tkValtKrav} traktNamn={tkValtKrav.objekt_id ? tkNamn(tkValtKrav.objekt_id) : null}
+          trakt={tkValtKrav.objekt_id ? tkTrakt(tkValtKrav.objekt_id) : null} objekt={tkSok} idag={todayISO} kanRedigera={kanRedigera}
+          onBocka={async (klar) => { const r = await bockaTidskrav(supabase, tkValtKrav.id, klar); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onKoppla={async (id) => { const r = await kopplaTidskrav(supabase, tkValtKrav.id, id); if (!r.ok) return r.text; ersattKrav(r.krav); return null; }}
+          onTaBort={async () => { const r = await taBortTidskrav(supabase, tkValtKrav.id); if (!r.ok) return r.text; setTidskrav((l) => l.filter((x) => x.id !== tkValtKrav.id)); return null; }}
+          onOppnaTrakt={tkValtKrav.objekt_id === selObjekt ? null : (id) => { setTkValt(null); valjTrakt(id); if (typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
+          onStang={() => setTkValt(null)} />
       )}
 
       {laddar && (
@@ -1312,9 +1423,14 @@ export default function OversiktV2Page() {
           forare={!kanRedigera}
           fornamn={fornamn} smsMaskin={maskinOrd(valt?.typ)}
           onLaggIKo={laggIKo} onFlytta={flyttaKo} onTaBort={taBortKo}
-          onTillbaka={valt ? () => setSelObjekt(null) : undefined}
+          onTillbaka={valt ? () => setSelObjekt(null) : tkFranLista ? () => { setSelObjekt(null); setTkFranLista(false); setTkLista(true); } : undefined}
+          tillbakaText={valt ? 'Tillbaka till maskinen' : 'Tillbaka till Lovat markägarna'} koFokus={tkFranLista && !valt}
           fran={minPos} onGrotKlar={avslutaGrot}
-          onClose={() => { setSelObjekt(null); setSelMaskin(null); }}
+          tidskrav={tidskravLas === 'ok' ? (
+            <TidskravSektion krav={tidskrav.filter((k) => k.objekt_id === objektValt.id)} trakt={objektValt as TidskravTrakt} idag={todayISO} kanRedigera={kanRedigera}
+              onNytt={() => setTkNytt({ forval: { id: objektValt.id, namn: objektValt.namn, typ: objektValt.typ ?? null } })} onOppna={(k) => setTkValt(k.id)} />
+          ) : null}
+          onClose={() => { setSelObjekt(null); setSelMaskin(null); setTkFranLista(false); }}
         />
       )}
 
@@ -1692,7 +1808,13 @@ type KobarMaskin = { id: string; namn: string; roll: MaskinTyp };
 // förare och förman. onTillbaka finns när arket öppnats från en rad i maskin-arket (pilen går tillbaka dit).
 // Köåtgärderna är verifierade och svarar null när det landade, annars ett meddelande som visas här under knapparna (aldrig tyst).
 // Sms-knappen öppnar telefonens sms-app med färdig text — appen skickar ALDRIG något själv.
-function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, onClose, fran, onGrotKlar }: {
+/** Svenska ordningstal: 1:a, 2:a, 3:e … 11:e, 12:e, 21:a, 22:a. */
+function ordningstal(n: number): string {
+  const t = n % 100; const e = n % 10;
+  return `${n}:${(e === 1 || e === 2) && t !== 11 && t !== 12 ? 'a' : 'e'}`;
+}
+
+function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maskinRoll, maskinKo, forare, fornamn, smsMaskin, onLaggIKo, onFlytta, onTaBort, onSenFel, onTillbaka, tillbakaText = 'Tillbaka till maskinen', koFokus = false, onClose, fran, onGrotKlar, tidskrav = null }: {
   /** Din position, för km i Kör dit. */
   fran?: { lat: number; lng: number } | null;
   /** GROT/klipp: föraren trycker "GROT klart" → avslut (lib/avslutaObjekt). null = avslutat, annars ett meddelande. */
@@ -1708,6 +1830,12 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   /** En sparning som felade efter att arket stängts — sidan visar en toast. */
   onSenFel: (fel: string) => void;
   onTillbaka?: () => void; onClose: () => void;
+  /** Vart pilen går ("Tillbaka till Lovat markägarna" när arket öppnats från listan). */
+  tillbakaText?: string;
+  /** Öppnat för att välja maskin (Lovat markägarna, "Ingen maskin – lägg i kö ›"): arket rullar direkt till Kön. */
+  koFokus?: boolean;
+  /** MARKÄGAREN VILL — kraven på trakten (./Tidskrav TidskravSektion), ritade av sidan. */
+  tidskrav?: React.ReactNode;
 }) {
   const [avstand, setAvstand] = useState<Record<string, number | null>>({});
   const [valjFlytt, setValjFlytt] = useState<string | null>(null); // kö-rad (id) vars "Flytta till …"-val är öppet
@@ -1717,6 +1845,8 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   useEffect(() => { levande.current = true; return () => { levande.current = false; }; }, []);
   const felRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (meddelande) felRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [meddelande]); // arket rullar — felet ska synas
+  const koRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (koFokus) koRef.current?.scrollIntoView?.({ block: 'center' }); }, [koFokus]);
   const kor = async (skrivning: () => Promise<string | null>) => {
     if (arbetar) return;
     setArbetar(true); setMeddelande(null);
@@ -1737,7 +1867,9 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
   // Lägg-i-kö-kandidater: skördare (klarar_typ) + skotare (skotar_roll mot objekttyp).
   const eligible: KobarMaskin[] = [
     ...skordare.filter((s) => klararObjekt(s.klararTyp, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skordare' as const })),
-    ...skotare.filter((s) => rollMatcharTyp(s.skotarRoll, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skotare' as const })),
+    // Egen skotning (markägaren skotar själv, objekt.egen_skotning — Martin 2026-12-04, Hönshylte): ingen skotare erbjuds.
+    // En skotare som redan står i kön syns kvar i raderna ovanför och kan tas bort; den läggs bara inte till igen.
+    ...((o as { egen_skotning?: boolean | null }).egen_skotning === true ? [] : skotare.filter((s) => rollMatcharTyp(s.skotarRoll, o.typ)).map((s) => ({ id: s.id, namn: s.namn, roll: 'skotare' as const }))),
   ];
   // Att lägga i kö: bara maskiner vars roll inte redan har objektet. En annan roll än den som har det går bra.
   const attLagga = eligible.filter((s) => koLaget({ objektId: o.id, maskinId: s.id, roll: s.roll, ko: maskinKo, rollAv: maskinRoll, namnAv: maskinNamn }).spar.length === 0);
@@ -1778,7 +1910,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
       {/* SVARET FÖRST: namnet, vad det är, och läget i ord. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: AVSTAND.xs }}>
         {onTillbaka && (
-          <button onClick={onTillbaka} aria-label="Tillbaka till maskinen"
+          <button onClick={onTillbaka} aria-label={tillbakaText}
             style={{ width: 44, height: 44, minWidth: 44, marginLeft: -AVSTAND.m, marginTop: -AVSTAND.s, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'none', color: FARG.text2, cursor: 'pointer' }}>
             <SvgTillbaka />
           </button>
@@ -1800,6 +1932,9 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
           <VarningLista items={faror} farg={FARG.rod} />
         </div>
       )}
+
+      {/* MARKÄGAREN VILL — markägarens tidskrav på trakten (lib/tidskrav). Före skyddet: det är ett datum någon har lovat. */}
+      {tidskrav}
 
       {/* SKYDDAT — vad traktanalysen hittat (./traktanalys). Inget hittat = ingen rad; kunde inte köras = det sägs. */}
       {(() => { const r = analysRader(lasTraktAnalys(o)); return r.length > 0 && (
@@ -1828,7 +1963,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
 
       {/* KÖN (förman): en rad per maskin som har trakten, med Flytta och Ta bort på raden. */}
       {!forare && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
+        <div ref={koRef} data-ko-sektion="" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
           <div style={{ ...TYP.micro, color: FARG.text2 }}>Kön</div>
           {koFel && <div role="alert" style={{ ...TYP.meta, color: FARG.orange }}>{KO_OKAND_TEXT} — vilka köer objektet ligger i kan saknas.</div>}
           {koRader.map((r) => {
@@ -1837,7 +1972,7 @@ function ObjektArk({ o, skord, koFel, warn, skordare, skotare, maskinNamn, maski
             return (
               <div key={r.id} style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s, minHeight: 44, ...TYP.text }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>{maskinNamn(r.maskin_id)} <span style={{ color: FARG.text2 }}>· {plats}:a i kön</span></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>{maskinNamn(r.maskin_id)} <span style={{ color: FARG.text2 }}>· {ordningstal(plats)} i kön</span></div>
                   {mal.length > 0 && <button disabled={arbetar} onClick={() => setValjFlytt((x) => (x === r.id ? null : r.id))} style={knappStil({ ...KNAPP_LITEN, flexGrow: 0, padding: `0 ${AVSTAND.m}px` })}>Flytta</button>}
                   <button disabled={arbetar} onClick={() => kor(() => onTaBort(r.id))} aria-label={`Ta bort ur ${maskinNamn(r.maskin_id)}s kö`} style={knappStil({ minHeight: 44, padding: `0 ${AVSTAND.s}px`, border: 'none', background: 'none', color: FARG.rod, fontFamily: 'inherit', ...TYP.text, cursor: 'pointer' })}>Ta bort</button>
                 </div>
