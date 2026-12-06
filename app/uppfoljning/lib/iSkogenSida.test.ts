@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { UppfoljningObjekt } from './transform';
-import { skogKort, skogDokument, vaderRad, svarText, tidRader, vaderPerPeriod, helaCykeln, cykelRad, type Tidslinje } from './iSkogenSida';
+import { skogKort, kortUnder, vantarSvar, rensaNamn, skogDokument, vaderRad, svarText, tidRader, vaderPerPeriod, helaCykeln, cykelRad, type Tidslinje } from './iSkogenSida';
 
 const obj = (over: Partial<UppfoljningObjekt>): UppfoljningObjekt => ({
   vo_nummer: 'VO1', namn: 'Objekt', typ: 'slutavverkning', volymSkordare: 1000, volymSkotare: 0,
@@ -131,5 +131,37 @@ describe('arket: tidslinjen och vädret per period', () => {
     expect(r[1].under).toBe('3 nov – 9 nov · 7 dagar med regn · −1 till 4 °C');
     expect(vaderPerPeriod(tid({}), { ok: false, orsak: 'las' }, idag)).toBeNull();
     expect(vaderPerPeriod(tid({}), { ...svar, dagar: undefined }, idag)).toBeNull();
+  });
+});
+
+describe('sidans korta rader (2026-12-06)', () => {
+  const svar = (dagar: { datum: string; regnMm: number }[]) => ({ ok: true as const, summa: { fran: '', till: '', dagar: 0, saknas: 0, regnMm: 0, regnDagar: 0, tMin: 0, tMax: 0 }, dagar: dagar.map(d => ({ ...d, tMin: 0, tMax: 0 })) });
+  const k = skogKort([
+    obj({ vo_nummer: 'V', namn: 'Gallring Santhe 2026.', skordareStart: '2026-11-04', sistaAvverkning: '2026-11-10', skordningAvslutad: true, antalLass: 0 }),
+    obj({ vo_nummer: 'S', namn: 'Skotas', volymSkotare: 100, skordareStart: '2026-10-27', sistaAvverkning: '2026-11-02', skotareStart: '2026-11-10', skordningAvslutad: true }),
+  ], NU, IDAG);
+  const v = k.iSkogen.find(x => x.nyckel === 'V')!;
+  const s = k.iSkogen.find(x => x.nyckel === 'S')!;
+  it('grupper och namn utan punkt sist', () => {
+    expect(v.grupp).toBe('vantar');
+    expect(s.grupp).toBe('skotas');
+    expect(v.namn).toBe('Gallring Santhe 2026');
+    expect(rensaNamn('Lidhem, ')).toBe('Lidhem');
+    expect(rensaNamn('.')).toBe('.');
+  });
+  it('väntar: bara regnet medan det legat, aldrig 0 mm innan vädret kommit', () => {
+    expect(kortUnder(v, undefined, IDAG)).toBe('Hämtar vädret …');
+    const d = Array.from({ length: 20 }, (_, n) => ({ datum: new Date(Date.parse('2026-11-04T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), regnMm: 1 }));
+    // Legat 11–21 nov = 11 dagar à 1 mm; avverkningsdagarna räknas inte.
+    expect(kortUnder(v, svar(d), IDAG)).toBe('Regn 11 mm medan det legat');
+    expect(kortUnder(v, { ok: false, orsak: 'las' }, IDAG)).toBe('Vädret kunde inte hämtas');
+  });
+  it('skotas: sedan när skotaren började', () => {
+    expect(kortUnder(s, undefined, IDAG)).toBe('Skotaren kör sedan 10 nov');
+  });
+  it('svaret räknar bara det som väntar', () => {
+    expect(vantarSvar(k)).toBe('1 trakt väntar på skotaren · längst 11 dagar');
+    expect(vantarSvar({ iSkogen: [s] })).toBe('Inget virke väntar på skotaren');
+    expect(vantarSvar({ iSkogen: [] })).toBe('Inget virke ligger i skogen');
   });
 });

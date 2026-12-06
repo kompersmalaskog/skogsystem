@@ -7,6 +7,8 @@ import { harledTyp } from '@/lib/objekt/typ';
 import { type UppfoljningObjekt } from '../lib/transform';
 import { objektSkotat, type SkotareManuellRad } from '@/lib/skotat';
 import { maskinVisningsnamn } from '@/lib/maskinNamn';
+import { skotareSenast, sparSomRader, sparPerTrakt, nyast, type SkotareSenast, type SparRad } from '../lib/vemArVar';
+import { svenskIdag, dagarFore } from '../lib/datum';
 
 // ── URL-identifierare för ett objekt ─────────────────────────────────────
 // Används av både listsidan (för router.push) och detaljsidan (för find).
@@ -48,8 +50,15 @@ async function hamtaAlla<T>(bygg: () => any): Promise<T[]> {
 }
 
 
+/** Vem är var: varje skotares senaste arbetsdag/trakt + namn per dim-objekt. */
+export interface Aktivitet {
+  skotare: Map<string, SkotareSenast>;
+  objektNamn: Map<string, string>;
+}
+
 export interface UseUppfoljningListResult {
   objekt: UppfoljningObjekt[];
+  aktivitet: Aktivitet;
   loading: boolean;
   error: Error | null;
   /** Läs om listan (efter ett läsfel). */
@@ -61,6 +70,7 @@ export function useUppfoljningList(): UseUppfoljningListResult {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [forsok, setForsok] = useState(0);
+  const [aktivitet, setAktivitet] = useState<Aktivitet>({ skotare: new Map(), objektNamn: new Map() });
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +88,7 @@ export function useUppfoljningList(): UseUppfoljningListResult {
         const [dimObjektRes, dimMaskinRes, objektTblRes, prodRes, lassRes, kopplingRes, exkluderade, skotareManuellRes, hlLassRows] = await Promise.all([
           supabase.from('dim_objekt').select('*'),
           supabase.from('dim_maskin').select('*'),
-          supabase.from('objekt').select('vo_nummer, markagare, areal, typ, skotare_maskin_id, volym'),
+          supabase.from('objekt').select('id, namn, status, vo_nummer, markagare, areal, typ, skotare_maskin_id, volym'),
           supabase.from('vy_uppf_prod_per_objekt').select('objekt_id, volym_m3sub, stammar, sista_datum, maskin_ids'),
           supabase.from('vy_uppf_lass_per_objekt').select('objekt_id, volym_m3sub, antal_lass, sista_datum, maskin_ids'),
           supabase.from('grot_koppling').select('risjobb_objekt_id, avverknings_objekt_id'),
@@ -88,8 +98,19 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           supabase.from('skotare_objekt_manuell').select('objekt_id, maskin_id, volym_m3, g15_timmar, volym_egen_skotning, volym_omlastning, ar_omlastning'),
           // Skotarvolym per objekt+maskin ur helikopter_lass (Opti+app sammanslaget,
           // skalat, mappat) — paginerad. För den delade skotat-regeln (lib/skotat).
-          hamtaAlla<{ objekt_id: string; maskin_id: string | null; volym_m3sub: number | null }>(() => supabase.from('helikopter_lass').select('objekt_id, maskin_id, volym_m3sub').order('objekt_id')),
+          hamtaAlla<{ objekt_id: string; maskin_id: string | null; volym_m3sub: number | null; datum: string | null; kalla: string | null }>(() => supabase.from('helikopter_lass').select('objekt_id, maskin_id, volym_m3sub, datum, kalla').order('objekt_id')),
         ]);
+        // Hyttspåret (appens GPS i hytten) senaste två veckorna: vem som är på
+        // vilken trakt, också före första lasset. Ett tillägg — går det inte att
+        // läsa visas lass och produktion som förut (felet loggas).
+        let sparRaderRa: { objekt_id: string | null; maskin_id: string | null; roll: string | null; datum: string | null; antal_punkter: number | null }[] = [];
+        {
+          const { data, error } = await supabase.from('hyttspar')
+            .select('objekt_id, maskin_id, roll, datum, antal_punkter')
+            .gte('datum', dagarFore(svenskIdag(), 14));
+          if (error) console.warn('[uppföljning] hyttspåret kunde inte läsas', error);
+          else sparRaderRa = data || [];
+        }
 
         // Ett fel på någon källa får ALDRIG se ut som tom lista.
         const forstaFel = dimObjektRes.error || dimMaskinRes.error || objektTblRes.error || prodRes.error || lassRes.error || kopplingRes.error || skotareManuellRes.error;
@@ -140,6 +161,17 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           }
         });
 
+        // ── Hyttspåret per trakt (VO-nummer) ──
+        // hyttspar.objekt_id är planeringens objekt.id; VO-numret kopplar det
+        // till uppföljningens grupper (samma nyckel som objektInfo).
+        const voForId = new Map<string, string>();
+        objektTbl.forEach((o: any) => { if (o.id && o.vo_nummer) voForId.set(o.id, o.vo_nummer); });
+        const sparPaVo: SparRad[] = sparRaderRa
+          .map(r => ({ ...r, objekt_id: r.objekt_id ? voForId.get(r.objekt_id) || null : null }))
+          .filter(r => r.objekt_id);
+        const sparSkotare = sparPerTrakt(sparPaVo, 'skotare');
+        const sparSkordare = sparPerTrakt(sparPaVo, 'skordare');
+
         // ── Prod-aggregat (skördare) per objekt_id, ur vyn ──
         const prodAgg = new Map<string, { vol: number; stammar: number }>();
         const prodMaxDatum = new Map<string, string>();
@@ -157,6 +189,10 @@ export function useUppfoljningList(): UseUppfoljningListResult {
         // ── Lass-aggregat (skotare) per objekt_id, ur vyn ──
         const lassAgg = new Map<string, { vol: number; count: number }>();
         const lassMaxDatum = new Map<string, string>();
+        // Första lassdagen per objekt ur helikopter_lass (Opti OCH appen). Behövs när
+        // skotaren bara registrerar i appen och saknar egen dim_objekt-rad (Elefant 26
+        // på Brokamåla 15 V-H -26, 4 dec 2026): då fanns varken start eller senaste dag.
+        const lassMinDatum = new Map<string, string>();
         const lassMaskinMap = new Map<string, string>();
         const lassMaskiner = new Map<string, string[]>();
         lassView.forEach(l => {
@@ -167,6 +203,22 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           if (mids[0]) lassMaskinMap.set(l.objekt_id, mids[0]);
           lassMaskiner.set(l.objekt_id, mids);
         });
+        // Lass-vyn läser bara Opti (fakt_lass). Appens lass (Elefanten, 810E)
+        // finns i helikopter_lass — samma källa som volymen nedan. Lägg till dem
+        // så skotaren och dess senaste dag syns också när den rapporterar i appen.
+        // Manuella rader ger maskin men aldrig datum (de är summor, inte arbetsdagar).
+        for (const r of hlLassRows) {
+          if (!r.objekt_id || !r.maskin_id) continue;
+          const mids = lassMaskiner.get(r.objekt_id) || [];
+          if (!mids.includes(r.maskin_id)) { mids.push(r.maskin_id); lassMaskiner.set(r.objekt_id, mids); }
+          if (!lassMaskinMap.has(r.objekt_id)) lassMaskinMap.set(r.objekt_id, r.maskin_id);
+          if (r.kalla !== 'manuell' && r.datum) {
+            const f = lassMaxDatum.get(r.objekt_id);
+            if (!f || r.datum > f) lassMaxDatum.set(r.objekt_id, r.datum);
+            const m = lassMinDatum.get(r.objekt_id);
+            if (!m || r.datum < m) lassMinDatum.set(r.objekt_id, r.datum);
+          }
+        }
 
         // F3: ett avverkningsobjekt har "risskotning pågår" när det är kopplat
         // till ett risjobb vars skotning ännu inte är avslutad.
@@ -328,7 +380,13 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           // "Skördare klar · skotare kör". Härled slutet ur hela gruppen.
           const objektSkordningSlut = entries.map((e: any) => e.skordning_avslutad).filter(Boolean).sort()[0] || null;
           const skSlut = skordareEntry?.end_date || skordareEntry?.skordning_avslutad || objektSkordningSlut || null;
-          const stStart = skotareEntry?.start_date || null;
+          // Skotarens start: dess dim_objekt-rad, annars första lasset på gruppens objekt.
+          let forstaLass: string | null = null;
+          for (const e of entries) {
+            const d = e.objekt_id ? lassMinDatum.get(e.objekt_id) : undefined;
+            if (d && (!forstaLass || d < forstaLass)) forstaLass = d;
+          }
+          const stStart = skotareEntry?.start_date || forstaLass;
           // skotning_avslutad är objektets EGEN klar-signal (Färdigskotad /
           // Avsluta objekt) och kan ligga på vilken rad som helst i gruppen —
           // härled den ur HELA gruppen, symmetriskt med objektSkordningSlut.
@@ -397,6 +455,13 @@ export function useUppfoljningList(): UseUppfoljningListResult {
             const d = lassMaxDatum.get(e.objekt_id);
             if (d && (!stLastDate || d > stLastDate)) stLastDate = d;
           }
+          // Ingen skotarrad (appens lass på skördarens objekt): läs hela gruppen.
+          if (!stLastDate && skotareEntries.length === 0) {
+            for (const e of entries) {
+              const d = e.objekt_id ? lassMaxDatum.get(e.objekt_id) : undefined;
+              if (d && (!stLastDate || d > stLastDate)) stLastDate = d;
+            }
+          }
 
           // Alla objekt_id i VO-gruppen, per roll — så detaljvyn räknar/hämtar över
           // HELA gruppen (delat VO → flera skotare) och blir identisk med listan.
@@ -445,6 +510,16 @@ export function useUppfoljningList(): UseUppfoljningListResult {
             skotarG15Manuell,
             sistaAvverkning,
             tilldeladSkotare: namnFranLass || namnFranTilldelning || null,
+            tilldeladSkotareId: namnFranLass ? lassMaskinId : namnFranTilldelning ? tilldeladId : null,
+            // På plats: den nyaste av lass och hyttspår (samma dag vinner lassen).
+            skotarePaTrakt: nyast(
+              namnFranLass ? { namn: namnFranLass, datum: stLastDate } : null,
+              sparSkotare.has(vo) ? { namn: maskinVisningsnamn(maskinMap.get(sparSkotare.get(vo)!.maskinId)), datum: sparSkotare.get(vo)!.datum } : null,
+            ),
+            skordarePaTrakt: nyast(
+              skordareEntry && skMaskinId ? { namn: maskinVisningsnamn(maskinMap.get(skMaskinId)), datum: skLastDate } : null,
+              sparSkordare.has(vo) ? { namn: maskinVisningsnamn(maskinMap.get(sparSkordare.get(vo)!.maskinId)), datum: sparSkordare.get(vo)!.datum } : null,
+            ),
             skotareKalla,
             skotareAvvikelse,
             risskotningPagar: entries.some((e: any) => harPagaendeRis.has(e.objekt_id)),
@@ -494,7 +569,27 @@ export function useUppfoljningList(): UseUppfoljningListResult {
 
         result.sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
 
+        // Vem är var: varje skotares senaste arbetsdag och trakt (lib/vemArVar).
+        const klara = new Set<string>(dimObjekt.filter(d => d.skotning_avslutad).map(d => d.objekt_id));
+        const namnPerObjekt = new Map<string, string>();
+        dimObjekt.forEach(d => { if (d.objekt_id && d.object_name) namnPerObjekt.set(d.objekt_id, d.object_name); });
+
+        // Hyttspårets trakter i samma nyckel som lassen: dim-objektet med samma
+        // id som VO-numret (Vida-trakter), annars en egen nyckel för trakten.
+        const dimIds = new Set<string>(dimObjekt.map(d => d.objekt_id));
+        const objektPaVo = new Map<string, any>();
+        objektTbl.forEach((o: any) => { if (o.vo_nummer) objektPaVo.set(o.vo_nummer, o); });
+        const sparRader = sparSomRader(sparPaVo, 'skotare').map(r => {
+          if (dimIds.has(r.objekt_id!)) return r;
+          const id = `vo:${r.objekt_id}`;
+          const o = objektPaVo.get(r.objekt_id!);
+          if (o?.namn) namnPerObjekt.set(id, o.namn);
+          if (o?.status === 'avslutat') klara.add(id);
+          return { ...r, objekt_id: id };
+        });
+
         if (cancelled) return;
+        setAktivitet({ skotare: skotareSenast([...hlLassRows, ...sparRader], klara), objektNamn: namnPerObjekt });
         setObjekt(result);
         setLoading(false);
       } catch (e) {
@@ -508,5 +603,5 @@ export function useUppfoljningList(): UseUppfoljningListResult {
     return () => { cancelled = true; };
   }, [forsok]);
 
-  return { objekt, loading, error, forsokIgen: () => setForsok(f => f + 1) };
+  return { objekt, aktivitet, loading, error, forsokIgen: () => setForsok(f => f + 1) };
 }

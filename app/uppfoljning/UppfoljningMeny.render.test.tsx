@@ -12,10 +12,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 let data: UppfoljningObjekt[] = [];
 let lasfel: Error | null = null;
+let aktivitet: any = undefined;
 const forsokIgen = vi.fn();
 vi.mock('./hooks/useUppfoljningList', async () => {
   const faktisk = await vi.importActual<typeof import('./hooks/useUppfoljningList')>('./hooks/useUppfoljningList');
-  return { ...faktisk, useUppfoljningList: () => ({ objekt: data, loading: false, error: lasfel, forsokIgen }) };
+  return { ...faktisk, useUppfoljningList: () => ({ objekt: data, aktivitet, loading: false, error: lasfel, forsokIgen }) };
 });
 
 import UppfoljningMeny from './UppfoljningMeny';
@@ -39,7 +40,7 @@ const obj = (over: Partial<UppfoljningObjekt>): UppfoljningObjekt => ({
 
 let rot: Root | null = null;
 let be: HTMLElement | null = null;
-beforeEach(() => { data = []; lasfel = null; forsokIgen.mockReset(); push.mockReset(); try { sessionStorage.clear(); } catch {} });
+beforeEach(() => { data = []; lasfel = null; aktivitet = undefined; forsokIgen.mockReset(); push.mockReset(); try { sessionStorage.clear(); } catch {} });
 afterEach(() => { act(() => { rot?.unmount(); }); be?.remove(); rot = null; be = null; });
 
 async function montera() {
@@ -95,7 +96,9 @@ describe('UppfoljningMeny', () => {
     })];
     await montera();
     expect(text()).toContain('Edestad Fardig');
-    expect(text()).toContain('legat');            // liggetid → hamnade i oskotat
+    expect(text()).toContain('Skördning klar');  // en rad: klar + liggetid
+    expect(text()).toContain('legat');
+    expect(text()).not.toMatch(/Skördare .* senast här/); // ingen dubbel skördarrad
     expect(text()).not.toContain('skördas ännu');
   });
 
@@ -195,5 +198,39 @@ describe('UppfoljningMeny', () => {
     await montera();
     expect(text()).toContain('Skotad av Wisent · tilldelad Elefant 26');
     expect(text()).not.toContain('Lass:');
+  });
+
+  it('vem är var: skotaren kör någon annanstans, skördaren står på trakten', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T10:00:00Z')); // måndag
+    try {
+      data = [obj({
+        vo_nummer: 'S', namn: 'Söftesmåla', tilldeladSkotare: '810E', tilldeladSkotareId: 'JD810',
+        skotareObjektIds: ['softe'], volymSkotare: 0, antalLass: 0,
+        skordarePaTrakt: { namn: 'Giant', datum: '2026-12-04' },
+      } as any)];
+      aktivitet = { skotare: new Map([['JD810', { datum: '2026-12-04', objektId: 'lidhem' }]]), objektNamn: new Map([['lidhem', 'Lidhem']]) };
+      await montera();
+      expect(text()).toContain('Kör Lidhem · 4 dec');
+      expect(text()).toContain('Skördare Giant · 4 dec');
+      expect(be!.querySelector('[data-skotare-status="kor"]')).toBeTruthy();
+      expect(be!.querySelector('[data-vem="nu"]')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('vem är var: skotare utan lass på flera arbetsdagar varnar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T10:00:00Z'));
+    try {
+      data = [obj({ vo_nummer: 'S', namn: 'Söftesmåla', tilldeladSkotare: '810E', tilldeladSkotareId: 'JD810', skotareObjektIds: ['softe'] } as any)];
+      aktivitet = { skotare: new Map([['JD810', { datum: '2026-11-20', objektId: null }]]), objektNamn: new Map() };
+      await montera();
+      expect(text()).toContain('Ingen körning sedan 20 nov');
+      expect(be!.querySelector('[data-skotare-status="varning"]')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

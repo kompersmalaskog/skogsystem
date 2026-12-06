@@ -16,6 +16,10 @@ describe('skogLage', () => {
     expect(skogLage(obj({ sistaAvverkning: '2026-11-02' }), false, NU)).toEqual({ lage: 'vantar', dagar: 19 });
     expect(skogLage(obj({ sistaAvverkning: '2026-11-02', volymSkotare: 440 }), false, NU)).toEqual({ lage: 'skotas', dagar: 19 });
   });
+  it('skotaren har kört medan skördaren fäller → skotas (Brokamåla 15 V-H -26, 4 dec)', () => {
+    expect(skogLage(obj({ sistaAvverkning: '2026-11-21', volymSkotare: 54 }), true, NU)).toEqual({ lage: 'skotas', dagar: 0 });
+    expect(skogLage(obj({ volymSkotare: 54 }), true, NU)).toEqual({ lage: 'skotas', dagar: 0 });
+  });
   it('skördaren kör → inga dagar', () => {
     expect(skogLage(obj({ sistaAvverkning: '2026-11-21' }), true, NU)).toEqual({ lage: 'skordas' });
   });

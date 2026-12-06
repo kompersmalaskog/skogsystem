@@ -15,11 +15,12 @@ import { uppskattaGrotM3fub, klampaGrotFaktor, GROT_UTTAGSFAKTOR_DEFAULT, GROT_U
 import { type UppfoljningObjekt } from './lib/transform';
 import { risLage, risLista, risKvarM3, HAMTAT_VISAS_DAGAR } from './lib/ris';
 import { useUppfoljningList, urlIdFor } from './hooks/useUppfoljningList';
-import { liggetidText as liggetid } from './lib/liggetid';
+import { liggetidText as liggetid, skordningKlarText } from './lib/liggetid';
 import { langstLegat, dagOrd } from './lib/iSkogen';
 import { skogenAvObjekt } from './lib/iSkogenSida';
 import { kvarM3, sektionAv, type Sektion } from './lib/sektion';
 import { svenskIdag } from './lib/datum';
+import { arNu, paTraktText, skotareStatus } from './lib/vemArVar';
 
 const sv = (n: number) => Math.round(n).toLocaleString('sv-SE');
 const TRAFFYTA_ROW = 56;
@@ -30,17 +31,24 @@ function klartDatum(o: UppfoljningObjekt): string | null {
 }
 
 // Liggetid ur sista avverkningsdag (lib/liggetid: samma regel som detaljvyn).
+/** "Skördning klar 2 dec · legat 4 dagar": dagarna står redan i högra halvan (Ligger i skogen) på stor
+ *  skärm innan man valt en trakt, så "· legat …" göms där (klassen uf-legat, CSS i UppfoljningRam). */
+function legatDel(t: string) {
+  const i = t.indexOf(' · legat ');
+  return i < 0 ? t : <>{t.slice(0, i)}<span className="uf-legat">{t.slice(i)}</span></>;
+}
+
 function liggetidText(o: UppfoljningObjekt): string {
   return liggetid(o.sistaAvverkning, Date.now());
 }
 
 type Vald = 'slutavverkning' | 'gallring' | 'ris' | null;
-type Grupp = { namn: string | null; objs: UppfoljningObjekt[]; summa: number };
+type Grupp = { namn: string | null; maskinId: string | null; objs: UppfoljningObjekt[]; summa: number };
 type Manad = { key: string; label: string; objs: UppfoljningObjekt[] };
 
 export default function UppfoljningMeny({ valt = null }: { valt?: string | null }) {
   const router = useRouter();
-  const { objekt, loading, error, forsokIgen } = useUppfoljningList();
+  const { objekt, aktivitet, loading, error, forsokIgen } = useUppfoljningList();
 
   const [vald, setVald] = useState<Vald>(null);
   const [sok, setSok] = useState('');
@@ -108,6 +116,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
     for (const o of uppdelning) { const k = o.tilldeladSkotare || ' ej'; if (!m.has(k)) m.set(k, []); m.get(k)!.push(o); }
     const lista = Array.from(m.entries()).map(([namn, objs]) => ({
       namn: namn === ' ej' ? null : namn,
+      maskinId: objs.map(o => o.tilldeladSkotareId).find(Boolean) || null,
       objs: objs.slice().sort((a, b) => {
         const sa = skordasSet.has(a), sb = skordasSet.has(b);
         if (sa !== sb) return sa ? 1 : -1; // oskotade först, skördas-ännu sist
@@ -159,7 +168,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
   const rad = (o: UppfoljningObjekt, hoger: 'kvar' | 'volym' | 'schablon' | { tal: string; enhet: string } | null, under?: string, underFarg?: string) => {
     const aktiv = aktivFor(o);
     const annu = skordasSet.has(o);
-    const undertext = under ?? (annu ? 'skördas ännu' : liggetidText(o));
+    const undertext = under ?? (annu ? 'skördas ännu' : o.skordningAvslutad ? skordningKlarText(o.sistaAvverkning, Date.now()) : liggetidText(o));
     return (
       <button
         key={o.skordareObjektId || o.skotareObjektId || o.vo_nummer}
@@ -174,7 +183,13 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
       >
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', ...TYP.listtitel, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.namn}</span>
-          <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{undertext}</span>
+          <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{legatDel(undertext)}</span>
+          {hoger === 'kvar' && [
+            o.skotarePaTrakt && o.skotarePaTrakt.datum && arNu(o.skotarePaTrakt.datum, idag) ? paTraktText('Skotare', o.skotarePaTrakt, idag) : null,
+            o.skordningAvslutad ? null : paTraktText('Skördare', o.skordarePaTrakt ?? null, idag),
+          ].map((t, i) => t && (
+            <span key={i} data-vem={t.nu ? 'nu' : 'senast'} style={{ display: 'block', ...TYP.meta, color: t.nu ? FARG.gron : FARG.text2, marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.text}</span>
+          ))}
           {o.skotareAvvikelse && (
             <span style={{ display: 'block', ...TYP.micro, color: FARG.text3, marginTop: AVSTAND.xs, textTransform: 'none', letterSpacing: 0 }}>Skotad av {o.skotareAvvikelse.lass} · tilldelad {o.skotareAvvikelse.tilldelad}</span>
           )}
@@ -286,6 +301,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
           <button
             onClick={() => router.push('/uppfoljning/i-skogen')}
             data-skogen-kort
+            className="uf-bara-smal"
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: AVSTAND.m,
               width: `calc(100% - ${AVSTAND.m * 2}px)`, minHeight: TRAFFYTA_ROW, margin: `0 ${AVSTAND.m}px ${AVSTAND.l}px`,
@@ -387,6 +403,17 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
                     <span style={{ ...TYP.listtitel, color: g.namn ? FARG.text : FARG.orange, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.namn || 'Ej tilldelad'}</span>
                     <span style={{ ...TYP.meta, color: FARG.text2, ...TNUM, flexShrink: 0 }}>{sv(g.summa)} m³ på backen</span>
                   </div>
+                  {(() => {
+                    if (!g.maskinId || !aktivitet) return null;
+                    const egna = new Set<string>(g.objs.flatMap(o => o.skotareObjektIds ?? (o.skotareObjektId ? [o.skotareObjektId] : [])));
+                    const st = skotareStatus(aktivitet.skotare.get(g.maskinId), egna, id => aktivitet.objektNamn.get(id) ?? null, idag);
+                    if (!st) return null;
+                    return (
+                      <div data-skotare-status={st.varning ? 'varning' : 'kor'} style={{ ...TYP.meta, color: st.varning ? FARG.orange : FARG.text2, padding: `0 ${AVSTAND.m}px ${AVSTAND.s}px` }}>
+                        {st.varning ? '● ' : ''}{st.text}
+                      </div>
+                    );
+                  })()}
                   <div style={{ background: FARG.kort, borderRadius: RADIE.kort, overflow: 'hidden' }}>
                     {g.objs.map(o => rad(o, 'kvar'))}
                   </div>

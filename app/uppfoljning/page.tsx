@@ -1,17 +1,17 @@
 'use client';
-// /uppfoljning = master-vyn. Menyn bor i ramens aside (UppfoljningRam); den här
-// sidan är BARA höger pane på stor skärm: ett lugnt "välj ett objekt" tills man
-// trycker på ett objekt i menyn. På smal skärm göms den här (ramen visar menyn
-// i full bredd) och man navigerar till /uppfoljning/<id>.
-import { AVSTAND, FARG, ROT_MIN_HOJD, TYP } from '@/lib/design/tokens';
+// /uppfoljning = master-vyn. Menyn bor i ramens aside (UppfoljningRam); den här sidan är BARA
+// högra halvan på stor skärm. Innan man valt en trakt visar den "Ligger i skogen" — tid och
+// väder för alla trakter som ligger eller skördas (Martin 2026-12-06: inget objekt ska visas
+// där, och det ska inte vara produktion). På smal skärm göms halvan av ramen; då renderas
+// ingenting här, så listan och vädret inte hämtas för något som inte syns.
+import { useMatchMedia } from '@/lib/hooks/useMatchMedia';
+import ISkogenInnehall from './i-skogen/ISkogenInnehall';
+
+/** Samma gräns som ramen (UppfoljningRam FRAN_PX). */
+export const HOGER_FRAN_PX = 1100;
 
 export default function UppfoljningPage() {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: ROT_MIN_HOJD, padding: AVSTAND.xl, background: FARG.bg }}>
-      <div style={{ textAlign: 'center', maxWidth: 320 }}>
-        <div style={{ ...TYP.rubrik, color: FARG.text2 }}>Välj ett objekt</div>
-        <div style={{ ...TYP.meta, color: FARG.text3, marginTop: AVSTAND.s }}>Tryck på ett objekt i listan för att se hur det gick.</div>
-      </div>
-    </div>
-  );
+  const bred = useMatchMedia(`(min-width: ${HOGER_FRAN_PX}px)`);
+  if (!bred) return null;
+  return <ISkogenInnehall tillbaka={false} />;
 }

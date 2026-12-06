@@ -32,6 +32,8 @@ export function dagarMellan(fran: string, till: string): number {
 
 /** Läget för en trakt som har virke kvar. skordas = skördaren kör fortfarande. */
 export function skogLage(o: UppfoljningObjekt, skordas: boolean, nu: number): SkogLage {
+  // Skotaren har kört på trakten: den skotas, också medan skördaren fortfarande fäller.
+  if (skordas && o.volymSkotare > 0) return { lage: 'skotas', dagar: o.sistaAvverkning ? liggetidDagar(o.sistaAvverkning, nu) : 0 };
   if (skordas) return { lage: 'skordas' };
   if (!o.sistaAvverkning) return { lage: 'okant' };
   const dagar = liggetidDagar(o.sistaAvverkning, nu);

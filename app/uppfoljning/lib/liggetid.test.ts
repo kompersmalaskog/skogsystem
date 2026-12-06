@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liggetidDagar, liggetidText } from './liggetid';
+import { liggetidDagar, liggetidText, skordningKlarText } from './liggetid';
 
 const nu = Date.parse('2026-11-21T12:00:00Z');
 
@@ -23,5 +23,13 @@ describe('liggetid', () => {
   });
   it('aldrig negativt (datum i framtiden)', () => {
     expect(liggetidDagar('2026-12-01', nu)).toBe(0);
+  });
+});
+
+describe('skordningKlarText', () => {
+  it('säger att skördningen är klar och hur länge det legat', () => {
+    expect(skordningKlarText('2026-12-02', Date.parse('2026-12-06T12:00:00Z'))).toBe('Skördning klar 2 dec · legat 4 dagar');
+    expect(skordningKlarText('2026-12-05', Date.parse('2026-12-06T12:00:00Z'))).toBe('Skördning klar 5 dec · legat 1 dag');
+    expect(skordningKlarText(null, 0)).toBe('Skördning klar');
   });
 });
