@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { arbetsdagarSedan, arNu, dagText, skotareSenast, paTraktText, skotareStatus, type LassRad } from './vemArVar';
+import { arbetsdagarSedan, arNu, dagText, skotareSenast, paTraktText, skotareStatus, sparSomRader, sparPerTrakt, nyast, type LassRad } from './vemArVar';
 
 const IDAG = '2026-12-07'; // måndag
 
@@ -56,7 +56,7 @@ describe('paTraktText', () => {
 describe('skotareStatus', () => {
   const namn = (id: string) => ({ lidhem: 'Lidhem', softe: 'Söftesmåla' } as Record<string, string>)[id] ?? null;
   it('inga lass på över två arbetsdagar → orange', () => {
-    expect(skotareStatus({ datum: '2026-11-20', objektId: null }, new Set(), namn, IDAG)).toEqual({ text: 'Inga lass sedan 20 nov', varning: true });
+    expect(skotareStatus({ datum: '2026-11-20', objektId: null }, new Set(), namn, IDAG)).toEqual({ text: 'Ingen körning sedan 20 nov', varning: true });
   });
   it('kör på en trakt utanför gruppen → grå', () => {
     expect(skotareStatus({ datum: '2026-12-04', objektId: 'lidhem' }, new Set(['softe']), namn, IDAG)).toEqual({ text: 'Kör Lidhem · 4 dec', varning: false });
@@ -65,5 +65,42 @@ describe('skotareStatus', () => {
     expect(skotareStatus({ datum: '2026-12-04', objektId: 'softe' }, new Set(['softe']), namn, IDAG)).toBeNull();
     expect(skotareStatus({ datum: '2026-12-04', objektId: null }, new Set(['softe']), namn, IDAG)).toBeNull();
     expect(skotareStatus(undefined, new Set(), namn, IDAG)).toBeNull();
+  });
+});
+
+describe('hyttspåret', () => {
+  const spar = [
+    { maskin_id: 'A130743', objekt_id: '11294291', roll: 'skotare', datum: '2026-12-04', antal_punkter: 560 },
+    { maskin_id: 'A130743', objekt_id: '11294291', roll: 'skotare', datum: '2026-12-03', antal_punkter: 15 },
+    { maskin_id: 'A130743', objekt_id: '11280880', roll: 'skotare', datum: '2026-12-03', antal_punkter: 400 },
+    { maskin_id: 'PONS', objekt_id: '11294291', roll: 'skordare', datum: '2026-12-04', antal_punkter: 300 },
+  ];
+  it('räknar bara dagar med minst 20 punkter och rätt roll', () => {
+    const r = sparSomRader(spar, 'skotare');
+    expect(r.map(x => `${x.objekt_id}|${x.datum}`)).toEqual(['11294291|2026-12-04', '11280880|2026-12-03']);
+    expect(r.every(x => x.kalla === 'spar')).toBe(true);
+  });
+  it('senaste dagen per trakt', () => {
+    expect(sparPerTrakt(spar, 'skotare').get('11294291')).toEqual({ maskinId: 'A130743', datum: '2026-12-04' });
+    expect(sparPerTrakt(spar, 'skordare').get('11294291')).toEqual({ maskinId: 'PONS', datum: '2026-12-04' });
+  });
+  it('nyast: nyare dag vinner, samma dag vinner lassen', () => {
+    const lass = { namn: 'Elefant 26', datum: '2026-12-03' };
+    const sp = { namn: 'Wisent', datum: '2026-12-04' };
+    expect(nyast(lass, sp)).toBe(sp);
+    expect(nyast({ ...lass, datum: '2026-12-04' }, sp)?.namn).toBe('Elefant 26');
+    expect(nyast(null, sp)).toBe(sp);
+    expect(nyast(lass, null)).toBe(lass);
+  });
+  it('Brokamåla: Elefanten på plats före första lasset', () => {
+    const s = skotareSenast(sparSomRader(spar, 'skotare') as any, new Set());
+    expect(s.get('A130743')).toMatchObject({ datum: '2026-12-04', objektId: '11294291' });
+  });
+  it('lass går före spår samma dag', () => {
+    const rader: any[] = [
+      { maskin_id: 'M', objekt_id: 'A', datum: '2026-12-04', kalla: 'app', volym_m3sub: 10 },
+      ...sparSomRader([{ maskin_id: 'M', objekt_id: 'B', roll: 'skotare', datum: '2026-12-04', antal_punkter: 900 }], 'skotare'),
+    ];
+    expect(skotareSenast(rader, new Set()).get('M')?.objektId).toBe('A');
   });
 });

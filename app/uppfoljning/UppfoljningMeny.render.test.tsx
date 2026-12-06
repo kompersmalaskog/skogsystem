@@ -225,7 +225,7 @@ describe('UppfoljningMeny', () => {
       data = [obj({ vo_nummer: 'S', namn: 'Söftesmåla', tilldeladSkotare: '810E', tilldeladSkotareId: 'JD810', skotareObjektIds: ['softe'] } as any)];
       aktivitet = { skotare: new Map([['JD810', { datum: '2026-11-20', objektId: null }]]), objektNamn: new Map() };
       await montera();
-      expect(text()).toContain('Inga lass sedan 20 nov');
+      expect(text()).toContain('Ingen körning sedan 20 nov');
       expect(be!.querySelector('[data-skotare-status="varning"]')).toBeTruthy();
     } finally {
       vi.useRealTimers();
