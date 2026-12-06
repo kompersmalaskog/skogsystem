@@ -30,7 +30,8 @@ describe('ingen nollställning till standardzoomen kvar i körvyn', () => {
 
   it('följ-ticken räknar närhets-zoomen från grundzoomen (samma tillägg, förarens nivå)', () => {
     expect(page).toContain('const rawZoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);');
-    expect(page).toContain('const korvyProximityZoom = (dist: number | null, grund: number): number => narhetsZoom(dist, grund, FALLNINGSRADIE_M);');
+    // definitionen bor sedan steg 2A i lib/karta/korvyKonstanter.ts (flyttad ordagrant)
+    expect(las('./karta/korvyKonstanter.ts')).toContain('export const korvyProximityZoom = (dist: number | null, grund: number): number => narhetsZoom(dist, grund, FALLNINGSRADIE_M);');
   });
 });
 
