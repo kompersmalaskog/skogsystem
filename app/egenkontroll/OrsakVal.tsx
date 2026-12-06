@@ -18,7 +18,7 @@ export default function OrsakVal({ valda, foreslaget, atgard, onValda, onAtgard,
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.l }}>
       <div>
-        <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>Var uppstod det?</div>
+        <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>Var uppstod det? (valfritt)</div>
         <div role="group" aria-label="Var uppstod det" style={{ background: FARG.upphojt, borderRadius: RADIE.knapp, overflow: 'hidden' }}>
           {ORSAKER.map((o, i) => {
             const vald = valda.includes(o);

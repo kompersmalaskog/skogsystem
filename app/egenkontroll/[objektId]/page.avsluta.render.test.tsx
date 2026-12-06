@@ -174,7 +174,7 @@ describe('rundan är klar: raden säger det där fingret är', () => {
     vyn = { ...vyn, punkter: [...alltBesvarat(new Date().toISOString()).slice(0, -1), ...utforande().slice(-1)] };
     await montera();
     expect(avslutaRaden()).toBeNull();
-    expect(huvud().textContent).toContain('1 kvar');
+    expect(huvud().textContent).not.toContain('Klart');   // lugn runda: ingen räknare, och inte "Klart" förrän allt är svarat
   });
 
   it('REDAN AVSLUTAD runda: ingen rad — den ska kännas låst, inte som en knapp', async () => {

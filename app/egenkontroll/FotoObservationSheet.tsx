@@ -99,7 +99,9 @@ export default function FotoObservationSheet({
   const fakta = dalig ? kontextRader(kontext) : [];
 
   const grundKrav = fotoSparKrav({ ton, typ, position: plats });
-  const krav = grundKrav.kan && dalig && visadeOrsaker.length === 0 ? { kan: false, saknas: 'Välj var det uppstod.' } : grundKrav;
+  // LUGN RUNDA (2026-12-05): orsaken är frivillig — ute på hygget ska ingen fråga stå i vägen för fotot.
+  // Förslaget är förvalt som förut; väljer man bort allt sparas fotot utan orsak.
+  const krav = grundKrav;
 
   const spara = async () => {
     if (!krav.kan || !plats || !ton || !typ) return;

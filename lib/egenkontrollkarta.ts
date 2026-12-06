@@ -346,11 +346,39 @@ export function kontrollLager(): any[] {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#fff', 'line-width': zoomKurva(LINJE_KANT_BREDD, 1, 14), 'line-opacity': 0.9 },
     },
+    // NÄRMASTE PUNKT MAN INTE VARIT VID (lib/egenkontrollSett): en vit STILLA linje under linjen/zonens kant.
+    // Stilla med flit — puls betyder larm i appen.
+    {
+      id: 'ek-p-nara-linje', type: 'line', source: KONTROLL_KALLA,
+      filter: ['all', ['!=', ['get', 'kind'], 'symbol'], ['==', ['get', 'nara'], true]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#fff', 'line-width': zoomKurva(LINJE_KANT_BREDD, 1, 10), 'line-opacity': 0.85 },
+    },
     ...statusLinjeLager(KONTROLL_KALLA, 'ek-p'),
     ...zonKantLager(KONTROLL_KALLA, 'ek-p', null),
     ...linjeLager(KONTROLL_KALLA, 'ek-p', null),
     nummerLager(NUMMER_KALLA, 'ek-p'),
     ...statusRingLager(KONTROLL_KALLA, 'ek-p'),
+    // BESÖKT MEN OBESVARAD: en tunn grå ring ("du har varit här"). Besvarade punkter har redan sin statusring.
+    {
+      id: 'ek-p-sett', type: 'circle', source: KONTROLL_KALLA,
+      filter: ['all', ['==', ['get', 'kind'], 'symbol'], ['==', ['get', 'status'], 'obesvarad'], ['==', ['get', 'sett'], true]],
+      paint: {
+        'circle-radius': zoomKurva(IKON_STORLEK.map(([z, st]) => [z, ikonRadie(st) + 3] as const)),
+        'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#8e8e93', 'circle-stroke-width': 3,
+        'circle-pitch-alignment': 'viewport',
+      },
+    },
+    // NÄRMASTE PUNKT MAN INTE VARIT VID: en tunn vit stilla ring.
+    {
+      id: 'ek-p-nara', type: 'circle', source: KONTROLL_KALLA,
+      filter: ['all', ['==', ['get', 'kind'], 'symbol'], ['==', ['get', 'nara'], true]],
+      paint: {
+        'circle-radius': zoomKurva(IKON_STORLEK.map(([z, st]) => [z, ikonRadie(st) + 8] as const)),
+        'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3,
+        'circle-pitch-alignment': 'viewport',
+      },
+    },
     {
       id: VALD_SYMBOL_ID, type: 'circle', source: KONTROLL_KALLA,
       filter: valdSymbolFilter(''),
