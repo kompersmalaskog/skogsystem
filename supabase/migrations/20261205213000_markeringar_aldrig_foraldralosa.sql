@@ -81,6 +81,8 @@ $$;
 
 -- Flyttar kommentarerna från p_fran till p_till på ett objekt. Bara egna markeringar (marker:<id> / omrade:<id>) — Vidas nycklar flyttas aldrig —
 -- och bara av en medarbetare. Returnerar antalet flyttade kommentarer.
+-- Funktionen är SECURITY DEFINER och går förbi RLS, därför får den BARA flytta kommentarer från en markering som INTE finns i planering_markeringar för
+-- objektet (raderad, alltså föräldralös). En kommentar på en markering som finns kvar — som någon annan skrivit — går aldrig att flytta (SQLSTATE 55000).
 create or replace function public.kartkommentar_flytta(p_objekt uuid, p_fran text, p_till text)
 returns integer
 language plpgsql
@@ -89,12 +91,16 @@ set search_path to 'public'
 as $function$
 declare
   v_antal integer;
+  v_fran_id text := substring(p_fran from '^[a-z]+:(.+)$');
 begin
   if public.korvy_min_medarbetare() is null then
     raise exception 'Bara en medarbetare kan flytta en kommentar' using errcode = '42501';
   end if;
   if p_fran !~ '^(marker|omrade):[A-Za-z0-9_.-]+$' or p_till !~ '^(marker|omrade):[A-Za-z0-9_.-]+$' or p_fran = p_till then
     raise exception 'Ogiltig nyckel' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.planering_markeringar where objekt_id = p_objekt and marker_id = v_fran_id) then
+    raise exception 'Markeringen finns kvar – kommentaren är inte föräldralös och flyttas inte' using errcode = '55000';
   end if;
   perform set_config('app.kartkommentar_flytta', 'on', true);
   update public.kartkommentar set yta_nyckel = p_till where objekt_id = p_objekt and yta_nyckel = p_fran;

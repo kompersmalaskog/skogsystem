@@ -12476,6 +12476,12 @@ export default function PlannerPage() {
     const gammal = kommentarStadRef.current.get(f.markerId); if (gammal) clearTimeout(gammal);
     kommentarStadRef.current.set(f.markerId, setTimeout(stada, BORTTAGEN_MS + 700));
   };
+  // Databasen flyttar bara från en markering som INTE finns kvar på servern (kartkommentar_flytta, SQLSTATE 55000): skicka först den lokala kön så raderingen hunnit fram
+  // (hooken försöker dessutom igen några gånger om den ändå inte hunnit).
+  const flyttaKommentar = async (fran: string, till: string): Promise<number | null> => {
+    try { await skickaVantandeForst(8000); } catch { /* kön försöker igen själv */ }
+    return kkRef.current.flytta(fran, till);
+  };
   // "Radera och flytta": symbolen raderas nu; nästa symbol/linje/yta som sätts HÄR (ny, av oss, efter nu) får kommentarerna via kartkommentar_flytta.
   const raderaOchFlytta = () => {
     const f = raderaKommentarFraga; setRaderaKommentarFraga(null);
@@ -12492,7 +12498,7 @@ export default function PlannerPage() {
     const ny = (markers as any[]).find((m: any) => !p.sedda.has(String(m.id)) && Number(m.id) >= p.tid && !m.andradAv && (m.isMarker || m.isLine || m.isZone || m.isArrow));
     if (!ny) return;
     parkeradKommentarRef.current = null;
-    void kkRef.current.flytta(p.fran, nyckelFor(ny)).then((n) => { if (n && n > 0) visaHornKvitto('Kommentaren följde med', 'ok'); });
+    void flyttaKommentar(p.fran, nyckelFor(ny)).then((n) => { if (n && n > 0) visaHornKvitto('Kommentaren följde med', 'ok'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markers, valtObjekt?.id]);
   useEffect(() => () => { for (const t of kommentarStadRef.current.values()) clearTimeout(t); }, []);
@@ -14031,7 +14037,7 @@ export default function PlannerPage() {
     try {
       await updateMarkerDataInDb(sammanslagen);
       await deleteMarkerFromDb(absorberad.id);
-      void kkRef.current.flytta(markerNyckel(absorberad.id), markerNyckel(overlevare.id));   // den absorberades kommentarer följer med överlevaren (ingen blir föräldralös)
+      void flyttaKommentar(markerNyckel(absorberad.id), markerNyckel(overlevare.id));   // den absorberades kommentarer följer med överlevaren (ingen blir föräldralös)
     } finally {
       sparPagarRef.current = false;
     }

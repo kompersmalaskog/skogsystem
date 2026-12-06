@@ -65,10 +65,13 @@ const M = [
   ["Ångra avbryter inte den parkerade flytten", "if (parkeradKommentarRef.current?.fran === nyckelFor(b.marker)) parkeradKommentarRef.current = null;", "", SIDA],
   ["en markering från en annan skärm tar kommentaren", "Number(m.id) >= p.tid && !m.andradAv && (m.isMarker", "Number(m.id) >= p.tid && (m.isMarker", SIDA],
   ["en äldre markering tar kommentaren", "Number(m.id) >= p.tid && !m.andradAv", "!m.andradAv", SIDA],
-  ["flytten körs aldrig", "void kkRef.current.flytta(p.fran, nyckelFor(ny)).then(", "void Promise.resolve(1).then(", SIDA],
-  ["sammanslagna basvägar tappar den absorberades kommentarer", "      void kkRef.current.flytta(markerNyckel(absorberad.id), markerNyckel(overlevare.id));", "", SIDA],
+  ["flytten körs aldrig", "void flyttaKommentar(p.fran, nyckelFor(ny)).then(", "void Promise.resolve(1).then(", SIDA],
+  ["sammanslagna basvägar tappar den absorberades kommentarer", "      void flyttaKommentar(markerNyckel(absorberad.id), markerNyckel(overlevare.id));", "", SIDA],
   ["hooken flyttar med fel funktion", "rpc('kartkommentar_flytta',", "rpc('kartkommentar_flytta_fel',", HOOK],
-  ["hooken läser inte om efter flytten", "      void las();\n      return typeof data === 'number' ? data : 0;", "      return typeof data === 'number' ? data : 0;", HOOK],
+  ["flytten väntar inte på att raderingen når servern", "    try { await skickaVantandeForst(8000); } catch { /* kön försöker igen själv */ }\n    return kkRef.current.flytta(fran, till);", "    return kkRef.current.flytta(fran, till);", SIDA],
+  ["hooken försöker inte igen när markeringen finns kvar", "if (error.code === '55000') {", "if (error.code === 'XXXXX') {", HOOK],
+  ["hooken försöker igen på vilket fel som helst", "if (error.code === '55000') {", "if (error) {", HOOK],
+  ["hooken läser inte om efter flytten", "        void las();\n        return typeof data === 'number' ? data : 0;", "        return typeof data === 'number' ? data : 0;", HOOK],
   ["raderingsraden saknar vem som får radera", "kanRadera: r.kanRadera, aldre: r.aldre }));", "kanRadera: true, aldre: false }));", MODELL],
 
   // ── raderingsloggen ──

@@ -56,6 +56,30 @@ do $$ begin perform public.kartkommentar_flytta('00000000-0000-0000-0000-0000000
 reset role;
 select pg_temp.kolla('Vidas nyckel, lika nycklar och icke-medarbetare nekas', (select yta_nyckel = 'marker:333' from public.kartkommentar where id = '00000000-0000-0000-0000-0000000000d1'));
 
+-- 4b. En markering som FINNS KVAR går aldrig att flytta kommentaren från, inte ens för en medarbetare (funktionen går förbi RLS).
+insert into public.planering_markeringar (objekt_id, marker_id, typ, data) values ('00000000-0000-0000-0000-0000000000a1', '888', 'symbol', '{}');
+select set_config('app.kartkommentar_import', 'on', false);
+insert into public.kartkommentar (id, objekt_id, yta_nyckel, text, skapad_av, skapad_at, andrad_at) values
+  ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000a1', 'marker:888', 'Annans kommentar på levande symbol', '00000000-0000-0000-0000-00000000000c', now(), now()),
+  ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000000a1', 'omrade:888', 'Område med samma id', '00000000-0000-0000-0000-00000000000c', now(), now());
+select set_config('app.kartkommentar_import', '', false);
+set role authenticated; select set_config('test.uid', '00000000-0000-0000-0000-0000000000b0', false);
+do $$ begin perform public.kartkommentar_flytta('00000000-0000-0000-0000-0000000000a1', 'marker:888', 'marker:999'); raise exception 'borde nekats'; exception when sqlstate '55000' then null; end $$;
+do $$ begin perform public.kartkommentar_flytta('00000000-0000-0000-0000-0000000000a1', 'omrade:888', 'marker:999'); raise exception 'borde nekats'; exception when sqlstate '55000' then null; end $$;
+reset role;
+select pg_temp.kolla('flytt från en markering som finns kvar nekas och kommentaren ligger kvar', (select count(*) = 2 from public.kartkommentar where id in ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000d4') and yta_nyckel in ('marker:888', 'omrade:888')));
+-- Samma markering på ett ANNAT objekt påverkar inte: kontrollen gäller objektet som anges.
+select set_config('app.kartkommentar_import', 'on', false);
+insert into public.kartkommentar (id, objekt_id, yta_nyckel, text, skapad_av, skapad_at, andrad_at) values ('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-0000000000a2', 'marker:888', 'Annat objekt, ingen sådan markering', '00000000-0000-0000-0000-00000000000c', now(), now());
+select set_config('app.kartkommentar_import', '', false);
+set role authenticated; select set_config('test.uid', '00000000-0000-0000-0000-0000000000b0', false);
+select public.kartkommentar_flytta('00000000-0000-0000-0000-0000000000a2', 'marker:888', 'marker:999');
+reset role;
+select pg_temp.kolla('markeringen finns på ett annat objekt: den här kommentaren är föräldralös och får flyttas', (select yta_nyckel = 'marker:999' from public.kartkommentar where id = '00000000-0000-0000-0000-0000000000d5'));
+-- Raderas markeringen blir kommentaren flyttbar.
+set role authenticated; delete from public.planering_markeringar where objekt_id = '00000000-0000-0000-0000-0000000000a1' and marker_id = '888'; select public.kartkommentar_flytta('00000000-0000-0000-0000-0000000000a1', 'marker:888', 'marker:999'); reset role;
+select pg_temp.kolla('efter radering går flytten', (select yta_nyckel = 'marker:999' from public.kartkommentar where id = '00000000-0000-0000-0000-0000000000d3'));
+
 -- 5. Anon får inte köra funktionerna.
 set role anon;
 do $$ begin perform public.kartkommentar_flytta('00000000-0000-0000-0000-0000000000a1', 'marker:333', 'marker:444'); raise exception 'borde nekats'; exception when insufficient_privilege then null; end $$;

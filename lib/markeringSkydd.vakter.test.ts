@@ -1,5 +1,6 @@
 // Symboler och kommentarer får aldrig försvinna eller dubbleras (Martin 2026-12-05): vakter mot sidans inkoppling. Beteendet bevisas av de rena testerna
 // (markeringSkydd*.test.ts, markeringSynkKo.radera.test.ts, SQL-testet); här låses att sidan faktiskt går genom dem — ingen raderingsväg förbi frågan, ingen utsättning förbi dubbeltrycksskyddet.
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -46,10 +47,16 @@ describe('ingen kommentar blir föräldralös: alla raderingsvägar för en symb
   });
   it('Flytta: nästa NYA markering som den här enheten satte efter raderingen får kommentarerna (inte en som kom från en annan skärm)', () => {
     expect(sida).toContain("Number(m.id) >= p.tid && !m.andradAv && (m.isMarker || m.isLine || m.isZone || m.isArrow)");
-    expect(sida).toContain('void kkRef.current.flytta(p.fran, nyckelFor(ny))');
+    expect(sida).toContain('void flyttaKommentar(p.fran, nyckelFor(ny))');
+  });
+  it('flytten skickar först den lokala kön (raderingen ska ha nått servern) — databasen flyttar bara från en markering som inte finns kvar', () => {
+    expect(sida).toContain('try { await skickaVantandeForst(8000); } catch { /* kön försöker igen själv */ }\n    return kkRef.current.flytta(fran, till);');
+    const mig = readFileSync(join(process.cwd(), 'supabase/migrations/20261205213000_markeringar_aldrig_foraldralosa.sql'), 'utf8');
+    expect(mig).toContain("where objekt_id = p_objekt and marker_id = v_fran_id");
+    expect(mig).toContain("errcode = '55000'");
   });
   it('en sammanslagen basväg tar med sig den absorberades kommentarer', () => {
-    expect(sida).toContain('void kkRef.current.flytta(markerNyckel(absorberad.id), markerNyckel(overlevare.id));');
+    expect(sida).toContain('void flyttaKommentar(markerNyckel(absorberad.id), markerNyckel(overlevare.id));');
   });
 });
 

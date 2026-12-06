@@ -39,5 +39,8 @@ mutant "flytta behåller inte tiden" "s/new.andrad_at  := old.andrad_at;/new.and
 mutant "Vidas nyckel kan flyttas" "s/(marker|omrade):\[A-Za-z0-9_.-\]+\$' or p_till/(marker|omrade|hansyn):[A-Za-z0-9_.-]+\$' or p_till/"
 mutant "ingen medarbetarkontroll" "s/if public.korvy_min_medarbetare() is null then/if false then/"
 mutant "flaggan nollställs inte" "s/perform set_config('app.kartkommentar_flytta', '', true);/null;/"
+mutant "flytt från levande markering tillåts" "s/if exists (select 1 from public.planering_markeringar where objekt_id = p_objekt and marker_id = v_fran_id) then/if false then/"
+mutant "kontrollen ignorerar objektet" "s/where objekt_id = p_objekt and marker_id = v_fran_id) then/where marker_id = v_fran_id) then/"
+mutant "kontrollen jämför fel id" "s/marker_id = v_fran_id) then/marker_id = p_fran) then/"
 mutant "anon får köra flytta" "s/revoke all on function public.kartkommentar_flytta(uuid, text, text) from public, anon;/grant execute on function public.kartkommentar_flytta(uuid, text, text) to anon;/"
 echo "alla mutanter dödade"

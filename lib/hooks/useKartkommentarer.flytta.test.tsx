@@ -10,11 +10,11 @@ import type { KoDb } from '../kartkommentarKo';
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-function montera(db: any) {
+function montera(db: any, flyttaVantaMs?: readonly number[]) {
   let ut!: KartkommentarerUt;
   const cont = document.createElement('div');
   const root = createRoot(cont);
-  function App() { ut = useKartkommentarer({ objektId: 'obj-1', minId: 'm1', minNamn: 'Martin', db: db as KoDb }); return null; }
+  function App() { ut = useKartkommentarer({ objektId: 'obj-1', minId: 'm1', minNamn: 'Martin', db: db as KoDb, flyttaVantaMs }); return null; }
   act(() => { root.render(<App />); });
   return () => ut;
 }
@@ -48,5 +48,33 @@ describe('useKartkommentarer.flytta', () => {
     let n: number | null = -1;
     await act(async () => { n = await ut().flytta('marker:1', 'marker:2'); });
     expect(n).toBeNull();
+  });
+  it('markeringen finns kvar på servern (55000): försöker igen och flyttar när raderingen nått fram', async () => {
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: { code: '55000', message: 'finns kvar' } })
+      .mockResolvedValueOnce({ data: null, error: { code: '55000', message: 'finns kvar' } })
+      .mockResolvedValueOnce({ data: 1, error: null });
+    const ut = montera({ from: () => tom(), rpc }, [0, 0]);
+    await act(async () => { await Promise.resolve(); });
+    let n: number | null = -1;
+    await act(async () => { n = await ut().flytta('marker:1', 'marker:2'); });
+    expect(rpc).toHaveBeenCalledTimes(3);
+    expect(n).toBe(1);
+  });
+  it('markeringen finns fortfarande kvar efter alla försök: ger null och gissar inte (högst 1 + antal väntetider anrop)', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '55000', message: 'finns kvar' } });
+    const ut = montera({ from: () => tom(), rpc }, [0, 0]);
+    await act(async () => { await Promise.resolve(); });
+    let n: number | null = -1;
+    await act(async () => { n = await ut().flytta('marker:1', 'marker:2'); });
+    expect(rpc).toHaveBeenCalledTimes(3);
+    expect(n).toBeNull();
+  });
+  it('ett annat fel (t.ex. 42501) försöks inte om', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '42501', message: 'nej' } });
+    const ut = montera({ from: () => tom(), rpc }, [0, 0]);
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await ut().flytta('marker:1', 'marker:2'); });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
