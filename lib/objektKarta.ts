@@ -21,7 +21,8 @@ import { effektivGrupp, pagarDel, type ListObjekt, type ObjektGrupper } from './
 import { lasTraktAnalys, listRad } from './traktAnalys/markning';
 
 /** gron = Pågår, gra = Planerade (och avslutade i Avslutade-vyn), ihalig = Oplanerade (saknad/okänd status): en ihålig grå ring */
-export type PrickFarg = 'gron' | 'gra' | 'ihalig';
+/** vit = egenkontrollens lista: månadens stickprov (det du ska göra) — vit med mörk kant så den syns på den ljusa kartan. Planeringen använder den inte. */
+export type PrickFarg = 'gron' | 'gra' | 'ihalig' | 'vit';
 
 export interface KartPrick {
   id: string;
@@ -57,7 +58,7 @@ export const PRICK_LAGER_ID: readonly string[] = [PRICK_LAGER.ring, PRICK_LAGER.
 /** Tryckradie (px) runt fingret när en prick söks — en prick är ~14 px, ett finger träffar inte exakt. */
 export const PRICK_TRYCK_RADIE_PX = 24;
 
-const FARG_PRICK: Record<PrickFarg, string> = { gron: FARG.gron, gra: FARG.text3, ihalig: FARG.text3 };
+const FARG_PRICK: Record<PrickFarg, string> = { gron: FARG.gron, gra: FARG.text3, ihalig: FARG.text3, vit: FARG.text };
 
 /** Grön = en maskin jobbar där. Väntar på skotare är Pågår men ingen maskin är där → grå. */
 const prickFarg = (o: ListObjekt & { fas?: unknown }, g: ReturnType<typeof effektivGrupp>): PrickFarg =>
@@ -102,7 +103,7 @@ export function prickarGeoJson(prickar: readonly KartPrick[]) {
     type: 'FeatureCollection' as const,
     features: prickar.map((p) => ({
       type: 'Feature' as const,
-      properties: { id: p.id, namn: p.namn, farg: FARG_PRICK[p.farg], ihalig: p.farg === 'ihalig' ? 1 : 0, har: p.har ? 1 : 0, varning: p.varning ? 1 : 0, prio: p.prio },
+      properties: { id: p.id, namn: p.namn, farg: FARG_PRICK[p.farg], ihalig: p.farg === 'ihalig' ? 1 : 0, vit: p.farg === 'vit' ? 1 : 0, har: p.har ? 1 : 0, varning: p.varning ? 1 : 0, prio: p.prio },
       geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
     })),
   };
@@ -172,7 +173,7 @@ export const PRICK_LAGER_SPEC = {
     paint: {
       'circle-radius': 7, 'circle-color': ['get', 'farg'] as any,
       'circle-opacity': ['case', ['==', ['get', 'ihalig'], 1], 0, 1] as any,
-      'circle-stroke-color': ['case', ['==', ['get', 'ihalig'], 1], ['get', 'farg'], FARG.text] as any,
+      'circle-stroke-color': ['case', ['==', ['get', 'ihalig'], 1], ['get', 'farg'], ['==', ['get', 'vit'], 1], FARG.bg, FARG.text] as any,
       'circle-stroke-width': ['case', ['==', ['get', 'ihalig'], 1], 3, 2] as any,
       'circle-stroke-opacity': 1,
     },

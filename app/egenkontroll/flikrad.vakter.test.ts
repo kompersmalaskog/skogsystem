@@ -1,4 +1,4 @@
-// Vakt: egenkontrollen har ingen flikrad (Hem, Översikt, Planering, Objekt, Mer). Listan går ut via hemknappen i toppfältet (TopBar),
+// Vakt: egenkontrollen har ingen flikrad (Hem, Översikt, Planering, Objekt, Mer). Listan går ut via hem-glasknappen på kartan (ListKarta),
 // rundvyn via pilen i KartHuvud till listan. Flikraden är undantaget i appen (bara Gallring, Ekonomi och två vyer med egna bottenfält),
 // och rundvyns ark äger botten — se STATUS.md. Kommer en flikrad tillbaka här ska det vara ett beslut, inte en slump.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -24,9 +24,9 @@ describe('egenkontrollen har ingen flikrad', () => {
     expect(traffar).toEqual([]);
   });
 
-  it('listans bottenluft räknas ur safe-area (medSafeBotten), inte ur en flikrads höjd', () => {
-    const kod = readFileSync(join(EK, 'ListDelar.tsx'), 'utf8');
-    expect(kod).toMatch(/BOTTEN_LUFT\s*=\s*medSafeBotten\(AVSTAND\.xl\)/);
-    expect(kod).not.toMatch(/AVSTAND\.xxl\s*\*\s*4/);
+  it('listans bottenluft räknas ur safe-area (medSafeBotten), inte ur en flikrads höjd — listan ligger i KartListaRam', () => {
+    expect(readFileSync(join(EK, 'page.tsx'), 'utf8')).toMatch(/KartListaRam/);
+    const ram = readFileSync(join(ROT, 'components', 'design', 'KartListaRam.tsx'), 'utf8');
+    expect(ram).toMatch(/paddingBottom:\s*medSafeBotten\(AVSTAND\.l\)/);
   });
 });

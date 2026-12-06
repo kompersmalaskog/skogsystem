@@ -4,39 +4,17 @@
 //
 // Formen: ett KORT överst som är ett beslut, sedan månadens dragna objekt, sedan tre kategorier med ETT ord var (Påbörjade, Klara) och
 // under dem länken till allt annat. Får en kategori inget eget ord finns den inte. En rad = en sak: namn, en rad meta, en bilknapp.
+// Sedan 2026-12-06 ligger allt i ett ark ovanpå en karta (components/design/KartListaRam, som planeringens objektlista): raderna direkt
+// på arket, kort upphöjda (KORT_ARK).
 
 import React from 'react';
 import Ikon from '@/components/design/Ikon';
-import { AVSTAND, FARG, FONT, IKON, KORT, RADIE, ROT_MIN_HOJD, TNUM, TRAFFYTA, TYP, VIKT, designCss, KOLUMN_CSS, kolumnRot, medSafeBotten } from '@/lib/design/tokens';
+import { AVSTAND, FARG, IKON, KORT, RADIE, TNUM, TRAFFYTA, TYP, VIKT } from '@/lib/design/tokens';
 import { harKoordinat } from '@/lib/navigera';
 import { kmText } from '@/lib/objektVal';
 import { anmarkningsText, kortDatum } from './format';
 import { vantatText } from '@/lib/egenkontrollStickprov';
 import type { VantandeRad } from '@/lib/egenkontroll';
-
-/** Luft sist: listan har ingen bottennavigation (egenkontrollen går ut via hemknappen i toppfältet), så sista raden ska bara ligga
- *  fri från hemindikatorn. Förut 128 px för att rymma flikraden — nu en död yta om den fick stå kvar. */
-const BOTTEN_LUFT = medSafeBotten(AVSTAND.xl);
-
-export function ListRot({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        minHeight: ROT_MIN_HOJD,
-        ...kolumnRot(),
-        background: FARG.bg,
-        color: FARG.text,
-        fontFamily: FONT,
-        WebkitFontSmoothing: 'antialiased',
-        padding: `${AVSTAND.l}px ${AVSTAND.sidmarginal}px ${BOTTEN_LUFT}`,
-        boxSizing: 'border-box',
-      }}
-    >
-      <style>{designCss}{KOLUMN_CSS}</style>
-      {children}
-    </div>
-  );
-}
 
 export const Bil = () => (
   <svg aria-hidden="true" width={IKON.text} height={IKON.text} viewBox="0 0 24 24" fill="none" stroke={FARG.text} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -109,15 +87,18 @@ export function Objektrad({ r, avstand, onOppna, onNavigera, sista }: {
   );
 }
 
-/** En grupp av rader i ett kort (rubrik ovanför kortet, aldrig inuti). */
+/** Kort INNE i listans ark: arket har kortets färg, så ett kort där ritas upphöjt (annars syns det inte). */
+export const KORT_ARK: React.CSSProperties = { ...KORT, background: FARG.upphojt };
+
+/** En grupp av rader som i planeringens objektlista: etikett ovanför (TYP.micro), raderna direkt på arket. */
 export function RadKort({ rubrik, hogerText, children, testid }: { rubrik: string; hogerText?: string; children: React.ReactNode; testid: string }) {
   return (
-    <section aria-label={rubrik} data-testid={testid} style={{ marginBottom: AVSTAND.xl }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: `0 ${AVSTAND.xs}px ${AVSTAND.xs}px` }}>
+    <section aria-label={rubrik} data-testid={testid}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: `${AVSTAND.l}px 0 ${AVSTAND.s}px` }}>
         <h3 style={{ ...TYP.micro, color: FARG.text2, margin: 0 }}>{rubrik}</h3>
         {hogerText && <span style={{ ...TYP.micro, color: FARG.text2 }}>{hogerText}</span>}
       </div>
-      <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0 }}>{children}</div>
+      <div>{children}</div>
     </section>
   );
 }
@@ -142,20 +123,6 @@ export function Kategorirad({ ord, antal, onOppna, sista }: { ord: string; antal
     >
       <span>{ord}{antal != null && <span style={{ color: FARG.text2, ...TNUM }}> ({antal})</span>}</span>
       <Ikon namn="chevron_right" farg={FARG.text3} />
-    </button>
-  );
-}
-
-/** Tillbaka till huvudlistan (inuti sidan). Blått = navigerar. */
-export function TillbakaRad({ onTillbaka }: { onTillbaka: () => void }) {
-  return (
-    <button
-      type="button"
-      data-testid="tillbaka"
-      onClick={onTillbaka}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: AVSTAND.xs, minHeight: TRAFFYTA.min, marginLeft: -AVSTAND.s, padding: 0, border: 'none', background: 'none', color: FARG.bla, fontFamily: 'inherit', ...TYP.text, cursor: 'pointer' }}
-    >
-      <Ikon namn="chevron_left" storlek={IKON.rad} farg={FARG.bla} />Egenkontroll
     </button>
   );
 }

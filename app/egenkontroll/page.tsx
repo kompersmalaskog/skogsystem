@@ -7,13 +7,22 @@
 // objekt + de som ligger nära det. Dras av databasen vid första läsningen i en ny månad; sidan bara visar det. Valfriheten är orörd — ett tryck
 // på "Starta på ett annat objekt" listar allt som inte redan har en runda, längst väntat först.
 //
+// KARTAN (Martin 2026-12-06: "exakt som planeringsvyn objektkarta"): listan ligger i samma ark/panel som planeringens objektlista
+// (components/design/KartListaRam) ovanpå en karta med objekten som prickar (ListKarta → lib/objektKarta + useObjektPrickar). Vit prick =
+// månadens stickprov, grå = påbörjade och övriga, ihålig = klar (lib/egenkontrollListPrickar). Tryck på en prick = tryck på raden.
+// Kartan visar det listan visar: huvudlistan, eller bara underlistans rader. Inget toppfält: hem är en rund glasknapp på kartan.
+//
 // Avståndet till varje objekt är vägavstånd (OSRM via useVagavstand, samma som objektlistan i planeringen), fågelväg med ~ tills det kommit.
 // Utan position står bilknappen kvar (kartappen vet var du är) men inget avstånd gissas.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Ikon from '@/components/design/Ikon';
-import { AVSTAND, FARG, IKON, KNAPP, KORT, TYP } from '@/lib/design/tokens';
+import { AVSTAND, FARG, IKON, KNAPP, TRAFFYTA, TYP } from '@/lib/design/tokens';
+import KartListaRam from '@/components/design/KartListaRam';
+import { egenkontrollPrickar } from '@/lib/egenkontrollListPrickar';
+import type { KartPrickar } from '@/lib/objektKarta';
+import ListKarta from './ListKarta';
 import { hamtaStickprov, hamtaVantande, type VantandeOversikt } from '@/lib/egenkontroll';
 import { EGENKONTROLL_START_TEXT } from '@/lib/egenkontrollStart';
 import type { ObjektTyp } from '@/lib/egenkontroll';
@@ -23,7 +32,7 @@ import { harKoordinat, startaNavigering } from '@/lib/navigera';
 import { fagelKm } from '@/lib/objektVal';
 import { typLabel } from '@/lib/objekt/typ';
 import { useEnPosition } from './useEnPosition';
-import { BilKnapp, Kategorirad, ListRot, Not, Objektrad, RadKort, TillbakaRad, Typval, radMeta, type Avstand, type RadData } from './ListDelar';
+import { BilKnapp, KORT_ARK, Kategorirad, Not, Objektrad, RadKort, Typval, radMeta, type Avstand, type RadData } from './ListDelar';
 
 type Vy = 'huvud' | 'paborjade' | 'klara' | 'annat';
 
@@ -89,37 +98,56 @@ export default function EgenkontrollListPage() {
 
   const rubrikFor: Record<Exclude<Vy, 'huvud'>, string> = { paborjade: 'Påbörjade', klara: 'Klara', annat: 'Starta på ett annat objekt' };
 
+  // Prickarna: det listan visar just nu (huvudlistan eller underlistan). Byggs före alla tidiga grenar — hooks först.
+  const oppnaRef = useRef(oppna);
+  oppnaRef.current = oppna;
+  const prickar = useMemo<KartPrickar | null>(() => {
+    if (laddar || fel) return null;
+    const p = egenkontrollPrickar(vy, kat, vy === 'annat' ? annatLista : kat.annat);
+    return { ...p, valj: (id: string) => oppnaRef.current({ objekt_id: id }) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- annatLista härleds ur kat.annat/aktivTyp som är med
+  }, [laddar, fel, vy, kat, aktivTyp]);
+
+  const ram = (rubrik: string, innehall: React.ReactNode, vanster?: React.ReactNode) => (
+    <>
+      <ListKarta prickar={prickar} pos={pos} />
+      <KartListaRam rubrik={rubrik} vanster={vanster} testid="egenkontroll-lista" innehallNyckel={vy}>{innehall}</KartListaRam>
+    </>
+  );
+
   // ── Laddar / fel ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   if (laddar) {
-    return <ListRot><p style={{ ...TYP.text, color: FARG.text2, textAlign: 'center', marginTop: AVSTAND.xxl }}>Hämtar egenkontrollerna…</p></ListRot>;
+    return ram('Egenkontroll', <p style={{ ...TYP.text, color: FARG.text2, textAlign: 'center', marginTop: AVSTAND.xl }}>Hämtar egenkontrollerna…</p>);
   }
   if (fel) {
-    return (
-      <ListRot>
-        <div style={{ ...KORT, marginTop: AVSTAND.l }} data-testid="lista-fel">
-          <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.inuti, color: FARG.rod, ...TYP.listtitel }}>
-            <Ikon namn="error" storlek={IKON.rad} farg={FARG.rod} />Kunde inte läsa egenkontrollerna
-          </div>
-          <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.s, wordBreak: 'break-word' }}>{fel}</div>
-          <button type="button" onClick={ladda} style={{ ...KNAPP.sekundar, marginTop: AVSTAND.l }}>Försök igen</button>
+    return ram('Egenkontroll', (
+      <div style={{ ...KORT_ARK, marginTop: AVSTAND.s }} data-testid="lista-fel">
+        <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.inuti, color: FARG.rod, ...TYP.listtitel }}>
+          <Ikon namn="error" storlek={IKON.rad} farg={FARG.rod} />Kunde inte läsa egenkontrollerna
         </div>
-      </ListRot>
-    );
+        <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.s, wordBreak: 'break-word' }}>{fel}</div>
+        <button type="button" onClick={ladda} style={{ ...KNAPP.sekundar, marginTop: AVSTAND.l }}>Försök igen</button>
+      </div>
+    ));
   }
 
   // ── Underlistor ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   if (vy !== 'huvud') {
     const lista = vy === 'paborjade' ? kat.paborjade : vy === 'klara' ? kat.klara : annatLista;
-    return (
-      <ListRot>
-        <TillbakaRad onTillbaka={() => setVy('huvud')} />
-        <h1 style={{ ...TYP.rubrik, margin: `${AVSTAND.s}px 0 ${AVSTAND.l}px` }} data-testid="underrubrik">{rubrikFor[vy]}</h1>
+    const tillbaka = (
+      <button type="button" aria-label="Tillbaka till Egenkontroll" data-testid="tillbaka" onClick={() => setVy('huvud')}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: TRAFFYTA.min, height: TRAFFYTA.min, marginLeft: -AVSTAND.s, padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}>
+        <Ikon namn="chevron_left" storlek={IKON.rad} farg={FARG.bla} />
+      </button>
+    );
+    return ram(rubrikFor[vy], (
+      <>
         {vy === 'annat' && typer.length > 1 && <Typval typer={typer} vald={aktivTyp} onVal={setValdTyp} />}
         {lista.length === 0
           ? <p style={{ ...TYP.text, color: FARG.text2 }}>Inget här.</p>
-          : <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0 }} data-testid={`lista-${vy}`}>{lista.map((r, i) => radEl(r, i === lista.length - 1))}</div>}
-      </ListRot>
-    );
+          : <div data-testid={`lista-${vy}`}>{lista.map((r, i) => radEl(r, i === lista.length - 1))}</div>}
+      </>
+    ), tillbaka);
   }
 
   // ── Huvudlistan ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,8 +157,8 @@ export default function EgenkontrollListPage() {
     kat.klara.length > 0 && { ord: 'Klara', antal: kat.klara.length, vy: 'klara' as const },
   ].filter(Boolean) as { ord: string; antal: number; vy: Exclude<Vy, 'huvud' | 'annat'> }[];
 
-  return (
-    <ListRot>
+  return ram('Egenkontroll', (
+    <>
       {/* BESLUTET: ett kort, inte en räknare. Påbörjad dragen runda först (färdigställ innan du börjar nytt). */}
       {kort ? (
         <div
@@ -141,7 +169,7 @@ export default function EgenkontrollListPage() {
           onClick={() => oppna(kort)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oppna(kort); } }}
           className="press-row"
-          style={{ ...KORT, display: 'flex', alignItems: 'center', gap: AVSTAND.inuti, cursor: 'pointer', marginBottom: AVSTAND.xl }}
+          style={{ ...KORT_ARK, display: 'flex', alignItems: 'center', gap: AVSTAND.inuti, cursor: 'pointer', marginTop: AVSTAND.xs }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ ...TYP.rubrik, overflowWrap: 'anywhere' }}>{kort.namn}</div>
@@ -154,7 +182,7 @@ export default function EgenkontrollListPage() {
           <BilKnapp r={kort} avstand={kortAvstand} onNavigera={navigera} />
         </div>
       ) : (
-        <div style={{ ...KORT, marginBottom: AVSTAND.xl }} data-testid="inget-att-gora">
+        <div style={{ ...KORT_ARK, marginTop: AVSTAND.xs }} data-testid="inget-att-gora">
           <div style={{ ...TYP.listtitel }}>Inget väntar på egenkontroll.</div>
           <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>Listan fylls när ett objekt avslutas.</div>
         </div>
@@ -162,7 +190,7 @@ export default function EgenkontrollListPage() {
 
       {/* MÅNADEN: stickprovet. Före första dragningen står en rad som säger när; ett läsfel är ett fel, aldrig "inget stickprov". */}
       {stickprovFel && (
-        <div style={{ ...KORT, marginBottom: AVSTAND.xl }} data-testid="stickprov-fel">
+        <div style={{ ...KORT_ARK, marginTop: AVSTAND.l }} data-testid="stickprov-fel">
           <div style={{ color: FARG.rod, ...TYP.listtitel }}>Kunde inte läsa månadens stickprov</div>
           <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs, wordBreak: 'break-word' }}>{stickprovFel}</div>
           <button type="button" onClick={ladda} style={{ ...KNAPP.sekundar, marginTop: AVSTAND.m }}>Försök igen</button>
@@ -172,7 +200,7 @@ export default function EgenkontrollListPage() {
         <Not testid="stickprov-ej-borjat">Månadens stickprov dras första gången appen öppnas i en ny månad.</Not>
       )}
       {stickprov != null && kat.manad.length > 0 && (
-        <div style={{ marginBottom: AVSTAND.xl }}>
+        <div>
           <RadKort rubrik="Den här månaden" hogerText={kat.kvar > 0 ? `${kat.kvar} kvar` : 'Alla klara'} testid="manad">
             {kat.manad.map((r, i) => radEl(r, i === kat.manad.length - 1))}
           </RadKort>
@@ -182,21 +210,17 @@ export default function EgenkontrollListPage() {
         </div>
       )}
       {stickprov != null && kat.manad.length === 0 && (
-        <div style={{ marginBottom: AVSTAND.xl }}>
+        <div style={{ marginTop: AVSTAND.l }}>
           <Not testid="forklaring">{forklaringText(stickprov) ?? 'Inga objekt i månadens stickprov.'}</Not>
           <Not testid="dragen">{dragenText(stickprov)}</Not>
         </div>
       )}
 
-      {/* TRE KATEGORIER MED ETT ORD VAR — och en kategori utan eget ord, eller utan innehåll, finns inte. */}
-      {kategorier.length > 0 && (
-        <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0, marginBottom: AVSTAND.rad }} data-testid="kategorier">
-          {kategorier.map((k, i) => <Kategorirad key={k.vy} ord={k.ord} antal={k.antal} onOppna={() => setVy(k.vy)} sista={i === kategorier.length - 1} />)}
-        </div>
-      )}
-      {kat.annat.length > 0 && (
-        <div style={{ ...KORT, paddingTop: 0, paddingBottom: 0, marginBottom: AVSTAND.xl }}>
-          <Kategorirad ord="Starta på ett annat objekt" onOppna={() => { setValdTyp(null); setVy('annat'); }} sista />
+      {/* TRE KATEGORIER MED ETT ORD VAR — och en kategori utan eget ord, eller utan innehåll, finns inte. Raderna direkt på arket, som planeringens lista. */}
+      {(kategorier.length > 0 || kat.annat.length > 0) && (
+        <div style={{ marginTop: AVSTAND.l, borderTop: `1px solid ${FARG.linje}` }} data-testid="kategorier">
+          {kategorier.map((k, i) => <Kategorirad key={k.vy} ord={k.ord} antal={k.antal} onOppna={() => setVy(k.vy)} sista={i === kategorier.length - 1 && kat.annat.length === 0} />)}
+          {kat.annat.length > 0 && <Kategorirad ord="Starta på ett annat objekt" onOppna={() => { setValdTyp(null); setVy('annat'); }} sista />}
         </div>
       )}
 
@@ -212,6 +236,6 @@ export default function EgenkontrollListPage() {
       {(data?.antalUtanDatum ?? 0) > 0 && (
         <Not testid="utan-datum">{data!.antalUtanDatum} äldre objekt saknar avslutsdatum och listas inte här. De kan startas från objektet.</Not>
       )}
-    </ListRot>
-  );
+    </>
+  ));
 }
