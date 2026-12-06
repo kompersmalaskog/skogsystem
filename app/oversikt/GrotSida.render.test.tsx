@@ -24,15 +24,32 @@ function rendera(node: React.ReactElement) { el = document.createElement('div');
 describe('GROT som digitalt A4', () => {
   it('samma svar, grupper och rader som papperet; tryck öppnar trakten, knappen ger PDF', () => {
     const onOppna = vi.fn(), onPdf = vi.fn();
-    const container = rendera(<GrotSida lista={lista} idag={IDAG} hoger={() => null} onOppna={onOppna} onPdf={onPdf} onStang={() => {}} />);
+    const container = rendera(<GrotSida lista={lista} idag={IDAG} onOppna={onOppna} onPdf={onPdf} onStang={() => {}} />);
     const text = container.textContent ?? '';
-    expect(container.querySelector('[data-gs-svar]')!.textContent).toContain('2 trakter · 800 m³ skördat · 1 försenad');
+    expect(container.querySelector('[data-gs-tal]')!.textContent).toBe('ca 290 m³');
+    expect(container.querySelector('[data-gs-svar]')!.textContent).toContain('Ris kvar att skota');
+    expect(container.querySelector('[data-gs-svar]')!.textContent).toContain('2 trakter · 1 försenad');
+    expect(text).not.toContain('skördat');
+    expect(text).not.toContain('Volymen är');
     expect(text).toContain('Markägaren vill ha det bort');
     expect(text).toContain('När det passar · äldst först');
     expect(text).toContain('senast 1 nov · försenad');
+    expect(text).toContain('ca 180 m³');
+    // EN rad under namnet per trakt.
+    expect(container.querySelectorAll('[data-gs-rad="1"] [data-gs-under]').length).toBe(1);
+    expect(container.querySelector('[data-gs-rad="2"] [data-gs-under]')!.textContent).toBe('avverkat 1 sep');
     act(() => (container.querySelector('[data-gs-rad="1"]') as HTMLElement).click());
     expect(onOppna).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
     act(() => (container.querySelector('[data-gs-pdf]') as HTMLElement).click());
     expect(onPdf).toHaveBeenCalled();
+  });
+});
+
+describe('tom lista', () => {
+  it('säger att inget ris ligger kvar och har ingen PDF-knapp', () => {
+    const tom = byggGrotLista({ dim: [], risjobb: [], kopplingar: [], objekt: [], prod: [] }, { idag: IDAG });
+    const c = rendera(<GrotSida lista={tom} idag={IDAG} onOppna={() => {}} onPdf={() => {}} onStang={() => {}} />);
+    expect(c.textContent).toContain('Inget ris ligger kvar');
+    expect(c.querySelector('[data-gs-pdf]')).toBeNull();
   });
 });

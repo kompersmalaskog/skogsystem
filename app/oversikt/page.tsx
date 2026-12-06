@@ -51,7 +51,7 @@ import { lasFramsteg } from '@/lib/overblick/las';
 import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
 import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
 import { tidskravDokument } from '@/lib/tidskrav/a4';
-import { grotDokument } from '@/lib/grotvy/a4';
+import { grotDokument, RIS_TITEL } from '@/lib/grotvy/a4';
 import { GrotSida } from './GrotSida';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
@@ -1376,16 +1376,16 @@ export default function OversiktV2Page() {
           filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
       )}
       {grotSida && grotLista && (
-        <GrotSida lista={grotLista} idag={todayISO} hoger={(r) => (r.staarHar ? `${grotNamnFor(r.staarHar.maskinId)} står här` : null)}
+        <GrotSida lista={grotLista} idag={todayISO}
           onOppna={(r) => { setGrotSida(false); setGrotValt(r.id); }} onPdf={() => setGrotA4(true)} onStang={() => setGrotSida(false)} />
       )}
       {grotA4 && grotLista && (
         <PdfForhandsvisning
           skapa={async () => {
             const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf');
-            return skapaArbetsmiljoPdf(grotDokument(grotLista, todayISO, (r) => (r.staarHar ? `${grotNamnFor(r.staarHar.maskinId)} står här` : null)));
+            return skapaArbetsmiljoPdf(grotDokument(grotLista, todayISO));
           }}
-          filnamn={`grot-${todayISO}`} titel="GROT kvar att skota" onStang={() => setGrotA4(false)} />
+          filnamn={`ris-kvar-${todayISO}`} titel={RIS_TITEL} onStang={() => setGrotA4(false)} />
       )}
       {tkNytt && (
         <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}
