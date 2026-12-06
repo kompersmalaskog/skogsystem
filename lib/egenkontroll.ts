@@ -1424,7 +1424,44 @@ export type RundVy = {
   punkter: EgenkontrollPunkt[];
   /** Det besiktaren sag ute och sjalv noterade. Tillagg, inte punkter att beta av. Aldst forst. */
   observationer: EgenkontrollPunkt[];
+  /** Objektraden för kortet "Innan du börjar" (lib/egenkontrollTraktKort): typ, cert, Vidas text, traktanalysen, larmkoordinaten. Saknas = visas inte. */
+  objektInfo?: Record<string, unknown> | null;
+  /** Vilka av våra maskiner som körde här, ur appens körspår (hyttspar). null = gick inte att läsa; [] = inget spår. */
+  maskinerPaTrakten?: MaskinPaTrakten[] | null;
 };
+
+/** En maskin som körde på trakten: roll, namn och första/sista dagen med körspår. */
+export type MaskinPaTrakten = { roll: 'skordare' | 'skotare'; maskinId: string; namn: string; fran: string; till: string; dagar: number };
+
+/** Gruppera hyttspårets dagrader per roll och maskin. Ren. */
+export function maskinerUrSpar(rader: ReadonlyArray<{ maskin_id: string; roll: string; datum: string }>, namn: ReadonlyMap<string, string>): MaskinPaTrakten[] {
+  const m = new Map<string, MaskinPaTrakten & { d: Set<string> }>();
+  for (const r of rader) {
+    if (r.roll !== 'skordare' && r.roll !== 'skotare') continue;
+    const k = `${r.roll}|${r.maskin_id}`;
+    const f = m.get(k);
+    if (!f) { m.set(k, { roll: r.roll, maskinId: r.maskin_id, namn: namn.get(r.maskin_id) ?? 'Okänd maskin', fran: r.datum, till: r.datum, dagar: 1, d: new Set([r.datum]) }); continue; }
+    f.d.add(r.datum); f.dagar = f.d.size;
+    if (r.datum < f.fran) f.fran = r.datum;
+    if (r.datum > f.till) f.till = r.datum;
+  }
+  return [...m.values()].map(({ d: _d, ...x }) => x).sort((a, b) => (a.roll === b.roll ? a.fran.localeCompare(b.fran) : a.roll === 'skordare' ? -1 : 1));
+}
+
+async function hamtaMaskinerPaTrakten(klient: SupabaseClient, objektId: string): Promise<MaskinPaTrakten[] | null> {
+  try {
+    const { data, error } = await klient.from('hyttspar').select('maskin_id, roll, datum').eq('objekt_id', objektId);
+    if (error) return null;
+    const rader = (data ?? []) as { maskin_id: string; roll: string; datum: string }[];
+    const idn = [...new Set(rader.map((r) => r.maskin_id))];
+    const namn = new Map<string, string>();
+    if (idn.length) {
+      const { data: dm } = await klient.from('dim_maskin').select('maskin_id, visningsnamn').in('maskin_id', idn);
+      for (const d of (dm ?? []) as { maskin_id: string; visningsnamn: string | null }[]) if (d.visningsnamn) namn.set(d.maskin_id, d.visningsnamn);
+    }
+    return maskinerUrSpar(rader, namn);
+  } catch { return null; }
+}
 
 /** Hamtar objektets runda med punkter. Skapar ALDRIG nagot. */
 export async function hamtaRunda(
@@ -1435,7 +1472,7 @@ export async function hamtaRunda(
 
   const { data: objekt, error: objektFel } = await klient
     .from('objekt')
-    .select('id, namn, status, vo_nummer, lat, lng, kartbild_url, kartbild_bounds, areal')
+    .select('id, namn, status, vo_nummer, lat, lng, kartbild_url, kartbild_bounds, areal, typ, cert, anteckningar, vida_struket, trakt_analys, larmkoordinat_lat, larmkoordinat_lng, larmkoordinat_beskrivning')
     .eq('id', objektId)
     .maybeSingle();
 
@@ -1452,7 +1489,10 @@ export async function hamtaRunda(
 
   const runda = valjRunda((rundRader ?? []) as unknown as Egenkontroll[]);
   const o = objekt as unknown as Record<string, unknown>;
+  const maskinerPaTrakten = await hamtaMaskinerPaTrakten(klient as unknown as SupabaseClient, objektId);
   const bas = {
+    maskinerPaTrakten,
+    objektInfo: o,
     objektNamn: (o.namn as string) ?? 'Objekt utan namn',
     objektStatus: (o.status as string) ?? null,
     kartObjekt: {

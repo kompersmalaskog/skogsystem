@@ -651,9 +651,16 @@ describe('BRED SKÄRM (tavla 14): rundan är en panel till höger, kartan fyller
     expect(lage()).toBe('panel');
     expect(grepp()).toBeNull();
     const ram = document.querySelector('[data-testid=karta]')!.closest('div[style*="position: fixed"]') as HTMLElement;
-    expect(ram.style.right).not.toBe('0px');
+    // Panelen är dold från start (Martin 2026-12-05: listan bara innan man börjar) — kartan har hela bredden, "Rundan" tar fram den.
+    expect(ram.style.right).toBe('0px');
     expect(ram.style.transform).toBe('translateZ(0)');
+    expect((document.querySelector('[data-testid=rund-ark]') as HTMLElement).hidden).toBe(true);
     expect(text()).toContain('Notera här');
+    await act(async () => { (document.querySelector('[aria-label="Visa rundan"]') as HTMLElement).click(); });
+    expect(ram.style.right).not.toBe('0px');
+    expect((document.querySelector('[data-testid=rund-ark]') as HTMLElement).hidden).toBe(false);
+    await act(async () => { (document.querySelector('[data-testid=panel-dolj]') as HTMLElement).click(); });
+    expect(ram.style.right).toBe('0px');
   });
 
   it('under 1100 px är det arket som förut (börjar sänkt, med grepp)', async () => {
@@ -661,5 +668,34 @@ describe('BRED SKÄRM (tavla 14): rundan är en panel till höger, kartan fyller
     await montera();
     expect(lage()).toBe('sankt');
     expect(grepp()).not.toBeNull();
+  });
+});
+
+describe('INNAN DU BÖRJAR: förarens kort Hela trakten, en gång per runda', () => {
+  const info = { typ: 'slutavverkning', cert: 'PEFC', anteckningar: 'Spara alla ekar. Kör inte i kärret.', larmkoordinat_lat: 56.05, larmkoordinat_lng: 14.05 };
+
+  it('kommer av sig själv med Vidas text; "Börja rundan" stänger det och det kommer inte igen för samma runda', async () => {
+    vyn.objektInfo = info;
+    vyn.maskinerPaTrakten = [{ roll: 'skordare', maskinId: 'G', namn: 'Giant', fran: '2026-11-19', till: '2026-11-20', dagar: 2 }];
+    await montera();
+    expect(text()).toContain('Spara alla ekar');
+    expect(text()).toContain('Giant 19–20 nov');
+    const knapp = document.querySelector('[data-testid=oversikt-last]') as HTMLElement;
+    expect(knapp.textContent).toBe('Börja rundan');
+    await klick(knapp);
+    expect(localStorage.getItem('ek_trakt_last_v1:runda-1')).toBe('1');
+    await act(async () => { root!.unmount(); });
+    host!.remove(); root = null;
+    await montera();
+    expect(document.querySelector('[data-testid=oversikt-last]')).toBeNull();
+    // ⓘ i huvudet tar fram kortet igen — utan knappen, den är redan tryckt
+    await klick(document.querySelector('[data-testid=trakt-info]')!);
+    expect(text()).toContain('Spara alla ekar');
+    expect(document.querySelector('[data-testid=oversikt-last]')).toBeNull();
+  });
+
+  it('utan objektraden kommer inget kort av sig självt', async () => {
+    await montera();
+    expect(document.querySelector('[data-testid=oversikt-last]')).toBeNull();
   });
 });

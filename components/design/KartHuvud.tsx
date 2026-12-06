@@ -13,6 +13,8 @@
 
 import Link from 'next/link';
 import { forwardRef, type ReactNode } from 'react';
+import type React from 'react';
+import GlasStil from './GlasStil';
 import { AVSTAND, FARG, KOLUMN, LAYOUT, RADIE, TRAFFYTA, TYP } from '@/lib/design/tokens';
 import Ikon from './Ikon';
 
@@ -40,9 +42,67 @@ export type KartHuvudProps = {
   hoger?: ReactNode;
   /** true = täckt kort över en karta; false (standard) = solid rad överst i en sida. */
   flytande?: boolean;
+  /** Planeringsvyns översta rad (bara med `flytande`): tre fristående glasbitar — rund tillbaka-knapp, namnpillret i mitten och
+   *  `hoger` (t.ex. ⓘ) som egen rund knapp. Samma mått och glas som planeringsvyn, så man känner igen sig direkt (Martin 2026-12-06). */
+  glas?: boolean;
 };
 
-const KartHuvud = forwardRef<HTMLElement, KartHuvudProps>(function KartHuvud({ tillbakaHref, tillbakaEtikett, titel, meta, onTryck, tryckEtikett, oppen = false, hoger, flytande = false }, ref) {
+/** Planeringsvyns runda glasknapp (44 px). För `hoger` i glasläget. */
+export const GLAS_RUND: React.CSSProperties = {
+  boxSizing: 'border-box', pointerEvents: 'auto', width: TRAFFYTA.min, height: TRAFFYTA.min, borderRadius: TRAFFYTA.min / 2, flexShrink: 0, padding: 0,
+  display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', cursor: 'pointer', color: FARG.text,
+  WebkitTapHighlightColor: 'transparent',
+};
+
+/** Planeringsvyns ⓘ — samma teckning. */
+export function InfoIkon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M12 11 V16.5" /><circle cx="12" cy="7.8" r="0.6" fill="#fff" />
+    </svg>
+  );
+}
+
+const KartHuvud = forwardRef<HTMLElement, KartHuvudProps>(function KartHuvud({ tillbakaHref, tillbakaEtikett, titel, meta, onTryck, tryckEtikett, oppen = false, hoger, flytande = false, glas = false }, ref) {
+  if (glas && flytande) {
+    return (
+      <header
+        ref={ref}
+        data-testid="kart-huvud"
+        data-flytande="1"
+        data-glas="1"
+        style={{
+          boxSizing: 'border-box', position: 'absolute', top: `calc(${LAYOUT.safeTopp} + ${AVSTAND.s}px)`, left: AVSTAND.l, right: AVSTAND.l,
+          height: KARTHUVUD_HOJD, zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: AVSTAND.m,
+          pointerEvents: 'none', fontFamily: 'inherit', color: FARG.text,
+        }}
+      >
+        <GlasStil />
+        <Link href={tillbakaHref} aria-label={tillbakaEtikett} className="press-scale glas glas-ikon" style={GLAS_RUND}>
+          <Ikon namn="arrow_back" farg={FARG.text} />
+        </Link>
+        <button
+          type="button"
+          className="glas"
+          onClick={onTryck}
+          disabled={!onTryck}
+          aria-label={tryckEtikett ?? titel}
+          aria-expanded={onTryck ? oppen : undefined}
+          style={{
+            boxSizing: 'border-box', pointerEvents: 'auto', flex: '0 1 auto', minWidth: 0, maxWidth: `calc(100% - ${2 * (TRAFFYTA.min + AVSTAND.m)}px)`, height: TRAFFYTA.min,
+            borderRadius: TRAFFYTA.min / 2, padding: `0 ${AVSTAND.l}px`, display: 'flex', alignItems: 'center', gap: AVSTAND.s,
+            color: FARG.text, fontFamily: 'inherit', cursor: onTryck ? 'pointer' : 'default', WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <span style={{ ...TYP.listtitel, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titel}</span>
+          {meta && <span style={{ ...TYP.meta, color: FARG.text2, flexShrink: 0, whiteSpace: 'nowrap' }}>{meta}</span>}
+          {onTryck && <Ikon namn={oppen ? 'expand_less' : 'expand_more'} farg={FARG.text2} />}
+        </button>
+        {hoger ?? <span style={{ width: TRAFFYTA.min, flexShrink: 0 }} aria-hidden="true" />}
+      </header>
+    );
+  }
+
   const innehall = (
     <>
       <span style={{ ...TYP.listtitel, color: FARG.text, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{titel}</span>

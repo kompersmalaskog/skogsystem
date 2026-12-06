@@ -68,9 +68,11 @@ export type RundArkProps = {
   ariaLabel?: string;
   /** Bred skärm: panel till höger i stället för ark nederst. Sidan lägger arket i en ruta som slutar RUND_PANEL_YTA från högerkanten. */
   panel?: boolean;
+  /** Bara panelen: dold (kartan har hela bredden). Mätpunkten ligger kvar. Sidan visar knappen "Rundan" som tar fram den. */
+  dold?: boolean;
 };
 
-export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, onDrar, ariaLabel = 'Rundan', panel = false }: RundArkProps) {
+export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, onDrar, ariaLabel = 'Rundan', panel = false, dold = false }: RundArkProps) {
   const rotRef = useRef<HTMLElement | null>(null);
   const toppRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -191,10 +193,11 @@ export default function RundArk({ lage, onLage, topp, children, malRef, onMatt, 
           aria-label={ariaLabel}
           data-testid="rund-ark"
           data-lage="panel"
+          hidden={dold}
           style={{
             position: 'fixed', left: `calc(100% + ${AVSTAND.s}px)`, width: RUND_PANEL_BREDD, top: `calc(${LAYOUT.safeTopp} + ${AVSTAND.s}px)`,
             bottom: medSafeBotten(AVSTAND.s), zIndex: 10, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflowY: 'auto',
-            overscrollBehavior: 'contain', background: FARG.kort, color: FARG.text, fontFamily: 'inherit', borderRadius: RADIE.sheet,
+            overscrollBehavior: 'contain', background: FARG.kort, color: FARG.text, fontFamily: 'inherit', borderRadius: RADIE.sheet, ...(dold ? { display: 'none' } : null),
             ['--rad-max' as string]: 'none',
           } as React.CSSProperties}
         >
