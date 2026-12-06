@@ -34,6 +34,8 @@ const css = `
     position: sticky; top: ${LAYOUT.topbar}; height: ${ROT_MIN_HOJD}; overflow-y: auto;
   }
   .uf-sida-inre { max-width: none; }
+  /* Kortet "Ligger i skogen" behövs inte här: sidan står redan i högra halvan. */
+  .uf-bara-smal { display: none !important; }
 }
 `;
 

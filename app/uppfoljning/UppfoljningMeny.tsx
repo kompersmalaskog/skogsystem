@@ -294,6 +294,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
           <button
             onClick={() => router.push('/uppfoljning/i-skogen')}
             data-skogen-kort
+            className="uf-bara-smal"
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: AVSTAND.m,
               width: `calc(100% - ${AVSTAND.m * 2}px)`, minHeight: TRAFFYTA_ROW, margin: `0 ${AVSTAND.m}px ${AVSTAND.l}px`,
