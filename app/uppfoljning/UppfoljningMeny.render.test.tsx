@@ -96,7 +96,9 @@ describe('UppfoljningMeny', () => {
     })];
     await montera();
     expect(text()).toContain('Edestad Fardig');
-    expect(text()).toContain('legat');            // liggetid → hamnade i oskotat
+    expect(text()).toContain('Skördning klar');  // en rad: klar + liggetid
+    expect(text()).toContain('legat');
+    expect(text()).not.toMatch(/Skördare .* senast här/); // ingen dubbel skördarrad
     expect(text()).not.toContain('skördas ännu');
   });
 

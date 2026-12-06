@@ -105,12 +105,3 @@ describe('hyttspåret', () => {
   });
 });
 
-describe('klar del', () => {
-  it('färdigskördad trakt visas som klar, aldrig grön', () => {
-    const t = paTraktText('Skördare', { namn: 'H8E -26', datum: '2026-12-02' }, '2026-12-06', '2026-12-02');
-    expect(t).toEqual({ text: 'Skördat klart 2 dec · H8E -26', nu: false });
-  });
-  it('utan klart-datum som förut', () => {
-    expect(paTraktText('Skördare', { namn: 'H8E -26', datum: '2026-12-04' }, '2026-12-06', null)?.nu).toBe(true);
-  });
-});

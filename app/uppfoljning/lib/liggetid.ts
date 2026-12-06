@@ -23,3 +23,11 @@ export function liggetidText(sistaAvverkning: string | null | undefined, nu: num
   const man = dag >= 60 ? ` (${Math.round(dag / 30)} mån)` : '';
   return `avverkat ${datum} · legat ${dag} ${dag === 1 ? 'dag' : 'dgr'}${man}`;
 }
+
+/** Listans rad för en färdigskördad trakt: "Skördning klar 2 dec · legat 4 dagar". */
+export function skordningKlarText(sistaAvverkning: string | null | undefined, nu: number): string {
+  if (!sistaAvverkning) return 'Skördning klar';
+  const dag = liggetidDagar(sistaAvverkning, nu);
+  const datum = new Date(sistaAvverkning).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }).replace('.', '');
+  return `Skördning klar ${datum} · legat ${dag} ${dag === 1 ? 'dag' : 'dagar'}`;
+}

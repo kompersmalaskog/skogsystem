@@ -122,12 +122,7 @@ export function skotareSenast(rader: LassRad[], klara: Set<string>): Map<string,
 export interface MaskinPaTrakt { namn: string; datum: string | null }
 
 /** En rad för en maskin på en trakt: grön när den kör där nu, annars grå "senast här". */
-export function paTraktText(roll: 'Skotare' | 'Skördare', m: MaskinPaTrakt | null, idag: string, klart?: string | null): { text: string; nu: boolean } | null {
-  // Är delen klar säger raden det — aldrig grön "kör nu" för en maskin som är färdig här.
-  if (klart) {
-    const vad = roll === 'Skördare' ? 'Skördat' : 'Skotat';
-    return { text: `${vad} klart ${dagText(klart.slice(0, 10), idag)}${m?.namn ? ` · ${m.namn}` : ''}`, nu: false };
-  }
+export function paTraktText(roll: 'Skotare' | 'Skördare', m: MaskinPaTrakt | null, idag: string): { text: string; nu: boolean } | null {
   if (!m || !m.namn) return null;
   if (!m.datum) return null;
   if (arNu(m.datum, idag)) return { text: `${roll} ${m.namn} · ${dagText(m.datum, idag)}`, nu: true };

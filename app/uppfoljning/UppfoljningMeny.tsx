@@ -15,7 +15,7 @@ import { uppskattaGrotM3fub, klampaGrotFaktor, GROT_UTTAGSFAKTOR_DEFAULT, GROT_U
 import { type UppfoljningObjekt } from './lib/transform';
 import { risLage, risLista, risKvarM3, HAMTAT_VISAS_DAGAR } from './lib/ris';
 import { useUppfoljningList, urlIdFor } from './hooks/useUppfoljningList';
-import { liggetidText as liggetid } from './lib/liggetid';
+import { liggetidText as liggetid, skordningKlarText } from './lib/liggetid';
 import { langstLegat, dagOrd } from './lib/iSkogen';
 import { skogenAvObjekt } from './lib/iSkogenSida';
 import { kvarM3, sektionAv, type Sektion } from './lib/sektion';
@@ -161,7 +161,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
   const rad = (o: UppfoljningObjekt, hoger: 'kvar' | 'volym' | 'schablon' | { tal: string; enhet: string } | null, under?: string, underFarg?: string) => {
     const aktiv = aktivFor(o);
     const annu = skordasSet.has(o);
-    const undertext = under ?? (annu ? 'skördas ännu' : liggetidText(o));
+    const undertext = under ?? (annu ? 'skördas ännu' : o.skordningAvslutad ? skordningKlarText(o.sistaAvverkning, Date.now()) : liggetidText(o));
     return (
       <button
         key={o.skordareObjektId || o.skotareObjektId || o.vo_nummer}
@@ -179,7 +179,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
           <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{undertext}</span>
           {hoger === 'kvar' && [
             o.skotarePaTrakt && o.skotarePaTrakt.datum && arNu(o.skotarePaTrakt.datum, idag) ? paTraktText('Skotare', o.skotarePaTrakt, idag) : null,
-            paTraktText('Skördare', o.skordarePaTrakt ?? null, idag, o.skordningAvslutad ? (o.sistaAvverkning || o.skordareLastDate || o.skordarePaTrakt?.datum || null) : null),
+            o.skordningAvslutad ? null : paTraktText('Skördare', o.skordarePaTrakt ?? null, idag),
           ].map((t, i) => t && (
             <span key={i} data-vem={t.nu ? 'nu' : 'senast'} style={{ display: 'block', ...TYP.meta, color: t.nu ? FARG.gron : FARG.text2, marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.text}</span>
           ))}
