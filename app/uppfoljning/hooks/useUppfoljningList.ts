@@ -189,6 +189,10 @@ export function useUppfoljningList(): UseUppfoljningListResult {
         // ── Lass-aggregat (skotare) per objekt_id, ur vyn ──
         const lassAgg = new Map<string, { vol: number; count: number }>();
         const lassMaxDatum = new Map<string, string>();
+        // Första lassdagen per objekt ur helikopter_lass (Opti OCH appen). Behövs när
+        // skotaren bara registrerar i appen och saknar egen dim_objekt-rad (Elefant 26
+        // på Brokamåla 15 V-H -26, 4 dec 2026): då fanns varken start eller senaste dag.
+        const lassMinDatum = new Map<string, string>();
         const lassMaskinMap = new Map<string, string>();
         const lassMaskiner = new Map<string, string[]>();
         lassView.forEach(l => {
@@ -211,6 +215,8 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           if (r.kalla !== 'manuell' && r.datum) {
             const f = lassMaxDatum.get(r.objekt_id);
             if (!f || r.datum > f) lassMaxDatum.set(r.objekt_id, r.datum);
+            const m = lassMinDatum.get(r.objekt_id);
+            if (!m || r.datum < m) lassMinDatum.set(r.objekt_id, r.datum);
           }
         }
 
@@ -374,7 +380,13 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           // "Skördare klar · skotare kör". Härled slutet ur hela gruppen.
           const objektSkordningSlut = entries.map((e: any) => e.skordning_avslutad).filter(Boolean).sort()[0] || null;
           const skSlut = skordareEntry?.end_date || skordareEntry?.skordning_avslutad || objektSkordningSlut || null;
-          const stStart = skotareEntry?.start_date || null;
+          // Skotarens start: dess dim_objekt-rad, annars första lasset på gruppens objekt.
+          let forstaLass: string | null = null;
+          for (const e of entries) {
+            const d = e.objekt_id ? lassMinDatum.get(e.objekt_id) : undefined;
+            if (d && (!forstaLass || d < forstaLass)) forstaLass = d;
+          }
+          const stStart = skotareEntry?.start_date || forstaLass;
           // skotning_avslutad är objektets EGEN klar-signal (Färdigskotad /
           // Avsluta objekt) och kan ligga på vilken rad som helst i gruppen —
           // härled den ur HELA gruppen, symmetriskt med objektSkordningSlut.
@@ -442,6 +454,13 @@ export function useUppfoljningList(): UseUppfoljningListResult {
           for (const e of skotareEntries) {
             const d = lassMaxDatum.get(e.objekt_id);
             if (d && (!stLastDate || d > stLastDate)) stLastDate = d;
+          }
+          // Ingen skotarrad (appens lass på skördarens objekt): läs hela gruppen.
+          if (!stLastDate && skotareEntries.length === 0) {
+            for (const e of entries) {
+              const d = e.objekt_id ? lassMaxDatum.get(e.objekt_id) : undefined;
+              if (d && (!stLastDate || d > stLastDate)) stLastDate = d;
+            }
           }
 
           // Alla objekt_id i VO-gruppen, per roll — så detaljvyn räknar/hämtar över
