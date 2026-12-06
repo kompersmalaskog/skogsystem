@@ -12,6 +12,7 @@ import {
 import { korFotoKo } from './markeringFotoKo';
 import { felText, loggaHamtning } from './hamtning';
 import { medAbortRetry } from './supabaseRetry';
+import type { RaderingsKontext } from './markeringSkydd';
 
 const lyssnare = new Set<() => void>();
 /** Något i kön ändrades (ny ändring, skickad, släppt). Ger en funktion som avprenumererar. */
@@ -67,8 +68,16 @@ function hamtaSynk() {
           if (error) { try { console.error('[Markeringssynk] upsert fel:', error); } catch { /* */ } loggaHamtning('skicka-markering:fel', 0, { vad: 'upsert', antal: rader.length, fel: felText(error) }); }
           return !error;
         },
-        skrivDelete: async (objektId, markerId) => {
-          const { error } = await medAbortRetry(() => supabase.from('planering_markeringar').delete().eq('objekt_id', objektId).eq('marker_id', markerId));
+        skrivDelete: async (objektId, markerId, kontext) => {
+          // Raderingsloggen ska veta VEM, vilken MASKIN och vilken VY (migration 20261206164154): radera_markering() lägger dem som lokala inställningar och raderar.
+          // Saknas funktionen (migrationen inte körd) raderar vi direkt som förut — en radering får aldrig stoppas av loggningen.
+          const direkt = () => supabase.from('planering_markeringar').delete().eq('objekt_id', objektId).eq('marker_id', markerId);
+          const { error } = await medAbortRetry(async () => {
+            if (!kontext) return direkt();
+            const r = await supabase.rpc('radera_markering', { p_objekt: objektId, p_marker: markerId, p_vy: kontext.vy, p_maskin: kontext.maskin });
+            if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) return direkt();
+            return r;
+          });
           if (error) { try { console.error('[Markeringssynk] delete fel:', error); } catch { /* */ } loggaHamtning('skicka-markering:fel', 0, { vad: 'delete', fel: felText(error) }); }
           return !error;
         },
@@ -93,9 +102,9 @@ export async function laggMarkeringUpsert(objektId: string, marker: Record<strin
 }
 
 /** Markerar en markering som borttagen lokalt (grav tills servern bekräftat) — och sätter igång kön. */
-export async function laggMarkeringDelete(objektId: string, markerId: string): Promise<void> {
+export async function laggMarkeringDelete(objektId: string, markerId: string, kontext?: RaderingsKontext | null): Promise<void> {
   const { ko } = await hamtaSynk();
-  await ko.laggDelete(objektId, markerId);
+  await ko.laggDelete(objektId, markerId, kontext);
   void korMarkeringSynk(true);
 }
 

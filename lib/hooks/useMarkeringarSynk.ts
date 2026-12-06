@@ -11,6 +11,7 @@
 //     upserten gjorts, en misslyckad upsert loggades bara, och den såg ren ut för alltid).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RaderingsKontext } from '../markeringSkydd';
 import { hamtaMarkeringarSammanfogade, korMarkeringSynk, laggMarkeringDelete, laggMarkeringUpsert, lasLokaltForst } from '../markeringSynkKo';
 import { tomFotoForMarkering } from '../markeringFotoKo';
 import type { ServerRad } from '../markeringSynk';
@@ -47,6 +48,8 @@ export interface MarkeringarSynkIn<M extends { id: string | number }> {
   setUppdaterar?: (b: boolean) => void;
   /** Vem som sparar (lib/nyttFranPlaneraren): stämplas som `andradAv`/`andradAvNamn` i det som skrivs, så andra skärmar kan säga "Nytt från Martin". Utan den skrivs markeringen som förut. */
   forfattare?: () => { id: string | null; namn: string } | null;
+  /** Vilken vy/maskin en radering görs från (lib/markeringSkydd.raderingsVy): följer med graven till servern, där raderingsloggen sparar det tillsammans med vem som raderade. */
+  raderingsKontext?: () => RaderingsKontext | null;
   /** efter att en hämtning lagts in: `farsk` = serverns rader lästes just nu (annars den sparade bilden) */
   onHamtad?: (r: { markers: M[]; farsk: boolean; efterRefetch: boolean }) => void;
 }
@@ -142,7 +145,7 @@ export function useMarkeringarSynk<M extends { id: string | number }>(i: Markeri
     // Glöm "känd"-status: kommer markeringen tillbaka (Ångra/undo) ska den räknas som NY och sparas igen (en ny ändring ersätter graven).
     refs.persistedIds.current.delete(mid);
     refs.persistedSnapshot.current.delete(mid);
-    try { await laggMarkeringDelete(oid, mid); } catch (e) { console.error('Kunde inte lägga raderingen lokalt:', e); }
+    try { await laggMarkeringDelete(oid, mid, inRef.current.raderingsKontext?.() ?? null); } catch (e) { console.error('Kunde inte lägga raderingen lokalt:', e); }
     // Fotofilen i Storage RÖRS INTE här: Ångra måste kunna ge tillbaka markeringen med sitt foto.
   }, []);
 

@@ -13,6 +13,9 @@ import {
 import { LIVE_RESERV_MASKIN_MIN } from '@/lib/markeringLive';
 import { laggIKo, prenumereraKartkommentarKo, vantandePosterFor, type KoDb } from '@/lib/kartkommentarKo';
 
+/** Standardväntan mellan försök när markeringen ännu finns kvar på servern. */
+export const FLYTTA_VANTA_MS: readonly number[] = [1500, 4000, 10000];
+
 export interface KartkommentarerIn {
   /** Objektet som skrivs till (kommentarer läggs alltid här). */
   objektId: string | undefined;
@@ -21,6 +24,8 @@ export interface KartkommentarerIn {
   /** Inloggad medarbetares id och namn (författaren). Null = ingen kan skriva. */
   minId: string | null;
   minNamn: string | null;
+  /** Väntetider (ms) mellan nya försök när databasen säger att markeringen ännu finns kvar (raderingen ligger kvar i den lokala kön). Default 1,5 s / 4 s / 10 s. */
+  flyttaVantaMs?: readonly number[];
   /** Admin får radera andras kommentarer (aldrig ändra deras text). */
   arAdmin?: boolean;
   db?: KoDb;
@@ -45,6 +50,8 @@ export interface KartkommentarerUt {
   lagg: (nyckel: string, text: string, viktigt?: string | null) => void;
   andra: (id: string, text: string, viktigt?: string | null) => void;
   radera: (id: string) => void;
+  /** Flyttar ALLA kommentarer på `fran` till `till` (en raderad markerings kommentarer till en ny) via databasfunktionen kartkommentar_flytta, och läser om. Resolvar antalet flyttade, eller null om det inte gick. */
+  flytta: (fran: string, till: string) => Promise<number | null>;
   /** Larmkortets rad per nyckel: den senaste kommentaren med namn ("Daniel: Stolpe lutar"). */
   larmKommentarer: Record<string, string>;
   /** Alla kommentarer per nyckel, den senaste först (larmkortets "fler kommentarer"). */
@@ -159,5 +166,25 @@ export function useKartkommentarer(i: KartkommentarerIn): KartkommentarerUt {
     setKoVersion((v) => v + 1);
   }, [rader, i.minId, i.arAdmin]);
 
-  return { rader, laddad, lasFel, viktigtStod, lagg, andra, radera, larmKommentarer, larmKommentarListor };
+  // Databasen flyttar bara från en markering som INTE finns kvar (SQLSTATE 55000). Raderingen kan ligga i den lokala kön en stund: försök igen några gånger.
+  const flyttaVanta = i.flyttaVantaMs ?? FLYTTA_VANTA_MS;
+  const flytta = useCallback(async (fran: string, till: string): Promise<number | null> => {
+    if (!i.objektId) return null;
+    for (let forsok = 0; ; forsok++) {
+      try {
+        const { data, error } = await (dbRef.current as any).rpc('kartkommentar_flytta', { p_objekt: i.objektId, p_fran: fran, p_till: till });
+        if (error) {
+          if (error.code === '55000') {
+            if (forsok < flyttaVanta.length) { await new Promise((r) => setTimeout(r, flyttaVanta[forsok])); continue; }
+          }
+          try { console.error('[Kommentarer] flytt fel:', error); } catch { /* */ }
+          return null;
+        }
+        void las();
+        return typeof data === 'number' ? data : 0;
+      } catch { return null; }
+    }
+  }, [i.objektId, las, flyttaVanta]);
+
+  return { rader, laddad, lasFel, viktigtStod, lagg, andra, radera, flytta, larmKommentarer, larmKommentarListor };
 }
