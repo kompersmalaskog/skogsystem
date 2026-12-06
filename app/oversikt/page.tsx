@@ -16,7 +16,6 @@ import type { OversiktObjekt, Maskin, MaskinKoItem } from './oversikt-types';
 import { STATUS_AKTIV, STATUS_AVSLUTADE } from './oversikt-types';
 import { dagarSedan, type PlatsForslag } from '../maskinflytt/senastePlats';
 import { hamtaMaskinPlatser } from '../maskinflytt/maskinPlatser';
-import { narText } from '@/lib/maskinerNu';
 import { paBackenKvar } from '@/lib/skotat';
 import { hamtaSkordMapV2, type SkordAggV2 } from './skord-data';
 import { beraknaForslag, arSkotare, maskinAktiv, tomtForslag, markeraOkanda, koNamn, arGrotKo, type MaskinForslag, type MaskinRad, type MaskinTyp, type KoPost } from './nasta-v2';
@@ -40,6 +39,8 @@ import GrotObjektArk, { type ArkKo, type ArkSkotare } from './GrotObjektArk';
 import { useGrotVagAvstand } from './grot-avstand';
 import { KNAPP, KNAPP_LITEN, SheetBas, Grabber, VarningLista, SvgRing } from './ark-delar';
 import { MinPlan } from './MinPlan';
+import { MaskinerRad, MaskinKort } from './MaskinerLista';
+import { maskinKort, maskinRader, maskinStatus, sammanfattning, skyltText, type MaskinIn } from './maskinLage';
 import { kortNamn, kortaNamn } from './kortNamn';
 import { trakterGrupper } from './trakterLista';
 import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } from './TrakterPanel';
@@ -227,7 +228,11 @@ export default function OversiktV2Page() {
   const [fel, setFel] = useState(false);
   const [selMaskin, setSelMaskin] = useState<string | null>(null);
   const [selObjekt, setSelObjekt] = useState<string | null>(null); // förman tryckte på en prick
-  const minPos = useMinPosition(!!(selMaskin || selObjekt)); // din position för km i Kör dit — frågas först när ett ark öppnas
+  // Översiktskartan, enklare (2026-12-06): den hopfällda raden "Maskiner · …" längst ner och kortet för maskinens trakt.
+  const [listaOppen, setListaOppen] = useState(false);
+  const [kortMaskin, setKortMaskin] = useState<string | null>(null);
+  const maskinTryckRef = useRef<(id: string) => void>(() => {});
+  const minPos = useMinPosition(!!(selMaskin || selObjekt || kortMaskin)); // din position för km i Kör dit — frågas först när ett ark öppnas
   const [zoomNiva, setZoomNiva] = useState(9);
   const [koPreview, setKoPreview] = useState<OversiktObjekt[] | null>(null); // live drag-ordning för vald maskin
 
@@ -526,12 +531,6 @@ export default function OversiktV2Page() {
     } else setMapReady(true);
   }, []);
 
-  // Etiketten är en SKYLT, inte en mening: maskinnamnet (name-div) + "→ nästa". Inga km (de bor i arket).
-  const sublabelText = useCallback((f: MaskinForslag): string => {
-    const nasta = nastaAv(f);
-    if (nasta) return `→ ${kortNamn(koNamn(nasta))}`;
-    return f.okand === 'ko' ? '· kön ej läst' : f.okand === 'skord' ? '· förslag ej läst' : f.okand === 'grot' ? '· GROT ej läst' : '· inget planerat'; // ett läsfel är aldrig "inget planerat"
-  }, []);
 
   const layoutLabels = useCallback(() => {
     const map = mapRef.current; if (!map) return;
@@ -607,28 +606,8 @@ export default function OversiktV2Page() {
       entries.forEach((e) => { e.mm.square.style.display = 'block'; const sel = e.mid === S; e.mm.label.style.display = sel ? 'flex' : 'none'; e.mm.sub.style.display = 'block'; });
       return;
     }
-    const CL = 40; const used = new Set<number>();
-    entries.forEach((e, i) => {
-      if (used.has(i)) return;
-      const group = [e]; used.add(i);
-      for (let j = i + 1; j < entries.length; j++) { if (used.has(j)) continue; if (Math.hypot(e.x - entries[j].x, e.y - entries[j].y) < CL) { group.push(entries[j]); used.add(j); } }
-      if (group.length === 1) {
-        e.mm.square.style.display = 'block'; e.mm.label.style.display = 'flex';
-        e.mm.sub.style.display = z >= THRESHOLD_ZOOM ? 'block' : 'none'; // < z11: bara maskinnamnet
-        return;
-      }
-      group.forEach((g) => { g.mm.square.style.display = 'none'; g.mm.label.style.display = 'none'; });
-      const cx = group.reduce((s, g) => s + g.x, 0) / group.length, cy = group.reduce((s, g) => s + g.y, 0) / group.length;
-      const center = map.unproject([cx, cy]);
-      const saknarNasta = group.some((g) => !nastaAv(g.f));
-      const el = document.createElement('div'); el.style.cssText = 'position:relative;width:0;height:0;cursor:pointer;z-index:2'; // z 2: över de brådskande GROT-prickarna (z 1), som maskinerna
-      const sq = document.createElement('div');
-      sq.style.cssText = `position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:7px;background:${FARG.bla};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;box-shadow:0 1px 5px rgba(0,0,0,0.45)`;
-      sq.textContent = String(group.length); el.appendChild(sq);
-      if (saknarNasta) { const dot = document.createElement('div'); dot.style.cssText = `position:absolute;left:12px;top:-17px;width:9px;height:9px;border-radius:50%;background:${FARG.orange};box-shadow:0 0 0 1.5px #000`; el.appendChild(dot); } // någon i klustret saknar nästa
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); map.easeTo({ center: [center.lng, center.lat], zoom: Math.min(16, map.getZoom() + 2.5), duration: 450 }); }); // zooma in → de delar på sig
-      clusterMarkersRef.current.push(new window.maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([center.lng, center.lat]).addTo(map));
-    });
+    // Ingen klustring (Martin 2026-12-06): den blå "2"-rutan sa ingenting. Varje maskin är sin skylt; skyltar som krockar staplas av layoutLabels.
+    entries.forEach((e) => { e.mm.square.style.display = 'block'; e.mm.label.style.display = 'flex'; e.mm.sub.style.display = 'none'; });
   }, []);
 
   useEffect(() => {
@@ -639,14 +618,14 @@ export default function OversiktV2Page() {
     });
     mapRef.current = map;
     try { map.touchZoomRotate.disableRotation(); } catch { /* äldre */ }
-    map.addControl(new window.maplibregl.AttributionControl({ customAttribution: FORARKARTA_ATTRIBUTION, compact: true }));
+    map.addControl(new window.maplibregl.AttributionControl({ customAttribution: FORARKARTA_ATTRIBUTION, compact: false }), 'top-right'); // text, ingen knapp (den kompakta ⓘ-knappen vid högerkanten sa ingenting)
     map.on('load', () => {
       map.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'clr'], 'line-width': ['get', 'w'], 'line-dasharray': [2, 2], 'line-opacity': ['get', 'op'] } });
       setMapStyleLoaded(true);
     });
     map.on('move', () => { layoutMachines(); layoutLabels(); layoutStopChips(); }); map.on('zoom', () => { layoutMachines(); layoutLabels(); layoutStopChips(); setZoomNiva(map.getZoom()); });
-    map.on('click', () => { setSelMaskin(null); setSelObjekt(null); setGrotOppen(false); setGrotValt(null); }); // tryck på kartan stänger alla ark, även GROT
+    map.on('click', () => { setSelMaskin(null); setSelObjekt(null); setGrotOppen(false); setGrotValt(null); setListaOppen(false); setKortMaskin(null); }); // tryck på kartan stänger alla ark, även GROT
     return () => {
       machMarkersRef.current.forEach((m) => m.marker.remove()); machMarkersRef.current.clear();
       dotsRef.current.forEach((d) => d.marker.remove()); dotsRef.current.clear();
@@ -805,13 +784,15 @@ export default function OversiktV2Page() {
       if (!entry) {
         const container = document.createElement('div'); container.style.cssText = 'position:relative;width:0;height:0';
         const square = document.createElement('div');
-        square.style.cssText = `position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:${FARG.text3};border:2px solid ${FARG.bg};box-sizing:border-box;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.4)`;
+        // Maskinen är en VIT SKYLT med namnet (Martin 2026-12-06) och en liten prick där den står. Gammal position: grå skylt med datumet.
+        square.style.cssText = `position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:${FARG.text};border:2px solid ${FARG.bg};box-sizing:border-box;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.4)`;
         const label = document.createElement('div');
-        label.style.cssText = `position:absolute;left:16px;top:-16px;display:flex;flex-direction:row;align-items:baseline;gap:4px;padding:6px 11px;background:${CHIP_BG};border-radius:10px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.35)`;
-        const name = document.createElement('div'); name.style.cssText = `font-size:14px;font-weight:600;color:${FARG.text}`; name.textContent = namn;
-        const sub = document.createElement('div'); sub.style.cssText = 'font-size:13px';
+        label.style.cssText = `position:absolute;left:12px;top:-15px;display:flex;flex-direction:row;align-items:center;min-height:30px;padding:0 12px;background:${FARG.text};border-radius:15px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.35)`;
+        label.setAttribute('data-maskin-skylt', mid);
+        const name = document.createElement('div'); name.style.cssText = `font-size:14px;font-weight:600;color:${FARG.bg}`; name.textContent = namn;
+        const sub = document.createElement('div'); sub.style.cssText = 'display:none';
         label.appendChild(name); label.appendChild(sub);
-        const onClick = (e: Event) => { e.stopPropagation(); if (!kanOppnaArkRef.current) return; setSelObjekt(null); setSelMaskin((prev) => (prev === mid ? null : mid)); }; // ref: lyssnaren sätts en gång, rollen kan komma efteråt
+        const onClick = (e: Event) => { e.stopPropagation(); maskinTryckRef.current(mid); }; // ref: lyssnaren sätts en gång, rollen och datan kan komma efteråt
         square.addEventListener('click', onClick); label.addEventListener('click', onClick);
         container.appendChild(square); container.appendChild(label);
         const marker = new window.maplibregl.Marker({ element: container, anchor: 'center' }).setLngLat([f.koordinat.lng, f.koordinat.lat]).addTo(map);
@@ -819,32 +800,40 @@ export default function OversiktV2Page() {
       } else entry.marker.setLngLat([f.koordinat.lng, f.koordinat.lat]);
       // En maskin ser ut som en maskin: rollfärgen (skördare lila, skotare turkos — lib/sparStil). En position äldre än en timme ser
       // ALDRIG färsk ut: grå ruta och tiden efter namnet ("Wisent · igår"), samma regel och text som Planeringens maskinprickar (lib/maskinerNu).
-      const tp = positions.get(mid)?.tidpunkt ?? null;
-      const alder = tp ? narText(tp.length > 10 ? tp : null, tp.length <= 10 ? tp : null, new Date()) : { farsk: false, nar: 'tid okänd' };
-      (entry.label.firstChild as HTMLDivElement).textContent = alder.farsk ? namn : `${namn} · ${alder.nar}`;
-      (entry.label.firstChild as HTMLDivElement).style.color = alder.farsk ? FARG.text : FARG.text2;
-      // Vit prick (Martin 2026-11-06: "ta bort färgerna" — kartan bär EN färg, orange för traktanalysen). Rollen står i arket ("Skördar …"/"Skotar …");
-      // rollfärgerna lever kvar där spåren ritas (Planeringen, hytten).
-      entry.square.style.background = alder.farsk ? FARG.text : FARG.text3;
-      entry.sub.textContent = sublabelText(f); // bara "→ nästa" / "· inget planerat"; km finns i arket
-      entry.sub.style.color = nastaAv(f) ? FARG.text : FARG.text2; // finns ett nästa är det det viktiga — vitt; annars dämpat
-      if (f.okand) entry.sub.style.color = FARG.orange; // ett läsfel syns: etiketten "ej läst" blir orange
+      // En position äldre än en timme ser ALDRIG färsk ut: grå skylt och tiden efter namnet ("810E · 26 nov") — samma regel som listan (maskinLage).
+      const st = maskinStatus({ tidpunkt: positions.get(mid)?.tidpunkt ?? null, harPosition: true }, new Date());
+      const farsk = st.status === 'kor';
+      (entry.label.firstChild as HTMLDivElement).textContent = skyltText(namn, st.status, st.nar);
+      entry.label.style.background = farsk ? FARG.text : FARG.text2;
+      entry.square.style.background = farsk ? FARG.text : FARG.text2;
+      entry.sub.textContent = ''; // "→ nästa" står i kortet, inte på kartan
     });
     restyleSelection(); layoutLabels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forslag, maskiner, positions, mapStyleLoaded, sublabelText, layoutLabels]);
+  }, [forslag, maskiner, positions, mapStyleLoaded, layoutLabels]);
 
   // Auto-fit en gång (flott-översikt). Hoppas över om en maskin redan är vald → urvals-fit äger kameran (förarläge).
   useEffect(() => {
     const map = mapRef.current; if (!map || !mapStyleLoaded || didFitRef.current) return;
     if (djupLankRef.current.id && !djupLankRef.current.klar) return; // djuplänk väntar → den äger kameran (hanteras i effekten nedan)
     if (selRef.current) { didFitRef.current = true; return; }
+    if (!platserKlar) return; // var maskinerna står är inte läst än — vänta, annars passar kartan in sig på fel saker
+    // Kartan börjar inzoomad på maskinerna som hörts av i dag och trakterna de står på (Martin 2026-12-06: "inte hela länet").
+    // En maskin som inte hörts av på länge drar aldrig ut kartan; hörs ingen av i dag gäller alla maskiner och deras nästa trakt.
+    const nu = new Date();
     const pts: [number, number][] = [];
-    forslag.forEach((f) => { if (f.koordinat) pts.push([f.koordinat.lng, f.koordinat.lat]); const n = nastaAv(f); if (n && n.lat != null && n.lng != null) pts.push([n.lng, n.lat]); });
+    forslag.forEach((f) => {
+      if (!f.koordinat) return;
+      const st = maskinStatus({ tidpunkt: positions.get(f.maskinId)?.tidpunkt ?? null, harPosition: true }, nu).status;
+      if (st !== 'kor' && st !== 'idag') return;
+      pts.push([f.koordinat.lng, f.koordinat.lat]);
+      const o = f.nuObjekt; if (o && o.lat != null && o.lng != null) pts.push([o.lng, o.lat]);
+    });
+    if (!pts.length) forslag.forEach((f) => { if (f.koordinat) pts.push([f.koordinat.lng, f.koordinat.lat]); const n = nastaAv(f); if (n && n.lat != null && n.lng != null) pts.push([n.lng, n.lat]); });
     if (!pts.length) return; didFitRef.current = true;
-    if (pts.length === 1) map.easeTo({ center: pts[0], zoom: 12, duration: 500 });
-    else { const b = new window.maplibregl.LngLatBounds(); pts.forEach((p) => b.extend(p)); map.fitBounds(b, { padding: { top: 60, left: 40, right: 40, bottom: 140 }, maxZoom: 13, duration: 500 }); }
-  }, [forslag, mapStyleLoaded, djupLankKlar]);
+    if (pts.length === 1) map.easeTo({ center: pts[0], zoom: 13, duration: 500 });
+    else { const b = new window.maplibregl.LngLatBounds(); pts.forEach((p) => b.extend(p)); map.fitBounds(b, { padding: { top: 70, left: 50, right: 140, bottom: 110 }, maxZoom: 14, duration: 500 }); }
+  }, [forslag, mapStyleLoaded, djupLankKlar, platserKlar, positions]);
 
   // Djuplänk → centrera + öppna objekt-arket. Körs en gång, när kartan och objekten är redo. Okänt objekt eller
   // objekt utan koordinat → länken släpps och vanliga översikten (auto-inpassning) tar över.
@@ -892,8 +881,9 @@ export default function OversiktV2Page() {
 
     machMarkersRef.current.forEach((mm, mid) => {
       const sel = mid === S;
-      mm.square.style.width = sel ? '28px' : '24px'; mm.square.style.height = sel ? '28px' : '24px';
-      mm.square.style.left = sel ? '-14px' : '-12px'; mm.square.style.top = sel ? '-14px' : '-12px';
+      mm.square.style.width = sel ? '16px' : '12px'; mm.square.style.height = sel ? '16px' : '12px';
+      mm.square.style.left = sel ? '-8px' : '-6px'; mm.square.style.top = sel ? '-8px' : '-6px';
+      mm.label.style.opacity = (!S || sel) ? '1' : '0.28';
       mm.square.style.opacity = (!S || sel) ? '1' : '0.28';
       mm.square.style.boxShadow = sel ? `0 0 0 4px rgba(255,255,255,0.35), 0 1px 4px rgba(0,0,0,0.4)` : '0 1px 4px rgba(0,0,0,0.4)'; // vald = vit ring (blått är bara navigering)
     }); // etikett-/klustersynlighet ägs av layoutMachines (anropas sist)
@@ -1060,8 +1050,10 @@ export default function OversiktV2Page() {
     const ids = new Set<string>();
     if (objektValt) ids.add(objektValt.id);
     if (valt) valt.ko.forEach((p) => ids.add(p.objekt.id));
+    const kortTrakt = kortMaskin ? forslag.get(kortMaskin)?.nuObjekt : null;
+    if (kortTrakt) ids.add(kortTrakt.id);
     return Array.from(ids).sort().join(',');
-  }, [objektValt, valt]);
+  }, [objektValt, valt, kortMaskin, forslag]);
   useEffect(() => {
     if (laddar || fel || !behovNyckel) return;
     const behov = varningarAttLasa(behovNyckel.split(','), varningarRef.current, varningsLasning.current.lastOk, Date.now());
@@ -1306,6 +1298,35 @@ export default function OversiktV2Page() {
     return null;
   }, []);
 
+  // ── MASKINERNA (raden längst ner och kortet) — texten i maskinLage.ts ──
+  const maskinIn = useMemo<MaskinIn[]>(() => {
+    const ut: MaskinIn[] = [];
+    forslag.forEach((f, mid) => ut.push({ id: mid, namn: maskinNamnAv(mid), typ: f.typ, tidpunkt: positions.get(mid)?.tidpunkt ?? null, harPosition: !!f.koordinat, trakt: f.nuObjekt?.namn ?? null }));
+    return ut;
+  }, [forslag, positions, maskinNamnAv]);
+  const raderNu = useMemo(() => maskinRader(maskinIn, new Date()), [maskinIn]);
+  const sammanf = useMemo(() => sammanfattning(raderNu), [raderNu]);
+  maskinTryckRef.current = (mid: string) => {
+    if (!kanOppnaArkRef.current) return;
+    setSelObjekt(null); setSelMaskin(null); setGrotOppen(false); setGrotValt(null); setListaOppen(false); setTrakterOppen(false);
+    setKortMaskin(mid);
+    const f = forslag.get(mid); const map = mapRef.current;
+    const pt = f?.nuObjekt?.lat != null && f.nuObjekt.lng != null ? { lat: f.nuObjekt.lat, lng: f.nuObjekt.lng } : f?.koordinat ?? null;
+    const maskinPt = f?.koordinat ?? pt;
+    if (map && maskinPt) {
+      const H = map.getContainer().clientHeight;
+      map.easeTo({ center: [maskinPt.lng, maskinPt.lat], zoom: Math.max(map.getZoom(), 14), offset: [0, -Math.round(H * 0.22)], duration: 500 }); // ovanför kortet
+    }
+  };
+  const kortF = kortMaskin ? forslag.get(kortMaskin) ?? null : null;
+  const kortVy = useMemo(() => {
+    if (!kortMaskin || !kortF) return null;
+    const mi = maskinIn.find((m) => m.id === kortMaskin); if (!mi) return null;
+    const o = kortF.nuObjekt; const agg = o?.vo_nummer ? skord[o.vo_nummer] : undefined;
+    const n = nastaAv(kortF);
+    return maskinKort({ maskin: mi, volym: o?.volym ?? null, skord: agg ? { skordat: agg.skordat, skotat: agg.skotat, egenSkotning: agg.egenSkotning || !!(o as any)?.egen_skotning } : null, nasta: n && n.id !== o?.id ? koNamn(n) : null }, new Date());
+  }, [kortMaskin, kortF, maskinIn, skord]);
+
   return (
     <div style={{ position: 'relative', height: 'calc(100vh - 56px - env(safe-area-inset-top))', width: '100%', background: FARG.bg, color: FARG.text, fontFamily: FONT, overflow: 'hidden', WebkitFontSmoothing: 'antialiased' }}>
       <style>{designCss}</style>
@@ -1324,7 +1345,7 @@ export default function OversiktV2Page() {
       )}
 
       {/* MENYN — EN knapp nere till höger; listorna (Trakter, GROT, Min plan) väljs här. Orange prick = något behöver dig. */}
-      {!laddar && !fel && kanOppnaArk && !selMaskin && !selObjekt && !grotOppen && !menyOppen && !(planF && planMaskinId) && (
+      {!laddar && !fel && kanOppnaArk && !selMaskin && !selObjekt && !grotOppen && !menyOppen && !listaOppen && !kortMaskin && !(planF && planMaskinId) && (
         <KartMenyKnapp onClick={() => setMenyOppen(true)} prick={kanRedigera && (grotSnart > 0 || trakter.utanMaskin > 0 || tkBehover > 0)} />
       )}
       {menyOppen && (
@@ -1415,29 +1436,25 @@ export default function OversiktV2Page() {
         </div>
       )}
 
-      {/* Maskiner utan plats + N objekt utan plats — samma strip (översiktsläge). Maskinraderna går att trycka på: de öppnar
-          maskin-arket (kö, Ändra ordning, + Lägg till objekt) som för en maskin på kartan. Utan rätt till ark (förare utan giltig
-          maskin, okänd roll) är raderna bara text. */}
-      {!laddar && !fel && !selMaskin && !objektValt && !grotOppen && (utanPosition.length > 0 || utanKoord > 0) && (
-        <div style={{ position: 'absolute', left: AVSTAND.l, right: AVSTAND.l, bottom: `calc(${AVSTAND.l}px + env(safe-area-inset-bottom))`, background: CHIP_BG, borderRadius: RADIE.kort, padding: `${AVSTAND.m}px ${AVSTAND.l}px`, boxShadow: '0 4px 16px rgba(0,0,0,0.35)', zIndex: 6 }}>
-          <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>Utanför kartan</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
-            {utanPosition.map((m) => {
-              const namn = maskinVisningsnamn(m) || m.maskin_id;
-              const posOrd = lasFel.pos ? POS_NU_TEXT : 'ingen position'; // ett läsfel är aldrig "ingen position"
-              const text = <>{namn} <span style={{ color: lasFel.pos ? FARG.orange : FARG.text2 }}>— {posOrd}</span></>;
-              return kanOppnaArk ? (
-                <button key={m.maskin_id} onClick={() => { setSelObjekt(null); setSelMaskin(m.maskin_id); }} aria-label={`Öppna ${namn}, ${posOrd}`}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: AVSTAND.s, width: '100%', minHeight: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', ...TYP.meta, color: FARG.text }}>
-                  <span>{text}</span><span aria-hidden="true" style={{ color: FARG.text2 }}>›</span>
-                </button>
-              ) : (
-                <div key={m.maskin_id} style={{ ...TYP.meta, color: FARG.text }}>{text}</div>
-              );
-            })}
-            {utanKoord > 0 && <div style={{ ...TYP.meta, color: FARG.text2 }}>{utanKoord} objekt utan plats — syns inte på kartan</div>}
-          </div>
-        </div>
+      {/* MASKINERNA — EN hopfälld rad längst ner (Martin 2026-12-06): "Maskiner · 2 kör nu · 1 har inte hörts av". Tryck eller dra upp →
+          en rad per maskin; ett tryck på en maskin flyger dit och öppnar kortet. Maskiner utan position står här ("Ingen position"). */}
+      {!laddar && !fel && platserKlar && !selMaskin && !objektValt && !grotOppen && !menyOppen && !kortMaskin && !trakterOppen && !(planF && planMaskinId) && raderNu.length > 0 && (
+        <MaskinerRad rader={raderNu} text={sammanf.text} orange={sammanf.orange} oppen={listaOppen}
+          onOppna={() => setListaOppen(true)} onStang={() => setListaOppen(false)}
+          onValj={(id) => maskinTryckRef.current(id)}
+          trakter={kanOppnaArk ? { antal: trakter.antal, onOppna: () => { setListaOppen(false); setTrakterOppen(true); } } : null}
+          utanPlats={utanKoord} />
+      )}
+
+      {/* KORTET — trakten maskinen står på, maskinen överst. "Kön och planen" öppnar maskin-arket (kö, Ändra ordning). */}
+      {!laddar && !fel && kanOppnaArk && kortVy && kortMaskin && !selMaskin && !objektValt && !planF && (
+        <MaskinKort vy={kortVy}
+          faror={kortF?.nuObjekt ? varningFran(kortF.nuObjekt.id) : null}
+          telefon={kanRedigera ? (telByMaskin[kortMaskin] ?? null) : null} forarNamn={forarNamnByMaskin[kortMaskin] ?? null}
+          korDit={(kortF?.nuObjekt ?? (kortF ? nastaAv(kortF) : null)) ? <KorDit objekt={(kortF?.nuObjekt ?? nastaAv(kortF!)) as NavObjekt} fran={minPos} /> : null}
+          onPlanering={kortF?.nuObjekt ? () => { window.location.href = `/planering?objekt=${encodeURIComponent(kortF.nuObjekt!.id)}`; } : null}
+          onKo={() => { const id = kortMaskin; setKortMaskin(null); setSelMaskin(id); }}
+          onStang={() => setKortMaskin(null)} />
       )}
 
       {/* MIN PLAN — förarens sida (och förmannens "Visa som förarens plan"). Ligger över kartan; kartan finns ett tryck bort. */}

@@ -38,6 +38,8 @@ export function buildForarkartaStyle(): any {
           // grund. Behåller svaga färgledtrådar (vatten/skog) för orientering.
           'raster-saturation': -0.35,
           'raster-contrast': -0.05,
+          // Lite nedtonad (Martin 2026-12-06): de vita maskinskyltarna och prickarna ska vara det ljusaste på kartan.
+          'raster-brightness-max': 0.9,
         },
       },
     ],
