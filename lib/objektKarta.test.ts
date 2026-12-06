@@ -160,7 +160,8 @@ describe('lagren', () => {
     // Oplanerad = ihålig: ingen fyllning, grå kant (en uttryckskoll på egenskapen ihalig, inte en egen färg)
     const p = PRICK_LAGER_SPEC.prick.paint as any;
     expect(p['circle-opacity']).toEqual(['case', ['==', ['get', 'ihalig'], 1], 0, 1]);
-    expect(p['circle-stroke-color']).toEqual(['case', ['==', ['get', 'ihalig'], 1], ['get', 'farg'], FARG.text]);
+    // Vit (egenkontrollens stickprov) har en MÖRK kant — annars syns en vit prick inte på den ljusa kartan.
+    expect(p['circle-stroke-color']).toEqual(['case', ['==', ['get', 'ihalig'], 1], ['get', 'farg'], ['==', ['get', 'vit'], 1], FARG.bg, FARG.text]);
     expect(p['circle-stroke-opacity']).toBe(1);
   });
   it('sakerstallPrickLager lägger källa + fyra lager en gång (idempotent)', () => {

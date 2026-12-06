@@ -132,8 +132,9 @@ export default function TopBar() {
   // ("Öppna som maskin") — utan den här raden ritades ett "Maskin v1.0.0"-fält ovanpå kartan.
   if (pathname === '/planering' || pathname === '/maskin') return null
   // Rundvyn (/egenkontroll/<objekt>) har ett eget huvud (KartHuvud: pil, objektnamn, antal kvar) — kartan ska ha hela skärmen och
-  // "var är jag" ska stå på ETT ställe. Listan /egenkontroll (utan id) behåller toppfältet.
-  if (pathname.startsWith('/egenkontroll/')) return null
+  // "var är jag" ska stå på ETT ställe. Listan /egenkontroll är sedan 2026-12-06 en karta med listan i ett ark, som planeringens
+  // objektlista: inget toppfält, hem är en rund glasknapp på kartan (app/egenkontroll/ListKarta).
+  if (pathname === '/egenkontroll' || pathname.startsWith('/egenkontroll/')) return null
   // Den ritade kartan (steg 1) har eget huvud (KartHuvud) och hela skärmen.
   if (pathname === '/karta-ritad') return null
 

@@ -15,12 +15,15 @@ const h = vi.hoisted(() => ({
   pushade: [] as string[],
   navigerade: [] as unknown[],
   antalLaddningar: 0,
+  prickar: null as any,
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: (u: string) => h.pushade.push(u) }) }));
 // Flikraden finns inte i egenkontrollen. Mocken ritar en synlig markör (inte null) så att en återinförd <BottomNav /> fäller testerna nedan.
 vi.mock('@/components/BottomNav', () => ({ default: () => <nav data-testid="bottennav" /> }));
 vi.mock('./useEnPosition', () => ({ useEnPosition: () => h.position }));
+// Kartan bakom listan: MapLibre körs inte i jsdom. Mocken sparar vad sidan skickar (prickarna) så testet kan pröva kopplingen.
+vi.mock('./ListKarta', () => ({ default: (p: any) => { h.prickar = p.prickar; return <div data-testid="egenkontroll-karta" />; } }));
 vi.mock('@/lib/hooks/useVagavstand', () => ({ useVagavstand: () => h.vag }));
 vi.mock('@/lib/navigera', async () => {
   const a = await vi.importActual<Record<string, unknown>>('@/lib/navigera');
@@ -94,7 +97,7 @@ const MED_POSITION = { lat: 56.4, lng: 14.8 };
 const UTAN_POSITION = null;
 
 beforeEach(() => {
-  nr = 0; h.vag = {}; h.position = MED_POSITION; h.pushade = []; h.navigerade = []; h.antalLaddningar = 0;
+  nr = 0; h.prickar = null; h.vag = {}; h.position = MED_POSITION; h.pushade = []; h.navigerade = []; h.antalLaddningar = 0;
   h.stickprov = async () => null;
 });
 afterEach(async () => {
@@ -232,7 +235,7 @@ describe('Starta på ett annat objekt', () => {
     h.lista = async () => lista();
     await montera_och_vanta();
     await klicka(tid('kategori-starta-på-ett-annat-objekt'));
-    expect(tid('underrubrik')!.textContent).toBe('Starta på ett annat objekt');
+    expect(tid('egenkontroll-lista-rubrik')!.textContent).toBe('Starta på ett annat objekt');
     expect(tid('typ-slutavverkning')!.getAttribute('aria-selected')).toBe('true');
     expect([...host!.querySelectorAll('[data-testid^="rad-"]')].map((e) => e.getAttribute('data-testid'))).toEqual(['rad-o-Äldst', 'rad-o-Mellan', 'rad-o-Nyast']);
     await klicka(tid('typ-gallring'));
@@ -326,7 +329,7 @@ describe('ingen flikrad: listan går ut via hemknappen i toppfältet, inte via e
     h.lista = async () => medRader();
     await montera_och_vanta();
     await klicka(tid('kategori-påbörjade'));
-    expect(tid('underrubrik')).not.toBeNull();
+    expect(tid('egenkontroll-lista-rubrik')).not.toBeNull();
     expect(tid('bottennav')).toBeNull();
   });
 
@@ -393,5 +396,46 @@ describe('objekt avslutade före startdatumet', () => {
     h.lista = async () => oversikt([rad('Ny', 'ej_startad', '2026-12-02T08:00:00Z')]);
     await montera_och_vanta();
     expect(tid('fore-start')).toBeNull();
+  });
+});
+
+describe('kartan: samma som planeringens objektlista', () => {
+  beforeEach(() => {
+    h.lista = async () => oversikt([
+      rad('a', 'ej_startad', '2026-12-02T10:00:00Z'), rad('b', 'pagaende', '2026-12-02T10:00:00Z'),
+      rad('Annan', 'ej_startad', '2026-12-03T10:00:00Z'), rad('Klar 1', 'klar', '2026-12-01T10:00:00Z'),
+      rad('Utan plats', 'ej_startad', '2026-12-03T10:00:00Z', { lat: null, lng: null }),
+    ]);
+    h.stickprov = async () => dragning(['a']);
+  });
+
+  it('listan ligger i ett ark ovanpå kartan, och kartan får prickarna listan visar (stickprovet vitt, övriga grå, klara inte i huvudlistan)', async () => {
+    await montera_och_vanta();
+    expect(tid('egenkontroll-karta')).not.toBeNull();
+    expect(tid('egenkontroll-lista')).not.toBeNull();
+    expect(tid('egenkontroll-lista-rubrik')!.textContent).toBe('Egenkontroll');
+    await vantaTills(() => !!h.prickar, 'prickarna skickade');
+    const farg = Object.fromEntries(h.prickar.prickar.map((p: any) => [p.id, p.farg]));
+    expect(farg['o-a']).toBe('vit');
+    expect(farg['o-b']).toBe('gra');
+    expect(farg['o-Annan']).toBe('gra');
+    expect(farg['o-Klar 1']).toBeUndefined();
+    expect(farg['o-Utan plats']).toBeUndefined();   // ingen koordinat = bara listan
+  });
+
+  it('tryck på en prick = tryck på raden: rundan öppnas', async () => {
+    await montera_och_vanta();
+    await vantaTills(() => !!h.prickar, 'prickarna skickade');
+    await act(async () => { h.prickar.valj('o-Annan'); });
+    expect(h.pushade).toEqual(['/egenkontroll/o-Annan']);
+  });
+
+  it('en underlista ritar bara sina rader (Klara = ihålig)', async () => {
+    await montera_och_vanta();
+    await klicka(tid('kategori-klara'));
+    await vantaTills(() => !!h.prickar && h.prickar.nyckel.startsWith('klara:'), 'Klaras prickar');
+    expect(h.prickar.prickar.map((p: any) => [p.id, p.farg])).toEqual([['o-Klar 1', 'ihalig']]);
+    await klicka(tid('tillbaka'));
+    await vantaTills(() => h.prickar.nyckel.startsWith('huvud:'), 'huvudlistans prickar tillbaka');
   });
 });
