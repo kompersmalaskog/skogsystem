@@ -131,7 +131,7 @@ import {
 } from '@/lib/egenkontrollOrigo';
 import { AVSLUTA_KONSEKVENS, anmarkningsText, gammalRundaNot, kortDatum } from '../format';
 import { AVSTAND, FARG, INAKTIV, KNAPP, KOLUMN, LAYOUT, RADIE, TRAFFYTA, TYP, designCss, FONT, medSafeBotten } from '@/lib/design/tokens';
-import KartHuvud, { underKartHuvud } from '@/components/design/KartHuvud';
+import KartHuvud, { GLAS_RUND, InfoIkon, underKartHuvud } from '@/components/design/KartHuvud';
 import KartKnapp from '@/components/design/KartKnapp';
 import Ikon from '@/components/design/Ikon';
 import { CentreraKnapp } from '@/components/planering/CentreraKnapp';
@@ -1448,10 +1448,11 @@ export default function EgenkontrollRundaPage() {
             onTryck={() => setFragorOppen({ genomgang: false })}
             tryckEtikett="Visa frågorna"
             oppen={!!fragorOppen}
+            glas
             hoger={
-              <button type="button" data-testid="trakt-info" aria-label="Vad är sagt om trakten" onClick={() => setTraktKortOppen(true)}
-                style={{ flexShrink: 0, width: TRAFFYTA.min, height: TRAFFYTA.min, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: FARG.text, cursor: 'pointer', padding: 0 }}>
-                <Ikon namn="info" />
+              // Som planeringsvyns ⓘ: en egen rund glasknapp till höger om namnet (Martin 2026-12-06: "så lik planeringsvyn det går").
+              <button type="button" data-testid="trakt-info" aria-label="Vad är sagt om trakten" className="press-scale glas glas-ikon" onClick={() => setTraktKortOppen(true)} style={GLAS_RUND}>
+                <InfoIkon />
               </button>
             }
           />
