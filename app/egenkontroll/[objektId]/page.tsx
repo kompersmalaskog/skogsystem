@@ -158,6 +158,8 @@ import { harKoordinat, startaNavigering } from '@/lib/navigera';
 import { fagelKm, kmText } from '@/lib/objektVal';
 import { GUL } from '../svar';
 import { avslutaStatus, sistaSvaret, visaAvslutaRad } from '@/lib/egenkontrollAvsluta';
+import { hansynBild, inteBra, klarTal, klarUnderrad } from '@/lib/egenkontrollKlar';
+import type { ObservationTyp } from '@/lib/egenkontrollObservation';
 import { forval, lasSett, naraPunkt, sparaSett, stegaSett } from '@/lib/egenkontrollSett';
 import { byggEkTraktKort, lasTraktLast, maskinRader, sparaTraktLast } from '@/lib/egenkontrollTraktKort';
 import InfoRam from '@/components/planering/InfoRam';
@@ -178,24 +180,6 @@ function stamBeskrivning(stammar: LatLng[] | null, fel: boolean): string {
   if (fel) return 'Kunde inte läsas — försök igen senare';
   if (stammar.length === 0) return 'Inga hittades för objektet';
   return `${stammar.length.toLocaleString('sv-SE')} stammar ur maskindatan`;
-}
-
-/** Rad i avslutsdialogen. Siffran ar hogerstalld sa tre rader gar att skanna. */
-function Sammanfattningsrad({
-  etikett,
-  varde,
-  farg,
-}: {
-  etikett: string;
-  varde: string;
-  farg?: string;
-}) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16 }}>
-      <span style={{ color: T.t2 }}>{etikett}</span>
-      <span style={{ fontWeight: 600, color: farg ?? T.t1 }}>{varde}</span>
-    </div>
-  );
 }
 
 /**
@@ -883,6 +867,16 @@ export default function EgenkontrollRundaPage() {
   const avsl = avslutaStatus(allaPunkter, provytor);
   const kanAvsluta = !!vy?.egenkontroll && !rundanKlar && avsl.kan && ytorLasta;
   // Gicks rundan for lange sedan for att i dag ska ga som besoksdag? Raknas nar bekraftelsen oppnas, inte vid varje rendering.
+  // Tavla 5: räknas bara när avslutsarket är öppet.
+  const klarTalen = useMemo(() => klarTal(allaPunkter), [allaPunkter]);
+  const inteBraRader = useMemo(
+    () => (visaAvslutsdialog ? inteBra(allaPunkter, observationer, fotoVisade) : []),
+    [visaAvslutsdialog, allaPunkter, observationer, fotoVisade],
+  );
+  const hansynUtanBild = useMemo(
+    () => (visaAvslutsdialog ? hansynBild(allaPunkter, observationer, fotoVisade) : ({ saknas: false } as const)),
+    [visaAvslutsdialog, allaPunkter, observationer, fotoVisade],
+  );
   const gammalRundaNoten = useMemo(
     () => (visaAvslutsdialog ? gammalRundaNot(sistaSvaret(allaPunkter)) : null),
     [visaAvslutsdialog, allaPunkter],
@@ -1064,8 +1058,11 @@ export default function EgenkontrollRundaPage() {
   // FOTO FÖRST (2026-12-03): kameran öppnas i SAMMA tryck (iOS kräver en riktig gest), bilden komprimeras och arket kommer upp.
   const fotoInput = useRef<HTMLInputElement>(null);
   const [fotoObs, setFotoObs] = useState<Blob | null>(null);
-  const taFoto = () => {
+  // Påminnelsen om hänsynsbild i avslutsarket öppnar kameran med "Natur" förvalt (tavla 5).
+  const [fotoStartTyp, setFotoStartTyp] = useState<ObservationTyp | null>(null);
+  const taFoto = (startTyp: ObservationTyp | null = null) => {
     setSparFel(null);
+    setFotoStartTyp(startTyp);
     if (pos.status === 'saknas') pos.forsokIgen();
     fotoInput.current?.click();
   };
@@ -1502,8 +1499,7 @@ export default function EgenkontrollRundaPage() {
                     {!rundanKlar ? (
                       <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'flex-end', gap: AVSTAND.s }}>
                         <KartKnapp ikon="add_location_alt" etikett="Notera här" onClick={noteraHar} stor smalt />
-                        <KartKnapp ikon="photo_camera" etikett="Foto" onClick={taFoto} ordSmalt />
-                        <input ref={fotoInput} type="file" accept="image/*" capture="environment" onChange={fotoValt} style={{ display: 'none' }} data-testid="foto-input" />
+                        <KartKnapp ikon="photo_camera" etikett="Foto" onClick={() => taFoto()} ordSmalt />
                         <KartKnapp ikon="edit" etikett="Rita" onClick={startaRita} ordSmalt />
                       </div>
                     ) : <span />}
@@ -1735,9 +1731,12 @@ export default function EgenkontrollRundaPage() {
         )}
 
         {/* NOTERA HAR / ANDRA EN OBSERVATION. Bildens sokvag bar punktens id (lasbarande - ror inte byggSokvag). */}
+        {/* KAMERANS INPUT ligger alltid i sidan (inte bara bland kartknapparna): avslutsarkets "Ta en bild" öppnar den också. */}
+        {!rundanKlar && <input ref={fotoInput} type="file" accept="image/*" capture="environment" onChange={fotoValt} style={{ display: 'none' }} data-testid="foto-input" />}
         {fotoObs && vy?.egenkontroll && (
           <FotoObservationSheet
             bild={fotoObs}
+            startTyp={fotoStartTyp}
             egenkontrollId={vy.egenkontroll.id}
             position={pos.status === 'ok' ? pos.position : null}
             reservPosition={harKoordinat({ lat: kartLat, lng: kartLng }) ? { lat: kartLat as number, lng: kartLng as number } : null}
@@ -1835,16 +1834,75 @@ export default function EgenkontrollRundaPage() {
                 padding: '20px 16px calc(20px + env(safe-area-inset-bottom))',
                 width: '100%',
                 maxWidth: 480,
+                maxHeight: '92dvh',
+                overflowY: 'auto',
                 fontFamily: T.ff,
               }}
             >
-              <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 6 }}>
-                Avsluta rundan?
+              {/* TAVLA 5 "Rundan är klar": svaret, påminnelsen om hänsynsbild, talen och det som inte var bra - sedan kommentaren och
+                  knappen. Allt räknas i lib/egenkontrollKlar (talen = A4-rapportens: punkterna, aldrig observationerna). */}
+              <div style={{ ...TYP.rubrik, color: FARG.text }}>Rundan är klar</div>
+              <div style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 ${AVSTAND.l}px` }}>
+                {klarUnderrad(vy.objektNamn, allaPunkter.length)}
               </div>
-              <div data-testid="avsluta-konsekvens" style={{ ...TYP.listtitel, color: FARG.text, marginBottom: AVSTAND.xs }}>{AVSLUTA_KONSEKVENS}</div>
-              <div style={{ ...TYP.text, color: FARG.text2, marginBottom: AVSTAND.l }}>
-                Detta sparas som egenkontrollens dokument.
+
+              {hansynUtanBild.saknas && (
+                <div data-testid="klar-hansyn" style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.m, background: FARG.upphojt, borderRadius: RADIE.kort, padding: AVSTAND.m, marginBottom: AVSTAND.l }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ ...TYP.listtitel, color: FARG.orange }}>Ingen bild på hänsynen</div>
+                    <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>
+                      {hansynUtanBild.vad.length > 0 ? `${hansynUtanBild.vad.join(' · ')} – ta en innan du åker` : 'Ta en innan du åker'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="klar-hansyn-foto"
+                    disabled={avslutar}
+                    onClick={() => { setVisaAvslutsdialog(false); taFoto('hansyn'); }}
+                    style={{ ...KNAPP.sekundar, flexShrink: 0, padding: `0 ${AVSTAND.l}px`, ...(avslutar ? INAKTIV : {}) }}
+                  >
+                    Foto
+                  </button>
+                </div>
+              )}
+
+              <div data-testid="klar-tal" style={{ display: 'flex', gap: AVSTAND.s, marginBottom: AVSTAND.l }}>
+                {[
+                  { n: klarTalen.bra, ord: 'Bra', farg: FARG.gron, visa: true },
+                  { n: klarTalen.godkant, ord: 'Godkänt', farg: FARG.text, visa: klarTalen.godkant > 0 },
+                  { n: klarTalen.battre, ord: 'Bättre', farg: FARG.orange, visa: true },
+                  { n: klarTalen.avvikelse, ord: klarTalen.avvikelse === 1 ? 'Avvikelse' : 'Avvikelser', farg: FARG.rod, visa: true },
+                ].filter((t) => t.visa).map((t) => (
+                  <div key={t.ord} style={{ flex: 1, background: FARG.upphojt, borderRadius: RADIE.kort, padding: `${AVSTAND.m}px ${AVSTAND.s}px`, textAlign: 'center' }}>
+                    <div style={{ ...TYP.tal, color: t.n > 0 ? t.farg : FARG.text3 }}>{t.n}</div>
+                    <div style={{ ...TYP.meta, color: FARG.text2 }}>{t.ord}</div>
+                  </div>
+                ))}
               </div>
+              {observationer.length > 0 && (
+                <div style={{ ...TYP.meta, color: FARG.text2, margin: `-${AVSTAND.s}px 0 ${AVSTAND.l}px` }}>
+                  {observationer.length === 1 ? '1 observation' : `${observationer.length} observationer`} · räknas inte i talen
+                </div>
+              )}
+
+              {inteBraRader.length > 0 && (
+                <div data-testid="klar-inte-bra" style={{ marginBottom: AVSTAND.l }}>
+                  <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.xs }}>DET SOM INTE VAR BRA</div>
+                  <div style={{ background: FARG.upphojt, borderRadius: RADIE.kort }}>
+                    {inteBraRader.map((r, i) => (
+                      <div key={r.id} style={{ display: 'flex', gap: AVSTAND.m, alignItems: 'flex-start', padding: `${AVSTAND.m}px`, borderTop: i === 0 ? 'none' : `1px solid ${FARG.linje}` }}>
+                        <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: r.allvar === 'avvikelse' ? FARG.rod : FARG.orange, marginTop: AVSTAND.s, flexShrink: 0 }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ ...TYP.listtitel, color: FARG.text }}>{r.namn}<span style={{ ...TYP.meta, color: FARG.text2 }}>{r.allvar === 'avvikelse' ? ' · avvikelse' : ' · kan bli bättre'}</span></div>
+                          {(r.text || r.harFoto) && (
+                            <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>{[r.text, r.harFoto ? 'foto' : null].filter(Boolean).join(' · ')}</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* GICKS RUNDAN EN ANNAN DAG: slutdagen blir ALLTID i dag - ett datum vi inte matt hittas aldrig pa - men den som avslutar en
                   runda fran i somras ska veta vad rapporten kommer att saga INNAN hen trycker. Texten och regeln ar rena (gammalRundaNot). */}
@@ -1853,23 +1911,6 @@ export default function EgenkontrollRundaPage() {
                   {gammalRundaNoten}
                 </div>
               )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 18 }}>
-                <Sammanfattningsrad etikett="Punkter" varde={`${allaPunkter.length}`} />
-                {observationer.length > 0 && (
-                  <Sammanfattningsrad etikett="Observationer" varde={`${observationer.length}`} />
-                )}
-                <Sammanfattningsrad
-                  etikett="Avvikelser"
-                  varde={`${antalAvvikelser}`}
-                  farg={antalAvvikelser > 0 ? T.red : undefined}
-                />
-                <Sammanfattningsrad
-                  etikett="Kan bli bättre"
-                  varde={`${antalBattre}`}
-                  farg={antalBattre > 0 ? GUL : undefined}
-                />
-              </div>
 
               {/* KOMMENTAREN TILL RAPPORTEN: samma falt som arket under rundan, med det som redan star. Sista chansen - efteraat gar
                   rundan inte att andra. Sparas FORE avslutet; gar det inte avslutas inte rundan. */}
@@ -1886,6 +1927,10 @@ export default function EgenkontrollRundaPage() {
                 <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>Hamnar sist på sida 1. Valfritt.</div>
               </div>
 
+              <div data-testid="avsluta-konsekvens" style={{ ...TYP.listtitel, color: FARG.text }}>{AVSLUTA_KONSEKVENS}</div>
+              <div style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 ${AVSTAND.m}px` }}>
+                Rapporten till Vida finns i rundan när den är avslutad.
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button
                   onClick={avsluta}
