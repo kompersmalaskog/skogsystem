@@ -5,6 +5,8 @@
 // zooma ut → Centrera → sparad nivå · håll in → Spara → "Zoomen sparad" → centreras på den nya nivån · dra och zooma in → Centrera → sparad nivå ·
 // närhet inom 100 m → relativt den sparade nivån → tillbaka · omstart → samma nivå · håll in → tryck utanför → ingenting sparas.
 // Finns ingen Chromium hoppas mätningen över. ZOOM_SKRIV=<mapp> sparar skärmbilderna av valet och bekräftelsen.
+// TIDSOBEROENDE (2026-12-06): testet väntar aldrig en gissad tid — det väntar på händelser (rörelsen har startat och stannat, valet har dykt upp, kvittot har försvunnit),
+// så det ger samma resultat på en seg CI-maskin. ZOOM_STRYP=<faktor> strypar CPU:n i webbläsaren för att bevisa det.
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -49,6 +51,8 @@ function App() {
     map.on('zoomstart', paus);   // nyp har originalEvent redan här
     map.on('zoom', paus);        // hjulet först på zoom-bilderna (uppmätt: zoomstart saknar originalEvent vid hjul)
     W.__map = map;
+    W.__rorelseStarter = 0;   // testets räknare: antal rörelser som startat (movestart), så testet väntar på HÄNDELSER i stället för tid
+    map.on('movestart', () => { W.__rorelseStarter++; });
     // sidans följ-tick: lerp mot närhets-zoomen räknad från förarens grundzoom
     W.__tick = (dist: number | null) => {
       distRef.current = dist;
@@ -114,6 +118,8 @@ async function oppna(b: any, kod: string, maskin: string) {
   await pg.addScriptTag({ content: kod });
   await pg.waitForFunction(() => !!(window as any).__map && (window as any).__map.loaded());
   const cdp = await ctx.newCDPSession(pg);
+  // ZOOM_STRYP=<faktor>: strypa webbläsarens CPU (som en seg CI-maskin) för att visa att testet inte beror på maskinens fart
+  if (process.env.ZOOM_STRYP) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.ZOOM_STRYP) });
   return { ctx, pg, cdp };
 }
 
@@ -123,32 +129,57 @@ const sparad = (pg: any, maskin: string): Promise<string | null> => pg.evaluate(
 const centreraSynlig = (pg: any): Promise<boolean> => pg.evaluate(() => { const k = document.querySelector('[data-testid="centrera-knapp"]') as HTMLElement; return k.getAttribute('aria-hidden') === 'false' && getComputedStyle(k).opacity === '1'; });
 const finns = (pg: any, id: string): Promise<boolean> => pg.evaluate((i: string) => !!document.querySelector(`[data-testid="${i}"]`), id);
 const mitt = async (pg: any, id: string) => { const r = await pg.evaluate((i: string) => { const b = (document.querySelector(`[data-testid="${i}"]`) as HTMLElement).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, id); return r as { x: number; y: number }; };
-const vanta = (pg: any, ms: number) => pg.waitForTimeout(ms);
+const rorelser = (pg: any): Promise<number> => pg.evaluate(() => (window as any).__rorelseStarter);
+const tillsFrame = (pg: any, n = 2) => pg.evaluate(async (k: number) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); }, n);
+
+/**
+ * Vänta tills kartan STANNAT — utan klocka. Maskinens fart ska inte spela roll (CI är seg, och animationer och tröghet går i bildrutor, inte millisekunder):
+ *  1. `fore` (räknaren före gesten): vänta tills en rörelse faktiskt startat (movestart) — hjulet startar sin animation först när scrollZoom hunnit batcha ihop hjulstegen.
+ *  2. sedan: kartan rör sig inte (isMoving/isZooming) och zoomen är densamma i fem bildrutor i rad.
+ * Hänger något är det ett fel som syns som tidsgräns i vitest, inte ett gissat glapp.
+ */
+const lugn = (pg: any, fore?: number) => pg.evaluate(async (f: number | undefined) => {
+  const W = window as any, m = W.__map;
+  const ruta = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+  if (f != null) while (W.__rorelseStarter <= f) await ruta();
+  let stabil = 0, sist = m.getZoom();
+  while (stabil < 5) {
+    await ruta();
+    const z = m.getZoom();
+    if (m.isMoving() || m.isZooming() || z !== sist) stabil = 0; else stabil++;
+    sist = z;
+  }
+}, fore);
+/** Vänta tills ett villkor i sidan är sant (pollar per bildruta, ingen fast tid). */
+const tills = (pg: any, villkor: () => boolean) => pg.waitForFunction(villkor, undefined, { polling: 'raf', timeout: 60000 });
 
 /** Zooma ut med hjulet (riktiga wheel-händelser på kartan). */
 async function hjul(pg: any, delta: number) {
   await pg.mouse.move(195, 300);
-  for (let i = 0; i < 4; i++) { await pg.mouse.wheel(0, delta); await vanta(pg, 60); }
-  await vanta(pg, 800);   // scrollZoom animerar ut; vänta tills kartan stannat
+  const fore = await rorelser(pg);
+  for (let i = 0; i < 4; i++) await pg.mouse.wheel(0, delta);
+  await lugn(pg, fore);   // scrollZoom batchar hjulstegen och animerar sedan; vänta på att rörelsen startat och stannat
 }
 const hjulUt = (pg: any, delta = 500) => hjul(pg, delta);
 const hjulIn = (pg: any, delta = -500) => hjul(pg, delta);
 
 /** Riktigt nyp med två fingrar (CDP-touch): från `fran` till `till` px mellan fingrarna. */
-async function nyp(cdp: any, cx: number, cy: number, fran: number, till: number) {
+async function nyp(pg: any, cdp: any, cx: number, cy: number, fran: number, till: number) {
   const pkt = (d: number) => [{ x: cx - d / 2, y: cy, id: 1 }, { x: cx + d / 2, y: cy, id: 2 }];
+  const fore = await rorelser(pg);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pkt(fran) });
   const steg = 12;
   for (let i = 1; i <= steg; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pkt(fran + ((till - fran) * i) / steg) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await lugn(pg, fore);   // nypet + tröghet efter släpp: vänta tills kartan stannat
 }
 
-/** Håll fingret på en punkt i `ms` (CDP-touch) och släpp. */
-async function hall(pg: any, cdp: any, x: number, y: number, ms: number) {
+/** Håll fingret på en punkt (CDP-touch) TILLS valet dykt upp — det är långtrycket som utlöser det, inte en tid vi gissat — och släpp sedan. */
+async function hall(pg: any, cdp: any, x: number, y: number) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
-  await vanta(pg, ms);
+  await tills(pg, () => !!document.querySelector('[data-testid="centrera-zoomval"]'));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await vanta(pg, 100);
+  await tillsFrame(pg, 3);   // släppet ger ett efterklick i webbläsaren; låt det passera innan nästa steg
 }
 
 describe.skipIf(!CHROMIUM)('Körvyns egen zoom — riktig Chromium + MapLibre + touch', () => {
@@ -177,25 +208,24 @@ describe.skipIf(!CHROMIUM)('Körvyns egen zoom — riktig Chromium + MapLibre + 
       // 2. CENTRERA (kort tryck) → standardzoomen, inte den utzoomade; knappen försvinner
       let p = await mitt(pg, 'centrera-knapp');
       await pg.touchscreen.tap(p.x, p.y);
-      await vanta(pg, 200);
+      await tills(pg, () => (document.querySelector('[data-testid="centrera-knapp"]') as HTMLElement).getAttribute('aria-hidden') === 'true');
       expect(await zoom(pg)).toBeCloseTo(BAS, 5);
       expect(await centreraSynlig(pg)).toBe(false);
 
       // 3. NYP ut (riktigt tvåfingersnyp) pausar på samma sätt som drag och hjul
-      await nyp(cdp, 195, 300, 220, 80);
-      await vanta(pg, 400);
+      await nyp(pg, cdp, 195, 300, 220, 80);
       const nypt = await zoom(pg);
       expect(nypt).toBeLessThan(BAS - 0.3);
       expect(await centreraSynlig(pg)).toBe(true);
 
       // 4. HÅLL IN Centrera (0,7 s) → valet; ett tryck utanför stänger det och INGENTING sparas (kartan står kvar utzoomad)
       p = await mitt(pg, 'centrera-knapp');
-      await hall(pg, cdp, p.x, p.y, 700);
+      await hall(pg, cdp, p.x, p.y);
       expect(await finns(pg, 'centrera-zoomval')).toBe(true);
       expect((await pg.evaluate(() => document.querySelector('[data-testid="centrera-zoomval"]')!.textContent))).toBe('Spara den här zoomen');
       if (skriv) { fs.mkdirSync(skriv, { recursive: true }); await pg.screenshot({ path: path.join(skriv, 'valet-spara-den-har-zoomen.png') }); }
       await pg.touchscreen.tap(60, 200);   // utanför
-      await vanta(pg, 200);
+      await tills(pg, () => !document.querySelector('[data-testid="centrera-zoomval"]'));
       expect(await finns(pg, 'centrera-zoomval')).toBe(false);
       expect(await sparad(pg, M)).toBeNull();
       expect(await zoom(pg)).toBeCloseTo(nypt, 3);
@@ -203,11 +233,11 @@ describe.skipIf(!CHROMIUM)('Körvyns egen zoom — riktig Chromium + MapLibre + 
 
       // 5. HÅLL IN → "Spara den här zoomen": aktuell zoom blir grundzoomen, kartan centreras på den nivån, "Zoomen sparad" syns ~1,5 s
       p = await mitt(pg, 'centrera-knapp');
-      await hall(pg, cdp, p.x, p.y, 700);
+      await hall(pg, cdp, p.x, p.y);
       expect(await finns(pg, 'centrera-zoomval')).toBe(true);
       const spara = await mitt(pg, 'centrera-zoomval-spara');
       await pg.touchscreen.tap(spara.x, spara.y);
-      await vanta(pg, 200);
+      await tills(pg, () => !!document.querySelector('[data-testid="korvy-kvitto"]'));   // sparat + centrerat + kvittot har kommit
       const grund = Number(await sparad(pg, M));
       expect(grund).toBeCloseTo(nypt, 2);
       expect(await zoom(pg)).toBeCloseTo(grund, 2);
@@ -215,7 +245,7 @@ describe.skipIf(!CHROMIUM)('Körvyns egen zoom — riktig Chromium + MapLibre + 
       expect(await finns(pg, 'korvy-kvitto')).toBe(true);
       expect(await pg.evaluate(() => document.querySelector('[data-testid="korvy-kvitto"]')!.textContent)).toBe('Zoomen sparad');
       if (skriv) await pg.screenshot({ path: path.join(skriv, 'bekraftelsen-zoomen-sparad.png') });
-      await vanta(pg, 1700);
+      await tills(pg, () => !document.querySelector('[data-testid="korvy-kvitto"]'));   // kvittot tar bort sig självt (ZOOM_KVITTO_MS)
       expect(await finns(pg, 'korvy-kvitto')).toBe(false);
 
       // 6. DRA kartan och zooma IN → Centrera → den SPARADE nivån (inte standard, inte den inzoomade)
@@ -225,7 +255,7 @@ describe.skipIf(!CHROMIUM)('Körvyns egen zoom — riktig Chromium + MapLibre + 
       expect(await centreraSynlig(pg)).toBe(true);
       p = await mitt(pg, 'centrera-knapp');
       await pg.touchscreen.tap(p.x, p.y);
-      await vanta(pg, 200);
+      await tills(pg, () => (document.querySelector('[data-testid="centrera-knapp"]') as HTMLElement).getAttribute('aria-hidden') === 'true');
       expect(await zoom(pg)).toBeCloseTo(grund, 2);
 
       // 7. NÄRHET inom 100 m: zoomar in relativt den sparade nivån (halvvägs i rampen = +0,25), full inom 40 m (+0,5), och tillbaka när det är passerat
