@@ -36,6 +36,8 @@ const css = `
   .uf-sida-inre { max-width: none; }
   /* Kortet "Ligger i skogen" behövs inte här: sidan står redan i högra halvan. */
   .uf-bara-smal { display: none !important; }
+  /* "· legat N dagar" står redan stort i högra halvan innan man valt en trakt. */
+  .uf-index-vy .uf-legat { display: none; }
 }
 `;
 

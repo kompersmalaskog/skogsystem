@@ -16,7 +16,7 @@ import Ark from '@/components/design/Ark';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { useUppfoljningList } from '../hooks/useUppfoljningList';
 import { dagOrd, KLARA_VISAS_DAGAR } from '../lib/iSkogen';
-import { skogKort, skogDokument, skogenAvObjekt, svarText, tidRader, helaCykeln, vaderPerPeriod, vaderRad, type SkogKort } from '../lib/iSkogenSida';
+import { skogKort, skogDokument, skogenAvObjekt, vantarSvar, kortUnder, LANG_VANTAN_DAGAR, tidRader, helaCykeln, vaderPerPeriod, vaderRad, type SkogKort, type SkogGrupp } from '../lib/iSkogenSida';
 import { useForstaDag } from './useForstaDag';
 import { useVaderAlla } from './useVaderAlla';
 import { svenskIdag } from '../lib/datum';
@@ -38,30 +38,37 @@ export default function ISkogenInnehall({ tillbaka }: { tillbaka: boolean }) {
   // Ett tryck på en trakt öppnar tiden och vädret i ett ark här — aldrig traktens uppföljning
   // (Martin 2026-11-22: "jag vill bara se all infon om tiden och vädret").
   const [vald, setVald] = useState<SkogKort | null>(null);
+  // Framme vid avlägget är historik: EN rad som fälls ut på plats.
+  const [visaFramme, setVisaFramme] = useState(false);
 
-  const langst = kort.iSkogen.reduce<number | null>((m, k) => (k.dagar == null ? m : Math.max(m ?? 0, k.dagar)), null);
   const nagotFel = alla.some(k => { const s = vader.get(k.nyckel); return s && !s.ok && s.orsak === 'las'; });
   const vaderKlart = alla.every(k => vader.has(k.nyckel));
 
-  const kortRad = (k: SkogKort, i: number, lista: SkogKort[]) => (
-    <Rad
-      key={k.nyckel}
-      titel={k.namn}
-      hoger={k.dagar == null ? undefined : `${k.dagar} ${dagOrd(k.dagar)}`}
-      under={
-        <span style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
-          {k.steg.map(s => <span key={s}>{s}</span>)}
-          <span style={{ color: FARG.text3 }} data-skogen-vader>{vaderRad(vader.get(k.nyckel))}</span>
-        </span>
-      }
-      onTryck={() => setVald(k)}
-      sista={i === lista.length - 1}
-      attr={{ 'data-skogen-trakt': k.nyckel }}
-    />
-  );
+  // EN rad per trakt: namnet, EN rad under och dagarna stort till höger (Martin 2026-12-06: "mindre rörigt").
+  // Allt annat — stegen, tidslinjen, vädret per period — står i arket.
+  const kortRad = (k: SkogKort, i: number, lista: SkogKort[]) => {
+    const lang = k.grupp === 'vantar' && k.dagar != null && k.dagar >= LANG_VANTAN_DAGAR;
+    return (
+      <Rad
+        key={k.nyckel}
+        titel={k.namn}
+        hoger={k.dagar == null || k.grupp === 'skordas' ? undefined : <span style={{ color: lang ? FARG.orange : FARG.text }}>{`${k.dagar} ${dagOrd(k.dagar)}`}</span>}
+        under={<span data-skogen-vader>{kortUnder(k, vader.get(k.nyckel), idag)}</span>}
+        onTryck={() => setVald(k)}
+        sista={i === lista.length - 1}
+        attr={{ 'data-skogen-trakt': k.nyckel, 'data-skogen-grupp': k.grupp }}
+      />
+    );
+  };
+  const grupp = (g: SkogGrupp) => kort.iSkogen.filter(k => k.grupp === g);
+  const GRUPPER: { g: SkogGrupp; rubrik: string }[] = [
+    { g: 'vantar', rubrik: 'Väntar på skotaren' },
+    { g: 'skotas', rubrik: 'Skotas nu' },
+    { g: 'skordas', rubrik: 'Skördas nu' },
+  ];
 
   return (
-    <div style={{ ...kolumnRot('smal'), minHeight: ROT_MIN_HOJD, paddingBottom: AVSTAND.xxl }} data-i-skogen>
+    <div style={{ ...kolumnRot('smal'), minHeight: ROT_MIN_HOJD, padding: `0 ${AVSTAND.sidmarginal}px ${AVSTAND.xxl}px` }} data-i-skogen>
       {tillbaka && <button
         onClick={() => router.push('/uppfoljning')}
         style={{ display: 'flex', alignItems: 'center', minHeight: 44, padding: 0, background: 'none', border: 'none', color: FARG.bla, cursor: 'pointer', fontFamily: 'inherit', ...TYP.text }}
@@ -79,20 +86,31 @@ export default function ISkogenInnehall({ tillbaka }: { tillbaka: boolean }) {
         </div>
       ) : (
         <>
-          <div style={{ ...TYP.text, color: FARG.text2, marginBottom: AVSTAND.xl }} data-skogen-svar>{svarText(kort.iSkogen.length, langst)}</div>
+          <div style={{ ...TYP.text, color: FARG.text2, marginBottom: AVSTAND.xl }} data-skogen-svar>{vantarSvar(kort)}</div>
 
-          {kort.iSkogen.length > 0 && (
-            <Sektion rubrik="Längst legat först" not="Dagar sedan skördaren blev klar.">
-              {kort.iSkogen.map(kortRad)}
-            </Sektion>
-          )}
+          {GRUPPER.map(({ g, rubrik }) => {
+            const lista = grupp(g);
+            if (lista.length === 0) return null;
+            return (
+              <div key={g} data-skogen-sektion={g}>
+                <Sektion rubrik={rubrik}>{lista.map(kortRad)}</Sektion>
+              </div>
+            );
+          })}
 
           {kort.framme.length > 0 && (
-            <div style={{ marginTop: AVSTAND.xl }}>
-              <Sektion rubrik={`Framme vid avlägget · senaste ${KLARA_VISAS_DAGAR} dagarna`} not="Dagar från att skördaren blev klar till sista lasset.">
-                {kort.framme.map(kortRad)}
-              </Sektion>
-            </div>
+            <Sektion rubrik="Klart">
+              <Rad
+                titel="Framme vid avlägget"
+                under={`${kort.framme.length} ${kort.framme.length === 1 ? 'trakt' : 'trakter'} senaste ${KLARA_VISAS_DAGAR} dagarna`}
+                hoger={visaFramme ? 'Dölj' : undefined}
+                onTryck={() => setVisaFramme(v => !v)}
+                pil={!visaFramme}
+                sista={!visaFramme}
+                attr={{ 'data-skogen-framme': '' }}
+              />
+              {visaFramme && kort.framme.map(kortRad)}
+            </Sektion>
           )}
 
           {nagotFel && (
@@ -106,7 +124,7 @@ export default function ISkogenInnehall({ tillbaka }: { tillbaka: boolean }) {
               <button
                 onClick={() => setPdf(true)}
                 disabled={!vaderKlart}
-                style={{ ...KNAPP.primar, marginTop: AVSTAND.xl, ...(vaderKlart ? {} : INAKTIV) }}
+                style={{ ...KNAPP.primar, marginTop: AVSTAND.s, ...(vaderKlart ? {} : INAKTIV) }}
                 data-skogen-pdf
               >
                 Dela som PDF

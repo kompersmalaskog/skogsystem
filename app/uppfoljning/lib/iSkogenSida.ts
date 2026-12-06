@@ -35,7 +35,20 @@ export type SkogKort = {
   period: { fran: string; till: string } | null;
   /** Tidslinjen i traktens ark. */
   tid: Tidslinje;
+  /** Vilken grupp raden står i på sidan. Klara (framme) står i en egen lista. */
+  grupp: SkogGrupp;
 };
+
+/** Väntar på skotaren (också okänt avverkningsdatum), skotas nu, skördas nu — och framme vid avlägget. */
+export type SkogGrupp = 'vantar' | 'skotas' | 'skordas' | 'framme';
+
+/** Från så många dagar är väntan lång (orange). Bara färgen — ordet står alltid. */
+export const LANG_VANTAN_DAGAR = 14;
+
+/** Namnet utan punkt eller komma sist ("Gallring Santhe 2026." → "Gallring Santhe 2026"). */
+export function rensaNamn(namn: string): string {
+  return namn.trim().replace(/[.,;]+$/, '').trim() || namn;
+}
 
 /** Datumen från stubbe till avlägg. null = har inte hänt (eller okänt). */
 export type Tidslinje = {
@@ -83,17 +96,18 @@ function tidslinje(i: StegIndata): Tidslinje {
   return { avverkStart, avverkSlut, skotStart, skotSlut, egenSkotning: i.egenSkotning };
 }
 
-function kortFor(o: UppfoljningObjekt, dagar: number | null, skordareKlar: boolean, idag: string, forsta?: string): SkogKort {
+function kortFor(o: UppfoljningObjekt, dagar: number | null, skordareKlar: boolean, idag: string, forsta: string | undefined, grupp: SkogGrupp): SkogKort {
   const i = stegIndata(o, skordareKlar, forsta);
   return {
     nyckel: kortNyckel(o),
     urlId: o.vo_nummer || o.skordareObjektId || o.skotareObjektId || '',
     vo: o.vo_nummer || null,
-    namn: o.namn,
+    namn: rensaNamn(o.namn),
     dagar,
     steg: stegFor(i, idag).map(s => `${s.rubrik} ${s.under}`),
     period: period(i, idag),
     tid: tidslinje(i),
+    grupp,
   };
 }
 
@@ -102,9 +116,10 @@ export function skogKort(objekt: UppfoljningObjekt[], nu: number, idag: string, 
   const { skogen, skordas } = skogenAvObjekt(objekt, nu);
   return {
     iSkogen: skogen.rader.map(r =>
-      kortFor(r.o, r.lage.lage === 'vantar' || r.lage.lage === 'skotas' ? r.lage.dagar : null, !skordas.has(r.o), idag, forsta.get(kortNyckel(r.o)))),
+      kortFor(r.o, r.lage.lage === 'vantar' || r.lage.lage === 'skotas' ? r.lage.dagar : null, !skordas.has(r.o), idag, forsta.get(kortNyckel(r.o)),
+        r.lage.lage === 'skordas' ? 'skordas' : r.lage.lage === 'skotas' ? 'skotas' : 'vantar')),
     framme: skogen.klara.map(k => {
-      const kort = kortFor(k.o, k.dagar, true, idag, forsta.get(kortNyckel(k.o)));
+      const kort = kortFor(k.o, k.dagar, true, idag, forsta.get(kortNyckel(k.o)), 'framme');
       // Framme: säg när sista lasset kom, så raden inte påstår "kör" när den är klar.
       return { ...kort, steg: kort.steg.length > 0 ? kort.steg : [`Skotat klart ${kortDatum(k.framme)}`] };
     }),
@@ -219,6 +234,27 @@ export function vaderPerPeriod(t: Tidslinje, svar: VaderSvar | null | undefined,
       under: [datum, ...detaljer(s)].join(' · '),
     };
   });
+}
+
+/** Den korta raden under namnet på sidan — EN sak per rad (Martin 2026-12-06: "mindre rörigt").
+ *  Väntar: regnet medan virket legat (aldrig 0 mm för något vi inte vet). Skotas/skördas: sedan när. */
+export function kortUnder(k: SkogKort, svar: VaderSvar | null | undefined, idag: string): string {
+  if (k.grupp === 'skordas') return k.tid.avverkStart ? `Skördas sedan ${kortDatum(k.tid.avverkStart)}` : 'Skördas';
+  if (k.grupp === 'framme') return k.steg.at(-1) ?? 'Skotat klart';
+  if (k.grupp === 'skotas') return k.tid.skotStart ? `Skotaren kör sedan ${kortDatum(k.tid.skotStart)}` : 'Skotaren kör';
+  const lag = vaderPerioder(k.tid, idag).find(p => p.nyckel === 'lag');
+  if (!lag || !svar || !svar.ok || !svar.dagar) return vaderRad(svar);
+  const s = summera(svar.dagar, lag.fran, lag.till);
+  return s.regnMm == null ? 'Regn saknas' : `Regn ${s.regnMm} mm medan det legat`;
+}
+
+/** Sidans svar: hur många som väntar på skotaren och hur länge den längsta väntat. */
+export function vantarSvar(kort: { iSkogen: SkogKort[] }): string {
+  const v = kort.iSkogen.filter(k => k.grupp === 'vantar');
+  if (v.length === 0) return kort.iSkogen.length === 0 ? 'Inget virke ligger i skogen' : 'Inget virke väntar på skotaren';
+  const langst = v.reduce<number | null>((m, k) => (k.dagar == null ? m : Math.max(m ?? 0, k.dagar)), null);
+  const t = v.length === 1 ? '1 trakt väntar på skotaren' : `${v.length} trakter väntar på skotaren`;
+  return langst == null ? t : `${t} · längst ${langst} ${dagOrd(langst)}`;
 }
 
 export function svarText(antal: number, langst: number | null): string {

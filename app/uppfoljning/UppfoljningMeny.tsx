@@ -31,6 +31,13 @@ function klartDatum(o: UppfoljningObjekt): string | null {
 }
 
 // Liggetid ur sista avverkningsdag (lib/liggetid: samma regel som detaljvyn).
+/** "Skördning klar 2 dec · legat 4 dagar": dagarna står redan i högra halvan (Ligger i skogen) på stor
+ *  skärm innan man valt en trakt, så "· legat …" göms där (klassen uf-legat, CSS i UppfoljningRam). */
+function legatDel(t: string) {
+  const i = t.indexOf(' · legat ');
+  return i < 0 ? t : <>{t.slice(0, i)}<span className="uf-legat">{t.slice(i)}</span></>;
+}
+
 function liggetidText(o: UppfoljningObjekt): string {
   return liggetid(o.sistaAvverkning, Date.now());
 }
@@ -176,7 +183,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
       >
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', ...TYP.listtitel, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.namn}</span>
-          <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{undertext}</span>
+          <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{legatDel(undertext)}</span>
           {hoger === 'kvar' && [
             o.skotarePaTrakt && o.skotarePaTrakt.datum && arNu(o.skotarePaTrakt.datum, idag) ? paTraktText('Skotare', o.skotarePaTrakt, idag) : null,
             o.skordningAvslutad ? null : paTraktText('Skördare', o.skordarePaTrakt ?? null, idag),

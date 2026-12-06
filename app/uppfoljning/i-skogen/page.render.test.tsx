@@ -54,10 +54,14 @@ describe('Ligger i skogen — egen sida', () => {
       obj({ vo_nummer: 'B', namn: 'Britteberg', volymSkordare: 673, antalLass: 0, skordareStart: '2026-11-04', sistaAvverkning: '2026-11-10', skordningAvslutad: true }),
     ];
     await montera();
-    expect(be!.querySelector('[data-skogen-svar]')!.textContent).toBe('2 trakter i skogen · längst legat 19 dagar');
-    expect(text().indexOf('Arvidstorp')).toBeLessThan(text().indexOf('Britteberg'));
-    expect(text()).toContain('Skördaren fällde 27 okt – 2 nov · 7 dagar');
-    expect(text()).toContain('Virket väntar 11 dagar · skotaren har inte börjat');
+    // Arvidstorp skotas, Britteberg väntar: svaret räknar bara det som väntar.
+    expect(be!.querySelector('[data-skogen-svar]')!.textContent).toBe('1 trakt väntar på skotaren · längst 11 dagar');
+    expect(be!.querySelector('[data-skogen-trakt="B"]')!.getAttribute('data-skogen-grupp')).toBe('vantar');
+    expect(be!.querySelector('[data-skogen-trakt="A"]')!.getAttribute('data-skogen-grupp')).toBe('skotas');
+    expect(text().indexOf('Väntar på skotaren')).toBeLessThan(text().indexOf('Skotas nu'));
+    expect(be!.querySelector('[data-skogen-trakt="A"]')!.textContent).toContain('Skotaren kör sedan 10 nov');
+    // EN rad per trakt: stegen står i arket, inte i listan.
+    expect(text()).not.toContain('Skördaren fällde');
     expect(text()).not.toMatch(/m³/);
     // Innan vädret kommit: ingen siffra, och PDF-knappen väntar.
     expect(text()).toContain('Hämtar vädret');
@@ -71,7 +75,8 @@ describe('Ligger i skogen — egen sida', () => {
       }) }) });
     });
     await act(async () => {});
-    expect(text()).toContain('Regn 61 mm · 11 dagar med regn · −3 till 9 °C');
+    // Britteberg legat 11–21 nov: bara de dagarna (0 mm efter 10 nov i fixturen).
+    expect(be!.querySelector('[data-skogen-trakt="B"]')!.textContent).toContain('Regn 0 mm medan det legat');
     expect((be!.querySelector('[data-skogen-pdf]') as HTMLElement).style.pointerEvents).not.toBe('none');
 
     await act(async () => { (be!.querySelector('[data-skogen-trakt="A"]') as HTMLElement).click(); });
@@ -120,11 +125,13 @@ describe('första fällningsdagen', () => {
     expect(text()).toContain('Läser trakterna');
     forsta = new Map([['B', '2026-11-05']]);
     await act(async () => { rot!.render(<ISkogenSida />); });
-    expect(text()).toContain('Skördaren fällde 5–6 nov · 2 dagar');
+    await act(async () => { (be!.querySelector('[data-skogen-trakt="B"]') as HTMLElement).click(); });
+    expect(document.querySelector('[data-skogen-tid="avStart"]')!.textContent).toContain('5 nov');
   });
   it('utan läst dag gäller listans start bara om den inte ligger efter sista fällningen', async () => {
     data = [obj({ vo_nummer: 'B', namn: 'Bondeskog', skordareStart: '2026-11-20', sistaAvverkning: '2026-11-06', skordningAvslutad: true, antalLass: 0 })];
     await montera();
-    expect(text()).not.toContain('Skördaren fällde 20 nov');
+    await act(async () => { (be!.querySelector('[data-skogen-trakt="B"]') as HTMLElement).click(); });
+    expect(document.querySelector('[data-skogen-tid="avStart"]')!.textContent).not.toContain('20 nov');
   });
 });
