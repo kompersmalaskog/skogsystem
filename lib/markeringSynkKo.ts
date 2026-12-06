@@ -69,7 +69,7 @@ function hamtaSynk() {
           return !error;
         },
         skrivDelete: async (objektId, markerId, kontext) => {
-          // Raderingsloggen ska veta VEM, vilken MASKIN och vilken VY (migration 20261205213000): radera_markering() lägger dem som lokala inställningar och raderar.
+          // Raderingsloggen ska veta VEM, vilken MASKIN och vilken VY (migration 20261206164154): radera_markering() lägger dem som lokala inställningar och raderar.
           // Saknas funktionen (migrationen inte körd) raderar vi direkt som förut — en radering får aldrig stoppas av loggningen.
           const direkt = () => supabase.from('planering_markeringar').delete().eq('objekt_id', objektId).eq('marker_id', markerId);
           const { error } = await medAbortRetry(async () => {

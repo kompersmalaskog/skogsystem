@@ -51,7 +51,7 @@ describe('ingen kommentar blir föräldralös: alla raderingsvägar för en symb
   });
   it('flytten skickar först den lokala kön (raderingen ska ha nått servern) — databasen flyttar bara från en markering som inte finns kvar', () => {
     expect(sida).toContain('try { await skickaVantandeForst(8000); } catch { /* kön försöker igen själv */ }\n    return kkRef.current.flytta(fran, till);');
-    const mig = readFileSync(join(process.cwd(), 'supabase/migrations/20261205213000_markeringar_aldrig_foraldralosa.sql'), 'utf8');
+    const mig = readFileSync(join(process.cwd(), 'supabase/migrations/20261206164154_markeringar_aldrig_foraldralosa.sql'), 'utf8');
     expect(mig).toContain("where objekt_id = p_objekt and marker_id = v_fran_id");
     expect(mig).toContain("errcode = '55000'");
   });
@@ -95,7 +95,7 @@ describe('raderingsloggen', () => {
     expect(fil('lib/markeringSkyddServer.ts')).toContain(".eq('objekt_id', objektId)");
   });
   it('migrationen: radera_markering körs som anroparen (RLS gäller), flytten kräver medarbetare och bara egna nycklar, anon har inget', () => {
-    const sql = fil('supabase/migrations/20261205213000_markeringar_aldrig_foraldralosa.sql');
+    const sql = fil('supabase/migrations/20261206164154_markeringar_aldrig_foraldralosa.sql');
     expect(sql).toMatch(/radera_markering[\s\S]*security invoker/);
     expect(sql).toContain("if public.korvy_min_medarbetare() is null then");
     expect(sql).toContain("^(marker|omrade):");

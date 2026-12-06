@@ -1,11 +1,11 @@
 #!/bin/sh
-# Provar migrationen 20261205213000_markeringar_aldrig_foraldralosa mot en TOM lokal Postgres, sedan mutanter som alla ska få testet att FALLA.
+# Provar migrationen 20261206164154_markeringar_aldrig_foraldralosa mot en TOM lokal Postgres, sedan mutanter som alla ska få testet att FALLA.
 #   pg_ctlcluster 16 main start
 #   sh supabase/tests/markeringar_foraldralosa_lokal/kor.sh
 set -e
 D=$(cd "$(dirname "$0")" && pwd)
 MIGDIR="${MIGDIR:-$D/../../migrations}"
-NY=20261205213000_markeringar_aldrig_foraldralosa
+NY=20261206164154_markeringar_aldrig_foraldralosa
 DB=t_mark_foraldralos
 PSQL="psql -v ON_ERROR_STOP=1 -q -t -A -d $DB -f -"
 kor_en() {

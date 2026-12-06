@@ -1062,7 +1062,7 @@ export default function PlannerPage() {
       id: currentMedarbetare.id,
       namn: andradAvNamn({ upplastNamn: maskinKonto.upplast?.namn ?? null, konto: currentMedarbetare, maskinNamn: maskinModell(dimMaskiner.find((m) => m.maskin_id === (testlage?.maskinId ?? enhetMaskinId))) }),
     } : null,
-    // Vem/vilken maskin/vilken vy raderingen görs från: raderingsloggen sparar det (lib/markeringSkydd, migration 20261205213000). Läses först när något raderas.
+    // Vem/vilken maskin/vilken vy raderingen görs från: raderingsloggen sparar det (lib/markeringSkydd, migration 20261206164154). Läses först när något raderas.
     raderingsKontext: () => ({
       vy: raderingsVy({ testlage: !!testlage, maskinlage, korvyActive, skotarKorvy }),
       maskin: testlage?.maskinId ?? enhetMaskinId ?? null,

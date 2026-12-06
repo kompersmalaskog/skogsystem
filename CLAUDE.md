@@ -635,7 +635,7 @@ När någon ANNAN lägger till eller ändrar en symbol, linje, yta eller komment
 - **Ritläge = ingen annan tryckning (Martin 2026-10-25).** I ett ritläge (rita, placera, pil, träd, mät …) får ett tryck på kartan aldrig öppna ett område, en symbol eller något annat — det gäller ALLA ritlägen och sköts av EN spärr (`lib/ritlageSparr`), inte av varje hanterare. Pilar och träd sätts med **två tryck** (start, slut) och en tunn förhandsvisning, aldrig med drag.
 - **Teckenspråket: varje tecken betyder EN sak.** Pilar som glider på nu-vägen = körriktning · liggande träd = fällriktning · vit dubbelpil = kör upp och backa · röd triangel = fara. Ett nytt tecken får aldrig låna ett annats form eller färg.
 
-## Symboler och kommentarer försvinner aldrig och dubbleras aldrig (2026-12-05, Martin; `lib/markeringSkydd.ts`, `lib/markeringSkyddServer.ts`, `components/planering/ForaldralosaKommentarer.tsx`, migration `20261205213000_markeringar_aldrig_foraldralosa.sql` — **skriven, EJ körd**)
+## Symboler och kommentarer försvinner aldrig och dubbleras aldrig (2026-12-05, Martin; `lib/markeringSkydd.ts`, `lib/markeringSkyddServer.ts`, `components/planering/ForaldralosaKommentarer.tsx`, migration `20261206164154_markeringar_aldrig_foraldralosa.sql` — **skriven, EJ körd**)
 
 Bevis ur prod 2026-12-05: 15 kommentarer pekade på symboler som raderats (Brokamåla 5, Skälviken 4, Edestad 3, Aramo/Bondeskog/Lidhem 1 var; bl.a. Viktigt "Här kör vi inte när det är mörkt" på ett kulturminne raderat 23/11 19:48 — som därmed aldrig kunde larma), raderingsloggen sa inte vem som raderade, och Gallring Santhe hade sex högstubbar dubbelt/tredubbelt på exakt samma punkt satta med sekunders mellanrum från H8 (samma tryck registrerat flera gånger när appen frös).
 
