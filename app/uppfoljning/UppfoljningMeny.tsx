@@ -179,7 +179,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
           <span style={{ display: 'block', ...TYP.meta, color: underFarg ?? (annu ? FARG.gron : FARG.text2), marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{undertext}</span>
           {hoger === 'kvar' && [
             o.skotarePaTrakt && o.skotarePaTrakt.datum && arNu(o.skotarePaTrakt.datum, idag) ? paTraktText('Skotare', o.skotarePaTrakt, idag) : null,
-            paTraktText('Skördare', o.skordarePaTrakt ?? null, idag),
+            paTraktText('Skördare', o.skordarePaTrakt ?? null, idag, o.skordningAvslutad ? (o.sistaAvverkning || o.skordareLastDate || o.skordarePaTrakt?.datum || null) : null),
           ].map((t, i) => t && (
             <span key={i} data-vem={t.nu ? 'nu' : 'senast'} style={{ display: 'block', ...TYP.meta, color: t.nu ? FARG.gron : FARG.text2, marginTop: AVSTAND.xs, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.text}</span>
           ))}
