@@ -74,6 +74,7 @@ import {
   hamtaAvverkadeStammar,
   hamtaStammoln,
   hamtaHyttspar,
+  hamtaForarspar,
   punktPlatser,
   stubbeDom,
   KRAVNIVA_STUBBEHANDLING,
@@ -109,7 +110,7 @@ import { useMapLayers, useStringSetting } from '@/lib/hooks/useMapLayers';
 import { useEgenkontrollLager } from '@/lib/hooks/useEgenkontrollLager';
 import {
   arBasvagPunkt, lagerRader, raknaPlanVagar, sparKnapp, sparLasningUr, tillampaSparKnapp,
-  type LagerIndata, type SparLasning,
+  type LagerIndata, type SparLasning, type ForarLasning,
 } from '@/lib/egenkontrollLager';
 import { STRAK_FARG, UTE_FARG } from '@/lib/sparStil';
 import ProvyteSammanstallning from '../ProvyteSammanstallning';
@@ -910,9 +911,26 @@ export default function EgenkontrollRundaPage() {
       .then((rader) => setSparState((nu) => (nu && nu.objektId === for_ ? { objektId: for_, lasning: sparLasningUr(rader), data: rader } : nu)))
       .catch(() => setSparState((nu) => (nu && nu.objektId === for_ ? { objektId: for_, lasning: { typ: 'fel' }, data: [] } : nu)));
   }, [sparBegard, spar, objektId]);
+  // FÖRARE (vem körde var): bara admin, hämtas när menyn öppnas eller lagret är tänt (sparat val). Samma regler som hyttspåret.
+  const arAdmin = medarbetare?.roll === 'admin';
+  const [forareState, setForareState] = useState<{ objektId: string; lasning: ForarLasning; linjer: { linje: [number, number][]; namn: string; farg: string; text: string }[] } | null>(null);
+  const forareLasning: ForarLasning | null = forareState && forareState.objektId === objektId ? forareState.lasning : null;
+  const forareLinjer = useMemo(() => (forareState && forareState.objektId === objektId ? forareState.linjer : []), [forareState, objektId]);
+  const forareBegard = arAdmin && (lagerMeny || egnaVarden.ekForare === true);
+  useEffect(() => {
+    if (!forareBegard || forareLasning !== null) return;
+    const for_ = objektId;
+    setForareState({ objektId: for_, lasning: { typ: 'laddar' }, linjer: [] });
+    hamtaForarspar(for_)
+      .then((r) => setForareState((nu) => (nu && nu.objektId === for_
+        ? (r ? { objektId: for_, lasning: { typ: 'ok', forklaring: r.forklaring }, linjer: r.linjer } : { objektId: for_, lasning: { typ: 'fel' }, linjer: [] })
+        : nu)))
+      .catch(() => setForareState((nu) => (nu && nu.objektId === for_ ? { objektId: for_, lasning: { typ: 'fel' }, linjer: [] } : nu)));
+  }, [forareBegard, forareLasning, objektId]);
   /** Menyn oppnas: ett tidigare misslyckat forsok gors om (spar nollas -> effekten ovan hamtar igen). */
   const oppnaLagerMeny = () => {
     if (spar?.typ === 'fel') setSparState(null);
+    if (forareLasning?.typ === 'fel') setForareState(null);
     setLagerMeny(true);
   };
 
@@ -939,7 +957,9 @@ export default function EgenkontrollRundaPage() {
     // Pricken i lagermenyn ar den farg kartan FAKTISKT ritar (lib/sparStil kartSpar): skordarens strak lila, och skotarens EGET band
     // ljust/vitt - det ar bara dar skordaren inte kort. En gron prick vore en lognaktig teckenforklaring.
     rollFarg: { skordare: STRAK_FARG, skotare: UTE_FARG },
-  }), [origo, kontextStatus, planVagar, spar, vida, stammar, stamFel]);
+    // Förarlagret finns bara för admin (personuppgifter om kollegor); utelämnat = ingen rad.
+    ...(arAdmin ? { forare: forareLasning } : {}),
+  }), [origo, kontextStatus, planVagar, spar, vida, stammar, stamFel, arAdmin, forareLasning]);
   const lagerRaderLista = useMemo(() => lagerRader(lagerIndata), [lagerIndata]);
   // Knappen "Visa hyttspåret" (Basvag-brickan): skriver SAMMA varden som menyn, sa menyn aldrig star pa "av" medan lagret ar pa.
   const sparKnappen = basvagMarkerad ? sparKnapp(lagerIndata, egnaVarden) : null;
@@ -1384,6 +1404,7 @@ export default function EgenkontrollRundaPage() {
               overlays={overlays}
               egnaVarden={egnaVarden}
               spar={sparData}
+              forare={forareLinjer}
               vidaFeatures={vidaLagerData}
               kommentarNycklar={kommentarNycklar}
               viktigtNycklar={viktigtNycklar}

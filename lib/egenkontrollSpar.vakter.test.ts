@@ -47,7 +47,8 @@ describe('källorna och mittlinjen', () => {
   });
 
   it('mittlinjen syns bara när BÅDA spåren är på — den säger "skotaren har kört i skördarens band"', () => {
-    expect(KARTA).toContain("satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true);");
+    // (och inte medan förarlagret är tänt — det ersätter rollspåren)
+    expect(KARTA).toContain("satt(SPAR_MITT_LAGER_ID, egnaVarden.ekSparSkordare === true && egnaVarden.ekSparSkotare === true && !forarePa);");
     // …och den ligger därför INTE i rollens egen radlista (annars tändes den med skördaren ensam).
     const idn = STIL.slice(STIL.indexOf('export function sparLagerIdn('), STIL.indexOf('export const VIDA_GRANS_KALLA'));
     expect(idn).toContain('return [id.kant, id.band];');
