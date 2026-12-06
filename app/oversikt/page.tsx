@@ -52,6 +52,7 @@ import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type 
 import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
 import { tidskravDokument } from '@/lib/tidskrav/a4';
 import { grotDokument } from '@/lib/grotvy/a4';
+import { GrotSida } from './GrotSida';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
@@ -1097,6 +1098,7 @@ export default function OversiktV2Page() {
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const [tkA4, setTkA4] = useState(false);
   const [grotA4, setGrotA4] = useState(false); // GROT-listan på A4 (lib/grotvy/a4)
+  const [grotSida, setGrotSida] = useState(false); // GROT som digitalt A4 (GrotSida)
   const [tkLista, setTkLista] = useState(false);
   // Trakten öppnad från Lovat markägarna för att välja maskin: pilen i traktens ark går tillbaka till listan, och arket rullar till Kön.
   const [tkFranLista, setTkFranLista] = useState(false);
@@ -1373,6 +1375,10 @@ export default function OversiktV2Page() {
           }}
           filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
       )}
+      {grotSida && grotLista && (
+        <GrotSida lista={grotLista} idag={todayISO} hoger={(r) => (r.staarHar ? `${grotNamnFor(r.staarHar.maskinId)} står här` : null)}
+          onOppna={(r) => { setGrotSida(false); setGrotValt(r.id); }} onPdf={() => setGrotA4(true)} onStang={() => setGrotSida(false)} />
+      )}
       {grotA4 && grotLista && (
         <PdfForhandsvisning
           skapa={async () => {
@@ -1494,7 +1500,7 @@ export default function OversiktV2Page() {
         ) : (
           <GrotListaArk lista={grotLista} idag={todayISO} hogerText={grotHogerText} onOppna={(r) => setGrotValt(r.id)} onClose={stangGrot}
             startScroll={grotListRullRef.current} onScroll={(px) => { grotListRullRef.current = px; }}
-            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} onA4={() => setGrotA4(true)} />
+            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} onA4={() => setGrotSida(true)} />
         )
       )}
 

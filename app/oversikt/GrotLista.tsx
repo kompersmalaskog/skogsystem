@@ -65,7 +65,7 @@ function RadKnapp({ rad, idag, hoger, onOppna }: { rad: GrotRad; idag: string; h
 
 export default function GrotListaArk({ lista, idag, hogerText, onOppna, onClose, startScroll, onScroll, startLage, onLage, onA4 }: {
   lista: GrotLista;
-  /** Hela listan på A4 (lib/grotvy/a4). Utan den ingen knapp. */
+  /** Hela listan som digitalt A4 (GrotSida, därifrån PDF). Utan den ingen knapp. */
   onA4?: () => void;
   idag: string;
   /** Radens högra andrarad: "Wisent står här", "11 km från Rössmåla" eller "–". */
@@ -134,7 +134,7 @@ export default function GrotListaArk({ lista, idag, hogerText, onOppna, onClose,
             {onA4 && lista.alla.length > 0 && (
               // Egen knapp i dra-området: pointerdown stoppas så ett tryck här aldrig börjar ett drag av arket.
               <button type="button" data-grot-a4="" onPointerDown={(e) => e.stopPropagation()} onClick={onA4}
-                style={{ ...KNAPP.sekundar, width: 'auto', cursor: 'pointer' }}>A4</button>
+                style={{ ...KNAPP.sekundar, width: 'auto', cursor: 'pointer' }}>Visa allt</button>
             )}
           </div>
         </div>
