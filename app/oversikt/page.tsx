@@ -45,9 +45,14 @@ import { trakterGrupper } from './trakterLista';
 import { TrakterPanel, KartMeny, KartMenyKnapp, TRAKTER_SIDOKOLUMN_FRAN_PX } from './TrakterPanel';
 import { TidskravInmatning, TidskravPanel, TidskravSektion, TidskravKravArk } from './Tidskrav';
 import { LovatSida } from './LovatSida';
+import { OverblickSida } from './OverblickSida';
+import { byggOverblick } from '@/lib/overblick/vy';
+import { lasFramsteg } from '@/lib/overblick/las';
 import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
 import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
 import { tidskravDokument } from '@/lib/tidskrav/a4';
+import { grotDokument, RIS_TITEL } from '@/lib/grotvy/a4';
+import { GrotSida } from './GrotSida';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
@@ -1092,6 +1097,8 @@ export default function OversiktV2Page() {
   const [tkValt, setTkValt] = useState<string | null>(null);
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const [tkA4, setTkA4] = useState(false);
+  const [grotA4, setGrotA4] = useState(false); // GROT-listan på A4 (lib/grotvy/a4)
+  const [grotSida, setGrotSida] = useState(false); // GROT som digitalt A4 (GrotSida)
   const [tkLista, setTkLista] = useState(false);
   // Trakten öppnad från Lovat markägarna för att välja maskin: pilen i traktens ark går tillbaka till listan, och arket rullar till Kön.
   const [tkFranLista, setTkFranLista] = useState(false);
@@ -1128,6 +1135,37 @@ export default function OversiktV2Page() {
     setMenyOppen(false); setTrakterOppen(false); setTkOppen(true);
     if (k) { setTkStart({ ar: Number(k.datum.slice(0, 4)), man: Number(k.datum.slice(5, 7)) }); setTkValt(k.id); }
   }, [tidskravLas, laddar, tidskrav]);
+  // ÖVERBLICK (Martin 2026-12-05): alla trakter som inte är körda, per kategori och månad eller per maskin, utan karta.
+  // Skördat/skotat läses först när sidan öppnas (lasFramsteg); ett läsfel är null och sidan säger det. /oversikt?overblick=1 öppnar den.
+  const [obOppen, setObOppen] = useState(false);
+  const [obFramsteg, setObFramsteg] = useState<Map<string, { skordat: number; skotat: number }> | null | 'laddar'>('laddar');
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('overblick') !== '1') return;
+    u.searchParams.delete('overblick'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+    setObOppen(true);
+  }, []);
+  useEffect(() => {
+    if (!obOppen || laddar) return;
+    let avbruten = false;
+    setObFramsteg('laddar');
+    void lasFramsteg(supabase, objekt.map((o) => ({ id: o.id, vo_nummer: o.vo_nummer ?? null, dim_objekt_id: (o as any).dim_objekt_id ?? null, status: o.status ?? null })))
+      .then((m) => { if (!avbruten) setObFramsteg(m); });
+    return () => { avbruten = true; };
+  }, [obOppen, laddar, objekt]);
+  const obVy = useMemo(() => {
+    if (!obOppen || laddar || obFramsteg === 'laddar') return null;
+    const nu = new Map<string, string>();
+    forslag.forEach((f, id) => { if (f.nuObjekt) nu.set(id, f.nuObjekt.id); });
+    return byggOverblick({
+      objekt: objekt.map((o) => ({ id: o.id, namn: o.namn, typ: o.typ ?? null, status: o.status ?? null, ar: (o as any).ar ?? null, manad: (o as any).manad ?? null,
+        volym: (o as any).volym ?? null, fas: (o as any).fas ?? null, egen_skotning: (o as any).egen_skotning ?? null })),
+      ko: maskinKo.map((k) => ({ maskin_id: k.maskin_id, objekt_id: k.objekt_id, ordning: k.ordning })),
+      maskiner: maskiner.filter((m) => maskinAktiv(m as MaskinRad, todayISO)).map((m) => ({ id: m.maskin_id, namn: maskinNamnAv(m.maskin_id), roll: maskinRollAv(m.maskin_id) })),
+      nu, framsteg: obFramsteg, krav: tidskravLas === 'ok' ? tidskrav : [], idag: todayISO,
+    });
+  }, [obOppen, laddar, obFramsteg, objekt, maskinKo, maskiner, forslag, tidskrav, tidskravLas, todayISO, maskinNamnAv, maskinRollAv]);
   // Vem har trakten (A4:n och Lovat markägarna): KÖN själv — samma ord som traktens ark ("H8E -26 · 1:a i kön"), och "står här" när
   // maskinen står på trakten (Trakter-listans pågår-rad). Förut lästes Trakter-listans rad, som är tom för oplanerade trakter, så en
   // oplanerad trakt i H8E:s kö stod som "Ingen maskin" (Martin 2026-12-04, Hönshylte).
@@ -1291,6 +1329,8 @@ export default function OversiktV2Page() {
       )}
       {menyOppen && (
         <KartMeny onStang={() => setMenyOppen(false)} rader={[
+          { id: 'overblick', text: 'Överblick', under: 'Allt som är inlagt, per månad och maskin',
+            onClick: () => { setMenyOppen(false); setTrakterOppen(false); setTkOppen(false); setObOppen(true); } },
           { id: 'trakter', text: `Trakter · ${trakter.antal}`, under: kanRedigera && trakter.utanMaskin > 0 ? `${trakter.utanMaskin} planerade utan maskin` : null, underOrange: true,
             onClick: () => { setMenyOppen(false); setSelMaskin(null); setTkOppen(false); setTrakterOppen(true); } },
           ...(kanRedigera && grotLista && grotLista.alla.length > 0 ? [{ id: 'grot', text: `GROT · ${grotLista.alla.length}`, under: grotSnart > 0 ? `${grotSnart} snart` : null, underOrange: true,
@@ -1304,13 +1344,17 @@ export default function OversiktV2Page() {
         ]} />
       )}
       {trakterOppen && !laddar && !fel && (
-        <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} />
+        <TrakterPanel grupper={trakter} valt={selObjekt} onValj={valjTrakt} onStang={() => setTrakterOppen(false)} onOverblick={() => setObOppen(true)} />
       )}
       {tkOppen && !laddar && !fel && (
         <TidskravPanel krav={tidskrav} lasning={tidskravLas} trakt={tkTrakt} traktNamn={tkNamn} idag={todayISO} kanRedigera={kanRedigera}
           start={tkStart ?? tidskravStart(tidskrav, tkTrakt, todayISO)}
           onNytt={() => setTkNytt({ forval: null })} onOppnaKrav={(k) => { oppnaTidskrav(k); if (k.objekt_id && typeof window !== 'undefined' && window.innerWidth < TRAKTER_SIDOKOLUMN_FRAN_PX) setTkOppen(false); }}
           onStang={() => setTkOppen(false)} onForsok={laddaTidskrav} onLista={() => setTkLista(true)} />
+      )}
+      {obOppen && (
+        <OverblickSida vy={obVy} onStang={() => setObOppen(false)}
+          onOppnaTrakt={(id) => { setObOppen(false); valjTrakt(id); }} />
       )}
       {tkLista && tidskravLas === 'ok' && (
         <LovatSida underlag={{ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }} objekt={tkSok} kanRedigera={kanRedigera}
@@ -1330,6 +1374,18 @@ export default function OversiktV2Page() {
             return skapaArbetsmiljoPdf(tidskravDokument({ krav: tidskrav, trakt: tkTrakt, traktNamn: tkNamn, maskin: tkMaskin, idag: todayISO }));
           }}
           filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
+      )}
+      {grotSida && grotLista && (
+        <GrotSida lista={grotLista} idag={todayISO}
+          onOppna={(r) => { setGrotSida(false); setGrotValt(r.id); }} onPdf={() => setGrotA4(true)} onStang={() => setGrotSida(false)} />
+      )}
+      {grotA4 && grotLista && (
+        <PdfForhandsvisning
+          skapa={async () => {
+            const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf');
+            return skapaArbetsmiljoPdf(grotDokument(grotLista, todayISO));
+          }}
+          filnamn={`ris-kvar-${todayISO}`} titel={RIS_TITEL} onStang={() => setGrotA4(false)} />
       )}
       {tkNytt && (
         <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}
@@ -1444,7 +1500,7 @@ export default function OversiktV2Page() {
         ) : (
           <GrotListaArk lista={grotLista} idag={todayISO} hogerText={grotHogerText} onOppna={(r) => setGrotValt(r.id)} onClose={stangGrot}
             startScroll={grotListRullRef.current} onScroll={(px) => { grotListRullRef.current = px; }}
-            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} />
+            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} onA4={() => setGrotSida(true)} />
         )
       )}
 

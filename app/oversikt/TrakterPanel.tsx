@@ -57,12 +57,16 @@ function TraktGrupp({ rubrik, rader, valt, onValj, hopfalld }: { rubrik: string;
   );
 }
 
-export function TrakterPanel({ grupper, valt, onValj, onStang }: { grupper: TrakterGrupper; valt: string | null; onValj: (id: string) => void; onStang: () => void }) {
+export function TrakterPanel({ grupper, valt, onValj, onStang, onOverblick }: { grupper: TrakterGrupper; valt: string | null; onValj: (id: string) => void; onStang: () => void; onOverblick?: () => void }) {
   return (
     <aside className="tp" aria-label="Trakter">
       <style>{CSS}</style>
       <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.l, padding: `${AVSTAND.l}px ${AVSTAND.sidmarginal}px ${AVSTAND.xxl}px` }}>
-        <button type="button" onClick={onStang} style={{ ...KNAPP.lank, alignSelf: 'flex-start', padding: 0 }}>‹ Kartan</button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button type="button" onClick={onStang} style={{ ...KNAPP.lank, padding: 0 }}>‹ Kartan</button>
+          {/* Överblicken härifrån: menyknappen på kartan ligger gömd bakom traktens ark (Martin 2026-12-05). */}
+          {onOverblick && <button type="button" data-tp-overblick="" onClick={onOverblick} style={{ ...KNAPP.lank, padding: 0 }}>Överblick ›</button>}
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs }}>
           <div style={{ ...TYP.titel }}>Trakter</div>
           <div style={{ ...TYP.meta, color: FARG.text2 }}>{grupper.antal === 1 ? '1 trakt som inte är avslutad' : `${grupper.antal} trakter som inte är avslutade`}</div>
