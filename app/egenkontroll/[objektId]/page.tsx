@@ -163,6 +163,7 @@ import InfoRam from '@/components/planering/InfoRam';
 import TraktOversikt from '@/components/planering/TraktOversikt';
 import { SymbolIkon } from '@/components/SymbolIkon';
 import type { KartMarkering } from '@/lib/objektKort';
+import { useCurrentMedarbetare } from '@/lib/CurrentMedarbetareContext';
 
 /** Hela meter. GPS:en under krontak ar 5-15 m - decimaler hade latsats om en
  *  precision som inte finns. Over en kilometer: en decimal i km. */
@@ -309,6 +310,7 @@ function PositionRad({ pos }: { pos: LevandePosition }) {
 export default function EgenkontrollRundaPage() {
   const params = useParams<{ objektId: string }>();
   const objektId = params.objektId;
+  const { medarbetare } = useCurrentMedarbetare();
 
   // Rundan som den står i DATABASEN. Det som visas (vy) är den plus det som väntar i kön - se lib/egenkontrollKo.ts.
   const [vyServer, setVy] = useState<RundVy | null>(null);
@@ -1719,8 +1721,9 @@ export default function EgenkontrollRundaPage() {
             position={pos.status === 'ok' ? pos.position : null}
             reservPosition={harKoordinat({ lat: kartLat, lng: kartLng }) ? { lat: kartLat as number, lng: kartLng as number } : null}
             onStang={() => setFotoObs(null)}
+            kanSkicka={medarbetare?.roll === 'admin'}
             onSparad={async (ton, typ) => {
-              setFotoObs(null);
+              // Arket ligger kvar och visar Sparat (vem körde här, skicka till föraren) — det stängs med Till kartan.
               // Fotot SVARAR på frågan med samma ämne om den är obesvarad (lib/egenkontrollFotoObs.ts, fotoBesvarar).
               // Ångra visas först när svaret ligger i telefonen - annars ser vakten nedan ett obesvarat läge och tar bort kvittot.
               const svar = fotoBesvarar(typ, ton, allaPunkter);

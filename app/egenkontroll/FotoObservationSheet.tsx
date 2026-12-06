@@ -25,6 +25,8 @@ import type { NoteringLagring } from './NoteringSheet';
 import OrsakVal from './OrsakVal';
 import { foreslaOrsaker, kontextRader, type Orsak, type OrsakKontext } from '@/lib/egenkontrollOrsak';
 import { hamtaOrsakKontext } from '@/lib/egenkontroll';
+import { korEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
+import { BLOT_MM, skickaKrav, valjKordeMaskin, vaderText, vemKordeText } from '@/lib/egenkontrollSkicka';
 
 type Position = { lat: number; lng: number };
 
@@ -37,7 +39,7 @@ const CSS = `
 `;
 
 export default function FotoObservationSheet({
-  bild, egenkontrollId, position, reservPosition = null, onStang, onSparad,
+  bild, egenkontrollId, position, reservPosition = null, onStang, onSparad, kanSkicka = false,
 }: {
   bild: Blob;
   egenkontrollId: string;
@@ -48,6 +50,8 @@ export default function FotoObservationSheet({
   onStang: () => void;
   /** Kallas när fotot ligger i kön. Omdömet och kategorin följer med, så sidan kan svara på frågan med samma ämne (fotoBesvarar). */
   onSparad: (ton: FotoOmdome, typ: ObservationTyp) => void;
+  /** Bara arbetsledningen kan skicka bilden till föraren (servern kräver admin). Utan det visar Sparat bara vem som körde. */
+  kanSkicka?: boolean;
 }) {
   const [ton, setTon] = useState<FotoOmdome | null>(null);
   const [typ, setTyp] = useState<ObservationTyp | null>(null);
@@ -55,6 +59,8 @@ export default function FotoObservationSheet({
   const [plats, setPlats] = useState<Position | null>(position);
   const [sparar, setSparar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
+  // SPARAT (tavla 9): efter Spara ligger arket kvar och visar vem som körde här, vädret då och "Skicka till Daniel".
+  const [sparad, setSparad] = useState<{ punktId: string; ton: FotoOmdome; typ: ObservationTyp; text: string } | null>(null);
 
   // Ingen fix inom några sekunder (tät skog, iOS utan platsfråga): kartans mitt får duga — och arket säger det. Kommer en fix senare gäller den.
   const [reserv, setReserv] = useState(false);
@@ -80,16 +86,22 @@ export default function FotoObservationSheet({
   // VAR UPPSTOD DET? (tavla 11) — bara på ett Dåligt foto. Serverns fakta om platsen hämtas en gång när platsen finns; utan nät: inga fakta.
   const dalig = ton === 'avvikelse';
   const [kontext, setKontext] = useState<OrsakKontext | null>(null);
+  // 'laddar' tills servern svarat; 'klar' även när svaret var tomt eller inte gick att läsa (då står det på Sparat).
+  const [kontextLage, setKontextLage] = useState<'laddar' | 'klar'>('laddar');
   const kontextFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!dalig || !plats) return;
+    // Hämtas för båda omdömena: Sparat visar vem som körde här också på ett Bra foto (tavla 9).
+    if (!ton || !plats) return;
     const nyckel = `${plats.lat.toFixed(5)},${plats.lng.toFixed(5)}`;
     if (kontextFor.current === nyckel) return;
     kontextFor.current = nyckel;
-    let aktiv = true;
-    hamtaOrsakKontext(egenkontrollId, plats.lat, plats.lng).then((k) => { if (aktiv) setKontext(k); });
-    return () => { aktiv = false; };
-  }, [dalig, plats, egenkontrollId]);
+    setKontextLage('laddar');
+    hamtaOrsakKontext(egenkontrollId, plats.lat, plats.lng).then((k) => {
+      if (kontextFor.current !== nyckel) return;
+      setKontext(k);
+      setKontextLage('klar');
+    });
+  }, [ton, plats, egenkontrollId]);
   const foreslaget = useMemo(() => foreslaOrsaker(typ, kontext), [typ, kontext]);
   const [orsaker, setOrsaker] = useState<Orsak[]>([]);
   const [orsakRord, setOrsakRord] = useState(false);
@@ -129,6 +141,8 @@ export default function FotoObservationSheet({
           atgard: atgard.trim() === '' ? null : atgard.trim(),
         });
       }
+      setSparad({ punktId, ton, typ, text: text.trim() });
+      setSparar(false);
       onSparad(ton, typ);
     } catch (e) {
       setFel(`Kunde inte spara i telefonen. ${e instanceof Error ? e.message : ''}`.trim());
@@ -140,6 +154,19 @@ export default function FotoObservationSheet({
     ...KNAPP.sekundar, width: 'auto', flex: '1 1 0', minHeight: TRAFFYTA.min,
     background: vald ? FARG.text : FARG.fyllning, color: vald ? FARG.bg : FARG.text,
   });
+
+  if (sparad) {
+    return (
+      <SparatVy
+        url={url}
+        sparad={sparad}
+        kontext={kontext}
+        kontextLage={kontextLage}
+        kanSkicka={kanSkicka}
+        onStang={onStang}
+      />
+    );
+  }
 
   // Skriv på bilden: fotoytan tar hela skärmen i stället för arket (arket ligger annars ovanpå den). Valen ligger kvar i det här arkets minne.
   if (rita) {
@@ -252,6 +279,145 @@ export default function FotoObservationSheet({
             {reserv ? 'Ingen GPS – sparas mitt på trakten' : plats ? 'Platsen är sparad där du står' : 'Hämtar din position …'}
             {dalig && plats && ' · Vädret och vem som körde läggs till av sig själv.'}
           </div>
+        </div>
+      </div>
+    </Ark>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// SPARAT (skiss tavla 9): bilden, vad den gäller, vem som körde här, vädret då — och skicka den till föraren.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+type Sparad = { punktId: string; ton: FotoOmdome; typ: ObservationTyp; text: string };
+
+function SparatVy({ url, sparad, kontext, kontextLage, kanSkicka, onStang }: {
+  url: string;
+  sparad: Sparad;
+  kontext: OrsakKontext | null;
+  kontextLage: 'laddar' | 'klar';
+  kanSkicka: boolean;
+  onStang: () => void;
+}) {
+  const maskin = valjKordeMaskin(sparad.typ, kontext);
+  const vader = vaderText(kontext?.regn ?? null);
+  const blot = (kontext?.regn?.mm ?? 0) >= BLOT_MM;
+  const [rad, setRad] = useState(sparad.text);
+  const [skickar, setSkickar] = useState(false);
+  const [skickat, setSkickat] = useState<string | null>(null);
+  const [skickFel, setSkickFel] = useState<string | null>(null);
+  const krav = skickaKrav({ maskin, text: rad });
+  const visaSkicka = kanSkicka && !!maskin?.forare && !skickat;
+
+  const skicka = async () => {
+    if (!krav.kan || !maskin) return;
+    setSkickar(true);
+    setSkickFel(null);
+    try {
+      // Fotot ska ligga på servern först: töm kön nu, så att ett nytaget foto inte väntar på nästa varv.
+      await korEgenkontrollKo(true).catch(() => {});
+      const res = await fetch('/api/egenkontroll/skicka-forare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ punktId: sparad.punktId, maskinId: maskin.maskin_id, text: rad.trim() }),
+      });
+      const j = await res.json().catch(() => null) as { ok?: boolean; forare?: string; error?: string } | null;
+      if (!res.ok || !j?.ok) { setSkickFel(j?.error ?? 'Kunde inte skicka. Försök igen.'); return; }
+      setSkickat(j.forare ?? krav.till);
+    } catch {
+      setSkickFel('Ingen täckning just nu. Försök igen.');
+    } finally {
+      setSkickar(false);
+    }
+  };
+
+  const omdome = sparad.ton === 'bra' ? 'Bra' : 'Dåligt';
+  const rubrikStil = { ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s } as const;
+  const kort = { background: FARG.upphojt, borderRadius: RADIE.knapp, padding: `${AVSTAND.m}px ${AVSTAND.l}px` } as const;
+
+  return (
+    <Ark
+      rubrik="✓ Sparat"
+      stang="Klar"
+      bred
+      onStang={() => { if (!skickar) onStang(); }}
+      fot={
+        <>
+          {skickFel && <div style={{ ...TYP.meta, color: FARG.rod }} role="alert">{skickFel}</div>}
+          {visaSkicka && (
+            <button onClick={skicka} disabled={!krav.kan || skickar} data-testid="fobs-skicka"
+              style={{ ...KNAPP.primar, ...(!krav.kan || skickar ? INAKTIV : null) }}>
+              {skickar ? 'Skickar…' : `Skicka till ${maskin?.forare}`}
+            </button>
+          )}
+          <button onClick={onStang} disabled={skickar} data-testid="fobs-till-kartan"
+            style={visaSkicka ? { ...KNAPP.sekundar } : { ...KNAPP.primar }}>
+            Till kartan
+          </button>
+        </>
+      }
+    >
+      <style>{CSS}</style>
+      <div className="fobs-ram" data-testid="fobs-sparat">
+        <div className="fobs-bild">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="Fotot du sparade" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '28vh', objectFit: 'contain', background: FARG.bg }} />
+          {sparad.text && <div style={{ ...TYP.listtitel, marginTop: AVSTAND.m }}>{sparad.text}</div>}
+          <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>
+            {omdome} · {OBSERVATION_TYP_ETIKETT[sparad.typ]} · syns som prick på kartan
+          </div>
+        </div>
+        <div className="fobs-val" style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.l }}>
+          <div>
+            <div style={rubrikStil}>Vem körde här?</div>
+            <div style={kort} data-testid="fobs-vem">
+              {kontextLage === 'laddar' ? (
+                <div style={{ ...TYP.text, color: FARG.text2 }}>Läser körspåret …</div>
+              ) : maskin ? (
+                <>
+                  <div style={{ ...TYP.listtitel }}>{vemKordeText(maskin)}</div>
+                  <div style={{ ...TYP.meta, color: FARG.text2 }}>Ur körspåret i hytten</div>
+                </>
+              ) : (
+                <div style={{ ...TYP.text, color: FARG.text2 }}>
+                  {kontext ? 'Ingen av våra maskiner körde här enligt körspåret.' : 'Kunde inte läsa körspåret – ingen täckning.'}
+                </div>
+              )}
+            </div>
+          </div>
+          {vader && (
+            <div>
+              <div style={rubrikStil}>Vädret då</div>
+              <div style={kort} data-testid="fobs-vader">
+                <div style={{ ...TYP.listtitel }}>{vader}</div>
+                {blot && <div style={{ ...TYP.meta, color: FARG.text2 }}>Blöt mark – följer med till föraren och i rapporten</div>}
+              </div>
+            </div>
+          )}
+          {visaSkicka && (
+            <div>
+              <div style={rubrikStil}>Till {maskin?.forare}</div>
+              <input
+                value={rad}
+                onChange={(e) => setRad(rensaFotoText(e.target.value))}
+                maxLength={FOTO_TEXT_MAX}
+                placeholder={`En rad till ${maskin?.forare}`}
+                aria-label="En rad till föraren"
+                disabled={skickar}
+                style={{
+                  ...TYP.text, width: '100%', minHeight: TRAFFYTA.min, boxSizing: 'border-box', padding: `0 ${AVSTAND.m}px`,
+                  background: FARG.upphojt, color: FARG.text, border: 'none', borderRadius: RADIE.rad, fontFamily: 'inherit',
+                }}
+              />
+              {!krav.kan && <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }} data-testid="fobs-skicka-varfor">{krav.varfor}</div>}
+            </div>
+          )}
+          {skickat && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.s }} data-testid="fobs-skickat">
+              <Ikon namn="check" storlek={IKON.rad} farg={FARG.gron} />
+              <span style={{ ...TYP.listtitel }}>Skickat till {skickat}</span>
+            </div>
+          )}
         </div>
       </div>
     </Ark>

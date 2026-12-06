@@ -2904,3 +2904,9 @@ export async function hamtaOrsaker(rundaId: string, klient?: SupabaseClient): Pr
   } catch { /* tom */ }
   return ut;
 }
+
+/** EN punkt, för att skicka ett foto till föraren (lib/egenkontrollSkicka.server.ts). En uppslagning på id räknar inget. */
+export async function hamtaPunktForSkicka(klient: SupabaseClient, punktId: string) {
+  return klient.from('egenkontroll_punkt')
+    .select('id, egenkontroll_id, kalla, status, lat, lng, besvarad').eq('id', punktId).maybeSingle();
+}
