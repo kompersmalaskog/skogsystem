@@ -51,6 +51,7 @@ import { lasFramsteg } from '@/lib/overblick/las';
 import { lage as tidskravLage, startManad as tidskravStart, type Tidskrav, type TidskravTrakt } from '@/lib/tidskrav/tidskrav';
 import { lasTidskrav, skapaTidskrav, bockaTidskrav, kopplaTidskrav, taBortTidskrav, andraTidskrav } from '@/lib/tidskrav/data';
 import { tidskravDokument } from '@/lib/tidskrav/a4';
+import { grotDokument } from '@/lib/grotvy/a4';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import { analysAllaOrd, analysKortOrd, analysRader, lasTraktAnalys } from './traktanalys';
 import { listRad } from '@/lib/traktAnalys/markning';
@@ -1095,6 +1096,7 @@ export default function OversiktV2Page() {
   const [tkValt, setTkValt] = useState<string | null>(null);
   const [tkStart, setTkStart] = useState<{ ar: number; man: number } | null>(null);
   const [tkA4, setTkA4] = useState(false);
+  const [grotA4, setGrotA4] = useState(false); // GROT-listan på A4 (lib/grotvy/a4)
   const [tkLista, setTkLista] = useState(false);
   // Trakten öppnad från Lovat markägarna för att välja maskin: pilen i traktens ark går tillbaka till listan, och arket rullar till Kön.
   const [tkFranLista, setTkFranLista] = useState(false);
@@ -1371,6 +1373,14 @@ export default function OversiktV2Page() {
           }}
           filnamn={`lovat-markagarna-${todayISO}`} titel="Lovat markägarna" onStang={() => setTkA4(false)} />
       )}
+      {grotA4 && grotLista && (
+        <PdfForhandsvisning
+          skapa={async () => {
+            const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf');
+            return skapaArbetsmiljoPdf(grotDokument(grotLista, todayISO, (r) => (r.staarHar ? `${grotNamnFor(r.staarHar.maskinId)} står här` : null)));
+          }}
+          filnamn={`grot-${todayISO}`} titel="GROT kvar att skota" onStang={() => setGrotA4(false)} />
+      )}
       {tkNytt && (
         <TidskravInmatning objekt={tkSok} krav={tidskrav} forval={tkNytt.forval} idag={todayISO}
           onSpara={sparaTidskrav} onStang={() => setTkNytt(null)} />
@@ -1484,7 +1494,7 @@ export default function OversiktV2Page() {
         ) : (
           <GrotListaArk lista={grotLista} idag={todayISO} hogerText={grotHogerText} onOppna={(r) => setGrotValt(r.id)} onClose={stangGrot}
             startScroll={grotListRullRef.current} onScroll={(px) => { grotListRullRef.current = px; }}
-            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} />
+            startLage={grotListLageRef.current} onLage={(l) => { grotListLageRef.current = l; }} onA4={() => setGrotA4(true)} />
         )
       )}
 

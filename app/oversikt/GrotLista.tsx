@@ -15,7 +15,7 @@
 // Tryck på en rad → v2 flyger dit och byter till objekt-arket (GrotObjektArk).
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { AVSTAND, FARG, RADIE, TNUM, TYP, overgang } from '@/lib/design/tokens';
+import { AVSTAND, FARG, KNAPP, RADIE, TNUM, TYP, overgang } from '@/lib/design/tokens';
 import { avverkatText, FORSENAD_TEXT, markBegransningText, senastText, tusental } from '@/lib/grotvy/format';
 import { arForsenad, type GrotLista, type GrotRad } from '@/lib/grotvy/lista';
 import { Grabber, SheetBas } from './ark-delar';
@@ -63,8 +63,10 @@ function RadKnapp({ rad, idag, hoger, onOppna }: { rad: GrotRad; idag: string; h
   );
 }
 
-export default function GrotListaArk({ lista, idag, hogerText, onOppna, onClose, startScroll, onScroll, startLage, onLage }: {
+export default function GrotListaArk({ lista, idag, hogerText, onOppna, onClose, startScroll, onScroll, startLage, onLage, onA4 }: {
   lista: GrotLista;
+  /** Hela listan på A4 (lib/grotvy/a4). Utan den ingen knapp. */
+  onA4?: () => void;
   idag: string;
   /** Radens högra andrarad: "Wisent står här", "11 km från Rössmåla" eller "–". */
   hogerText: (rad: GrotRad) => string;
@@ -127,7 +129,14 @@ export default function GrotListaArk({ lista, idag, hogerText, onOppna, onClose,
         <Grabber onClose={() => { if (!nyligenDragit.current) onClose(); }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: AVSTAND.s }}>
           <div style={{ ...TYP.rubrik }}>GROT</div>
-          <div style={{ ...TYP.meta, color: FARG.text2 }}>{lista.alla.length} objekt</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: AVSTAND.m }}>
+            <div style={{ ...TYP.meta, color: FARG.text2 }}>{lista.alla.length} objekt</div>
+            {onA4 && lista.alla.length > 0 && (
+              // Egen knapp i dra-området: pointerdown stoppas så ett tryck här aldrig börjar ett drag av arket.
+              <button type="button" data-grot-a4="" onPointerDown={(e) => e.stopPropagation()} onClick={onA4}
+                style={{ ...KNAPP.sekundar, width: 'auto', cursor: 'pointer' }}>A4</button>
+            )}
+          </div>
         </div>
       </div>
       <div ref={rullRef} onScroll={(e) => onScroll(e.currentTarget.scrollTop)}
