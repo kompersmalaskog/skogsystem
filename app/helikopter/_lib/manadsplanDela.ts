@@ -78,7 +78,7 @@ export function ritaPlan(r: Ritare, m: PlanModell, helgEllerRod: (iso: string) =
   const GAP = 16
   const kolB = (B - GAP) / 2
   const PAD = 12
-  const kolHojd = (s: PlanModell['spar'][number]) => PAD + STEG.text + 4 + STEG.text + (s.andel != null ? 10 : 0) + 8 + s.trakter.reduce((h, t) => h + STEG.meta + 3 + (t.saknarPrognos ? STEG.micro + 3 : 0), 0) + (s.saknasText ? STEG.meta + 3 : 0) + PAD
+  const kolHojd = (s: PlanModell['spar'][number]) => PAD + STEG.text + 4 + STEG.text + (s.andel != null ? 10 : 0) + 8 + s.trakter.reduce((h, t) => h + STEG.meta + 3 + t.under.length * (STEG.micro + 3), 0) + (s.saknasText ? STEG.meta + 3 : 0) + PAD
   const hojd = Math.max(...m.spar.map(kolHojd), 0)
   m.spar.forEach((s, i) => {
     const x0 = MARG + i * (kolB + GAP)
@@ -102,7 +102,7 @@ export function ritaPlan(r: Ritare, m: PlanModell, helgEllerRod: (iso: string) =
       r.text(kapa(r, t.namn, STEG.meta, false, xb - xa - vb - 6), xa, yy, STEG.meta, false, PAL.text)
       r.text(vol, xb - vb, yy, STEG.meta, false, PAL.sek)
       yy += STEG.meta + 3
-      if (t.saknarPrognos) { r.text('saknar prognos', xa, yy, STEG.micro, false, PAL.orange); yy += STEG.micro + 3 }
+      for (const u of t.under) { r.text(kapa(r, u.text, STEG.micro, false, xb - xa), xa, yy, STEG.micro, false, u.orange ? PAL.orange : PAL.sek); yy += STEG.micro + 3 }
     }
     if (s.saknasText) r.text(s.saknasText, xa, yy, STEG.meta, false, PAL.orange)
   })

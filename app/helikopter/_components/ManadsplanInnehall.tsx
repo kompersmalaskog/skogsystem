@@ -54,7 +54,7 @@ export default function ManadsplanInnehall({ modell }: { modell: PlanModell }) {
   )
 }
 
-/** Ett spår: namn, "5 240 av 5 000" + mätare, trakterna med volym (saknar prognos i orange under), sist "380 m³fub saknar trakt". */
+/** Ett spår: namn, "5 240 av 5 000" + mätare, trakterna med volym (under: saknar prognos, egen skotning, markägarens löfte), sist "380 m³fub saknar trakt". */
 function SparKolumn({ s }: { s: PlanSpar }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.m, minWidth: 0 }}>
@@ -68,7 +68,8 @@ function SparKolumn({ s }: { s: PlanSpar }) {
               <span style={ELLIPS}>{t.namn}</span>
               <span style={{ ...TNUM, flexShrink: 0, color: FARG.text2 }}>{t.volymText}</span>
             </div>
-            {t.saknarPrognos && <div style={{ ...TYP.meta, color: FARG.orange }}>saknar prognos</div>}
+            {/* Under trakten: saknar prognos, Egen skotning och markägarens löfte mot planen (lib/tidskrav/plan) — orange = något att göra. */}
+            {t.under.map(u => <div key={u.text} style={{ ...TYP.meta, color: u.orange ? FARG.orange : FARG.text2 }}>{u.text}</div>)}
           </div>
         ))}
         {s.saknasText && <div style={{ ...TYP.meta, color: FARG.orange }}>{s.saknasText}</div>}
