@@ -313,6 +313,7 @@ import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
 import { skapaGpsLive } from '@/lib/gpsLive'
+import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
 import { FartMatare } from '@/components/planering/FartMatare'
@@ -3639,9 +3640,13 @@ export default function PlannerPage() {
     // GPS-KÄLLAN väljer Web Serial (maskindator) eller geolocation (telefon) internt. onFix sätter samma
     // state som förr; giltig=false → dämpa (uppdatera INTE positionen → inga punkter loggas).
     const sisteGiltig = { t: 0 };
-    const handle: GpsKallaHandle = startaGpsKalla((fix) => {
-      if (fix.giltig && fix.lat != null && fix.lng != null) {
-        rakna('fixSida');   // H8-mätningen: giltiga fixar som nådde sidan (hubben räknar `fixIn`; minikartans paFix räknar `fixar` = de som blev en effekt)
+    // GPS-TAKTEN (lib/gpsTakt): en maskin kan skicka 8–23 fixar i sekunden (Giant ~8 Hz, H8 ~23 Hz via Eltima), och varje fix körde kameraföljet, larmen, markörerna och minikartan.
+    // Grinden sitter FÖRST: dubbletter, för tidiga fixar och steg under en halv meter kastas innan något annat körs; högst ~2 fixar i sekunden behandlas, och det är alltid den NYASTE.
+    let takt = nyttTakt();
+    let vantandeFix: GpsFix | null = null;   // nyaste fixen som kastades för att den kom för tidigt (släpps av sekund-timern nedan om ingen nyare kommer)
+    const taktKonfig = hamtaTaktKonfig();
+    const behandlaFix = (fix: GpsFix & { lat: number; lng: number }) => {
+        rakna('fixTagen');   // behandlade fixar (fixIn − fixTagen − fixDubblett = fixSlappt: kastade av takten)
         senasteGiltigFixRef.current = Date.now();   // "GPS saknas"-raden: tid sedan sista giltiga fix
         gpsLangVidFixRef.current();   // Windows-notisen "GPS saknas": nollar och armar 30 s-timern (lib/hooks/useGpsSaknasLang)
         if (gpsSaknasNuRef.current) setGpsSaknasNu(false);   // GPS tillbaka → raden bort direkt (bara när den visas: en fix får inte väcka sidan i onödan)
@@ -3664,6 +3669,18 @@ export default function PlannerPage() {
           kurs,
           fixAt: testlageAktivRef.current ? undefined : Date.now(),
         });
+    };
+    const handle: GpsKallaHandle = startaGpsKalla((fix) => {
+      if (fix.giltig && fix.lat != null && fix.lng != null) {
+        rakna('fixSida');   // H8-mätningen: giltiga fixar som nådde sidan (hubben räknar `fixIn`; minikartans paFix räknar `fixar` = de som blev en effekt)
+        const svar = stegaTakt(takt, { lat: fix.lat, lon: fix.lng }, Date.now(), taktKonfig);
+        takt = svar.tillstand;
+        if (!svar.ta) {
+          if (svar.skal === 'dubblett') rakna('fixDubblett'); else { rakna('fixSlappt'); vantandeFix = fix; }
+          return;   // kastad TIDIGT: inget annat körs för den här fixen
+        }
+        vantandeFix = null;
+        tid('fixBehandla', () => behandlaFix(fix as GpsFix & { lat: number; lng: number }));
       } else if (!fix.giltig) {
         setGpsFixFarsk(false);   // fix tappad → dämpa; positionen rörs ej (inga punkter loggas)
         // Åldersvakten (lib/gpsKalla): NMEA-tiden släpar > 30 s efter datorns klocka → "GPS-data är fördröjd" (ingen text förrän "GPS saknas" efter 60 s).
@@ -3676,7 +3693,12 @@ export default function PlannerPage() {
     // geolocation dämpar vi aldrig på tystnad (stillastående telefon = giltig fix, dagens beteende).
     let iv: ReturnType<typeof setInterval> | null = null;
     if (handle.typ === 'serial') {
-      iv = setInterval(() => { if (sisteGiltig.t && Date.now() - sisteGiltig.t > FIX_MAX_ALDER_MS) setGpsFixFarsk(false); }, 1000);
+      iv = setInterval(() => {
+        if (sisteGiltig.t && Date.now() - sisteGiltig.t > FIX_MAX_ALDER_MS) setGpsFixFarsk(false);
+        // En fix som kastades för att den kom för tidigt och ingen nyare kom efter den: släpp den (den nyaste som kom) när det är dags — aldrig en gammal.
+        const sp = spolaTakt(takt, Date.now(), taktKonfig);
+        if (sp.fix && vantandeFix && vantandeFix.lat != null && vantandeFix.lng != null) { takt = sp.tillstand; const f = vantandeFix; vantandeFix = null; rakna('fixSpolad'); tid('fixBehandla', () => behandlaFix(f as GpsFix & { lat: number; lng: number })); }
+      }, 1000);
     }
     return () => { handle.stop(); if (iv) clearInterval(iv); };
   }, [platsAktiverad, serialGpsAktiv]); // re-kör när föraren aktiverat plats / valt serial-GPS
@@ -9692,6 +9714,8 @@ export default function PlannerPage() {
 
   // 2) GPS-following + heading när korvyActive (mjuk easing per uppdatering, behåll offset)
   const foljForraRef = useRef<number>(0);
+  const foljFixRef = useRef<number | null>(null);   // vilken fix (gps.fixAt) som senast fick kameran att röra sig
+  const foljMinMsRef = useRef<number>(hamtaTaktKonfig().intervallMs);
   useGpsEffekt(gps, mt('folj', () => {
     if (!korvyActive) return;
     // Har föraren dragit i kartan pausas följet tills centrera-knappen trycks (gäller alla körvyer).
@@ -9710,6 +9734,13 @@ export default function PlannerPage() {
     const rawZoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
     korvyZoomRef.current += (rawZoom - korvyZoomRef.current) * 0.35;
     const nuMs = Date.now();
+    // Kameran får aldrig starta en NY animation oftare än GPS-taktens intervall (lib/gpsTakt) — varje easeTo avbryter den förra och startar om från mitten av rörelsen.
+    // Grinden i fix-hanteringen ger redan högst ~2 fixar i sekunden; det här är säkerhetsnätet för fixar som kommer in på andra vägar. En NY fix (annan tid än förra följet) som kommer
+    // för tidigt hoppas över — nästa behandlade fix tar kameran dit; en omkörning av samma fix (ändrade beroenden, Centrera) följer alltid direkt.
+    const fixNu = gps.fixAt();
+    if (fixNu !== foljFixRef.current && foljForraRef.current && nuMs - foljForraRef.current < foljMinMsRef.current) { rakna('foljHoppad'); return; }
+    foljFixRef.current = fixNu;
+    rakna('foljAnimation');
     map.easeTo({
       center: [pos.lon, pos.lat],   // pricken centreras; padding.top skjuter ner den i nedre tredjedelen
       bearing: liveKartBearing(),

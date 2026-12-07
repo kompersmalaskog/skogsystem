@@ -254,6 +254,8 @@ export class MiniFonster {
    *   styledata               stilhändelser (varje ändring av ett lagers utseende från sidan sätter om miniutseendet — se tid `miniStil`)
    *   react                   renderingar av planeringssidan (körvyn). Många fler än fixar = något annat än GPS triggar dem
    *   fixIn / fixSida / fixar GPS-fixar som kom ur hubben / nådde sidan (giltiga) / blev en effekt i minikartan (paFix). fixIn − fixar = sammanslagna eller tappade av en upptagen huvudtråd
+   *   fixTagen / fixSlappt / fixDubblett  GPS-takten (lib/gpsTakt): behandlade fixar / kastade för att de kom för tidigt eller flyttat < 0,5 m / dubbletter. fixSida = fixTagen + fixSlappt + fixDubblett. fixSpolad = kastad fix som släpptes av sekund-timern.
+   *   foljAnimation / foljHoppad  kameran: hur många easeTo som startades / hur många som hoppades över av intervallspärren (ska vara ≤ 2 per sekund resp. nära 0)
    *   hamtDb/Api/Lagring/Ovr  anrop som slutat (databas, appens /api, lagring, annat)
    *   tid                     de delar som tog mest tid: "namn summa ms×antal (max ms)" — larm, hyttspar, syncMarkers, sparRitning …
    *   tidSumma                summan av de mätta delarna (jämför med langMs: skillnaden är sådant som inte mäts)
@@ -272,11 +274,11 @@ export class MiniFonster {
       const tidSumma = Object.values(matt.tid).reduce((a, [, ms]) => a + ms, 0);
       const tidTopp = tidsText(matt.tid, 6);
       const hamtn = n('hamtDb') + n('hamtApi') + n('hamtLagring') + n('hamtOvr');
-      const rad = `MINUT ${m}: ritningar ${this.renderAntal}/min (huvud ${this.renderHuvud} · mini ${this.renderMini}) · react ${n('react')} · fixar in ${n('fixIn')} → sida ${n('fixSida')} → beh. ${this.fixAntal} · hämtn ${hamtn} (db ${n('hamtDb')}) · långa uppgifter ${this.langaAntal} (${Math.round(this.langaMs)} ms) · timerglapp max ${Math.round(this.glappMax)} ms · tid ${tidSumma} ms: ${tidTopp || '–'} · LoAF ${this.loafStod ? `${loaf.n} (${loaf.ms} ms)` : 'saknas'} · ${this.synText()}`;
+      const rad = `MINUT ${m}: ritningar ${this.renderAntal}/min (huvud ${this.renderHuvud} · mini ${this.renderMini}) · react ${n('react')} · fixar in ${n('fixIn')} → sida ${n('fixSida')} → tagna ${n('fixTagen')} (kastade ${n('fixSlappt')} · dubbletter ${n('fixDubblett')}) → beh. ${this.fixAntal} · kamera ${n('foljAnimation')} · hämtn ${hamtn} (db ${n('hamtDb')}) · långa uppgifter ${this.langaAntal} (${Math.round(this.langaMs)} ms) · timerglapp max ${Math.round(this.glappMax)} ms · tid ${tidSumma} ms: ${tidTopp || '–'} · LoAF ${this.loafStod ? `${loaf.n} (${loaf.ms} ms)` : 'saknas'} · ${this.synText()}`;
       this.loggaRad(rad);
       const d: Record<string, number | string | null> = {
         fixar: this.fixAntal, lang: this.langaAntal, langMs: Math.round(this.langaMs), glappMs: Math.round(this.glappMax), huvud: document.visibilityState, pip: w.document.visibilityState,
-        kartaHuvud: this.renderHuvud, kartaMini: this.renderMini, styledata: n('styledata'), react: n('react'), fixIn: n('fixIn'), fixSida: n('fixSida'), sparRitn: n('sparRitn'),
+        kartaHuvud: this.renderHuvud, kartaMini: this.renderMini, styledata: n('styledata'), react: n('react'), fixIn: n('fixIn'), fixSida: n('fixSida'), fixTagen: n('fixTagen'), fixSlappt: n('fixSlappt'), fixDubblett: n('fixDubblett'), fixSpolad: n('fixSpolad'), foljAnimation: n('foljAnimation'), foljHoppad: n('foljHoppad'), sparRitn: n('sparRitn'),
         hamtDb: n('hamtDb'), hamtApi: n('hamtApi'), hamtLagring: n('hamtLagring'), hamtOvr: n('hamtOvr'),
         tidSumma, tid: tidTopp.slice(0, 380),
         loafStod: this.loafStod ? 1 : 0, loaf: loaf.n, loafMs: loaf.ms, loafBlock: loaf.blockMs, loafSkript: loaf.skriptMs, loafStil: loaf.stilMs, loafMax: loaf.maxMs,

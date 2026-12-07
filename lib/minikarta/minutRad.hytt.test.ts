@@ -68,7 +68,7 @@ describe.skipIf(!CHROMIUM)('Minutraden — uppdelningen av vad som tog tiden (ri
       await pg.evaluate(`
         lib.registreraVaxer('spar_pkt', () => 1234);
         lib.registreraVaxerGrupp('karta', () => lib.kartaStorlek(window.__karta));
-        lib.rakna('react', 7); lib.rakna('fixIn', 5); lib.rakna('fixSida', 4); lib.tidKlar('larm', 12); lib.tidKlar('larm', 20);
+        lib.rakna('react', 7); lib.rakna('fixIn', 5); lib.rakna('fixSida', 4); lib.rakna('fixTagen', 2); lib.rakna('fixSlappt', 1); lib.rakna('fixDubblett', 1); lib.rakna('foljAnimation', 3); lib.tidKlar('larm', 12); lib.tidKlar('larm', 20);
         for (let i = 0; i < 3; i++) window.__fire('render');            // kartan ligger i minifönstret
         window.__fire('styledata');
         window.__f.vaxlaKarta();                                         // → stora fönstret
@@ -88,7 +88,7 @@ describe.skipIf(!CHROMIUM)('Minutraden — uppdelningen av vad som tog tiden (ri
       console.log(`minutRad: ${kostnad.toFixed(1)} ms · ${JSON.stringify(d)}`);
 
       expect(rad).toBeTruthy();
-      expect(d).toMatchObject({ kartaMini: 3, kartaHuvud: 2, styledata: 1, react: 7, fixIn: 5, fixSida: 4, fixar: 4, hamtDb: 2, hamtApi: 1, hamtOvr: 0, hamtLagring: 0, v_spar_pkt: 1234, v_karta_kallor: 2, v_karta_features: 6000, v_karta_punkter: 9000, v_karta_lager: 300 });
+      expect(d).toMatchObject({ kartaMini: 3, kartaHuvud: 2, styledata: 1, react: 7, fixIn: 5, fixSida: 4, fixTagen: 2, fixSlappt: 1, fixDubblett: 1, foljAnimation: 3, fixar: 4, hamtDb: 2, hamtApi: 1, hamtOvr: 0, hamtLagring: 0, v_spar_pkt: 1234, v_karta_kallor: 2, v_karta_features: 6000, v_karta_punkter: 9000, v_karta_lager: 300 });
       expect(rad.ms).toBe(5);                                           // kolumnen ms = alla kartbilder, som förut
       expect(d.tid).toContain('larm 32ms×2 (max 20)');
       expect(d.tidSumma).toBeGreaterThanOrEqual(32);
