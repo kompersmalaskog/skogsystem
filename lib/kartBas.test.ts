@@ -1,6 +1,7 @@
 // Bakgrundskartan: EN källa (lib/kartBas) med två ändpunkter — Dämpad (Kartan lugnare, #963) och Skarp (ingen nedtoning) — och ett reglage däremellan (standard 85).
 // Planeringsvyns stil, reglage-effekten och kartan utan valt objekt läser samma värden.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KARTBAS_DAMPAD, KARTBAS_LJUS, KARTBAS_MAX_STYRKA, KARTBAS_PAINT, KARTBAS_SKARP, KARTBAS_STANDARD_STYRKA, kartBasPaint, kartBasStandard } from './kartBas';
@@ -123,7 +124,7 @@ describe('kartan utan valt objekt med Ritad: grunden (bakgrund, terrängskuggnin
 });
 
 describe('page.tsx tar baslagrens paint ur lib/kartBas (ingen egen kopia av siffrorna)', () => {
-  const sida = lasa('app/planering/page.tsx');
+  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
   it('alla fyra baslager i mapStyleConfig använder kartBasPaint', () => {
     for (const [id, nyckel] of [['osm-layer', 'osm'], ['satellite-layer', 'satellite'], ['lm-layer', 'lantmateriet'], ['terrain-layer', 'terrain']]) {
       expect(sida, id).toMatch(new RegExp(`id: '${id}'[^\\n]*paint: kartBasPaint\\('${nyckel}'\\)`));

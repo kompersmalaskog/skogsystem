@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import fs from 'node:fs';
 import { VAG_BAND_LAGER, VAG_BAND_KALLA } from './vagRisk';
 
 // Källvakter: vägvarningen ritas bara ur lib/tmaVagar (en väg en gång per objekt) och "Återställ en del" drar med grannarna.
-const sida = fs.readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8');
+const sida = (fs.readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 
 describe('vägvarning och återställning i planeringsvyn', () => {
   it('bandet och symbolen byggs ur samlaVagvarningar → byggVagVy — aldrig ur varje delens egna resultat', () => {

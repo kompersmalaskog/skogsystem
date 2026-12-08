@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RANG, flyttarFor, harEgenRegel, installeraLagerOrdning, lagerRang, onskadOrdning, ordnaLager, symbolSortKey, VAG_SORT_KEY, type LagerInfo, type LagerKarta } from './lagerOrdning';
@@ -167,7 +168,7 @@ describe('röd fara överst bland symbolerna', () => {
 
 describe('vakt: varje lager i koden har en regel — ett nytt lager kan inte hamna "överst av en slump"', () => {
   it('alla statiska lager-id:n i planeringssidan och lagerbyggarna har en egen regel i tabellen', () => {
-    const filer = ['app/planering/page.tsx', 'lib/kartstil.ts', 'lib/korordningKarta.ts', 'lib/korUpp.ts', 'lib/fallTrad.ts', 'lib/tvaTryck.ts', 'lib/hooks/useLinjeRedigering.ts', 'lib/omTraktenFramhavKarta.ts'];
+    const filer = ['app/planering/page.tsx', 'lib/karta/kartaGrund.ts', 'lib/karta/kartaStil.ts', 'lib/kartstil.ts', 'lib/korordningKarta.ts', 'lib/korUpp.ts', 'lib/fallTrad.ts', 'lib/tvaTryck.ts', 'lib/hooks/useLinjeRedigering.ts', 'lib/omTraktenFramhavKarta.ts'];
     const saknas: string[] = [];
     let antal = 0;
     for (const f of filer) {
@@ -183,7 +184,7 @@ describe('vakt: varje lager i koden har en regel — ett nytt lager kan inte ham
     for (const id of ['zone-hatch-natur', 'line-sideRoadYellow-stripe', 'line-nature-base', 'line-trail-casing', 'planspar-skotare-casing', 'wms-layer-sks_markfuktighet']) expect(harEgenRegel(id), id).toBe(true);
   });
   it('sidan installerar ordningen, sorterar röda faror överst och nu-vägen överst — och har inga egna moveLayer-regler för spår och symboler kvar', () => {
-    const sida = las('app/planering/page.tsx');
+    const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
     expect(sida).toContain('installeraLagerOrdning(map);');
     const markor = las('lib/karta/markorLager.ts');   // symbollagrets spec bor i markorLager (steg 2B-3)
     expect(markor).toContain("'symbol-z-order': 'auto',");

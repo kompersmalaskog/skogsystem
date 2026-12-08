@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import {
   EGNA_LINJER_TRAFFLAGER, LINJE_TRAFF_PX, LINJE_TRAFF_RADIE_PX, VIDA_LINJE_TRAFFLAGER, avstandPx, linjeAtgard, narmasteLinje,
@@ -100,7 +101,7 @@ describe('tryck på VARJE linjetyp öppnar rätt kort', () => {
     expect(linjeAtgard({ layer: { id: EGNA_LINJER_TRAFFLAGER }, properties: { id: 'finns-inte' } }, [egna('ditch')])).toBeNull();
   });
   it('varje linjetyp som kan ritas har ett kort: kartstilens och planeringens listor', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     const ids = new Set<string>(LINJE_TYP_IDN);   // kartstilens linjer (egenkontrollens karta)
     const lt = sida.slice(sida.indexOf('const lineTypes = ['), sida.indexOf('const zoneTypes = ['));
     for (const m of lt.matchAll(/\{ id: '([A-Za-z]+)', name:/g)) ids.add(m[1]);   // planeringens linjer
@@ -122,7 +123,7 @@ describe('träfflagren i klickprioriteten och sidan', () => {
     expect(valjKlickKategori(['markers-hit', 'trakt-linje-hit'])).toBe('symbol');   // en symbol på linjen vinner fortfarande
     expect(KLICK_LAGER.find((k) => k.kategori === 'linje')!.lager).toContain('trakt-raa-line');
   });
-  const sida = readFileSync('app/planering/page.tsx', 'utf8');
+  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
   it('sidan: båda träfflagren är LINJE_TRAFF_PX breda och osynliga', () => {
     expect(sida).toMatch(/id: 'line-hitbox', type: 'line', source: 'lines-source', paint: \{ 'line-color': 'rgba\(0,0,0,0\)', 'line-width': LINJE_TRAFF_PX \}/);
     expect(sida).toMatch(/id: 'trakt-linje-hit', type: 'line', source: 'trakt-geo-source', filter: \['==', \['get', '_typ'\], 'linje'\], paint: \{ 'line-color': 'rgba\(0,0,0,0\)', 'line-width': LINJE_TRAFF_PX \}/);

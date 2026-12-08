@@ -3,13 +3,14 @@
 //   • Vägarna behåller sin snitselfärg med mörk kant.
 //   • Fara (Röd) är alltid i full styrka: det som tonas ner (bakgrund) och det som blir grått (klart) rör aldrig faran.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VAG_KANT_FARG, arStickvag } from './kartstil';
 import { SYMBOL_LAGER, SYMBOL_UNDANTAG } from './symbolZoom';
 
 // Markeringarnas lager och features bor i lib/karta/markorLager (steg 2B-3): vakten läser både sidan och den filen.
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'lib/karta/markorLager.ts'), 'utf8');
+const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'lib/karta/markorLager.ts'), 'utf8') + '\n' + KARTA_GRUND_KALLA;
 
 /** Id:t på lagret som äger varje 'text-field' i page.tsx (närmaste id: före). */
 function textLager(): string[] {

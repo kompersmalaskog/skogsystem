@@ -3,9 +3,10 @@
 // lagrens egna värden: en körd väg (körordningen, KOR_OPACITET 0,6) fick full styrka och gallringszonerna (0,75) blev bleka (0,2).
 // Mätt i riktig Chromium + MapLibre: körd väg 110,115,106 → 142,142,147, gallringszon 51,175,77 → 58,101,53.
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8');
+const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 
 describe('lagren behåller sina egna värden', () => {
   it('ingen kod sätter vägarnas line-opacity till 1 för alla linjetyper', () => {

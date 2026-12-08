@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FARG } from './design/tokens';
@@ -153,7 +154,7 @@ describe('byggTonYta — andra former', () => {
   });
 });
 
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 describe('page.tsx — kopplingen', () => {
   it('lagret har nedtoningens färg och opacitet ur lib/traktTon och börjar dolt', () => {
     expect(sida).toMatch(/id: UTANFOR_TON_LAGER, type: 'fill', source: UTANFOR_TON_KALLA, paint: \{ 'fill-color': UTANFOR_TON_FARG, 'fill-opacity': UTANFOR_TON_OPACITET/);

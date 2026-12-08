@@ -1,12 +1,13 @@
 /** Lagrens rutor: tak på zoomen (lib/lagerRutor) och sparade rutor i den RIKTIGA public/sw.js (sandbox, fejkade fetch och caches). */
 import { describe, it, expect, vi } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vm from 'vm';
 import { lagerMaxZoom, LAGER_CACHE, LAGER_STANDARD_TAK } from './lagerRutor';
 
 const SW = fs.readFileSync(path.resolve(__dirname, '../public/sw.js'), 'utf8');
-const SIDA = fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+const SIDA = (fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 const ORIGIN = 'https://app.exempel.se';
 const FUKT = `${ORIGIN}/api/wms-proxy?layer=sks_markfuktighet&bbox=1,2,3,4&width=256&height=256`;
 const NB = `${ORIGIN}/api/wms-proxy?layer=nyckelbiotoper&bbox=1,2,3,4&width=256&height=256`;

@@ -1,5 +1,6 @@
 // DET SOM ÄR KLART BLIR GRÅTT — bara status som redan finns (lib/kartKlart). Skotad yta = skotning_uttag-polygoner, en avslutad trakt ritas i sina vanliga färger (Martin 2026-10-29).
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FARG } from './design/tokens';
@@ -55,7 +56,7 @@ describe('utseendet', () => {
 });
 
 describe('page.tsx — klart-kopplingen', () => {
-  const sida = lasa('app/planering/page.tsx');
+  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
   it('lagren för skotad yta finns, ligger under zonerna och står i körvyns KEEP_PREFIX (prefixet klart-)', () => {
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeGreaterThan(0);
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeLessThan(sida.indexOf("id: 'zone-fill', type: 'fill'"));

@@ -1,5 +1,6 @@
 // Källvakter för "Larmregler: fara utan Sett + Övrigt är inte hänsyn" (Martin 2026-10-22). Sidan monteras inte i tester — här läses koden som kopplar ihop reglerna.
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from '../testStod/kartaGrundKalla';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { SYMBOL_LAGER } from '../symbolZoom';
@@ -7,7 +8,7 @@ import { ALLA_KLICK_LAGER } from '../klickPrioritet';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 const larm = las('lib/larm/larm.ts');
 
 const filer = (dir: string): string[] => readdirSync(dir).flatMap((n) => {

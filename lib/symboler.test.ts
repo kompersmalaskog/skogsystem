@@ -1,6 +1,7 @@
 // Symbolerna har EN källa (lib/symboler + lib/larm/grupper): former, glyfer, färger, namn och förklaringar. Kartan, menyn, dockan, korten, briefingen,
 // egenkontrollens karta, A4-rapporten och teckenförklaringen läser därifrån. Testerna här vaktar att ingen kopia smyger sig in.
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { GRUPPER, SYMBOL_GRUPP, SYMBOL_NAMN } from './larm/grupper';
@@ -152,7 +153,7 @@ describe('inga kopior av glyfer, former och färger', () => {
   });
   it('GROT har EN färg, den bruna (#8B5E3C): ingen grot-cirkel eller grot-lista i amber', () => {
     expect(GROT_FARG).toBe('#8B5E3C');
-    const t = lasa('app/planering/page.tsx');
+    const t = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
     expect(t.match(/#8B5E3C/gi) ?? []).toHaveLength(0);
     const grot = t.slice(t.indexOf("id: 'grot-circle'"), t.indexOf('// === Trakt-geometri (envz'));
     expect(grot).toContain('GROT_FARG');

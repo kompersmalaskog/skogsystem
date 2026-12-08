@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BASVAG_FARGER, BASVAG_FARG_UTTRYCK, BASVAG_UTAN_FARG, arBasvagFarg, basvagYta, basvagFargHex, basvagLangdM, basvagNamn, basvagSammanfattning, basvagText } from './basvag';
@@ -95,7 +96,7 @@ describe('listor och teckenförklaring', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
   const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 
   it('basvägen är EN typ med färgfält: lagren färgas ur `farg`, de gula strecken bara på basväg utan färg, och featuren bär färgen', () => {
@@ -177,7 +178,7 @@ describe('Klar med trakten?: EN rad för basvägarna', () => {
     expect(basvagSammanfattning([NaN, 50])).toBe('2 st');
   });
   it('sidan skickar sammanfattningen ur de ritade basvägarnas längd', () => {
-    const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+    const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(page).toContain('sammanfattning: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM))');
   });
 });

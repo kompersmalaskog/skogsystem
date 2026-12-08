@@ -1,11 +1,12 @@
 // Överläggens reglage ("Kartan syns ↔ Bara lagret"): vad som styrs, startvärden = lagrens eget värde, och att högar, GROT, spår, markeringar och fara aldrig nås.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RASTER_STANDARD, VEKTOR_PREFIX, harReglage, laggPaOpacitet, nyttSkalaMinne, opacitetsMal, tillampaLagerOpacitet } from './lagerOpacitet';
 import { wmsLayerGroups } from './mapLayers';
 
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 
 /** En minimal kartfejk: lager med typ + paint, getPaintProperty/setPaintProperty som MapLibre. */
 function fejk(lager: Record<string, { type: string; paint: Record<string, any> }>) {

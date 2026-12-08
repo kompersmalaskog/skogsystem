@@ -1,11 +1,12 @@
 // "Lugna klockorna" (2026-12-01): källvakter som håller de tre klockorna borta från kartan. De läser app/planering/page.tsx (och de två filer som mäter) — utan dem kan en
 // välmenande ändring sätta tillbaka en setData på en klocka eller en omskrivning av alla linjer vid varje GPS-position, och ingenting annat skulle larma.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 /** Texten från och med en rubrik till nästa effekt-rubrik/kommentar på kolumn 2 (en effekts hela källa). */
 function effekt(startText: string): string {
   const i = page.indexOf(startText);

@@ -13,6 +13,7 @@
 //  - traktdelen ritas ur geometrin i stället för ur sina DELYTOR (en traktdel i flera bitar får då gräns bara runt en),
 //  - fokus på trakten tappas (allt som ligger långt utanför ritas i full styrka och drar blicken från trakten).
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { VIDA_KALLA, vidaFeatures, vidaKartLager, vidaKartLagerIdn } from './egenkontrollVidaLager';
@@ -79,7 +80,7 @@ describe('TACKNING: varje Vida-lager i planeringsvyn finns ocksa i rundvyn', () 
   ]);
 
   it('samma lista, bortsett fran undantagen', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     // Blocket som bygger Vidas lager i planeringsvyn: fran traktdelens fyllning till RAA-ytans etikett.
     const start = sida.indexOf("id: 'trakt-gr-fill'");
     const slut = sida.indexOf("id: 'trakt-raa-label'");

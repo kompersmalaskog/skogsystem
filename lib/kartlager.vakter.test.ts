@@ -1,12 +1,13 @@
 // Kartlagret per användare: källvakter för kopplingen i planeringssidan och migrationen. Beteendet testas i useKartlager.test.tsx och kartlager.test.ts.
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { KARTLAGER } from './kartlager';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 
 describe('kartlagret per användare: planeringssidan', () => {
   it('mapType kommer ur useKartlager (konto + enhet, Flygfoto som standard) — inte ett eget useState med Karta som standard', () => {
@@ -130,6 +131,6 @@ describe('IR som bakgrundsval är borta, men IR-lagret som tänds finns kvar (Ma
   it('ritunderlaget Ortofoto IR (lm_ortofoto_ir) finns kvar som lager att tända, via wms-proxy', () => {
     expect(lasFil('lib/mapLayers.ts')).toMatch(/id: 'lm_ortofoto_ir'[^\n]*layers: 'Ortofoto_IR'/);
     expect(lasFil('app/api/wms-proxy/route.ts')).toMatch(/lm_ortofoto_ir:/);
-    expect(lasFil('app/planering/page.tsx')).toMatch(/'lm_ortofoto_ir'/);
+    expect(lasFil('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA).toMatch(/'lm_ortofoto_ir'/);
   });
 });
