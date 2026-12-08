@@ -1,4 +1,4 @@
-// "Jag går ut": EN tid och EN knapp. Tiden ändras med kronan i kvartssteg. Klockan minns förra klockslaget.
+// Inget pass: säger att det startar själv. Reserv: "Jag går ut" (EN tid, liten grå knapp). Tiden ändras med kronan i kvartssteg. Klockan minns förra klockslaget.
 import SwiftUI
 
 struct StartVy: View {
@@ -31,7 +31,9 @@ struct StartVy: View {
             } else if let fel = modell.fel {
                 StatusRad(farg: Farg.orange, text: fel)
             }
-            Text("Hem senast").font(Typ.meta).foregroundStyle(Farg.text2)
+            // Normalt trycker ingen här: passet startar av sig självt när maskinen kör (Martin 2026-12-08: "trycka så lite som möjligt").
+            Text("Startar själv när maskinen kör").font(Typ.listtitel).foregroundStyle(Farg.text).multilineTextAlignment(.center)
+            Text("Annars: välj Hem senast").font(Typ.meta).foregroundStyle(Farg.text2)
             Text(Klocka.text(hemSenast))
                 .font(Typ.tal)
                 .foregroundStyle(Farg.text)
@@ -46,7 +48,7 @@ struct StartVy: View {
             } label: {
                 Text(modell.arbetar ? "Startar …" : "Jag går ut")
             }
-            .knapp(.primar)
+            .knapp(.tertiar)
             .disabled(modell.arbetar)
             // Motorsåg utan pass (ingen maskin i dag): servern startar ett pass med Hem senast om 4 timmar.
             Button {
