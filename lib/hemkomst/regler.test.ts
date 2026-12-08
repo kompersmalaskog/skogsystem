@@ -70,3 +70,54 @@ describe('texterna', () => {
     expect(ny.body).toContain('Ny tid hem 18:20');
   });
 });
+
+import { automatik, autoHemSenast, larmGrans, restidMin, nastaKontroll } from './regler';
+
+describe('automatiken', () => {
+  const hemPos = { lat: 56.9, lng: 15.3 };
+  const trakt = { lat: 57.0, lng: 15.3 }; // ~11 km fågelväg → 11 × 1,4 = 15,6 km → 16 min i 60 km/h
+  const nu = Date.parse('2026-12-08T08:05:00.000Z');
+  const signal = { tid: '2026-12-08T08:00:00.000Z', ...trakt };
+
+  it('körtiden är fågelväg × 1,4 i 60 km/h, minst 10 minuter', () => {
+    expect(restidMin(trakt, hemPos)).toBe(16);
+    expect(restidMin(hemPos, hemPos)).toBe(10);
+  });
+  it('Hem senast = signal + 45 min tystnad + körtid + 30 min marginal', () => {
+    expect(autoHemSenast(signal.tid, 16)).toBe('2026-12-08T09:31:00.000Z');
+  });
+  it('startar ett pass när maskinen kör och inget pass är öppet', () => {
+    expect(automatik(null, null, signal, hemPos, nu)).toEqual({ typ: 'starta', hem_senast: '2026-12-08T09:31:00.000Z' });
+  });
+  it('en gammal signal startar inget, och inte heller en signal från före dagens hemkomst', () => {
+    expect(automatik(null, null, signal, hemPos, nu + 20 * MIN).typ).toBe('inget');
+    expect(automatik(null, '2026-12-08T08:01:00.000Z', signal, hemPos, nu).typ).toBe('inget');
+    expect(automatik(null, '2026-12-08T07:00:00.000Z', signal, hemPos, nu).typ).toBe('starta');
+  });
+  it('flyttar Hem senast bara framåt, bara på automatiska pass, aldrig efter ett larm', () => {
+    const oppet = { hem_senast: '2026-12-08T09:00:00.000Z', larm_tid: null, kalla: 'maskin' as const };
+    expect(automatik(oppet, null, signal, hemPos, nu)).toEqual({ typ: 'flytta', hem_senast: '2026-12-08T09:31:00.000Z' });
+    expect(automatik({ ...oppet, hem_senast: '2026-12-08T10:00:00.000Z' }, null, signal, hemPos, nu).typ).toBe('inget');
+    expect(automatik({ ...oppet, kalla: 'manuell' }, null, signal, hemPos, nu).typ).toBe('inget');
+    expect(automatik({ ...oppet, larm_tid: '2026-12-08T09:15:00.000Z' }, null, signal, hemPos, nu).typ).toBe('inget');
+  });
+});
+
+describe('frågorna Allt bra?', () => {
+  it('larmar på den frist som kommer först', () => {
+    const p = { hem_senast: HEM, avslutad_tid: null, larm_tid: null, kontroll_senast: '2026-12-08T12:00:00.000Z' };
+    expect(larmGrans(p)).toBe(Date.parse('2026-12-08T12:00:00.000Z'));
+    expect(skaLarma(p, Date.parse('2026-12-08T12:00:00.000Z'))).toBe(true);
+    expect(larmGrans({ ...p, kontroll_senast: null })).toBe(hem + 15 * MIN);
+  });
+  it('motorsåg frågar var 15:e minut, annars var 20:e, plus 2 minuter att svara', () => {
+    const t = Date.parse('2026-12-08T12:00:00.000Z');
+    expect(nastaKontroll(t, 'motorsag')).toBe('2026-12-08T12:17:00.000Z');
+    expect(nastaKontroll(t, 'borta')).toBe('2026-12-08T12:22:00.000Z');
+  });
+  it('larmtexten säger vad föraren gjorde när frågorna inte besvarades', () => {
+    const t = larmText(pass({ kontroll_orsak: 'motorsag', kontroll_start: '2026-12-08T12:00:00.000Z', kontroll_senast: '2026-12-08T12:17:00.000Z' }), 'Martin');
+    expect(t.title).toBe('Martin svarar inte');
+    expect(t.body).toContain('Började köra motorsåg 13:00');
+  });
+});

@@ -19,7 +19,7 @@ export const arHemkomstNotis = (typ: unknown): boolean => typ === HEMKOMST_LARM 
 /** Ett larm som inte gått ut på 12 timmar är inte längre till hjälp (passet har hanterats på annat sätt). */
 export const HEMKOMST_MAX_ALDER_MS = 12 * 60 * 60 * 1000;
 
-const PASS_KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid';
+const PASS_KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, kontroll_orsak, kontroll_start, kontroll_senast';
 
 /** Admin (aktiva) + de extra mottagarna, utan föraren själv. */
 export async function larmMottagare(sb: SupabaseClient, forare: string): Promise<{ ids: string[]; fel?: string }> {
@@ -44,8 +44,9 @@ export type KoRapport = { ok: boolean; larmade: number; koade: number; fel?: str
 /** Producenten: pass som ska larma → larm_tid sätts (bara om den var tom: två cron-körningar larmar aldrig dubbelt) → en rad per mottagare. */
 export async function koaHemkomstLarm(sb: SupabaseClient, nu: Date = new Date()): Promise<KoRapport> {
   const grans = new Date(nu.getTime() - LARM_EFTER_MIN * 60_000).toISOString();
+  // Två frister: Hem senast + LARM_EFTER_MIN, och svaret på "Allt bra?" (kontroll_senast). Den som passerat först larmar.
   const p = await sb.from('hemkomst_pass').update({ larm_tid: nu.toISOString() })
-    .is('avslutad_tid', null).is('larm_tid', null).lte('hem_senast', grans)
+    .is('avslutad_tid', null).is('larm_tid', null).or(`hem_senast.lte.${grans},kontroll_senast.lte.${nu.toISOString()}`)
     .select('id, medarbetare_id');
   if (p.error) return { ok: false, larmade: 0, koade: 0, fel: `hemkomst_pass: ${p.error.message}` };
   const pass = (p.data ?? []) as { id: string; medarbetare_id: string }[];

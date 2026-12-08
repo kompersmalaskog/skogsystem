@@ -1,4 +1,4 @@
-// Klockan byter kopplingskoden (sex siffror från /hemkomst) mot en token (lib/hemkomst/klocka.ts).
+// Klockan eller iPhone-appen ({ kod, enhet: 'klocka' | 'iphone' }) byter kopplingskoden (sex siffror från /hemkomst) mot en token (lib/hemkomst/klocka.ts).
 // Öppen utan session (middleware: API_UTAN_SESSION) — skyddet är koden: slumpad, giltig i 10 minuter, används en gång.
 import { NextRequest, NextResponse } from 'next/server';
 import { arKod, nyToken, serviceKlient, tokenHash } from '@/lib/hemkomst/klocka';
@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
   if (!k.data) return NextResponse.json({ ok: false, error: 'Koden stämmer inte eller är för gammal. Hämta en ny i Skogsystem.' }, { status: 400 });
 
   const token = nyToken();
-  const ins = await sb.from('hemkomst_klocka').insert({ medarbetare_id: (k.data as any).medarbetare_id, token_hash: tokenHash(token) });
+  const enhet = body?.enhet === 'iphone' ? 'iphone' : 'klocka';
+  const ins = await sb.from('hemkomst_klocka').insert({ medarbetare_id: (k.data as any).medarbetare_id, token_hash: tokenHash(token), enhet });
   if (ins.error) return NextResponse.json({ ok: false, error: 'Det gick inte att koppla. Försök igen.' }, { status: 500 });
 
   const med = Array.isArray((k.data as any).medarbetare) ? (k.data as any).medarbetare[0] : (k.data as any).medarbetare;

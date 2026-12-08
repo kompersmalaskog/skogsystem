@@ -14,6 +14,7 @@ import { fornamnAv, kartLank, klockslag, type Lage } from '@/lib/hemkomst/regler
 
 type PassVy = {
   id: string; namn: string | null; telefon: string | null; ar_jag: boolean; lage: Lage;
+  kalla: 'manuell' | 'maskin'; kontroll_orsak: 'borta' | 'riskjobb' | 'motorsag' | null; kontroll_start: string | null;
   startad_tid: string; hem_senast: string; avslutad_tid: string | null;
   senaste_lat: number | null; senaste_lng: number | null; senaste_pos_tid: string | null; senast_hord_tid: string;
 };
@@ -27,7 +28,16 @@ function lageOrd(p: PassVy): { text: string; farg: string } {
   if (p.lage === 'hemma') return { text: `Hemma ${klockslag(p.avslutad_tid ?? p.hem_senast)}`, farg: FARG.text2 };
   if (p.lage === 'larm') return { text: 'Larm', farg: FARG.rod };
   if (p.lage === 'sen') return { text: 'Sen', farg: FARG.orange };
-  return { text: 'Ute', farg: FARG.text };
+  if (p.kontroll_orsak === 'motorsag') return { text: 'Motorsåg', farg: FARG.text };
+  if (p.kontroll_orsak === 'riskjobb') return { text: 'Farligt jobb', farg: FARG.text };
+  if (p.kontroll_orsak === 'borta') return { text: 'Från maskinen', farg: FARG.text };
+  return { text: p.kalla === 'maskin' ? 'I maskinen' : 'Ute', farg: FARG.text };
+}
+
+/** Raden under namnet: sedan när det som pågår pågått, annars Hem senast. */
+function underText(p: PassVy): string {
+  if (p.kontroll_orsak && p.kontroll_start) return `Sedan ${klockslag(p.kontroll_start)} · svarar på Allt bra?`;
+  return `Hem senast ${klockslag(p.hem_senast)}`;
 }
 
 const telLank = (nr: string) => `tel:${nr.replace(/[^\d+]/g, '')}`;
@@ -81,7 +91,9 @@ export default function Hemkomst() {
           <section key={p.id} aria-label="Larm" style={{ ...KORT, border: `2px solid ${FARG.rod}`, marginBottom: AVSTAND.xl }}>
             <div style={{ ...TYP.rubrik, color: FARG.rod, marginBottom: AVSTAND.s }}>Larm · {fornamnAv(p.namn)}</div>
             <p style={{ ...TYP.text, margin: `0 0 ${AVSTAND.l}px` }}>
-              Skulle vara hemma <span style={TNUM}>{klockslag(p.hem_senast)}</span> och har inte svarat.{' '}
+              {p.kontroll_orsak && p.kontroll_start
+                ? <>{p.kontroll_orsak === 'motorsag' ? 'Började köra motorsåg' : p.kontroll_orsak === 'riskjobb' ? 'Började ett farligt jobb' : 'Gick från maskinen'} <span style={TNUM}>{klockslag(p.kontroll_start)}</span> och svarar inte.{' '}</>
+                : <>Skulle vara hemma <span style={TNUM}>{klockslag(p.hem_senast)}</span> och har inte svarat.{' '}</>}
               {p.senaste_pos_tid ? <>Senast sedd <span style={TNUM}>{klockslag(p.senaste_pos_tid)}</span>.</> : 'Klockan har inte skickat någon position.'}
             </p>
             {p.telefon
@@ -94,19 +106,19 @@ export default function Hemkomst() {
         ))}
 
         <Sektion rubrik={las.typ === 'klar' && !las.serAlla ? 'Ditt pass' : 'Ute nu'}
-          not={las.typ === 'klar' && las.serAlla ? 'Larmet går till alla admin och de extra mottagarna 15 minuter efter Hem senast.' : undefined}>
+          not={las.typ === 'klar' && las.serAlla ? 'Larmet går till alla admin och de extra mottagarna när någon inte svarar på Allt bra? eller inte är hemma 15 minuter efter Hem senast.' : undefined}>
           {las.typ === 'laser' && <Rad titel="Läser vilka som är ute …" sista />}
           {las.typ === 'fel' && <Rad titel="Kunde inte läsas" under="Kontrollera täckningen. Sidan försöker igen av sig själv." sista />}
           {las.typ === 'klar' && ovriga.length === 0 && (
             <Rad titel={larm.length ? 'Inga andra är ute' : 'Ingen är ute just nu'}
-              under="När någon trycker Jag går ut på klockan syns hen här." sista />
+              under="När en maskin börjar köra, eller någon trycker Jag går ut på klockan, syns föraren här." sista />
           )}
           {ovriga.map((p, i) => {
             const o = lageOrd(p);
             return (
               <Rad key={p.id} sista={i === ovriga.length - 1} dampad={p.lage === 'hemma'}
                 titel={p.ar_jag ? 'Du' : (p.namn ?? 'Okänd')}
-                under={<span style={TNUM}>Hem senast {klockslag(p.hem_senast)}</span>}
+                under={<span style={TNUM}>{underText(p)}</span>}
                 hoger={<span style={{ color: o.farg }}>{o.text}</span>}
                 href={p.telefon && !p.ar_jag ? telLank(p.telefon) : undefined} />
             );

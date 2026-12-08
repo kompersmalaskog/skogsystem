@@ -39,6 +39,7 @@ import { IMPORT_NOTIS_TYPER, arImportNotis, byggImportNotis } from "@/lib/dataha
 import { larmpunkterUr, SAMMA_PUNKT_M } from "@/lib/larmpunkter";
 import { avstandPunktM } from "@/lib/larm/geo";
 import { HEMKOMST_TYPER, arHemkomstNotis, byggHemkomstNotis, koaHemkomstLarm, lasPass } from "@/lib/hemkomst/larm";
+import { hemkomstAutomatik } from "@/lib/hemkomst/automatik";
 
 /**
  * Medarbetarens notis-växlar — sätts i appen (Inställningar) men lästes ALDRIG
@@ -175,6 +176,13 @@ async function flush() {
 
   // Säker hemkomst: pass där ingen tryckt "Jag är hemma" i tid → larm till admin och mottagarna (lib/hemkomst/larm). Före utskicket
   // så larmet går ut i samma körning. Ett fel stoppar aldrig resten av kön.
+  // Först automatiken (pass startar när maskinen kör, Hem senast flyttas fram), sedan larmet på det som gäller nu.
+  try {
+    const au = await hemkomstAutomatik(supabase);
+    if (!au.ok) console.error("[notis/flush] hemkomst-automatik:", au.fel);
+  } catch (e) {
+    console.error("[notis/flush] hemkomst-automatik:", e);
+  }
   try {
     const hk = await koaHemkomstLarm(supabase);
     if (!hk.ok) console.error("[notis/flush] hemkomst-larm:", hk.fel);
