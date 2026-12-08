@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
@@ -138,7 +139,7 @@ describe('lagren: tydliga, alltid synliga, aldrig tonade', () => {
 });
 
 describe('aldrig dämpad eller släckt', () => {
-  const sida = las('app/planering/page.tsx');
+  const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
   it('fokus på trakten sätter ingen _fokus på RAÄ-punkt och -linje, men på ytan', () => {
     const traktdel = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[14.4, 56.2], [14.401, 56.2], [14.401, 56.201], [14.4, 56.201], [14.4, 56.2]]] }, properties: { _lager: 'L_TRAKTDEL' } };
     const langt = (f: any) => ({ ...f, geometry: f.geometry.type === 'Point' ? { type: 'Point', coordinates: [14.5, 56.3] } : { type: 'LineString', coordinates: [[14.5, 56.3], [14.5005, 56.3]] } });

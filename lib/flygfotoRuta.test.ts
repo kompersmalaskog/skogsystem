@@ -1,5 +1,6 @@
 // Flygfotots rutstorlek: 512 bara på skärmar med hög upplösning, och exakt dagens adress på alla andra (maskindatorerna får ingen ny trafik).
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import * as fs from 'fs';
 import * as path from 'path';
 import { FLYGFOTO_MALL, FLYGFOTO_MALL_RETINA, RETINA_FRAN_DPR, arRetina, flygfotoMall, rutVarianter, skarmDpr, utanRutstorlek } from './flygfotoRuta';
@@ -25,7 +26,7 @@ describe('flygfotoMall', () => {
 
 describe('vakter: kartans källa är fortfarande 256 med maxzoom 18, och alla ställen delar mallen', () => {
   it('planeringsvyn och kartan utan objekt: tileSize 256, maxzoom 18, flygfotoMall()', () => {
-    const sida = las('app/planering/page.tsx'), tom = las('lib/objektKarta.ts');
+    const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA, tom = las('lib/objektKarta.ts');
     expect(sida).toMatch(/satellite: \{\s*type: 'raster' as const,\s*tiles: \[flygfotoMall\(\)\][^\n]*\n\s*tileSize: 256,\s*maxzoom: 18,/);
     expect(tom).toMatch(/satellite: \{ type: 'raster' as const, tiles: \[flygfotoMall\(\)\], tileSize: 256, maxzoom: 18,/);
   });

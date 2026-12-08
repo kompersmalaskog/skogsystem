@@ -14,8 +14,10 @@ const LIN = "lib/karta/linjer.ts";
 const EXT = "lib/karta/extern.ts";
 const MARK = "lib/karta/markorLager.ts";
 const SIDA = "app/planering/page.tsx";
+const GRUND = "lib/karta/kartaGrund.ts";
+const STIL = "lib/karta/kartaStil.ts";
 
-const TESTER = ["lib/karta/utsattning.golden.test.tsx", "lib/karta/grund.test.ts", "lib/karta/karta.vakter.test.ts", "lib/karta/markorLager.golden.test.ts"];
+const TESTER = ["lib/karta/utsattning.golden.test.tsx", "lib/karta/grund.test.ts", "lib/karta/karta.vakter.test.ts", "lib/karta/markorLager.golden.test.ts", "lib/karta/kartaGrund.golden.test.ts"];
 
 const M = [
   // ── golden: utsättningen sparar samma JSON ──
@@ -63,6 +65,22 @@ const M = [
   ["körvyns namn syns inte under faror", "'text-size': 14,", "'text-size': 12,", MARK],
   ["prickens kant ändras", "'circle-stroke-width': 1.5,", "'circle-stroke-width': 2,", MARK],
   ["sidan skickar aldrig maskinens position till markeringarna", "korvyPos: korvyActive ? gps.pos() : null, svgToLatLon,", "korvyPos: null, svgToLatLon,", SIDA],
+  // ── kartans init (steg 2B-4): stil, grundlager, ordning, anrop ──
+  ["flygfotots rutstorlek ändras", "tileSize: 256,\n        maxzoom: 18,", "tileSize: 512,\n        maxzoom: 18,", STIL],
+  ["flygfotots maxzoom ändras", "tileSize: 256,\n        maxzoom: 18,", "tileSize: 256,\n        maxzoom: 17,", STIL],
+  ["bakgrundsfärgen ändras", "'background-color': '#e8e8e8'", "'background-color': '#ffffff'", STIL],
+  ["flygfoto syns inte när det är valt", "mapType === 'satellite' ? 'visible' : 'none'", "mapType === 'satellite' ? 'none' : 'visible'", STIL],
+  ["Lantmäteriets lager tappar sin nedtoning", "paint: kartBasPaint('lantmateriet')", "paint: {}", STIL],
+  ["linjekällan skapas inte", "map.addSource('lines-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });", "", GRUND],
+  ["Vidas geometrikälla skapas inte", "map.addSource('trakt-geo-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });", "", GRUND],
+  ["markörkällan skapas inte", "map.addSource('markers-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });", "", GRUND],
+  ["symbollagret läggs inte till", "map.addLayer(markersLayerSpec());", "", GRUND],
+  ["kraftledningens lager får fel id", "kraftledningLager('trakt-geo-source', 'trakt-kraftledning',", "kraftledningLager('trakt-geo-source', 'trakt-kraftledn',", GRUND],
+  ["körbarhetslagret tappar sin opacitet", "paint: { 'raster-opacity': 0.7 }, layout: { visibility: 'none' } }, 'zone-fill');", "paint: { 'raster-opacity': 0.3 }, layout: { visibility: 'none' } }, 'zone-fill');", GRUND],
+  ["sidan skapar stilen för hand i stället för byggKartaStil", "const mapStyleConfig = useRef(byggKartaStil(mapType));", "const mapStyleConfig = useRef({ version: 8, sources: {}, layers: [] } as any);", SIDA],
+  ["sidan lägger aldrig grundlagren", "    laggTillKartaGrund(map, mapType);\n", "", SIDA],
+  ["grundlagren läggs före ordningsinstallationen", "installeraLagerOrdning(map);", "laggTillKartaGrund(map, mapType); installeraLagerOrdning(map);", SIDA],
+  ["kartan blir aldrig klar (setMapLibreReady saknas)", "setMapLibreReady(true);\n", "\n", SIDA],
 ];
 
-kor({ filer: [UTS, KONST, HJ, MARK, RDP, ZON, HOG, KLICK, LIN, EXT, SIDA], tester: TESTER, standardFil: UTS, mutationer: M });
+kor({ filer: [UTS, KONST, HJ, MARK, RDP, ZON, HOG, KLICK, LIN, EXT, SIDA, GRUND, STIL], tester: TESTER, standardFil: UTS, mutationer: M });

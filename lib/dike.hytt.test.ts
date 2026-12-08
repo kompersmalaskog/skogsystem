@@ -4,6 +4,7 @@
 // Här ritas diket med lagerspecarna ur lib/kartstil (samma funktion som planeringsvyn anropar, källvaktad nedan) bredvid en Blå/gul basväg och mäts i pixlar.
 // jsdom kan inte rita en karta, därför Chromium. Finns ingen Chromium hoppas mätningen över. DIKE_SKRIV=<mapp> sparar skärmbilden.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASVAG_FARG_UTTRYCK, BASVAG_STRECK_DASH, BASVAG_STRECK_LAYOUT, DIKE, dikeLager, LEGEND } from './kartstil';
@@ -24,7 +25,7 @@ describe('diket i kartstil', () => {
     expect(l.map((x: any) => x.paint['line-color'])).toEqual([DIKE.kant, DIKE.jord, DIKE.fara, DIKE.vatten]);
   });
   it('planeringsvyn ritar diket med dikeLager (ingen egen randning kvar)', () => {
-    const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+    const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(sida).toMatch(/dikeLager\('lines-source', 'line-ditch-base'/);
     expect(sida).not.toMatch(/id: 'ditch'[^}]*striped: true/);
   });

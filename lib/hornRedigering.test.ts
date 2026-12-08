@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import fs from 'node:fs';
 import path from 'node:path';
 import { valjHandtag, narmastaKant, HORN_REGLER } from './hornRedigering';
 
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 
 describe('valjHandtag', () => {
   const horn = [{ x: 100, y: 100 }, { x: 160, y: 100 }];

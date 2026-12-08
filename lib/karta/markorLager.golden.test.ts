@@ -43,14 +43,15 @@ describe('lagrens specar: exakt som originalet', () => {
 
 describe('källvakter: sidan har inga egna kopior', () => {
   const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const grund = readFileSync(path.join(process.cwd(), 'lib/karta/kartaGrund.ts'), 'utf8');   // lagren läggs sedan steg 2B-4 av kartaGrund
   it('lagerspecarna och feature-bygget kommer ur lib/karta/markorLager', () => {
-    expect(page).toContain("map.addLayer(markersLayerSpec())");
-    expect(page).toContain("map.addLayer(markersPrickSpec())");
-    expect(page).toContain("map.addLayer(markersHitSpec())");
-    expect(page).toContain("map.addLayer(markersKorvyLabelSpec())");
+    expect(grund).toContain("map.addLayer(markersLayerSpec())");
+    expect(grund).toContain("map.addLayer(markersPrickSpec())");
+    expect(grund).toContain("map.addLayer(markersHitSpec())");
+    expect(grund).toContain("map.addLayer(markersKorvyLabelSpec())");
     expect(page).toContain('byggMarkorFeatures({');
     expect(page).toContain('markers, korvyActive, overlays, korvyPos: korvyActive ? gps.pos() : null, svgToLatLon,');   // maskinens position från positionsbutiken, bara i körvyn
-    expect(page).not.toMatch(/id: 'markers-(layer|prick|hit|korvy-label)'/);
+    expect(page + grund).not.toMatch(/id: 'markers-(layer|prick|hit|korvy-label)'/);
     expect(page).not.toMatch(/function haversineM\(/);
   });
   it('markeringarnas källa läser inget om vald/markerad symbol (urvalet ritas av egna lager)', () => {

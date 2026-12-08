@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import {
   SYMBOL_GOLV_ZOOM, SYMBOL_LAGER, SYMBOL_TAK_ZOOM, SYMBOL_TYPISK_TRAKT_M, SYMBOL_UNDANTAG, meterPerPx, symbolTroskel, tillampaSymbolZoom, traktStorlekM,
@@ -137,7 +138,7 @@ describe('tillampaSymbolZoom', () => {
 });
 
 describe('källvakt: varje symbollager i planeringskartan är antingen klippt eller ett uttalat undantag', () => {
-  const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('./karta/markorLager.ts', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');   // markeringarnas lager bor i markorLager (steg 2B-3)
+  const page = ((readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + KARTA_GRUND_KALLA) + '\n' + readFileSync(new URL('./karta/markorLager.ts', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');   // markeringarnas lager bor i markorLager (steg 2B-3)
   const symbolIds = (() => {
     const ut = new Set<string>();
     const re = /type: 'symbol'/g; let m: RegExpExecArray | null;

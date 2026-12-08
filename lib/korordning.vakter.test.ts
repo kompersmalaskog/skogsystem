@@ -4,6 +4,7 @@
 //   • de gamla körriktningspilarna tas bort först när planeraren godkänt förslaget, och bara de pilar förslaget bygger på
 //   • ingen ny knapp/ruta på skärmen: ingången är en ruta i Rita & mät, resten är kartan
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KOR_SYMBOLLAGER, KOR_SKEN_LAGER, KOR_SIFFRA_LAGER, KOR_KVAR_LAGER, korPunktLager, korSkenLager } from './korordningKarta';
@@ -11,7 +12,7 @@ import { SYMBOL_UNDANTAG } from './symbolZoom';
 import { arVagKlar } from './kartKlart';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 const mellan = (s: string, a: string, b: string) => { const i = s.indexOf(a); expect(i, a).toBeGreaterThan(-1); const j = s.indexOf(b, i + a.length); expect(j, b).toBeGreaterThan(-1); return s.slice(i, j); };
 
 describe('lagren', () => {

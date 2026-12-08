@@ -36,7 +36,7 @@ import { FARG_FARA, FARG_KULTUR, FARG_NATUR, FARG_STENMUR } from './larm/grupper
 // sida andras, utan att nagonsin behova rora den riktiga filen. Satts den inte
 // lases alltid app/planering/page.tsx.
 const KALLSOKVAG = process.env.KARTSTIL_PLANERING_KALLA ?? path.resolve(__dirname, '../app/planering/page.tsx');
-const KALLA = readFileSync(KALLSOKVAG, 'utf8').replace(/\r\n/g, '\n');
+const KALLA = (readFileSync(KALLSOKVAG, 'utf8') + (process.env.KARTSTIL_PLANERING_KALLA ? '' : '\n' + readFileSync(path.resolve(__dirname, 'karta/kartaGrund.ts'), 'utf8') + '\n' + readFileSync(path.resolve(__dirname, 'karta/kartaStil.ts'), 'utf8'))).replace(/\r\n/g, '\n');   // grunden bor sedan steg 2B-4 i lib/karta
 
 function saknas(vad: string): never {
   throw new Error(
@@ -320,7 +320,7 @@ describe('kraftledningen ser ut som en ledning (kraftledningLager)', () => {
     expect(symbolDef('powerline')).toMatchObject({ form: 'triangel', farg: FARG_FARA });
   });
   it('sidan ritar Vidas kraftledning med EXAKT den här funktionen (ingen egen, streckad variant kvar), och en ledning är ett undantag från zoom-klippet', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/kartaGrund.ts', 'utf8');
     expect(sida).toContain("kraftledningLager('trakt-geo-source', 'trakt-kraftledning'");
     expect(sida).not.toMatch(/id: 'trakt-kraftledning-line', type: 'line'/);
     expect(sida).toContain('ritaStolpeIkon()');

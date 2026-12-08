@@ -4,6 +4,7 @@
 //   • Gamla gröna pilar försvinner först när planeraren godkänt förslaget. Körvyns whitelist, klippning på zoom och klickprioritet känner de nya lagren.
 //   • EN ny fast text på kartan: ordet vid kör upp-pilen (skälet). Trädet har ingen text.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SYMBOL_LAGER, SYMBOL_UNDANTAG } from './symbolZoom';
@@ -14,7 +15,7 @@ import { tvaTryckLager } from './tvaTryck';
 
 const rot = process.cwd();
 const las = (p: string) => fs.readFileSync(path.join(rot, p), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 
 describe('lagring: ingen migration', () => {
   it('både trädet och kör upp-pilen är pil-markeringar: getMarkerTyp ger "pil" för allt med isArrow, och ingen annan typ skickas till databasen', () => {

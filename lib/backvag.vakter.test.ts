@@ -1,5 +1,6 @@
 // Backväg: källvakter för kopplingen i planeringssidan, kartstilen och egenkontrollens karta. Beteendet testas i backvag.test.ts och BackvagVal.render.test.tsx.
 import { describe, it, expect } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SYMBOL_UNDANTAG } from './symbolZoom';
@@ -9,7 +10,7 @@ import { backvagIkonNamn, backvagStreckLager } from './kartstil';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
 
 describe('backväg: planeringssidan', () => {
   it('tvärstrecket har egen källa och eget lager med prefixet line- (med i körvyns och skotarlägets whitelist) — vägens egna lager rörs inte', () => {

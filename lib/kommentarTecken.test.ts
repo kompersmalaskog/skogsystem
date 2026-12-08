@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 import { bubblaFarg, kommentarTecken, linjeMitt, teckenFriLager, teckenHornLager, teckenPunkter, teckenTraffLager, TECKEN_TRAFF_LAGERLISTA, TECKEN_TRAFF_PX, TRAFF_RADIE_MED_KOMMENTAR_PX, TECKEN_OVAN_LYFT_PX } from './kommentarTecken';
 import { FARG } from './design/tokens';
@@ -46,7 +47,7 @@ describe('kommentar-tecknet', () => {
     expect(JSON.stringify(teckenHornLager(0.5))).toContain('"!=",["get","prick"],true');
   });
   it('sidan lägger tecknet i hörnet på symbolerna och följer symbolens storlek', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(sida).toContain('map.addLayer(teckenHornLager(');
     expect(sida).toContain("map.setLayoutProperty(TECKEN_HORN_LAGER, 'icon-size'");
     expect(sida).toContain('src.setData(teckenPunkter({');
@@ -99,7 +100,7 @@ describe('kommentar-tecknet', () => {
     expect(readFileSync('lib/karta/markorLager.ts', 'utf8')).toContain('KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id))');   // bygget bor i markorLager (steg 2B-3)
   });
   it('lagren skriver ingen Viktigt-text på kartan — det finns inget textlager för Viktigt', () => {
-    expect(readFileSync('app/planering/page.tsx', 'utf8')).not.toMatch(/viktigt-etikett|VIKTIGT_KALLA|viktigtLager|viktigtPunkter/);
+    expect((readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA)).not.toMatch(/viktigt-etikett|VIKTIGT_KALLA|viktigtLager|viktigtPunkter/);
     expect(readFileSync('lib/lagerOrdning.ts', 'utf8')).not.toContain('viktigt-etikett');
   });
 
@@ -132,13 +133,13 @@ describe('kommentar-tecknet', () => {
     expect(sida).toContain('TRAFF_RADIE_MED_KOMMENTAR_PX, TRAFF_RADIE_PX]');
   });
   it('sidan skickar delytorna och områdesnyckeln till bubblorna, och en bubbla på ett eget område öppnar områdets kort', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(sida).toContain("traktdelar: traktdelDelar.filter((d: any) => !justeradeTraktdelar.has(d.partKey)).map((d: any) => ({ partKey: d.partKey, ring: d.ringLngLat as [number, number][] })),");
     expect(sida).toContain("nyckel: m.isLine && m.lineType === 'boundary' ? `omrade:${m.id}` : undefined,");
     expect(sida).toMatch(/nyckel\.startsWith\('omrade:'\)\) \{\n\s+const m = \(markersRef\.current as any\[\]\)\.find\(\(x\) => `omrade:\$\{x\?\.id\}` === nyckel\);\n\s+if \(m\) oppnaGranskort\(m\);/);
   });
   it('sidan öppnar bubblans EGEN markering (egen markering, eget område, Vida-yta/linje/traktdel) och avstår i ritläge', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(sida).toContain("for (const l of teckenTraffLager()) if (!map.getLayer(l.id)) map.addLayer(l);");
     expect(sida).toContain("if (vinnandeKategoriForKarta(map, e.point) !== 'kommentar') return;");
     expect(sida).toContain("nyckel.startsWith('marker:')");

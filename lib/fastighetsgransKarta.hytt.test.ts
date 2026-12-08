@@ -12,6 +12,7 @@
 // Skala: zoom 17 på lat 57 = 3,07 px per meter (MapLibres 512-rutor), vyn är 900 × 640 px = ±146 × ±104 m kring (200, 100).
 // FASTIGHET_SKRIV=<mapp> sparar skärmbilderna.
 import fs from 'node:fs';
+import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { byggRagang } from './fastighetsgrans';
@@ -395,7 +396,7 @@ describe.skipIf(!CHROMIUM)('Lantmäteriets gräns i SAMMA stil — vit kärna me
 
 // -- källvakter: sidan ritar rågången och etiketterna med de delade specarna --------------------------------------------------------------------
 describe('page.tsx ritar rågången med de delade specarna', () => {
-  const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
   const mapLayersKalla = fs.readFileSync(path.join(process.cwd(), 'lib/mapLayers.ts'), 'utf8');
   it('rågångens källor och lager skapas ur lib/fastighetsgransKarta, nedtoningen UNDER första vektorlagret, resten före traktgränsen', () => {
     expect(sida).toMatch(/for \(const \[id, spec\] of ragangKallor\(\)\) map\.addSource\(id, spec as any\)/);
