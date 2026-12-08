@@ -1,5 +1,5 @@
 // "Om något händer" (Martin 2026-12-08). Det enda man behöver i ett nödläge: 112 med ett tryck, och larmplatsen att läsa upp.
-// Fungerar utan täckning: larmplatserna är sparade på klockan, och 112 når man via satellit/annan operatör när det går.
+// Larmplatserna är sparade på klockan och syns utan täckning. 112 kräver nät, men vilken operatör som helst duger (ingen satellit i Sverige).
 import SwiftUI
 
 struct NodVy: View {
