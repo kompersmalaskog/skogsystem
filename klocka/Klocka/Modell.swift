@@ -17,6 +17,11 @@ final class Modell: ObservableObject {
     @Published var fel: String?
     /// Har vi någon gång fått svar från servern sedan appen startade? Innan dess visas inget läge (aldrig en gissning).
     @Published private(set) var last = false
+    /// "Om något händer": senast hämtade larmplatser. Sparas på klockan, så skärmen fungerar utan täckning.
+    @Published private(set) var nod: Nod?
+    private static let nodNyckel = "nod"
+    /// Larmplatserna byts sällan: hämtas högst så här ofta i bakgrunden (alltid när skärmen öppnas).
+    private static let NOD_MELLAN_SEK = 15 * 60.0
 
     let vakt = Vakt()
     var pass: PassSvar? { laget?.pass }
@@ -35,6 +40,17 @@ final class Modell: ObservableObject {
             vantande = try? JSONDecoder().decode(Vantande.self, from: d)
         }
         vakt.skicka = { [weak self] h in await self?.skickaFranVakt(h) }
+        if let d = UserDefaults.standard.data(forKey: Self.nodNyckel) { nod = try? Api.avkodaNod(d) }
+    }
+
+    /// Hämtar larmplatserna närmast där klockan (eller maskinen) är. Ingen täckning: det sparade står kvar.
+    func hamtaNod(tvinga: Bool = false) async {
+        guard let token else { return }
+        if !tvinga, let n = nod, Date.now.timeIntervalSince(n.hamtad) < Self.NOD_MELLAN_SEK { return }
+        let pos = await Platser.delad.nu(sekunder: 4)
+        guard let (ny, data) = try? await Api.nod(token: token, position: pos) else { return }
+        nod = ny
+        UserDefaults.standard.set(data, forKey: Self.nodNyckel)
     }
 
     // MARK: Koppla
@@ -77,6 +93,7 @@ final class Modell: ObservableObject {
         } catch {
             // Ingen täckning: behåll det vi visade senast.
         }
+        await hamtaNod()
     }
 
     // MARK: Tryck

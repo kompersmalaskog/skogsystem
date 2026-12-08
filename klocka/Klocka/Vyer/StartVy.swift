@@ -28,6 +28,7 @@ struct StartVy: View {
                 }
                 .knapp(.tertiar)
                 .disabled(modell.arbetar)
+                NodLank()
             }
         }
     }

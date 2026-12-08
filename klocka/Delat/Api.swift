@@ -148,4 +148,38 @@ struct Api {
         kropp["handling"] = handling.rawValue
         return try laget(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
     }
+
+    /// "Om något händer": de närmaste larmplatserna. Svaret sparas av anroparen, så skärmen fungerar utan täckning.
+    static func nod(token: String, position p: Position?) async throws -> (nod: Nod, data: Data) {
+        var u = URLComponents(url: bas.appendingPathComponent("api/hemkomst/nod"), resolvingAgainstBaseURL: false)!
+        if let p { u.queryItems = [URLQueryItem(name: "lat", value: String(p.lat)), URLQueryItem(name: "lng", value: String(p.lng))] }
+        var r = URLRequest(url: u.url!)
+        r.timeoutInterval = 20
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, svar) = try? await URLSession.shared.data(for: r) else { throw ApiFel.ingenTackning }
+        if (svar as? HTTPURLResponse)?.statusCode == 401 { throw ApiFel.inteKopplad }
+        return (try avkodaNod(data), data)
+    }
+
+    static func avkodaNod(_ data: Data) throws -> Nod {
+        guard let n = try? avkodare.decode(Nod.self, from: data), n.ok else { throw ApiFel.ingenTackning }
+        return n
+    }
+}
+
+struct Larmplats: Decodable, Equatable, Identifiable {
+    let namn: String
+    let avlagg: String?
+    let lat: Double
+    let lng: Double
+    let avstand_m: Int?
+    var id: String { "\(lat),\(lng)" }
+    /// Som den läses upp för 112: fem decimaler, samma som i resten av Skogsystem.
+    var koordinat: String { String(format: "%.5f, %.5f", lat, lng) }
+}
+
+struct Nod: Decodable, Equatable {
+    let ok: Bool
+    let hamtad: Date
+    let larmplatser: [Larmplats]
 }

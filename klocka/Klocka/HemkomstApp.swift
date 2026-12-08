@@ -69,7 +69,8 @@ struct RotVy: View {
     @EnvironmentObject var vakt: Vakt
 
     var body: some View {
-        Group {
+        NavigationStack {
+          Group {
             switch vakt.tillstand {
             case .fragar, .larmat:
                 FragaVy()
@@ -87,6 +88,7 @@ struct RotVy: View {
                     StartVy()
                 }
             }
+          }
         }
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.25), value: modell.pass)
     }

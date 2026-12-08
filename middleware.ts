@@ -29,6 +29,7 @@ const API_UTAN_SESSION = new Set<string>([
   '/api/fortnox/callback',
   '/api/hemkomst/koppla',
   '/api/hemkomst/pass',
+  '/api/hemkomst/nod',
 ]);
 
 const AUTH_TIMEOUT_MS = 3000;

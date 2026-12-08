@@ -17,6 +17,7 @@ struct FragaVy: View {
                         Text("Jag är ok")
                     }
                     .knapp(.primar)
+                    NodLank()
                 } else {
                     Text("Allt bra?").font(Typ.titel).foregroundStyle(Farg.text)
                     // Skärmens enda primära knapp, extra hög: den ska träffas utan att titta.

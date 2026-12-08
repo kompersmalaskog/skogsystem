@@ -20,6 +20,7 @@ struct PassVy: View {
                 } else {
                     vanligt
                 }
+                NodLank()
             }
         }
     }
