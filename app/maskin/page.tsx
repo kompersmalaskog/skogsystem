@@ -1,6 +1,6 @@
 'use client';
 
-// /maskin?som=<maskin_id> — "Öppna som maskin" (bara admin). Samma app som /planering, men laddad
+// /maskin är maskinenhetens adress (enhet med vald maskin, se lib/maskinAdress). /maskin?som=<maskin_id> — "Öppna som maskin" (bara admin). Samma app som /planering, men laddad
 // från början i maskinläge som den maskinen: startsekvens (svart → kartan tonar upp över traktgränsen →
 // flyTo ner till maskinen → objekt), förarlista, körvy. Inga DB-skrivningar.
 // DATORNS GPS ANVÄNDS ALDRIG här: gpsKalla går i fast läge (ingen geolocation/serieport) och startpositionen är
@@ -19,6 +19,8 @@ import PlannerPage from '../planering/page';
 import { MaskinSomContext } from '@/lib/maskinSomContext';
 import { MASKIN_SOM_PARAM, MASKIN_SOM_SESSION } from '@/lib/maskinSom';
 import { StartSvartSkarm } from '@/components/maskin/StartSkarmar';
+import SidaVakt from '@/components/maskin/SidaVakt';
+import { MASKIN_SIDA } from '@/lib/maskinAdress';
 import { startaFastGpsLage, stoppaFastGpsLage } from '@/lib/gpsKalla';
 import { forladdaSparStart } from '@/lib/maskinPositionDb';
 import { supabase } from '@/lib/supabase';
@@ -40,9 +42,12 @@ function MaskinInnehall() {
     try { void forladdaSparStart(supabase, som); } catch { /* */ }
     return () => stoppaFastGpsLage();
   }, [som]);
+  // Testläget (?som=) monteras direkt som förut. Utan ?som= är det maskinenhetens egen adress: en enhet utan vald maskin
+  // (telefon, planerare) skickas till /planering innan något monteras (lib/maskinAdress, components/maskin/SidaVakt).
+  const sida = <PlannerPage />;
   return (
     <MaskinSomContext.Provider value={som}>
-      <PlannerPage />
+      {som ? sida : <SidaVakt sokvag={MASKIN_SIDA}>{sida}</SidaVakt>}
     </MaskinSomContext.Provider>
   );
 }

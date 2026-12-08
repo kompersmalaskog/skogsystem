@@ -43,7 +43,7 @@ describe('Hem-knappen', () => {
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
     act(() => { a.dispatchEvent(ev); });
     expect(ev.defaultPrevented).toBe(true);
-    expect(assign).toHaveBeenCalledWith('/planering?maskinmeny=1');
+    expect(assign).toHaveBeenCalledWith('/maskin?maskinmeny=1');
     Object.defineProperty(window, 'location', { value: orig, writable: true, configurable: true });
     localStorage.clear();
   });

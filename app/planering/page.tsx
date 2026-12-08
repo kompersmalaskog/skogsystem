@@ -120,6 +120,7 @@ import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren'
 import { andradAvNamn, markeringPlats as nyttMarkeringPlats, NYTT_KAMERA_PADDING, NYTT_PULS_MS, type NyttPost } from '../../lib/nyttFranPlaneraren'
 import { useMaskinKonto } from '@/components/maskinkonto/MaskinKontoProvider'
 import { arVidaVo, lasVidaLager, skapaFornyare } from '../../lib/larm/vidaLager'
+import { MASKIN_SIDA } from '../../lib/maskinAdress';
 import { medVidaNycklar, vidaNycklar } from '../../lib/vidaNycklar'
 import { useVidaLagerFel } from '../../lib/hooks/useVidaLagerFel'
 import { useGrind } from '../../lib/hooks/useGrind'
@@ -19283,7 +19284,7 @@ export default function PlannerPage() {
                     installerad={arStandalone}
                     plats={platsAktiverad || harGpsPos ? 'ok' : gpsStatus?.kind === 'error' && gpsStatus.code === 1 ? 'nekad' : gpsStatus?.kind === 'searching' ? 'soker' : 'okand'}
                     onVal={(id) => { valjEnhetMaskin(id); if (id && !platsAktiverad && !gps.pos()) aktiveraPlats(); }}   // platsfrågan i SAMMA tryck (iOS kräver en gest)
-                    onStarta={() => window.location.assign('/planering')}
+                    onStarta={() => window.location.assign(MASKIN_SIDA)}
                   />
                 )}
                 {/* GPS-källa — bara på maskindatorn (Web Serial-stöd). Telefonen använder inbyggd GPS automatiskt. */}
