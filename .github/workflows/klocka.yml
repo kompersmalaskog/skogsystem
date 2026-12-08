@@ -40,8 +40,11 @@ jobs:
           cd klocka
           xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 80
-          exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO build > bygg.log 2>&1 && status=0 || status=$?
+          # Kompileringsfelen först (med raden efter), sedan slutet av loggen.
+          grep -E -A3 "error:" bygg.log | head -n 120 || true
+          tail -n 40 bygg.log
+          exit $status
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
