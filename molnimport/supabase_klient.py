@@ -1,0 +1,51 @@
+"""Skriver till inkorgen och bucketen med service-nyckeln. Inget annat i databasen rörs."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Optional
+
+import requests
+
+BUCKET = "maskinfiler"
+
+
+class Supabase:
+    def __init__(self, url: str, nyckel: str, session: Optional[requests.Session] = None):
+        self.url = url.rstrip("/")
+        self.s = session or requests.Session()
+        self.h = {"apikey": nyckel, "Authorization": f"Bearer {nyckel}"}
+
+    def finns(self, sha: str) -> bool:
+        r = self.s.get(f"{self.url}/rest/v1/maskinfil_inkorg", headers=self.h,
+                       params={"sha256": f"eq.{sha}", "select": "id"}, timeout=30)
+        r.raise_for_status()
+        return bool(r.json())
+
+    def ladda_upp(self, sokvag: str, fil) -> None:
+        """Lägger råfilen i bucketen. Finns den redan (409) är det samma innehåll — sökvägen är hashen."""
+        r = self.s.post(f"{self.url}/storage/v1/object/{BUCKET}/{sokvag}",
+                        headers={**self.h, "x-upsert": "false", "content-type": "application/octet-stream"},
+                        data=fil, timeout=600)
+        if r.status_code == 409 or (r.status_code == 400 and "Duplicate" in r.text):
+            return
+        r.raise_for_status()
+
+    def lagg_i_inkorg(self, rad: dict) -> None:
+        """Ny rad; finns hashen redan händer ingenting (ignore-duplicates)."""
+        r = self.s.post(f"{self.url}/rest/v1/maskinfil_inkorg",
+                        headers={**self.h, "Prefer": "resolution=ignore-duplicates,return=minimal"},
+                        params={"on_conflict": "sha256"}, json=rad, timeout=30)
+        r.raise_for_status()
+
+    def las_lage(self, kalla: str) -> Optional[str]:
+        r = self.s.get(f"{self.url}/rest/v1/maskinfil_kalla_lage", headers=self.h,
+                       params={"kalla": f"eq.{kalla}", "select": "lage"}, timeout=30)
+        r.raise_for_status()
+        d = r.json()
+        return d[0]["lage"] if d else None
+
+    def spara_lage(self, kalla: str, lage: str) -> None:
+        r = self.s.post(f"{self.url}/rest/v1/maskinfil_kalla_lage",
+                        headers={**self.h, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                        params={"on_conflict": "kalla"}, json={"kalla": kalla, "lage": lage, "uppdaterad": datetime.now(timezone.utc).isoformat()}, timeout=30)
+        r.raise_for_status()
