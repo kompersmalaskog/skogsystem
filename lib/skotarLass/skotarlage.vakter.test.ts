@@ -133,7 +133,7 @@ describe('skotarläget i planeringsvyn', () => {
     expect(page).toMatch(/<KorvyObjektPill[\s\S]{0,900}visaRaknare=\{!skotarKorvy\}/);
   });
   it('testbannern skär inte av rutan: bannern har fast höjd och headern flyttas ner lika mycket i testläget', () => {
-    expect(page).toContain('const TESTBANNER_HOJD_PX = 36;');
+    expect(las('lib/karta/korvyKonstanter.ts')).toContain('export const TESTBANNER_HOJD_PX = 36;');   // flyttad ur page.tsx i steg 2A
     expect(page).toMatch(/height: `calc\(env\(safe-area-inset-top, 0px\) \+ \$\{TESTBANNER_HOJD_PX\}px\)`/);
     expect(page).toMatch(/padding: `calc\(env\(safe-area-inset-top, 0px\) \+ 12px\$\{testlage \? ` \+ \$\{TESTBANNER_HOJD_PX\}px` : ''\}\) 16px 12px`/);
   });

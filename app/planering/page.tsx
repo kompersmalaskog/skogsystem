@@ -234,7 +234,7 @@ import { basvagSammanfattning, basvagText, arBasvagFarg, BASVAG_FARGER, BASVAG_F
 import { BasvagFargVal } from '../../components/planering/BasvagFargVal'
 import { BackvagVal } from '../../components/planering/BackvagVal'
 import { arVagTyp, backvagFeature, lasBackvag, medBackvag, BACKVAG_FORVALD_ANDE, BACKVAG_STRECK_FARGER, type Backvag } from '../../lib/backvag'
-import { backvagIkonNamn, backvagStreckLager, ritaBackvagStreck, kraftledningLager, ritaStolpeIkon, KRAFTLEDNING_STOLPE_BILD, BASVAG_STRECK_DASH, BASVAG_STRECK_LAYOUT, VAG_KANT_FARG, arStickvag, BASVAG_SKEN_ID, basvagSkenLager, forstaVagLagerId, NATURVARD_BREDD, NATURVARD_KANT_BREDD, dikeLager, DIKE, DIKE_PROV_CSS } from '../../lib/kartstil'
+import { backvagIkonNamn, backvagStreckLager, ritaBackvagStreck, kraftledningLager, ritaStolpeIkon, KRAFTLEDNING_STOLPE_BILD, BASVAG_STRECK_DASH, BASVAG_STRECK_LAYOUT, VAG_KANT_FARG, arStickvag, BASVAG_SKEN_ID, basvagSkenLager, forstaVagLagerId, NATURVARD_BREDD, NATURVARD_KANT_BREDD, dikeLager, DIKE, DIKE_PROV_CSS, LEGEND, ritaPilIkon } from '../../lib/kartstil'
 import { LINJE_TRAFF_PX, narmasteLinje, linjeAtgard, VIDA_LINJE_TRAFFLAGER, EGNA_LINJER_TRAFFLAGER } from '../../lib/linjeTryck'
 import { LinjeTypLista } from '../../components/planering/LinjeTypLista'
 import { LANGTRYCK_MS, LANGTRYCK_RORELSE_PX } from '../../lib/langtryck'
@@ -353,88 +353,24 @@ import { KORVY_BAKGRUND } from '@/lib/kartBas'
 import { useMassaLangd } from '@/lib/hooks/useMassaLangd'
 import { arGallringsskordare, meterText, pillEtikett, pillVarde, valjJag } from '@/lib/massaLangd'
 import MassaArk from '@/components/massaved/MassaArk'
-/** Lagren som bär en egen yta: fyllning, snedstreckning (ytor man inte får köra in i) och kant. En lista för synlighet och nedtoning. */
-const ZONE_LAGER = (): string[] => ['zone-fill', ...SNEDSTRECK_GRUPPER.map((g) => `zone-hatch-${g}`), 'zone-outline-casing', 'zone-outline'];
-const arZonYta = (id: string): boolean => id === 'zone-fill' || id.startsWith('zone-hatch-');
+import { ZONE_LAGER } from '../../lib/karta/zonLager'
+import { openExternal } from '../../lib/karta/extern'
+import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, korvyProximityZoom, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
+import { isIOSStandalonePWA } from '../../lib/karta/hjalpare'
+import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/karta/hyttsparGallring'
+import { harXY } from '../../lib/karta/typer'
+import { POLYGON_LINE_TYPES, MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
+import { vinnandeKategoriForKarta } from '../../lib/karta/klickKarta'
+import { BLOTT_ORD_FRAN_ZOOM, laggTillHogPrickar } from '../../lib/karta/hogLager'
+import { ArrowRotationControl } from '../../components/karta/ArrowRotationControl'
+import { nySymbolUtsattning } from '../../lib/karta/utsattning'
+import type { Point, RoadCheckResult, Marker, MedXY, DeviceOrientationMedTillstand } from '../../lib/karta/typer'
 
 
 const DynamicMapLibre = dynamic(() => import('@/components/MapLibreMap'), { ssr: false })
 // In-app PDF-läsvy (dokument öppnas INNE i appen, ej window.open). pdfjs laddas
 // lazy inuti komponenten — inget av detta drar in i planeringsvyns startbundle.
 const PdfLasare = dynamic(() => import('./PdfLasare'), { ssr: false })
-
-// Öppna extern länk utan att döda iOS standalone-PWA:n. Ett <a target="_blank"> navigerar
-// där ofta IN-PLACE → appen kall-startar vid retur (kastas till objektväljaren, tappar vald
-// trakt + GPS). window.open startar systembrowsern OVANPÅ och lämnar PWA:n levande; blockeras
-// den no-op:ar den istället för att navigera bort. Ankaret behålls (href/target/rel) som
-// fallback om JS fejlar. Anropas via onClick + preventDefault på varje extern länk.
-function openExternal(url: string) {
-  if (url) window.open(url, '_blank', 'noopener,noreferrer');
-}
-
-// === Kartlegend-palett: enda källan för kartans feature-färger ===
-// Alla kart-arrayer (lineTypeDefs, lineTypes, zoneTypes, symbolCategories,
-// getIconBackground/Border, arrowTypes) refererar dessa nycklar så att karta
-// och UI-picker aldrig kan drifta isär. Funktionsnamn där färgen har EN
-// funktion; färgnamn (gul/vatten) där färgen är multifunktions-bas.
-// OBS: UI-chrome refererar INTE hit (egen färgaxel). vagColors (gallring-
-// snitsel = fysiska band) hålls medvetet inline — separat semantisk axel.
-const LEGEND = {
-  fara:          FARG_FARA,  // röd       – traktgräns, ej framkomlig, naturvårds-kantrand (lib/larm/grupper: EN källa)
-  gul:           '#fbbf24',  // gul       – gräns/basväg-rand, gul väg, kultur-ikonkant
-  vatten:        '#3b82f6',  // blå       – basväg, blå väg, blött, körriktning
-  naturvard:     FARG_NATUR, // grön      – naturvårdslinje/-zon, naturvård-ikon, fällriktning
-  naturvardKant: '#4ade80',  // ljusgrön  – naturvård-ikonkant
-  kultur:        FARG_KULTUR, // brun     – kulturmiljö (orange betyder bara tall)
-  fornlamning:   FARG_KULTUR, // brun     – fornlämning (samma brun, namnet står i ytan)
-  brant:         FARG_FARA,  // röd       – brant (Fara)
-  dike:          DIKE.vatten, // ljusblå  – dikets vatten (lib/kartstil DIKE)
-  dikeKant:      DIKE.jord,  // brun      – dikets jordkant
-  vit:           '#fff',     // vit       – stig/led
-};
-
-// Rita pil-ikonen (skaft + spets, pekar UPP = norr vid rotation 0) till en canvas för
-// MapLibre-symbol-lagret. Pilarna renderas nu geo-låst via MapLibre (som symboler), inte
-// längre i SVG/skärmkoordinater — så de sitter fast på marken och skalar inte med skärmen.
-function ritaPilIkon(farg: string, px = 80): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = px; c.height = px;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-  const mx = px / 2, my = px / 2, s = px / 56; // originalpilen ~40 units hög, marginal runt
-  ctx.strokeStyle = farg; ctx.fillStyle = farg; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 4 * s;                                  // skaft (0,20)→(0,-10)
-  ctx.beginPath(); ctx.moveTo(mx, my + 20 * s); ctx.lineTo(mx, my - 10 * s); ctx.stroke();
-  ctx.beginPath();                                        // spets M0,-20 L10,-5 L0,-10 L-10,-5 Z
-  ctx.moveTo(mx, my - 20 * s);
-  ctx.lineTo(mx + 10 * s, my - 5 * s);
-  ctx.lineTo(mx, my - 10 * s);
-  ctx.lineTo(mx - 10 * s, my - 5 * s);
-  ctx.closePath(); ctx.fill();
-  ctx.lineWidth = 1 * s; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
-  return c;
-}
-
-// Fällningsradie: en skogsmaskin fäller träd ÅT SIDAN (~30 m trädlängd + marginal för
-// fallriktning/osäkerhet), så fara är allt inom räckhåll RUNT föraren — inte bara i
-// körriktningen. Styr körvyns symbol-tändning, nästa-hinder-panelen ("inom fällningsradie")
-// och den framtonande radie-ringen.
-const FALLNINGSRADIE_M = 40;
-// Proximitetskortet växer när symbolen är inom sin kategori-radie, och krymper först vid radie+HYST.
-// Hysteresen gör att GPS-brus vid gränsen inte får kortet att flimra stort/litet (mikroskak).
-const KORVY_CARD_HYST_M = 10;
-
-// FAROTYPER i körvyn = gruppen Röd (lib/larm/grupper). Etikett-lagret (markers-korvy-label) skriver ut namnet på dem; själva larmet ligger i lib/larm.
-const KORVY_FARO_TYPER = new Set<string>(Object.keys(SYMBOL_GRUPP).filter((t) => SYMBOL_GRUPP[t] === 'fara'));   // Röd = Fara (lib/larm/grupper) — EN källa
-
-// Innehålls-hash för en markör (typ + kommentar). Kvittens lagrar hashen; ändras innehållet skiljer
-// hashen → symbolen återuppstår OKVITTERAD. djb2 → base36 (kort, deterministisk, ingen krypto behövs).
-function markerInnehallHash(m: { type?: string; comment?: string }): string {
-  const s = `${m.type ?? ''}|${m.comment ?? ''}`;
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}
 
 // Körvy-synhåll: i körvyn visas symboler/faror inom detta avstånd från FÖRAREN (GPS), inte
 // från trakt-centrum. Robust mot trakter med skevt/saknat centrum — svgToLatLon(symbol) och
@@ -456,151 +392,8 @@ function markerInnehallHash(m: { type?: string; comment?: string }): string {
 // Framtida C-steg: ladda RAÄ-punkter för traktens bbox som VEKTOR, klippt till trakt + from-driver.
 // De sju skyddslagen och förarens val att släcka dem bor i lib/korvySkyddslager.ts (inte längre tvingade synliga här).
 
-// === Körvy-kamera-känsla (finjustering — vridbara värden, testas i maskinen) ===
-// PRICKEN STÅR I NEDRE TREDJEDELEN, ca 70 % ner (Martin 2026-10-04). Tidigare: strax under mitten (0.21 → 60 %) med
-// motiveringen att symboler bakom/vid sidan ska rymmas. I 3D-terräng hamnade pricken dessutom högt (≈ 25–35 %) när kamerans
-// centerhöjd fastnade på 0 m (lib/kartaMarkhojd) — nu rättas den, så siffran gäller på riktigt.
-// padding.top som andel av kartans höjd: mitten av den paddade ytan = (pad + 1) / 2 = 0.70 → pad = 0.40.
-// Pixel-baserat → sitter kvar när zoomen varierar.
-const KORVY_DOT_PAD_FRAC = 0.40;
-// Hänsynsytor (Vida) i KÖRVYN: lätt fyllning så de inte täcker kartan (flera ytor kan ligga över varandra), kanten bär färgen.
-// Planeringsvyn behåller sin starkare fyllning.
-const KORVY_HANSYN_FYLLNING = 0.06;   // 2026-10-28: lugnare i maskinen — kanten och namnet bär ytan
-/** Snedstrecket i hänsynsytan i maskinen: hälften så starkt som i planeringen (röran, Martin 2026-10-28). */
-const KORVY_HANSYN_STRECK = 0.5;
-const PLAN_HANSYN_FYLLNING = 0.18;
-const KORVY_HANSYN_KANT = 2.5;
-const PLAN_HANSYN_KANT = 1.5;
-// Närhets-zoom (Martins idé — INTE fart-baserad; maskinen kör långsamt/stannar för att fälla).
-// Zooma IN när man närmar sig närmaste symbolen, UT när passerad. Full vid fällningsradien.
-// VÄRDENA sänkta: 18.5/19.5 var för hårt (nära symboler föll utanför kant). Sikta på "utdragna
-// vyn där allt syns runt pricken utan att dra".
-const KORVY_OVERSIKT_ZOOM = 14.5; // startsekvensens utzoomade översikt över maskinens position (kartans STARTkamera → inga nya rutor att hämta)
-// Baszoomen (KORVY_BASE_ZOOM = 17,5), närhets-tillägget och förarens EGNA sparade grundzoom bor i lib/korvyZoom.ts.
-// dist (förar-avstånd till korvyNextItems[0]) → mål-zoom, räknad från förarens grundzoom: full vid FALLNINGSRADIE_M (40 m, hänger ihop med ringen),
-// grundzoomen bortom 100 m, mjuk ramp emellan. Lerpen i follow-effekten dämpar sedan jitter → zoomen studsar aldrig nervöst runt en tröskel.
-const korvyProximityZoom = (dist: number | null, grund: number): number => narhetsZoom(dist, grund, FALLNINGSRADIE_M);
-
 // === HYTTSPÅR-STIL (delad av körvy OCH planeringsvyn) bor i lib/sparStil.ts ===
 // Bredd per zoom, ljus casing, absoluta rollfärger — och SKÖRDARENS linje: jämn ~3 px, full färg, alla dagar (skotaren följer stråken).
-
-// HYTTSPÅR avsluts-skydd: ett långt glapp utan punkter (skärmlås/bakgrund, t.ex. hemresan) följt av en
-// punkt LÅNGT bort är inte en kontinuerlig del av arbetet. GPS-vakten (#398) släpper ändå in den för att
-// stora Δt ger låg beräknad hastighet. Tröskel: glapp > 20 min OCH hopp > 1,5 km → försegla spåret vid
-// sista giltiga punkten och kasta hopp-punkten. Kort glapp eller nära återkomst (samma trakt) rör vi inte.
-const HYTTSPAR_MAX_GAP_MS = 20 * 60 * 1000;   // 20 min utan accepterad punkt = loggningen tystnade
-const HYTTSPAR_MAX_RESUME_M = 1500;           // + hopp längre än så = annan plats, inte arbetsforts.
-
-// HYTTSPÅR: RDP-gallring av ett körspår ({lat,lng,tid}) — perp-avstånd i meter via lokal planprojektion.
-// Håller den SPARADE arrayen liten över ett helt skift (billiga skrivningar); behåller tid + ändpunkter.
-function rdpThin(pts: { lat: number; lng: number; tid: string }[], epsM: number): { lat: number; lng: number; tid: string }[] {
-  if (pts.length < 3) return pts;
-  const rad = Math.PI / 180, R = 6371000, cosLat = Math.cos(pts[0].lat * rad);
-  const X = (p: { lat: number; lng: number }) => p.lng * rad * R * cosLat;
-  const Y = (p: { lat: number; lng: number }) => p.lat * rad * R;
-  const keep = new Array(pts.length).fill(false);
-  keep[0] = keep[pts.length - 1] = true;
-  const stack: [number, number][] = [[0, pts.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop()!;
-    if (b <= a + 1) continue;
-    const ax = X(pts[a]), ay = Y(pts[a]), bx = X(pts[b]), by = Y(pts[b]);
-    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
-    let maxD = -1, maxI = -1;
-    for (let i = a + 1; i < b; i++) {
-      const px = X(pts[i]), py = Y(pts[i]);
-      let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
-      t = Math.max(0, Math.min(1, t));
-      const cx = ax + t * dx, cy = ay + t * dy;
-      const d = Math.hypot(px - cx, py - cy);
-      if (d > maxD) { maxD = d; maxI = i; }
-    }
-    if (maxD > epsM && maxI > 0) { keep[maxI] = true; stack.push([a, maxI], [maxI, b]); }
-  }
-  return pts.filter((_, i) => keep[i]);
-}
-
-// === TYPES ===
-// iOS 13+: DeviceOrientationEvent.requestPermission finns bara i Safari och ingår inte i lib.dom.
-type DeviceOrientationMedTillstand = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-// Händelse från mus (clientX/clientY) eller pekskärm (touches[0]) — de äldre canvas-hanterarna läser det som finns.
-type PekarEv = { stopPropagation: () => void; preventDefault: () => void } & (
-  | { touches: ArrayLike<{ clientX: number; clientY: number }> }
-  | { touches?: undefined; clientX: number; clientY: number }
-);
-
-interface RoadCheckResult {
-  status: 'loading' | 'ok' | 'warning' | 'error';
-  nearestRoad?: {
-    name: string;
-    type: string;
-    maxspeed?: number;
-    ref?: string;
-  };
-  roadCategory?: 'allman' | 'kan_vara_allman' | 'enskild';
-  requiresSpecialPermit?: boolean;
-  generelltTillstandApplied?: boolean;
-  tillstand: 'ej_sokt' | 'sokt' | 'beviljat';
-  checklist?: boolean[];
-  nearbyIntersection?: { distance: number };
-  message?: string;
-}
-
-interface Marker {
-  id: number | string;   // nya markeringar får Date.now() (ett tal), de som lästs ur databasen kan ha text
-  x?: number;           // symboler och pilar; linjer och zoner har path i stället
-  y?: number;
-  type?: string;
-  avlaggNummer?: string;   // ett eget avläggs löpnummer (skotarläget, lib/skotarLass/avlagg): sätts en gång och behålls
-  isMarker?: boolean;
-  isArrow?: boolean;
-  isZone?: boolean;
-  isLine?: boolean;
-  fromVidaTd?: string;  // "Justera gräns": denna boundary-markör kopierades från Vidas L_TRAKTDEL med denna nyckel → Vida-biten döljs (ärver bitens nummer)
-  arrowType?: string;
-  zoneType?: string;
-  tradslag?: string; // gallringszon: valt huvudträdslag (tall/gran/lov) — färgar zonen, väljs i pickern före ritning
-  lineType?: string;
-  rotation?: number;
-  // Pilar sparar numera geo direkt (lng/lat + angle) så de aldrig hänger på svgToLatLon/origo;
-  // gamla pilar har bara x/y + rotation → renderas via svgToLatLon (dual-format, ingen försvinner).
-  lng?: number;
-  lat?: number;
-  angle?: number;
-  lng2?: number;         // kör upp och backa (vit dubbelpil): slutpunkten (startpunkten är lng/lat)
-  lat2?: number;
-  skal?: string;         // kör upp och backa: inget | blott | brant | stenigt | annat
-  vagId?: string | number;   // kör upp och backa: vägen pilen börjar på
-  path?: Point[];
-  nummer?: number;      // basväg (mainRoad): automatiskt löpnummer — stabilt, återanvänds aldrig
-  farg?: BasvagFarg;     // basväg (mainRoad): röd/gul/blå — heldragen i färgen. Saknas = ritas som förut (blå med gula streck)
-  ordning?: number;      // väg (basväg/stickväg): plats i KÖRORDNINGEN (1, 2, 3 …). Saknas = vägen ingår inte (lib/korordning)
-  riktningBak?: boolean; // väg i körordningen: körs från ritningens slut mot början. Saknas = ritriktningen
-  korKlar?: string;      // väg i körordningen: ISO-tid då maskinen körde vägen. Saknas = inte körd
-  risaPath?: Point[];   // basväg: delsträcka (SVG-punkter) som ska risas — ritas blå + geofence i körvy
-  comment?: string;
-  antal?: number; // miljöhänsyn: bara eternitytree/highstump — hur många träd/stubbar punkten representerar
-  kod?: string;   // Grind: hänglåskoden (bara siffror). Visas i körvyn inom ~50 m. Aldrig i A4-rapporten.
-  photoData?: string;   // GAMMALT: inbäddat base64-foto — nya foton går till Storage (photoPath)
-  photoPath?: string;   // Storage-sökväg i bucketen markering-foton ({objekt_id}/{marker_id}.jpg)
-  photoTs?: number;     // sätts vid varje uppladdning — tvingar ny signerad URL vid omtag
-  photoAv?: string;     // fotografens medarbetar-id (nya foton). Bara fotografen eller admin byter fotot. Saknas = äldre foto utan fotograf
-  photoAvNamn?: string; // fotografens namn, för visningen
-  photoTaget?: string;  // när fotot togs (ISO)
-  audioData?: string;  // base64-kodat ljud (audio/webm eller audio/mp4)
-  notes?: { id: string; date: string; text?: string; audioData?: string }[];
-  roadCheck?: RoadCheckResult;
-}
-
-// En symbol eller pil på kartan har SVG-läget x/y; linjer och zoner har path i stället (därför är x/y valfria på Marker).
-type MedXY = Marker & { x: number; y: number };
-const harXY = (m: Marker): m is MedXY => typeof m.x === 'number' && typeof m.y === 'number';
 
 interface ChecklistItem {
   id: string;
@@ -728,17 +521,6 @@ function maskinModell(m: DimMaskin | undefined | null): string {
   return (m?.visningsnamn && m.visningsnamn.trim()) || m?.modell || m?.maskin_id || '';
 }
 
-// Linjetyper som ritas som stängda polygoner.
-// Zoner (isZoneMode) hanteras separat och är alltid polygoner.
-// Polygon-linjetyper: ritas punkt-för-punkt, sluts automatiskt (sista punkt == första) och
-// behåller råa hörn. EN källa — allt polygon-beteende gate:as mot detta set. Ingen ritad markering utjämnas någonsin (lib/ritaPunkter.ts).
-const POLYGON_LINE_TYPES = new Set<string>(['boundary', 'nature']);
-
-// Basväg-merge: max ändpunkt-till-ändpunkt-avstånd (haversine, METER — aldrig skärmenheter) för att
-// ERBJUDA en sammanslagning. Bara ändpunkt mot ändpunkt räknas (en ände nära en annan vägs MITT är en
-// korsning, inte en fortsättning → ingen fråga). En källa, ett ställe.
-const MERGE_ANDPUNKT_M = 18;
-
 // Kort sortimentsnamn för skotningspanelen: "Björk Massa: BjörkmavFall_V3" → "Björk massa".
 // Strippar apt-namnet (efter ':') och gemenar sortimentstypen — ren härledning ur befintlig
 // sträng, ingen ny mappning. (Övr_löv/Unclassified härleds som de är.)
@@ -749,78 +531,6 @@ function kortSortiment(raw: string): string {
   return ord[0] + ' ' + ord.slice(1).map(w => w.toLowerCase()).join(' ');
 }
 
-// Rotations-kontroll för pilar — LIGGER I KORTET, rör aldrig kartan (löser drag-vs-pan-krocken).
-// Ratt (dra runt cirkeln → pilen pekar dit fingret är, snäpp 15°) + ⟲/⟳-knappar för finjustering.
-// Skriver till 'angle' via onAngle (fältet både rendering och arrows-source läser: angle ?? rotation).
-// commit=false under drag (live), commit=true vid släpp/knapp (spara till DB).
-function ArrowRotationControl({ angle, color, onAngle }: { angle: number; color: string; onAngle: (a: number, commit: boolean) => void }) {
-  const ref = useRef<any>(null);
-  const dragging = useRef(false);
-  const snap = (a: number) => (((Math.round(a / 15) * 15) % 360) + 360) % 360;
-  const fromPointer = (clientX: number, clientY: number) => {
-    const el = ref.current; if (!el) return angle;
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const a = Math.atan2(clientX - cx, -(clientY - cy)) * 180 / Math.PI;
-    return snap(a);
-  };
-  const down = (e: any) => { dragging.current = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} onAngle(fromPointer(e.clientX, e.clientY), false); };
-  const move = (e: any) => { if (!dragging.current) return; onAngle(fromPointer(e.clientX, e.clientY), false); };
-  const up = (e: any) => { if (!dragging.current) return; dragging.current = false; onAngle(fromPointer(e.clientX, e.clientY), true); };
-  const A = ((angle % 360) + 360) % 360;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <svg ref={ref} width={148} height={148} viewBox="0 0 100 100"
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        style={{ touchAction: 'none', cursor: 'grab' }}>
-        <circle cx={50} cy={50} r={44} fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.15)" strokeWidth={1.5} />
-        {[0, 45, 90, 135, 180, 225, 270, 315].map(t => {
-          const rad = t * Math.PI / 180;
-          return <line key={t} x1={50 + Math.sin(rad) * 44} y1={50 - Math.cos(rad) * 44} x2={50 + Math.sin(rad) * 38} y2={50 - Math.cos(rad) * 38} stroke="rgba(255,255,255,0.25)" strokeWidth={t % 90 === 0 ? 2 : 1} />;
-        })}
-        <g transform={`rotate(${A} 50 50)`}>
-          <line x1={50} y1={50} x2={50} y2={18} stroke={color} strokeWidth={4} strokeLinecap="round" />
-          <polygon points="50,9 43,25 57,25" fill={color} />
-          <circle cx={50} cy={50} r={4.5} fill={color} />
-        </g>
-      </svg>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-        <button type="button" aria-label="Vrid vänster 15 grader" onClick={() => onAngle(snap(A - 15), true)}
-          style={{ width: 46, height: 46, borderRadius: 23, border: 'none', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>⟲</button>
-        <span style={{ fontSize: 17, fontWeight: 700, color: '#fff', minWidth: 56, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{Math.round(A)}°</span>
-        <button type="button" aria-label="Vrid höger 15 grader" onClick={() => onAngle(snap(A + 15), true)}
-          style={{ width: 46, height: 46, borderRadius: 23, border: 'none', background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>⟳</button>
-      </div>
-    </div>
-  );
-}
-
-// iOS installerad PWA (hemskärm-app) kräver en RIKTIG användargest för geolocation-prompten —
-// samma familj som DeviceOrientation-kompassen (#313). Auto-anrop vid mount avfärdas TYST (ingen
-// dialog, ingen Plats-rad). Detektera så vi kan dröja auto-anropet tills föraren tryckt "Aktivera
-// plats". Desktop och Safari-flik har inte kravet → returnerar false där (auto funkar).
-function isIOSStandalonePWA(): boolean {
-  try {
-    if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
-    const ua = navigator.userAgent || '';
-    const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && (navigator as any).maxTouchPoints > 1);
-    const standalone = (navigator as any).standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    return iOS && !!standalone;
-  } catch { return false; }
-}
-
-// Vinnande klick-kategori vid en tryckpunkt: fråga alla prioriterings-lager som finns
-// på kartan och låt lib/klickPrioritet avgöra vilken kategori som vinner. Varje
-// click-handler kallar denna och avstår när den inte är vinnaren → exakt EN sak öppnas.
-function vinnandeKategoriForKarta(map: any, point: any): KlickKategori | null {
-  if (!map) return null;
-  const lager = ALLA_KLICK_LAGER.filter((l) => map.getLayer(l));
-  if (!lager.length) return null;
-  const feats = map.queryRenderedFeatures(point, { layers: lager });
-  // Breda träffytor (linje 44 px, rågång 22 px) slår en yta under fingret bara när trycket ligger PÅ linjen (lib/klickNara); utan yta under fingret gäller den generösa träffytan.
-  return vinnandeKategoriNara(feats, { x: point.x, y: point.y }, (lng: number, lat: number) => map.project([lng, lat]));
-}
-
 /** Ett objekt per id för planeringsvyns start/adress/bakåt (lib/hooks/usePlaneringsObjekt). Fel (nätet) ≠ saknas: bara "saknas" rensar minnet. */
 async function hamtaPlaneringsObjekt(id: string): Promise<HamtaObjektSvar<any>> {
   const { data, error } = await supabase.from('objekt').select('*').eq('id', id).maybeSingle();
@@ -828,77 +538,8 @@ async function hamtaPlaneringsObjekt(id: string): Promise<HamtaObjektSvar<any>> 
   return data ? { typ: 'hittad', objekt: data } : { typ: 'saknas' };
 }
 
-/** Den gula testbannerns höjd (utöver safe-area): rutan överst flyttas ner med lika mycket i testläget. */
-const TESTBANNER_HOJD_PX = 36;
-
 // Förnyar sessionen före nytt försök att hämta Vidas lager (en utgången session ger tomma rader utan fel). Spärrad: högst en förnyelse per minut.
 const fornyaSessionVida = skapaFornyare(() => supabase.auth.refreshSession())
-
-// Högarna som prickar (skotarläget och planeringsvyn, lib/skotarHogarKvar). Läggs i kartans grundlager OCH körvyns (stilbyte återskapar lagren).
-/** Under den här zoomen syns inga högar — kartan är lugn utzoomat. */
-const HOGAR_FRAN_ZOOM = 15;
-/** Ordet på egna Blött-ytor står först från den här zoomen. */
-const BLOTT_ORD_FRAN_ZOOM = 16;
-function laggTillHogPrickar(map: any) {
-  // Förarens markeringar (tabellen skotar_hog_markering) syns bara som att högarna försvinner — inget grått område (Martin 2026-11-11: "rent och snyggt").
-  for (const k of ['skotar-hogar-vald-source', 'skotar-hogomrade-source']) {
-    if (!map.getSource(k)) { try { map.addSource(k, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); } catch (e) { console.error('[Högar] källa', k, e); } }
-  }
-  if (!map.getLayer('drawing-hogomrade-fill')) {
-    try {
-      // Samma blå som Mät (Martin 2026-11-01: vitt såg ut som högarna, som är vita prickar). Mörk kant så linjen syns över de blå basvägarna.
-      map.addLayer({ id: 'drawing-hogomrade-fill', type: 'fill', source: 'skotar-hogomrade-source', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0a84ff', 'fill-opacity': 0.18 } });
-      map.addLayer({ id: 'drawing-hogomrade-kant', type: 'line', source: 'skotar-hogomrade-source', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': 'rgba(0,0,0,0.85)', 'line-width': 7 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-      map.addLayer({ id: 'drawing-hogomrade-line', type: 'line', source: 'skotar-hogomrade-source', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#0a84ff', 'line-width': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-      map.addLayer({ id: 'drawing-hogomrade-punkt', type: 'circle', source: 'skotar-hogomrade-source', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#0a84ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
-    } catch (e) { console.error('[Högar] område förhand:', e); }
-  }
-  if (!map.getSource('skotar-hogar-source')) {
-    try { map.addSource('skotar-hogar-source', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); }
-    catch (e) { console.error('[Skotarkörvy] hogar-source:', e); }
-  }
-  if (!map.getLayer('skotar-hogar-dots')) {
-    try {
-      map.addLayer({
-        id: 'skotar-hogar-dots', type: 'circle', source: 'skotar-hogar-source',
-        // Högarna kommer fram först inzoomat (Martin 2026-11-06: utzoomat bara trakten, vägen, faran och det han ska spara).
-        minzoom: HOGAR_FRAN_ZOOM,
-        // Ljus prick med mörk kant (Martin 2026-11-01, som Komatsu MaxiVision): större prick = mer virke kvar (v, m³).
-        // Färgen = högens trädslag i hela färger (Martin 2026-11-06, bild K); blandad hög får andra halvan i lagret skotar-hogar-halv.
-        // Ett eget sortiment under + ger sin färg (lib/skotarHogarKvar HOG_PRICK_FARG). a = tonar bort det lassen tog.
-        paint: {
-          'circle-color': ['get', 'farg'],
-          'circle-stroke-color': 'rgba(0,0,0,0.75)',
-          'circle-stroke-width': 1.5,
-          // Stor skillnad mellan en riktig hög och en rest (Martin 2026-11-01: "ser ut som snö"): 1 m³ ett korn, 15 m³ en tydlig prick.
-          'circle-radius': hogRadie(1) as any,
-          'circle-opacity': ['coalesce', ['get', 'a'], 0.95],
-          'circle-stroke-opacity': ['coalesce', ['get', 'a'], 0.95],
-        },
-        layout: { 'visibility': 'none' },
-      });
-    } catch (e) { console.error('[Skotarkörvy] hogar-dots:', e); }
-  }
-  // Blandad hög: andra trädslagets färg som en halv skiva ovanpå pricken (samma storlek, samma tonning). SDF-bild så färgen kommer ur datan.
-  if (!map.hasImage?.(HOG_HALV_BILD)) { try { const b = hogHalvBild(); map.addImage(HOG_HALV_BILD, b, { sdf: true }); } catch (e) { console.error('[Högar] halv-bild:', e); } }
-  if (!map.getLayer('skotar-hogar-halv')) {
-    try {
-      map.addLayer({
-        id: 'skotar-hogar-halv', type: 'symbol', source: 'skotar-hogar-source', minzoom: HOGAR_FRAN_ZOOM,
-        filter: ['has', 'farg2'],
-        layout: { 'icon-image': HOG_HALV_BILD, 'icon-size': hogRadie(1 / HOG_HALV_RADIE_PX) as any, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'visibility': 'none' },
-        paint: { 'icon-color': ['get', 'farg2'], 'icon-opacity': ['coalesce', ['get', 'a'], 0.95] },
-      });
-    } catch (e) { console.error('[Högar] halv:', e); }
-  }
-  // Ringen runt högen man tryckt på (kortet Tagen / Ligger kvar är öppet).
-  if (!map.getLayer('skotar-hogar-vald')) {
-    try {
-      map.addLayer({ id: 'skotar-hogar-vald', type: 'circle', source: 'skotar-hogar-vald-source',
-        paint: { 'circle-radius': 16, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } });
-    } catch (e) { console.error('[Högar] ring:', e); }
-  }
-}
 
 export default function PlannerPage() {
   rakna('react');   // H8-mätningen (lib/fart/matt): hur många gånger sidan (körvyn) renderas per minut. No-op tills minikartans fönster öppnats.
@@ -13002,8 +12643,7 @@ export default function PlannerPage() {
     }
     const id = nuMs;
     senastSattRef.current.push({ id, type: typ, x, y });
-    const m: any = nyMarkering(typ, id, x, y);
-    if (typ === 'landing') m.roadCheck = { status: 'loading', tillstand: 'ej_sokt' };
+    const m: any = nySymbolUtsattning(typ, id, x, y);
     if (!korvyActive) saveToHistory([...markers]);
     setMarkers((prev: any[]) => [...prev, m]);
     korvyEgnaMarkorRef.current.add(String(id));

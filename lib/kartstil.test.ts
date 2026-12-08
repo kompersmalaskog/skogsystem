@@ -72,12 +72,10 @@ const sammanfoga = (s: string) => s.replace(/\s+/g, '');
 const FARG_KONSTANTER: Record<string, string> = { FARG_FARA, FARG_NATUR, FARG_KULTUR, FARG_STENMUR };
 
 describe('LEGEND', () => {
-  it('lib/kartstil.LEGEND ar identisk med LEGEND i planeringsvyn', () => {
-    const block = mellan(KALLA, /const LEGEND = \{/, /\n\};/, 'LEGEND');
-    const kalla: Record<string, string> = {};
-    for (const m of Array.from(block.matchAll(/^\s*(\w+):\s*(?:'([^']+)'|(FARG_\w+)|DIKE\.(\w+))/gm))) kalla[m[1]] = m[2] ?? (m[4] ? (DIKE as Record<string, string>)[m[4]] : undefined) ?? FARG_KONSTANTER[m[3]] ?? saknas(m[3] ?? m[4]);
-    expect(Object.keys(kalla).length).toBeGreaterThan(5);
-    expect(LEGEND).toEqual(kalla);
+  it('planeringsvyn har ingen egen LEGEND: den importeras härifrån (EN källa — flyttad ur page.tsx i uppdelningens steg 2A)', () => {
+    expect(KALLA).not.toMatch(/\nconst LEGEND = \{/);
+    expect(KALLA).toMatch(/import \{[^}]*\bLEGEND\b[^}]*\} from '\.\.\/\.\.\/lib\/kartstil'/);
+    expect(Object.keys(LEGEND).length).toBeGreaterThan(5);
   });
 });
 
@@ -243,17 +241,12 @@ describe('symboler och pilar', () => {
     expect(stopp(block, 'pil/icon-size')).toEqual(IKON_STORLEK.map((s) => [...s]));
   });
 
-  it('ritaPilIkon ritar exakt samma sak som planeringens', () => {
-    // Jamfor ritsatserna (ctx.*), inte formateringen. Vitest kompilerar vart
-    // eget TS med esbuild, som skriver om 'round' till "round" - citattecknen
-    // normaliseras, annars larmar testet for nagot som inte ar drift.
-    const satser = (t: string) =>
-      (t.match(/ctx\.[a-zA-Z]+(?:\([^;]*\)|\s*=\s*[^;]+);/g) ?? [])
-        .map((x) => sammanfoga(x).replace(/"/g, "'"));
-    const fn = mellan(KALLA, /function ritaPilIkon\(/, /\n\}\n/, 'ritaPilIkon');
-    const kalla = satser(fn);
-    expect(kalla.length).toBeGreaterThan(8);
-    expect(satser(ritaPilIkon.toString())).toEqual(kalla);
+  it('planeringsvyn har ingen egen ritaPilIkon: den importeras härifrån (EN källa — flyttad ur page.tsx i steg 2A)', () => {
+    expect(KALLA).not.toMatch(/\nfunction ritaPilIkon\(/);
+    expect(KALLA).toMatch(/import \{[^}]*\britaPilIkon\b[^}]*\} from '\.\.\/\.\.\/lib\/kartstil'/);
+    // ritsatserna finns kvar (skaft + spets) — samma som den gamla funktionen i sidan hade
+    const satser = (ritaPilIkon.toString().match(/ctx\.[a-zA-Z]+(?:\([^;]*\)|\s*=\s*[^;]+);/g) ?? []);
+    expect(satser.length).toBeGreaterThan(8);
   });
 });
 
