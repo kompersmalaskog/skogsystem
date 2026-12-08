@@ -1,4 +1,5 @@
-// iPhone-appen har EN skärm: svaret på "Sköter appen sig själv?" — läget överst, sedan de tre saker som måste stämma för att
+// iPhone-appen ÄR Skogsystem (WebbVy). Hemkomsten syns bara när något saknas: en rad överst som öppnar HemVy.
+// HemVy har svaret på "Sköter appen sig själv?" — läget överst, sedan de tre saker som måste stämma för att
 // det ska gå automatiskt (plats Alltid, klockan, hembasen), var och en med vad man gör om den inte stämmer.
 import SwiftUI
 import CoreLocation
@@ -6,43 +7,44 @@ import WatchConnectivity
 
 struct TelefonVy: View {
     @EnvironmentObject var modell: TelefonModell
+    @State private var visaHemkomst = false
 
-    var body: some View {
-        if modell.kopplad { HemVy() } else { KopplaTelefonVy() }
+    /// Det som måste stämma för att hemkomsten ska sköta sig själv. Tomt = allt stämmer, och då syns ingenting extra.
+    private var saknas: String? {
+        guard modell.kopplad else { return nil }
+        if modell.platsLov != .authorizedAlways { return "Säker hemkomst behöver Plats: Alltid" }
+        if !(WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled) { return "Säker hemkomst: klockan är inte kopplad" }
+        if modell.laget?.hem == nil { return "Säker hemkomst: hemadressen saknas" }
+        return nil
     }
-}
-
-struct KopplaTelefonVy: View {
-    @EnvironmentObject var modell: TelefonModell
-    @State private var kod = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Avstand.l) {
-            Text("Koppla telefonen").font(Typ.titel).foregroundStyle(Farg.text)
-            Text("Öppna Säker hemkomst i Skogsystem och tryck Koppla klockan. Skriv siffrorna här. Klockan kopplas samtidigt.")
-                .font(Typ.text).foregroundStyle(Farg.text2)
-            TextField("Sex siffror", text: $kod)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-                .font(Typ.tal)
-                .foregroundStyle(Farg.text)
-                .padding(Avstand.m)
-                .background(Farg.kort, in: RoundedRectangle(cornerRadius: Radie.rad, style: .continuous))
-                .onChange(of: kod) { _, ny in kod = String(ny.filter(\.isNumber).prefix(6)) }
-            if let fel = modell.fel { StatusRad(farg: Farg.orange, text: fel) }
-            Button {
-                Task { await modell.koppla(kod: kod) }
-            } label: {
-                Text(modell.arbetar ? "Kopplar …" : "Koppla")
+        VStack(spacing: 0) {
+            // En rad bara när något saknas. Allt stämmer = appen ser ut precis som Skogsystem.
+            if let saknas {
+                Button { visaHemkomst = true } label: {
+                    HStack(spacing: Avstand.s) {
+                        Circle().fill(Farg.orange).frame(width: 8, height: 8)
+                        Text(saknas).font(Typ.meta).foregroundStyle(Farg.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(Typ.meta).foregroundStyle(Farg.text3)
+                    }
+                    .padding(.horizontal, Avstand.l)
+                    .frame(minHeight: 44)
+                    .background(Farg.kort)
+                }
+                .buttonStyle(.plain)
             }
-            .knapp(.primar)
-            .disabled(kod.count != 6 || modell.arbetar)
-            Spacer()
+            // Hela Skogsystem. Utan raden: kant till kant (webbappen sköter iPhones systemfält själv med safe-area).
+            WebbVy(behoverKoppling: !modell.kopplad) { kod in
+                Task { await modell.koppla(kod: kod) }
+            }
+            .ignoresSafeArea(edges: saknas == nil ? .all : .bottom)
         }
-        .padding(.horizontal, Avstand.l)
-        .padding(.top, Avstand.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Farg.bg)
+        .background(Farg.bg.ignoresSafeArea())
+        .sheet(isPresented: $visaHemkomst) {
+            HemVy().environmentObject(modell).presentationDetents([.medium, .large])
+        }
     }
 }
 

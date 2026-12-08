@@ -1,8 +1,8 @@
-// Säker hemkomst — iPhone-appen. Den gör jobbet så att ingen behöver trycka:
+// Skogsystem på iPhone: hela webbappen (WebbVy) + säker hemkomst i bakgrunden, så att ingen behöver trycka:
 //   • märker när föraren kommer hem (zon runt hembasen) → passet stängs
 //   • märker när föraren går mer än 100 m från maskinen → klockans vakt startar (tillbaka → den slutar)
 //   • lägger påminnelserna om Hem senast (de syns på klockan när telefonen är låst)
-//   • kopplar klockan (skickar token), så att man bara kopplar en gång, i telefonen
+//   • kopplar sig själv när föraren är inloggad, och skickar vidare till klockan (ingen kod att skriva)
 import SwiftUI
 import UserNotifications
 
