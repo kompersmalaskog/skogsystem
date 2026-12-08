@@ -137,7 +137,7 @@ describe('tillampaSymbolZoom', () => {
 });
 
 describe('källvakt: varje symbollager i planeringskartan är antingen klippt eller ett uttalat undantag', () => {
-  const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('./karta/markorLager.ts', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');   // markeringarnas lager bor i markorLager (steg 2B-3)
   const symbolIds = (() => {
     const ut = new Set<string>();
     const re = /type: 'symbol'/g; let m: RegExpExecArray | null;

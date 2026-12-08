@@ -12,9 +12,10 @@ const HOG = "lib/karta/hogLager.ts";
 const KLICK = "lib/karta/klickKarta.ts";
 const LIN = "lib/karta/linjer.ts";
 const EXT = "lib/karta/extern.ts";
+const MARK = "lib/karta/markorLager.ts";
 const SIDA = "app/planering/page.tsx";
 
-const TESTER = ["lib/karta/utsattning.golden.test.tsx", "lib/karta/grund.test.ts", "lib/karta/karta.vakter.test.ts"];
+const TESTER = ["lib/karta/utsattning.golden.test.tsx", "lib/karta/grund.test.ts", "lib/karta/karta.vakter.test.ts", "lib/karta/markorLager.golden.test.ts"];
 
 const M = [
   // ── golden: utsättningen sparar samma JSON ──
@@ -44,6 +45,24 @@ const M = [
   ["basvägs-sammanslagningens avstånd ändras", "export const MERGE_ANDPUNKT_M = 18;", "export const MERGE_ANDPUNKT_M = 25;", LIN],
   ["polygon-linjetyperna tappar naturvård", "new Set<string>(['boundary', 'nature'])", "new Set<string>(['boundary'])", LIN],
   ["externa länkar öppnas i samma flik", "window.open(url, '_blank', 'noopener,noreferrer')", "window.open(url)", EXT],
+
+  // ── markeringarnas kartlager (steg 2B-3): golden mot originalets features och lagerspecar ──
+  ["körvyn ritar symbolerna med fel närhetsgräns (nearby)", "nearby = dist <= 120;", "nearby = dist <= 100;", MARK],
+  ["fällningsradien ersätts med fel tal", "withinRadius = dist <= FALLNINGSRADIE_M;", "withinRadius = dist <= 30;", MARK],
+  ["Klar-dämpningen hoppas över", "slaPa: dampaPa });", "slaPa: false });", MARK],
+  ["Viktigt tonas ned av avstånd som övriga", "KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id))", "KORVY_FARO_TYPER.has(String(m.type))", MARK],
+  ["vägsymbol-spöket tappas", "if (vagSpokeSymboler.has(String(m.id))) opacity = VAGSYMBOL_SPOKE_OPACITET;", "", MARK],
+  ["prickarna visas även när lagret är av i körvyn", "&& !prickarSynliga(overlays)) return false;", "&& false) return false;", MARK],
+  ["odlingsröset blir en vanlig symbol", "const prick = arAlltidPrick(m.type);", "const prick = false;", MARK],
+  ["körvyns lilla symbol blir full storlek", "const liten = korvyActive && arPrick(m.type);", "const liten = false;", MARK],
+  ["kommentartecknet läser inte fotot", "harFoto(m), viktigtNycklar.has(markerNyckel(m.id)));", "false, viktigtNycklar.has(markerNyckel(m.id)));", MARK],
+  ["x och y byter plats i koordinaten", "svgToLatLon(m.x, m.y)", "svgToLatLon(m.y, m.x)", MARK],
+  ["symbollagret tappar sin sorteringsnyckel (fara överst)", "'symbol-sort-key': symbolSortKey(Array.from(KORVY_FARO_TYPER)),", "", MARK],
+  ["symbollagret visar prickar också", "filter: ['!=', ['get', 'prick'], true],", "", MARK],
+  ["träffytan för symbol med kommentar blir lika liten", "TRAFF_RADIE_MED_KOMMENTAR_PX, TRAFF_RADIE_PX]", "TRAFF_RADIE_PX, TRAFF_RADIE_PX]", MARK],
+  ["körvyns namn syns inte under faror", "'text-size': 14,", "'text-size': 12,", MARK],
+  ["prickens kant ändras", "'circle-stroke-width': 1.5,", "'circle-stroke-width': 2,", MARK],
+  ["sidan skickar aldrig maskinens position till markeringarna", "korvyPos: korvyActive ? gps.pos() : null, svgToLatLon,", "korvyPos: null, svgToLatLon,", SIDA],
 ];
 
-kor({ filer: [UTS, KONST, HJ, RDP, ZON, HOG, KLICK, LIN, EXT, SIDA], tester: TESTER, standardFil: UTS, mutationer: M });
+kor({ filer: [UTS, KONST, HJ, MARK, RDP, ZON, HOG, KLICK, LIN, EXT, SIDA], tester: TESTER, standardFil: UTS, mutationer: M });

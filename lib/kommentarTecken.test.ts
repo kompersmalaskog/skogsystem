@@ -96,7 +96,7 @@ describe('kommentar-tecknet', () => {
     expect(fc.features.map((f) => [f.properties.id, f.properties.kommentar, f.properties.ovanNamn])).toEqual([['hansyn:3', 'viktigt', true]]);
   });
   it('en symbol med Viktigt tonas aldrig ned av avstånd (full styrka, som en fara)', () => {
-    expect(readFileSync('app/planering/page.tsx', 'utf8')).toContain('KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id))');
+    expect(readFileSync('lib/karta/markorLager.ts', 'utf8')).toContain('KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id))');   // bygget bor i markorLager (steg 2B-3)
   });
   it('lagren skriver ingen Viktigt-text på kartan — det finns inget textlager för Viktigt', () => {
     expect(readFileSync('app/planering/page.tsx', 'utf8')).not.toMatch(/viktigt-etikett|VIKTIGT_KALLA|viktigtLager|viktigtPunkter/);
@@ -128,7 +128,7 @@ describe('kommentar-tecknet', () => {
   it('en symbol med kommentar har större träffyta så att bubblan i hörnet (också när körvyn förstorar symbolen) går att trycka på', () => {
     expect(TRAFF_RADIE_MED_KOMMENTAR_PX).toBeGreaterThan(22);   // 22 = vanlig träffradie (44 px)
     expect(TRAFF_RADIE_MED_KOMMENTAR_PX).toBeGreaterThanOrEqual(Math.ceil(Math.hypot(20, 19) * 1.5));   // bubblan 20,−19 px från mitten × körvyns förstoring 1,5
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('lib/karta/markorLager.ts', 'utf8');   // träffytans spec bor i markorLager (steg 2B-3)
     expect(sida).toContain('TRAFF_RADIE_MED_KOMMENTAR_PX, TRAFF_RADIE_PX]');
   });
   it('sidan skickar delytorna och områdesnyckeln till bubblorna, och en bubbla på ett eget område öppnar områdets kort', () => {

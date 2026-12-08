@@ -356,9 +356,10 @@ import MassaArk from '@/components/massaved/MassaArk'
 import { ZONE_LAGER } from '../../lib/karta/zonLager'
 import { openExternal } from '../../lib/karta/extern'
 import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, korvyProximityZoom, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
-import { isIOSStandalonePWA } from '../../lib/karta/hjalpare'
+import { isIOSStandalonePWA, haversineM } from '../../lib/karta/hjalpare'
 import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/karta/hyttsparGallring'
 import { harXY } from '../../lib/karta/typer'
+import { byggMarkorFeatures, markersLayerSpec, markersPrickSpec, markersHitSpec, markersKorvyLabelSpec } from '../../lib/karta/markorLager'
 import { POLYGON_LINE_TYPES, MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
 import { vinnandeKategoriForKarta } from '../../lib/karta/klickKarta'
 import { BLOTT_ORD_FRAN_ZOOM, laggTillHogPrickar } from '../../lib/karta/hogLager'
@@ -1876,31 +1877,7 @@ export default function PlannerPage() {
       console.log('[MapLibre] All marker icons loaded');
       // Lägg till symbol layer efter att alla ikoner laddats
       try {
-        map.addLayer({
-          id: 'markers-layer',
-          type: 'symbol',
-          source: 'markers-source',
-          layout: {
-            'icon-image': ['concat', 'marker-', ['get', 'type']],
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.15, 12, 0.2, 13, 0.3, 14, 0.4, 15, 0.5, 16, 0.6, 17, 0.75],
-            'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-            'icon-padding': 2,
-            'icon-pitch-alignment': 'viewport',
-            'icon-rotation-alignment': 'viewport',
-            'icon-anchor': 'center',
-            'symbol-placement': 'point',
-            // Röd fara överst bland symbolerna (lib/lagerOrdning symbolSortKey): sort-key gäller bara med z-order 'auto'.
-            'symbol-z-order': 'auto',
-            'symbol-sort-key': symbolSortKey(Array.from(KORVY_FARO_TYPER)),
-          },
-          // Högstubbar/evighetsträd ritas i körvyn som små prickar (markers-prick nedan) — inte som symbol.
-          filter: ['!=', ['get', 'prick'], true],
-          paint: {
-            'icon-opacity': ['number', ['get', 'opacity'], 1],
-            'icon-opacity-transition': { duration: 300 },
-          },
-        });
+        map.addLayer(markersLayerSpec());
         console.log('[MapLibre] markers-layer added');
         // KOMMENTAR-TECKEN i symbolens hörn (lib/kommentarTecken): pratbubbla = någon har skrivit, kamera = foto. Samma storlek och styrka som symbolen.
         laggTillTeckenBilder(map);
@@ -1910,21 +1887,7 @@ export default function PlannerPage() {
         // Träffytan på varje fristående bubbla (lib/kommentarTecken): ett tryck på bubblan öppnar bubblans egen markering (kategorin 'kommentar', lib/klickPrioritet).
         for (const l of teckenTraffLager()) if (!map.getLayer(l.id)) map.addLayer(l);
         // PRICKARNA: ca 6 px, grön (Natur, båda typerna), ingen ikon/etikett. Bara körvyns features bär prick=true.
-        map.addLayer({
-          id: 'markers-prick',
-          type: 'circle',
-          source: 'markers-source',
-          filter: ['==', ['get', 'prick'], true],
-          paint: {
-            'circle-radius': PRICK_DIAMETER_PX / 2,
-            'circle-color': ['match', ['get', 'type'], 'eternitytree', symbolFarg('eternitytree'), 'odlingsrose', symbolFarg('odlingsrose'), symbolFarg('highstump')],   // Natur (grön), Odlingsröse Kultur (brun) — lib/larm/grupper
-            'circle-opacity': 1,
-            'circle-stroke-width': 1.5,
-            'circle-stroke-color': PRICK_KANT_FARG,   // mörk kant: pricken syns mot både ljus och mörk karta
-            'circle-stroke-opacity': 1,
-            'circle-pitch-alignment': 'viewport',
-          },
-        });
+        map.addLayer(markersPrickSpec());
       } catch (e) {
         console.error('[MapLibre] markers-layer error:', e);
       }
@@ -1933,12 +1896,7 @@ export default function PlannerPage() {
       // Ligger ovanpå ikon-lagret. Draget är borttaget, så inget nyp/pan fastnar på symbolen.
       try {
         if (!map.getLayer('markers-hit')) {
-          map.addLayer({
-            id: 'markers-hit', type: 'circle', source: 'markers-source',
-            // 44 px (TRAFFYTA.min) — samma träffyta som egenkontrollen. En symbol med kommentar (pratbubblan i hörnet) har en större: bubblan ligger 20–30 px från mitten
-            // (mer när körvyn förstorar symbolen) och ska gå att trycka på — den hör till symbolen och öppnar symbolens kort.
-            paint: { 'circle-radius': ['case', ['all', ['has', 'kommentar'], ['!=', ['get', 'kommentar'], null]], TRAFF_RADIE_MED_KOMMENTAR_PX, TRAFF_RADIE_PX], 'circle-color': 'rgba(0,0,0,0)' },
-          });
+          map.addLayer(markersHitSpec());
         }
       } catch (e) { console.error('[MapLibre] markers-hit error:', e); }
       // KÖRVY-label: BARA danger-typer (powerline/manualfelling/warning/steep),
@@ -1946,32 +1904,7 @@ export default function PlannerPage() {
       // Andra markörer får ingen text i Körvy 2D — för rörigt annars.
       // Synka danger-listan med markerIconDefs + körvy-icon-size-effekten.
       try {
-        map.addLayer({
-          id: 'markers-korvy-label',
-          type: 'symbol',
-          source: 'markers-source',
-          // Faror syns ALLTID med namn (Martin 2026-11-23: i lugnare körvy begränsas text till 100 m, men faror, kultur och Viktigt undantas — lib/korvyText).
-          // Faro-typerna ur den DELADE konstanten (samma källa som faro-larmet) → ingen drift.
-          filter: ['match', ['get', 'type'], [...KORVY_FARO_TYPER] as any, true, false],
-          layout: {
-            // Namnet under symbolen är symbolens eget namn (SYMBOL_NAMN) — samma som i menyn och larmkortet.
-            'text-field': ['match', ['get', 'type'], ...[...KORVY_FARO_TYPER].flatMap((t) => [t, SYMBOL_NAMN[t] ?? '']), ''] as any,
-            'text-size': 14,
-            'text-offset': [0, 1.2],
-            'text-anchor': 'top',
-            'text-allow-overlap': true,
-            'text-ignore-placement': true,
-            'text-pitch-alignment': 'viewport',
-            'text-rotation-alignment': 'viewport',
-            'text-font': ['Open Sans Semibold', 'Open Sans Regular', 'Arial Unicode MS Regular'],
-            'visibility': 'none',
-          },
-          paint: {
-            'text-color': '#fff',
-            'text-halo-color': 'rgba(0,0,0,0.6)',
-            'text-halo-width': 1.2,
-          },
-        });
+        map.addLayer(markersKorvyLabelSpec());
       } catch (e) {
         console.error('[MapLibre] markers-korvy-label error:', e);
       }
@@ -3294,13 +3227,6 @@ export default function PlannerPage() {
 
 
   // Haversine distance in meters
-  function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371000;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
 
   // STEG 1: hämta medarbetare-lista för tilldelning av skördare/skotare i plus-menyn.
   // Namnen ur medarbetare_namn (alla inloggade får läsa id + förnamn);
@@ -8802,49 +8728,10 @@ export default function PlannerPage() {
       const src = map.getSource('markers-source') as any;
       if (!src) return;
       if (objektSaknarPosition) { src.setData({ type: 'FeatureCollection', features: [] }); return; } // inget origo → rita inte symboler på fel plats (fällningsradien vore blind)
-      const features: any[] = [];
-      // KÖRVY: from-driver — visa symboler inom synhåll från MIG (GPS), inte från trakt-centrum.
-      // Jämför två VERKLIGA positioner (GPS + symbolens svgToLatLon) → robust mot skevt/saknat
-      // centrum. Allt visas, i körvyn också — styrkan följer avståndet.
-      const symbolMarkers = markers.filter((m): m is MedXY => {
-        if (!harXY(m) || !m.isMarker) return false;
-        if (korvyActive && arPrick(m.type) && !prickarSynliga(overlays)) return false;   // lagret Högstubbar/evighetsträd avslaget i körvyn → dolda
-        return true;   // ALLT SYNS (Martin 2026-11-04): ingen symbol göms för att den ligger långt bort — styrkan följer avståndet (lib/narStyrka)
-      });
-      const korvyPos = korvyActive ? gps.pos() : null;
-      symbolMarkers.forEach(m => {
-        const ll = svgToLatLon(m.x, m.y);
-        let opacity = 1;
-        // Förslaget vägsymbol → vägfärg står nertill: symbolerna som tas bort vid Godkänn ritas som spöken.
-        if (vagSpokeSymboler.has(String(m.id))) opacity = VAGSYMBOL_SPOKE_OPACITET;
-        // KÖRVY: symbolen TÄNDS UPP när den kommer nära — långt bort svagt/tyst, växer mot
-        // full styrka inom fällningsradien. Så 20 symboler gör aldrig kartan rörig; bara det
-        // nära syns starkt. withinRadius (≤40m) = akta-dig-nu (växer + ring + panel-badge).
-        let dist: number | null = null;
-        let nearby = false;
-        let withinRadius = false;
-        if (korvyPos && korvyPos.lat != null && korvyPos.lon != null) {
-          dist = Math.round(haversineM(korvyPos.lat, korvyPos.lon, ll.lat, ll.lon));
-          opacity = narStyrka(dist, KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id)));   // full inom 80 m, svagare längre bort, fara och Viktigt alltid full
-          nearby = dist <= 120;                     // "växer lite"-hook (icon-size)
-          withinRadius = dist <= FALLNINGSRADIE_M;  // inom fällningsradie
-        }
-        // LUGNARE KÖRVY: en symbol föraren tryckt Klar på är halvgenomskinlig (samma bild, samma storlek) — aldrig fara, kultur eller något med Viktigt, bara skördarens körvy.
-        opacity = dampadOpacitet(opacity, { id: String(m.id), typ: m.type, klara: klaraSymboler, harViktigt: viktigtNycklar.has(markerNyckel(m.id)), slaPa: dampaPa });
-        // Körvyn: högstubbe/evighetsträd = en LITEN riktig symbol (liten=true, Martin 2026-11-04 — prickarna gick inte att känna igen), utan växande ring
-        // (inget proximitetskort heller — se kö-effekten). Odlingsröse är prick överallt, också i planeringen (många på en fossil åker).
-        const prick = arAlltidPrick(m.type);
-        const liten = korvyActive && arPrick(m.type);
-        const kommentar = prick ? null : kommentarTecken(kommentarNycklar.has(markerNyckel(m.id)) || !!String((m as any).comment ?? '').trim(), harFoto(m), viktigtNycklar.has(markerNyckel(m.id)));
-        features.push({
-          type: 'Feature',
-          properties: prick
-            ? { type: m.type, id: m.id, opacity: 1, dist: null, nearby: false, withinRadius: false, prick: true }
-            : liten
-              ? { type: m.type, id: m.id, opacity, dist, nearby: false, withinRadius: false, liten: true, kommentar }
-              : { type: m.type || 'default', id: m.id, opacity, dist, nearby, withinRadius, kommentar },
-          geometry: { type: 'Point', coordinates: [ll.lon, ll.lat] },
-        });
+      // Vad som ritas bestäms av lib/karta/markorLager (golden-testat); sidan äger bara kartan, effekten och tillståndet.
+      const features = byggMarkorFeatures({
+        markers, korvyActive, overlays, korvyPos: korvyActive ? gps.pos() : null, svgToLatLon,
+        vagSpokeSymboler, viktigtNycklar, kommentarNycklar, klaraSymboler, dampaPa,
       });
       src.setData({ type: 'FeatureCollection', features });
     } catch (e) {
