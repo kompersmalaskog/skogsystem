@@ -16,6 +16,13 @@ on:
     paths:
       - 'klocka/**'
       - '.github/workflows/klocka.yml'
+  # Tills arbetsflödet finns på main syns ingen "Run workflow"-knapp. Då startas TestFlight av en push till grenen
+  # med [testflight] i commit-meddelandet.
+  push:
+    branches: [hemkomst-klocka]
+    paths:
+      - 'klocka/**'
+      - '.github/workflows/klocka.yml'
   workflow_dispatch:
     inputs:
       testflight:
@@ -47,7 +54,7 @@ jobs:
           exit $status
 
   testflight:
-    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]'))
     needs: bygg
     runs-on: macos-15
     timeout-minutes: 45
