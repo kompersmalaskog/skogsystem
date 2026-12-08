@@ -6,33 +6,34 @@ struct FragaVy: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
+            VStack(spacing: Avstand.s) {
                 if vakt.tillstand == .larmat {
-                    Text("Larmet är skickat").font(.headline).foregroundStyle(.red)
-                    Text("Arbetsledningen ringer dig.").font(.footnote).multilineTextAlignment(.center)
+                    StatusRad(farg: Farg.rod, text: "Larmet är skickat")
+                    Text("Arbetsledningen ringer dig.").font(Typ.text).foregroundStyle(Farg.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         vakt.alltBra()
                     } label: {
-                        Text("Jag är ok").font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                        Text("Jag är ok")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.green)
+                    .knapp(.primar)
                 } else {
-                    Text("Allt bra?").font(.system(size: 30, weight: .bold, design: .rounded))
+                    Text("Allt bra?").font(Typ.titel).foregroundStyle(Farg.text)
+                    // Skärmens enda primära knapp, extra hög: den ska träffas utan att titta.
                     Button {
                         vakt.alltBra()
                     } label: {
-                        Text("Allt bra").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 64)
+                        Text("Allt bra").frame(minHeight: 64)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.green)
+                    .knapp(.primar)
                     Button {
                         vakt.harSallskap()
                     } label: {
-                        Text("Har sällskap").frame(maxWidth: .infinity)
+                        Text("Har sällskap")
                     }
+                    .knapp(.sekundar)
                     Text("Svarar du inte går larmet om en minut.")
-                        .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(Typ.meta).foregroundStyle(Farg.text2).multilineTextAlignment(.center)
                 }
             }
         }

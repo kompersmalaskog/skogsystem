@@ -25,17 +25,16 @@ struct StartVy: View {
     private var maxSteg: Double { floor((Date.now.addingTimeInterval(16 * 3600).timeIntervalSince(bas)) / Self.kvart) }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Avstand.s) {
             if case .gaUt = modell.vantande {
-                Text("Inte startat än. Ingen täckning, försöker igen. Larmet fungerar inte förrän det är skickat.")
-                    .font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center)
+                StatusRad(farg: Farg.orange, text: "Inte startat än. Ingen täckning, försöker igen. Larmet fungerar inte förrän det är skickat.")
             } else if let fel = modell.fel {
-                Text(fel).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center)
+                StatusRad(farg: Farg.orange, text: fel)
             }
-            Text("Hem senast").font(.footnote).foregroundStyle(.secondary)
+            Text("Hem senast").font(Typ.meta).foregroundStyle(Farg.text2)
             Text(Klocka.text(hemSenast))
-                .font(.system(size: 46, weight: .bold, design: .rounded))
-                .monospacedDigit()
+                .font(Typ.tal)
+                .foregroundStyle(Farg.text)
                 .focusable()
                 .digitalCrownRotation($steg, from: min(minSteg, maxSteg), through: maxSteg, by: 1,
                                       sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -46,18 +45,16 @@ struct StartVy: View {
                 Task { await modell.gaUt(hemSenast: hemSenast) }
             } label: {
                 Text(modell.arbetar ? "Startar …" : "Jag går ut")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.green)
+            .knapp(.primar)
             .disabled(modell.arbetar)
             // Motorsåg utan pass (ingen maskin i dag): servern startar ett pass med Hem senast om 4 timmar.
             Button {
                 Task { await modell.borjaJobb(.motorsag) }
             } label: {
-                Text("Motorsåg").frame(maxWidth: .infinity)
+                Text("Motorsåg")
             }
-            .tint(.orange)
+            .knapp(.sekundar)
             .disabled(modell.arbetar)
         }
         .onAppear {

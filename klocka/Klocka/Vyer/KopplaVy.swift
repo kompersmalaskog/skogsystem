@@ -9,21 +9,21 @@ struct KopplaVy: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Koppla klockan").font(.headline)
+            VStack(alignment: .leading, spacing: Avstand.m) {
+                Text("Koppla klockan").font(Typ.rubrik).foregroundStyle(Farg.text)
                 Text("Öppna Säker hemkomst i Skogsystem och tryck Koppla klockan.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(Typ.meta).foregroundStyle(Farg.text2)
                 TextField("Sex siffror", text: $kod)
                     .onChange(of: kod) { ny in kod = String(ny.filter(\.isNumber).prefix(6)) }
                 if let fel = modell.fel {
-                    Text(fel).font(.footnote).foregroundStyle(.orange)
+                    StatusRad(farg: Farg.orange, text: fel)
                 }
                 Button {
                     Task { await modell.koppla(kod: kod) }
                 } label: {
-                    Text(modell.arbetar ? "Kopplar …" : "Koppla").frame(maxWidth: .infinity)
+                    Text(modell.arbetar ? "Kopplar …" : "Koppla")
                 }
-                .buttonStyle(.borderedProminent)
+                .knapp(.primar)
                 .disabled(!giltig || modell.arbetar)
             }
         }

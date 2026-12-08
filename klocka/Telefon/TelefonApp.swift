@@ -15,6 +15,8 @@ struct TelefonApp: App {
         WindowGroup {
             TelefonVy()
                 .environmentObject(TelefonModell.delad)
+                // Ett tema, som webbappen: mörkt.
+                .preferredColorScheme(.dark)
                 .task { await TelefonModell.delad.uppdatera() }
                 .onChange(of: fas) { _, ny in
                     if ny == .active { Task { await TelefonModell.delad.uppdatera() } }

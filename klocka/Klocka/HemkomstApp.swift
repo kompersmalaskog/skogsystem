@@ -79,15 +79,15 @@ struct RotVy: View {
                 } else if let pass = modell.pass {
                     PassVy(pass: pass)
                 } else if !modell.last && modell.vantande == nil {
-                    VStack(spacing: 8) {
+                    VStack(spacing: Avstand.s) {
                         ProgressView()
-                        Text("Hämtar ditt pass …").font(.footnote).foregroundStyle(.secondary)
+                        Text("Hämtar ditt pass …").font(Typ.meta).foregroundStyle(Farg.text2)
                     }
                 } else {
                     StartVy()
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: modell.pass)
+        .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.25), value: modell.pass)
     }
 }
