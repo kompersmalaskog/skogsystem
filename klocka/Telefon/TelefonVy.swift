@@ -67,10 +67,10 @@ struct HemVy: View {
     }
 
     private var under: String {
-        guard let p = modell.pass else { return "Passet startar av sig självt när maskinen börjar köra." }
+        guard let p = modell.pass else { return "Startar själv när maskinen kör." }
         if p.lage == .larm { return "Tryck Jag är ok om du mår bra." }
         if p.kontroll_orsak != nil { return "Klockan är tyst så länge du rör dig." }
-        return "Hem senast \(Klocka.text(p.hem_senast))"
+        return "Hem senast \(Klocka.text(p.hem_senast)) · flyttas själv"
     }
 
     /// Färgen på pricken bredvid läget. Prick + ord, aldrig färgad rubrik.
@@ -97,13 +97,12 @@ struct HemVy: View {
                     if let fel = modell.fel { StatusRad(farg: Farg.orange, text: fel) }
                 }
                 if let p = modell.pass {
-                    // Högst EN primär: "Jag är ok" när larmet gått. Annars sekundär + tertiär.
+                    // Normalt trycker ingen här. "Jag är ok" bara när det är sent eller larm; "Jag är hemma" är reserv om hemringen missar.
                     VStack(spacing: Avstand.s) {
-                        if p.lage == .larm {
-                            Button("Jag är ok") { Task { await modell.svara(.allt_bra) } }.knapp(.primar)
+                        if p.lage == .larm || p.lage == .sen {
+                            Button("Jag är ok") { Task { await modell.svara(p.lage == .larm ? .allt_bra : .forlang) } }.knapp(.primar)
                         }
-                        Button("Jag är hemma") { fragaHemma = true }.knapp(.sekundar)
-                        Button("+1 timme") { Task { await modell.svara(.forlang) } }.knapp(.tertiar)
+                        Button("Jag är hemma") { fragaHemma = true }.knapp(.tertiar)
                     }
                     .disabled(modell.arbetar)
                 }
