@@ -11,7 +11,7 @@ describe('dubbeltryck', () => {
   it('placeraSymbol (EN väg för all symbolplacering) kollar dubblett FÖRE den skapar markeringen, och visar kvittot med Ångra på den som redan sattes', () => {
     const ps = sida.slice(sida.indexOf('const placeraSymbol = ('), sida.indexOf('placeraSymbolRef.current = placeraSymbol;'));
     expect(ps).toContain('finnDubblett<any>(');
-    expect(ps.indexOf('finnDubblett')).toBeLessThan(ps.indexOf('nyMarkering(typ, id, x, y)'));
+    expect(ps.indexOf('finnDubblett')).toBeLessThan(ps.indexOf('nySymbolUtsattning(typ, id, x, y)'));
     expect(ps).toMatch(/if \(dubblett\) \{[\s\S]*visaKvitto\(kvittoRubrik\(symbolNamn\(typ\)\), 'ok', Number\(dubblett\.id\)\);[\s\S]*return;\s*\}/);
     expect(ps).toContain('senastSattRef.current.push({ id, type: typ, x, y });');   // två tryck i samma bildruta ser inte varandras setMarkers
     expect(ps).toContain("loggaHamtning('markering:dubbeltryck'");
