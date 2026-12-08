@@ -15,7 +15,7 @@ struct NodVy: View {
                 .knapp(.primar)
 
                 if let nod = modell.nod, let forsta = nod.larmplatser.first {
-                    Etikett(text: "Larmplats")
+                    Etikett(text: "Nödkoordinater")
                     VStack(alignment: .leading, spacing: Avstand.xs) {
                         Text(forsta.namn).font(Typ.listtitel).foregroundStyle(Farg.text)
                         if let a = forsta.avlagg { Text(a).font(Typ.meta).foregroundStyle(Farg.text2) }
@@ -25,7 +25,7 @@ struct NodVy: View {
                         if let m = forsta.avstand_m { Text(avstand(m)).font(Typ.meta).foregroundStyle(Farg.text2) }
                     }
                     if nod.larmplatser.count > 1 {
-                        Etikett(text: "Andra larmplatser")
+                        Etikett(text: "Fler nödkoordinater")
                         ForEach(nod.larmplatser.dropFirst()) { p in
                             VStack(alignment: .leading, spacing: Avstand.xs) {
                                 Text(p.avlagg ?? p.namn).font(Typ.meta).foregroundStyle(Farg.text)
@@ -37,8 +37,8 @@ struct NodVy: View {
                 } else {
                     // Tomt tillstånd: säg varför och vad som fyller det.
                     Text(modell.nod == nil
-                         ? "Larmplatsen hämtas när klockan har täckning."
-                         : "Ingen larmplats inom 5 km. Säg var du är till 112.")
+                         ? "Nödkoordinaterna hämtas när klockan har täckning."
+                         : "Inga nödkoordinater inom 5 km. Säg var du är till 112.")
                         .font(Typ.meta).foregroundStyle(Farg.text2)
                 }
             }
