@@ -7,7 +7,8 @@
 #                 ASC_KEY_ID         nyckelns Key ID
 #                 ASC_ISSUER_ID      Issuer ID
 #                 ASC_KEY_P8         hela innehållet i AuthKey_XXXX.p8
-#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.hemkomst.
+#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.hemkomst (klockappen
+#               se.kompersmalaskog.hemkomst.watchkitapp följer med i samma app).
 name: klocka
 
 on:
@@ -34,11 +35,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: XcodeGen
         run: brew install xcodegen && cd klocka && xcodegen generate
-      - name: Bygg för watchOS-simulatorn
+      - name: Bygg iPhone-appen med klockappen (simulatorn)
         run: |
           cd klocka
           xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst \
-            -destination 'generic/platform=watchOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 80
           exit ${PIPESTATUS[0]}
 
@@ -73,7 +74,7 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$NYCKEL"
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $NYCKEL -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst -configuration Release \
-            -destination 'generic/platform=watchOS' -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
             DEVELOPMENT_TEAM="$HEMKOMST_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             $AUTH archive
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \

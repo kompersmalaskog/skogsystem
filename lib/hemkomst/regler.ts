@@ -57,6 +57,7 @@ export type Pass = {
   kontroll_start?: string | null;
   kontroll_senast?: string | null;
   larm_orsak?: LarmOrsak | null;
+  antal_fragor?: number;
 };
 
 type Frist = Pick<Pass, 'hem_senast' | 'avslutad_tid' | 'larm_tid'> & { kontroll_senast?: string | null };

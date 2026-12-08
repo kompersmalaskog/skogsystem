@@ -40,7 +40,6 @@ struct StartVy: View {
                 .digitalCrownRotation($steg, from: min(minSteg, maxSteg), through: maxSteg, by: 1,
                                       sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
                 .accessibilityLabel("Hem senast \(Klocka.text(hemSenast)). Vrid på kronan för att ändra.")
-            Text("Vrid på kronan").font(.caption2).foregroundStyle(.secondary)
             Button {
                 let kal = Calendar.current
                 senastMinut = kal.component(.hour, from: hemSenast) * 60 + kal.component(.minute, from: hemSenast)
@@ -51,6 +50,14 @@ struct StartVy: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.green)
+            .disabled(modell.arbetar)
+            // Motorsåg utan pass (ingen maskin i dag): servern startar ett pass med Hem senast om 4 timmar.
+            Button {
+                Task { await modell.borjaJobb(.motorsag) }
+            } label: {
+                Text("Motorsåg").frame(maxWidth: .infinity)
+            }
+            .tint(.orange)
             .disabled(modell.arbetar)
         }
         .onAppear {

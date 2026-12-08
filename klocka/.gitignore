@@ -1,2 +1,5 @@
 Hemkomst.xcodeproj/
 build/
+Telefon/Info.plist
+Klocka/Info.plist
+*.entitlements

@@ -9,6 +9,7 @@
 //          'allt_bra'  svar på "Allt bra?" (klockan frågar bara när föraren legat helt stilla i 3 minuter)
 //          'sallskap'  Har sällskap: klockan frågar inte på en timme
 //          'vakt'      klockans tysta livstecken medan den vaktar (flyttar serverns frist, 45 min)
+//          'fragat'    klockan frågade "Allt bra?" (räknas och visas på /hemkomst)
 //          'larm'      klockan: stilla 3 min och inget svar på 1 min → larm direkt
 //          'borta'     iPhone-appen: föraren har gått från maskinen → klockan börjar vakta
 //          'riskjobb'  ett tryck på klockan: farligt jobb → klockan börjar vakta
@@ -25,7 +26,9 @@ import { HEMKOMST_HEMMA, HEMKOMST_LARM, koaTillMottagare } from '@/lib/hemkomst/
 
 export const dynamic = 'force-dynamic';
 
-const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, larm_orsak, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, maskin_lat, maskin_lng, senaste_maskin_tid, kontroll_orsak, kontroll_start, kontroll_senast';
+const UTAN_PASS_TIM = 4;
+
+const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, larm_orsak, antal_fragor, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, maskin_lat, maskin_lng, senaste_maskin_tid, kontroll_orsak, kontroll_start, kontroll_senast';
 
 type PassRad = Pass & { maskin_lat: number | null; maskin_lng: number | null; senaste_maskin_tid: string | null };
 
@@ -134,7 +137,18 @@ export async function PATCH(req: NextRequest) {
 
   const [r, b] = await Promise.all([pagaende(sb, med.id), bas(sb, med.id)]);
   if (r.error) return fel(500, 'Kunde inte sparas. Försök igen.');
-  const pass = r.data as PassRad | null;
+  let pass = r.data as PassRad | null;
+  // Motorsåg, farligt jobb eller ett larm från klockan utan pass (dag utan maskin): ett pass startas, Hem senast om 4 timmar.
+  // Ett larm får aldrig falla för att inget pass fanns.
+  if (!pass && (handling === 'motorsag' || handling === 'riskjobb' || handling === 'larm' || handling === 'borta')) {
+    const nuIso = new Date().toISOString();
+    const ins = await sb.from('hemkomst_pass').insert({
+      medarbetare_id: med.id, kalla: 'manuell', startad_tid: nuIso, senast_hord_tid: nuIso,
+      hem_senast: new Date(Date.now() + UTAN_PASS_TIM * 3600_000).toISOString(),
+    }).select(KOLUMNER).single();
+    if (ins.error && ins.error.code !== '23505') return fel(500, 'Kunde inte sparas. Försök igen.');
+    pass = ins.data ? (ins.data as PassRad) : ((await pagaende(sb, med.id)).data as PassRad | null);
+  }
   // Inget pågår (redan hemma, eller tryckt två gånger): det är svaret, inget fel.
   if (!pass) return svar(null, b);
 

@@ -1,7 +1,8 @@
 // Påminnelserna ligger PÅ KLOCKAN (lokala notiser), så de kommer också utan täckning:
-//   15 min före Hem senast: "Allt bra?"            — Jag är hemma · +1 timme
+//   15 min före Hem senast: "Snart Hem senast"     — Jag är hemma · +1 timme
 //   vid Hem senast:          "Svara nu, annars larm" — Jag är hemma · +1 timme
-// Larmet till arbetsledningen skickas ALDRIG härifrån (servern gör det när klockan är tyst).
+// Påminnelserna lägger iPhone-appen (de syns på klockan när telefonen är låst). Klockan lägger dem bara när den saknar telefon.
+// Larmet till arbetsledningen skickas ALDRIG härifrån (servern, eller klockans vakt).
 import UserNotifications
 
 enum Notiser {
@@ -27,7 +28,7 @@ enum Notiser {
         let hem = Klocka.text(pass.hem_senast)
         let larm = Klocka.text(pass.larm_tid)
         lagg(c, id: "fore", vid: pass.hem_senast.addingTimeInterval(-15 * 60),
-             titel: "Allt bra?", text: "Hem senast \(hem). Tryck Jag är hemma eller +1 timme.")
+             titel: "Snart Hem senast", text: "Hem senast \(hem). Är du på väg? Tryck +1 timme om du behöver mer tid.")
         lagg(c, id: "nu", vid: pass.hem_senast,
              titel: "Svara nu", text: "Du skulle vara hemma \(hem). Larmet går \(larm) om du inte svarar.")
     }

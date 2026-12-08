@@ -2,25 +2,31 @@
 import Foundation
 import SwiftUI
 
-/// Ett tryck som inte kom fram (ingen täckning). Sparas, och skickas igen var 30:e sekund och när appen öppnas.
+/// Ett tryck som inte kom fram (ingen täckning). Sparas, och skickas igen var 15:e sekund och när appen öppnas.
 enum Vantande: Codable, Equatable {
     case gaUt(Date)
-    case svar(String)
+    case svar(Handling)
 }
 
 @MainActor
 final class Modell: ObservableObject {
     @Published private(set) var kopplad: Bool
-    @Published private(set) var pass: PassSvar?
+    @Published private(set) var laget: Laget?
     @Published private(set) var vantande: Vantande?
     @Published private(set) var arbetar = false
     @Published var fel: String?
     /// Har vi någon gång fått svar från servern sedan appen startade? Innan dess visas inget läge (aldrig en gissning).
     @Published private(set) var last = false
 
+    let vakt = Vakt()
+    var pass: PassSvar? { laget?.pass }
+
     private var token: String?
     private var forsok: Task<Void, Never>?
     private static let vantandeNyckel = "vantande"
+    private static let telefonNyckel = "harTelefon"
+    /// Klockan fick sin koppling från iPhone-appen: då lägger telefonen påminnelserna om Hem senast (de syns på klockan ändå).
+    private var harTelefon: Bool { UserDefaults.standard.bool(forKey: Self.telefonNyckel) }
 
     init() {
         token = Nyckelring.las()
@@ -28,6 +34,7 @@ final class Modell: ObservableObject {
         if let d = UserDefaults.standard.data(forKey: Self.vantandeNyckel) {
             vantande = try? JSONDecoder().decode(Vantande.self, from: d)
         }
+        vakt.skicka = { [weak self] h in await self?.skickaFranVakt(h) }
     }
 
     // MARK: Koppla
@@ -36,7 +43,7 @@ final class Modell: ObservableObject {
         arbetar = true
         defer { arbetar = false }
         do {
-            let (t, _) = try await Api.koppla(kod: kod)
+            let (t, _) = try await Api.koppla(kod: kod, enhet: .klocka)
             Nyckelring.spara(t)
             token = t
             kopplad = true
@@ -47,6 +54,15 @@ final class Modell: ObservableObject {
         } catch {
             fel = "Ingen täckning. Försök igen när du har nät."
         }
+    }
+
+    func tokenFranTelefon(_ t: String) {
+        guard t != token else { return }
+        Nyckelring.spara(t)
+        UserDefaults.standard.set(true, forKey: Self.telefonNyckel)
+        token = t
+        kopplad = true
+        fel = nil
     }
 
     // MARK: Läsa
@@ -70,7 +86,28 @@ final class Modell: ObservableObject {
     }
 
     func svara(_ h: Handling) async {
-        await skicka(.svar(h.rawValue))
+        await skicka(.svar(h))
+    }
+
+    /// Motorsåg / Farligt jobb: vakten startar direkt på klockan, också utan täckning (servern får veta när det går).
+    func borjaJobb(_ h: Handling) async {
+        if h == .motorsag { vakt.starta(.motorsag) } else if h == .riskjobb { vakt.starta(.riskjobb) }
+        await skicka(.svar(h))
+    }
+
+    func klar() async {
+        vakt.stoppa()
+        await skicka(.svar(.tillbaka))
+    }
+
+    /// Vaktens handlingar. Larmet köas och skickas om tills det kommit fram; livstecken och "frågat" är bara information.
+    private func skickaFranVakt(_ h: Handling) async {
+        switch h {
+        case .larm, .allt_bra, .sallskap: await skicka(.svar(h))
+        default:
+            guard let token else { return }
+            if let l = try? await Api.svara(token: token, h, position: nil) { satt(l) }
+        }
     }
 
     private func skicka(_ v: Vantande) async {
@@ -81,7 +118,7 @@ final class Modell: ObservableObject {
         do {
             switch v {
             case .gaUt(let hem): satt(try await Api.gaUt(token: token, hemSenast: hem, position: pos))
-            case .svar(let h): satt(try await Api.svara(token: token, Handling(rawValue: h) ?? .allt_bra, position: pos))
+            case .svar(let h): satt(try await Api.svara(token: token, h, position: pos))
             }
             spara(nil)
             fel = nil
@@ -91,7 +128,8 @@ final class Modell: ObservableObject {
         } catch ApiFel.inteKopplad {
             avkoppla()
         } catch {
-            spara(v)
+            // Ett larm går alltid före annat som väntar.
+            if case .svar(.larm) = vantande { } else { spara(v) }
             borjaForsok()
         }
     }
@@ -104,8 +142,9 @@ final class Modell: ObservableObject {
     private func borjaForsok() {
         guard forsok == nil else { return }
         forsok = Task { [weak self] in
-            while let self, self.vantande != nil, !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard let self, self.vantande != nil else { break }
                 await self.skickaVantande()
             }
             self?.forsok = nil
@@ -114,10 +153,17 @@ final class Modell: ObservableObject {
 
     // MARK: Internt
 
-    private func satt(_ p: PassSvar?) {
-        pass = p
+    private func satt(_ l: Laget) {
+        laget = l
         last = true
-        Notiser.planera(p)
+        if !harTelefon { Notiser.planera(l.pass) }
+        // Vakten följer servern: vaktar servern men inte klockan (telefonen sa "borta" medan appen var stängd) → starta.
+        // Inget pass, eller ingen vakt på servern → stoppa. Ett larm som väntar på att komma fram stoppar aldrig vakten.
+        if let o = l.pass?.kontroll_orsak {
+            if !vakt.igang { vakt.starta(o) }
+        } else if vakt.igang, vakt.tillstand != .larmat {
+            vakt.stoppa()
+        }
     }
 
     private func spara(_ v: Vantande?) {
@@ -131,10 +177,12 @@ final class Modell: ObservableObject {
 
     private func avkoppla() {
         Nyckelring.taBort()
+        UserDefaults.standard.removeObject(forKey: Self.telefonNyckel)
         token = nil
         kopplad = false
-        pass = nil
+        laget = nil
         spara(nil)
+        vakt.stoppa()
         Notiser.planera(nil)
         fel = "Klockan är inte kopplad längre. Koppla den igen."
     }

@@ -7,7 +7,7 @@ import { passLage, type Pass } from '@/lib/hemkomst/regler';
 
 export const dynamic = 'force-dynamic';
 
-const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, kontroll_orsak, kontroll_start, kontroll_senast, medarbetare:medarbetare_id(namn, telefon)';
+const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, kontroll_orsak, kontroll_start, kontroll_senast, antal_fragor, medarbetare:medarbetare_id(namn, telefon)';
 
 export async function GET(req: NextRequest) {
   const vakt = await kravInloggad();
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     return {
       id: p.id, namn: med?.namn ?? null, telefon: med?.telefon ?? null, ar_jag: p.medarbetare_id === jag,
       lage: passLage(p, nu), startad_tid: p.startad_tid, hem_senast: p.hem_senast, avslutad_tid: p.avslutad_tid,
-      kalla: p.kalla ?? 'manuell', kontroll_orsak: p.kontroll_orsak ?? null, kontroll_start: p.kontroll_start ?? null,
+      kalla: p.kalla ?? 'manuell', kontroll_orsak: p.kontroll_orsak ?? null, kontroll_start: p.kontroll_start ?? null, antal_fragor: p.antal_fragor ?? 0,
       senaste_lat: p.senaste_lat, senaste_lng: p.senaste_lng, senaste_pos_tid: p.senaste_pos_tid, senast_hord_tid: p.senast_hord_tid,
     };
   });

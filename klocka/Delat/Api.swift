@@ -1,22 +1,50 @@
-// Servern: app/api/hemkomst/koppla och app/api/hemkomst/pass i Skogsystem. Klockan larmar aldrig själv — servern larmar när
-// klockan är tyst. Därför är varje svar från servern sanningen om passet, och klockan ritar bara det.
+// Servern: app/api/hemkomst/koppla och app/api/hemkomst/pass i Skogsystem. Delad av klockan och iPhone-appen.
+// Servern larmar när det är tyst; klockans vakt kan dessutom larma direkt ('larm'). Därför är varje svar från servern sanningen om passet, och klockan ritar bara det.
 import Foundation
 
 enum Lage: String, Decodable {
     case ute, sen, larm, hemma
 }
 
+enum KontrollOrsak: String, Decodable {
+    case borta, riskjobb, motorsag
+}
+
 struct PassSvar: Decodable, Equatable {
     let id: String
+    let kalla: String
     let hem_senast: Date
     let larm_tid: Date
     let lage: Lage
     let larm_har_gatt: Bool
+    /// Null = klockan vaktar inte. Annars: varför den vaktar (borta från maskinen, farligt jobb, motorsåg).
+    let kontroll_orsak: KontrollOrsak?
+}
+
+struct Plats: Decodable, Equatable {
+    let lat: Double
+    let lng: Double
+}
+
+struct MaskinPlats: Decodable, Equatable {
+    let lat: Double
+    let lng: Double
+    /// Maskinens senaste hyttspårspunkt. Står maskinen still kommer inga nya punkter.
+    let tid: Date
+}
+
+/// Allt servern vet som appen behöver: passet, hembasen och var maskinen står.
+struct Laget: Equatable {
+    let pass: PassSvar?
+    let hem: Plats?
+    let maskin: MaskinPlats?
 }
 
 private struct Svar: Decodable {
     let ok: Bool
     let pass: PassSvar?
+    let hem: Plats?
+    let maskin: MaskinPlats?
     let error: String?
 }
 
@@ -36,8 +64,12 @@ enum ApiFel: Error {
     case inteKopplad
 }
 
-enum Handling: String {
-    case hemma, forlang, allt_bra
+enum Handling: String, Codable {
+    case hemma, forlang, allt_bra, sallskap, vakt, larm, borta, riskjobb, motorsag, tillbaka
+}
+
+enum Enhet: String {
+    case klocka, iphone
 }
 
 struct Api {
@@ -83,10 +115,10 @@ struct Api {
         }
     }
 
-    private static func pass(_ data: Data) throws -> PassSvar? {
+    private static func laget(_ data: Data) throws -> Laget {
         guard let s = try? avkodare.decode(Svar.self, from: data) else { throw ApiFel.ingenTackning }
         if !s.ok { throw ApiFel.nej(s.error ?? "Det gick inte. Försök igen.") }
-        return s.pass
+        return Laget(pass: s.pass, hem: s.hem, maskin: s.maskin)
     }
 
     private static func position(_ p: Position?) -> [String: Any] {
@@ -94,26 +126,26 @@ struct Api {
         return ["lat": p.lat, "lng": p.lng]
     }
 
-    static func koppla(kod: String) async throws -> (token: String, namn: String?) {
-        let data = try await anrop("POST", "api/hemkomst/koppla", token: nil, kropp: ["kod": kod])
+    static func koppla(kod: String, enhet: Enhet) async throws -> (token: String, namn: String?) {
+        let data = try await anrop("POST", "api/hemkomst/koppla", token: nil, kropp: ["kod": kod, "enhet": enhet.rawValue])
         guard let s = try? avkodare.decode(KopplaSvar.self, from: data) else { throw ApiFel.ingenTackning }
         guard s.ok, let token = s.token else { throw ApiFel.nej(s.error ?? "Koden stämmer inte.") }
         return (token, s.namn)
     }
 
-    static func hamta(token: String) async throws -> PassSvar? {
-        try pass(try await anrop("GET", "api/hemkomst/pass", token: token, kropp: nil))
+    static func hamta(token: String) async throws -> Laget {
+        try laget(try await anrop("GET", "api/hemkomst/pass", token: token, kropp: nil))
     }
 
-    static func gaUt(token: String, hemSenast: Date, position p: Position?) async throws -> PassSvar? {
+    static func gaUt(token: String, hemSenast: Date, position p: Position?) async throws -> Laget {
         var kropp = position(p)
         kropp["hem_senast"] = iso.string(from: hemSenast)
-        return try pass(try await anrop("POST", "api/hemkomst/pass", token: token, kropp: kropp))
+        return try laget(try await anrop("POST", "api/hemkomst/pass", token: token, kropp: kropp))
     }
 
-    static func svara(token: String, _ handling: Handling, position p: Position?) async throws -> PassSvar? {
+    static func svara(token: String, _ handling: Handling, position p: Position?) async throws -> Laget {
         var kropp = position(p)
         kropp["handling"] = handling.rawValue
-        return try pass(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
+        return try laget(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
     }
 }

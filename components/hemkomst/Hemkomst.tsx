@@ -14,7 +14,7 @@ import { fornamnAv, kartLank, klockslag, type Lage } from '@/lib/hemkomst/regler
 
 type PassVy = {
   id: string; namn: string | null; telefon: string | null; ar_jag: boolean; lage: Lage;
-  kalla: 'manuell' | 'maskin'; kontroll_orsak: 'borta' | 'riskjobb' | 'motorsag' | null; kontroll_start: string | null;
+  kalla: 'manuell' | 'maskin'; kontroll_orsak: 'borta' | 'riskjobb' | 'motorsag' | null; kontroll_start: string | null; antal_fragor: number;
   startad_tid: string; hem_senast: string; avslutad_tid: string | null;
   senaste_lat: number | null; senaste_lng: number | null; senaste_pos_tid: string | null; senast_hord_tid: string;
 };
@@ -36,8 +36,9 @@ function lageOrd(p: PassVy): { text: string; farg: string } {
 
 /** Raden under namnet: sedan när det som pågår pågått, annars Hem senast. */
 function underText(p: PassVy): string {
-  if (p.kontroll_orsak && p.kontroll_start) return `Sedan ${klockslag(p.kontroll_start)} · svarar på Allt bra?`;
-  return `Hem senast ${klockslag(p.hem_senast)}`;
+  const bas = p.kontroll_orsak && p.kontroll_start ? `Sedan ${klockslag(p.kontroll_start)}` : `Hem senast ${klockslag(p.hem_senast)}`;
+  // Antalet frågor syns, så att det märks om klockan blir tjatig (Martin 2026-12-08).
+  return p.antal_fragor > 0 ? `${bas} · ${p.antal_fragor} ${p.antal_fragor === 1 ? 'fråga' : 'frågor'}` : bas;
 }
 
 const telLank = (nr: string) => `tel:${nr.replace(/[^\d+]/g, '')}`;

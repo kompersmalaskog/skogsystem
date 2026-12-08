@@ -40,6 +40,9 @@ create table if not exists public.hemkomst_pass (
   kontroll_start  timestamptz,
   kontroll_senast timestamptz,
   check ((kontroll_orsak is null) = (kontroll_senast is null)),
+  -- Hur många gånger klockan frågat "Allt bra?" under passet (Martin: "det får inte bli tjatigt, då slutar folk använda den").
+  -- Visas på /hemkomst så att 3-minutersgränsen kan justeras under testmånaden.
+  antal_fragor    integer not null default 0,
   check (hem_senast > startad_tid),
   check (avslutad_tid is null or avslutad_tid >= startad_tid)
 );
