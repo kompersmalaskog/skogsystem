@@ -48,5 +48,5 @@ python -m pytest -q molnimport/tests   # testerna
 
 ## Före första körningen
 
-- Migrationen `supabase/migrations/20261208160000_maskinfil_inkorg.sql` måste vara körd.
+- Migrationen `supabase/migrations/20261208173000_maskinfil_inkorg.sql` måste vara körd.
 - Projektets **globala** uppladdningsgräns (Supabase → Storage → Settings) måste vara minst 100 MB; HPR-filer kan vara ~60 MB.
