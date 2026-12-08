@@ -1,0 +1,81 @@
+# Säker hemkomst — Apple Watch-appen (klocka/). Martin har Windows, så appen byggs här på GitHubs Mac.
+#
+#  bygg       — varje PR som rör klocka/: kompilerar för watchOS-simulatorn utan signering. Rött = Swift-koden bygger inte.
+#  testflight — bara manuellt (Actions → klocka → Run workflow): arkiverar, signerar och laddar upp till TestFlight.
+#               Kräver de här hemligheterna i repots Settings → Secrets → Actions (från App Store Connect → Users and Access → Integrations):
+#                 HEMKOMST_TEAM_ID   Team ID (10 tecken, developer.apple.com → Membership)
+#                 ASC_KEY_ID         nyckelns Key ID
+#                 ASC_ISSUER_ID      Issuer ID
+#                 ASC_KEY_P8         hela innehållet i AuthKey_XXXX.p8
+#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.hemkomst.
+name: klocka
+
+on:
+  pull_request:
+    paths:
+      - 'klocka/**'
+      - '.github/workflows/klocka.yml'
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'Ladda upp till TestFlight'
+        type: boolean
+        default: true
+
+concurrency:
+  group: klocka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bygg:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen
+        run: brew install xcodegen && cd klocka && xcodegen generate
+      - name: Bygg för watchOS-simulatorn
+        run: |
+          cd klocka
+          xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+          exit ${PIPESTATUS[0]}
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    needs: bygg
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HEMKOMST_TEAM_ID: ${{ secrets.HEMKOMST_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Finns hemligheterna?
+        run: |
+          for n in HEMKOMST_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!n}" ]; then echo "::error::Hemligheten $n saknas (se överst i klocka.yml)"; exit 1; fi
+          done
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      - name: XcodeGen
+        run: brew install xcodegen && cd klocka && xcodegen generate
+      - name: Arkivera och ladda upp
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          cd klocka
+          NYCKEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s' "$ASC_KEY_P8" > "$NYCKEL"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $NYCKEL -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst -configuration Release \
+            -destination 'generic/platform=watchOS' -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
+            DEVELOPMENT_TEAM="$HEMKOMST_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            $AUTH archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist -exportPath "$RUNNER_TEMP/ut" $AUTH
+          rm -f "$NYCKEL"

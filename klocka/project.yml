@@ -1,0 +1,32 @@
+# Säker hemkomst — Apple Watch-appen (fristående, ingen iPhone-app behövs). Genereras med XcodeGen:
+#   brew install xcodegen && cd klocka && xcodegen generate && open Hemkomst.xcodeproj
+# Byggs i molnet av .github/workflows/klocka.yml (Martin har Windows). Servern: app/api/hemkomst/* i Skogsystem.
+name: Hemkomst
+options:
+  bundleIdPrefix: se.kompersmalaskog
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${HEMKOMST_TEAM_ID}
+targets:
+  Hemkomst:
+    type: application
+    platform: watchOS
+    sources:
+      - Hemkomst
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.hemkomst
+        PRODUCT_NAME: Hemkomst
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Hemkomst
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Positionen skickas med när du trycker, så att den som får larmet vet var du senast var."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "4"

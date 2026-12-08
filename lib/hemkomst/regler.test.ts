@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { forlangd, giltigPosition, hemSenastFel, hemmaText, larmText, passLage, skaLarma, type Pass } from './regler';
+
+const MIN = 60_000;
+const HEM = '2026-12-08T16:00:00.000Z'; // 17:00 svensk tid
+const hem = Date.parse(HEM);
+
+const pass = (p: Partial<Pass> = {}): Pass => ({
+  id: 'p1', medarbetare_id: 'm1', startad_tid: '2026-12-08T07:00:00.000Z', hem_senast: HEM, avslutad_tid: null, larm_tid: null,
+  senaste_lat: null, senaste_lng: null, senaste_pos_tid: null, senast_hord_tid: '2026-12-08T07:00:00.000Z', ...p,
+});
+
+describe('passLage och skaLarma', () => {
+  it('ute före Hem senast, sen under fristen, larm när fristen gått', () => {
+    expect(passLage(pass(), hem - 1)).toBe('ute');
+    expect(passLage(pass(), hem)).toBe('sen');
+    expect(passLage(pass(), hem + 15 * MIN - 1)).toBe('sen');
+    expect(passLage(pass(), hem + 15 * MIN)).toBe('larm');
+    expect(skaLarma(pass(), hem + 15 * MIN - 1)).toBe(false);
+    expect(skaLarma(pass(), hem + 15 * MIN)).toBe(true);
+  });
+  it('hemma larmar aldrig, och ett larm larmar inte två gånger', () => {
+    expect(passLage(pass({ avslutad_tid: HEM }), hem + 99 * MIN)).toBe('hemma');
+    expect(skaLarma(pass({ avslutad_tid: HEM }), hem + 99 * MIN)).toBe(false);
+    expect(skaLarma(pass({ larm_tid: HEM }), hem + 99 * MIN)).toBe(false);
+    expect(passLage(pass({ larm_tid: HEM }), hem - 1)).toBe('larm');
+  });
+});
+
+describe('hemSenastFel', () => {
+  const nu = hem - 3 * 60 * MIN;
+  it('kräver en tid minst 15 min och högst 16 h fram', () => {
+    expect(hemSenastFel(undefined, nu)).toBe('Välj en tid');
+    expect(hemSenastFel('inte en tid', nu)).toBe('Välj en tid');
+    expect(hemSenastFel(new Date(nu + 14 * MIN).toISOString(), nu)).toMatch(/minst 15/);
+    expect(hemSenastFel(new Date(nu + 15 * MIN).toISOString(), nu)).toBeNull();
+    expect(hemSenastFel(new Date(nu + 16 * 60 * MIN).toISOString(), nu)).toBeNull();
+    expect(hemSenastFel(new Date(nu + 16 * 60 * MIN + 1).toISOString(), nu)).toMatch(/16 timmar/);
+  });
+});
+
+describe('forlangd', () => {
+  it('lägger en timme på Hem senast före tiden, och på nu efter tiden', () => {
+    expect(forlangd(HEM, hem - 30 * MIN)).toBe(new Date(hem + 60 * MIN).toISOString());
+    expect(forlangd(HEM, hem + 20 * MIN)).toBe(new Date(hem + 80 * MIN).toISOString());
+  });
+});
+
+describe('giltigPosition', () => {
+  it('tar bara riktiga koordinater', () => {
+    expect(giltigPosition(57.1, 15.2)).toEqual({ lat: 57.1, lng: 15.2 });
+    expect(giltigPosition(0, 0)).toBeNull();
+    expect(giltigPosition('57', 15)).toBeNull();
+    expect(giltigPosition(91, 15)).toBeNull();
+    expect(giltigPosition(NaN, 15)).toBeNull();
+  });
+});
+
+describe('texterna', () => {
+  it('larmet säger vem, när och vad man ska göra, i svensk tid', () => {
+    const t = larmText(pass({ senaste_lat: 57, senaste_lng: 15, senaste_pos_tid: '2026-12-08T15:42:00.000Z' }), 'Martin Svensson');
+    expect(t.title).toBe('Martin har inte kommit hem');
+    expect(t.body).toBe('Skulle vara hemma 17:00 och har inte svarat. Senast sedd 16:42. Ring Martin nu.');
+    expect(larmText(pass(), null).body).toContain('Ingen position.');
+  });
+  it('avblåsningen skiljer på hemma och ny tid', () => {
+    expect(hemmaText(pass({ avslutad_tid: '2026-12-08T16:20:00.000Z' }), 'Martin').title).toBe('Martin är hemma');
+    const ny = hemmaText(pass({ hem_senast: '2026-12-08T17:20:00.000Z' }), 'Martin');
+    expect(ny.title).toBe('Martin har svarat');
+    expect(ny.body).toContain('Ny tid hem 18:20');
+  });
+});

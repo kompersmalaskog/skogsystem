@@ -1,0 +1,119 @@
+// Servern: app/api/hemkomst/koppla och app/api/hemkomst/pass i Skogsystem. Klockan larmar aldrig själv — servern larmar när
+// klockan är tyst. Därför är varje svar från servern sanningen om passet, och klockan ritar bara det.
+import Foundation
+
+enum Lage: String, Decodable {
+    case ute, sen, larm, hemma
+}
+
+struct PassSvar: Decodable, Equatable {
+    let id: String
+    let hem_senast: Date
+    let larm_tid: Date
+    let lage: Lage
+    let larm_har_gatt: Bool
+}
+
+private struct Svar: Decodable {
+    let ok: Bool
+    let pass: PassSvar?
+    let error: String?
+}
+
+private struct KopplaSvar: Decodable {
+    let ok: Bool
+    let token: String?
+    let namn: String?
+    let error: String?
+}
+
+enum ApiFel: Error {
+    /// Inget nät eller servern svarade inte. Klockan försöker igen av sig själv.
+    case ingenTackning
+    /// Servern sa nej, med en text som går att visa.
+    case nej(String)
+    /// Klockans koppling gäller inte längre (borttagen i Skogsystem).
+    case inteKopplad
+}
+
+enum Handling: String {
+    case hemma, forlang, allt_bra
+}
+
+struct Api {
+    static let bas = URL(string: "https://skogsystem.vercel.app")!
+
+    private static let avkodare: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { dec in
+            let s = try dec.singleValueContainer().decode(String.self)
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let t = f.date(from: s) { return t }
+            f.formatOptions = [.withInternetDateTime]
+            if let t = f.date(from: s) { return t }
+            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: "Okänd tid \(s)"))
+        }
+        return d
+    }()
+
+    private static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    private static func anrop(_ metod: String, _ sokvag: String, token: String?, kropp: [String: Any]?) async throws -> Data {
+        var r = URLRequest(url: bas.appendingPathComponent(sokvag))
+        r.httpMethod = metod
+        r.timeoutInterval = 20
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let kropp { r.httpBody = try JSONSerialization.data(withJSONObject: kropp) }
+        do {
+            let (data, svar) = try await URLSession.shared.data(for: r)
+            let status = (svar as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401 { throw ApiFel.inteKopplad }
+            if status >= 500 || status == 0 { throw ApiFel.ingenTackning }
+            return data
+        } catch let fel as ApiFel {
+            throw fel
+        } catch {
+            throw ApiFel.ingenTackning
+        }
+    }
+
+    private static func pass(_ data: Data) throws -> PassSvar? {
+        guard let s = try? avkodare.decode(Svar.self, from: data) else { throw ApiFel.ingenTackning }
+        if !s.ok { throw ApiFel.nej(s.error ?? "Det gick inte. Försök igen.") }
+        return s.pass
+    }
+
+    private static func position(_ p: Position?) -> [String: Any] {
+        guard let p else { return [:] }
+        return ["lat": p.lat, "lng": p.lng]
+    }
+
+    static func koppla(kod: String) async throws -> (token: String, namn: String?) {
+        let data = try await anrop("POST", "api/hemkomst/koppla", token: nil, kropp: ["kod": kod])
+        guard let s = try? avkodare.decode(KopplaSvar.self, from: data) else { throw ApiFel.ingenTackning }
+        guard s.ok, let token = s.token else { throw ApiFel.nej(s.error ?? "Koden stämmer inte.") }
+        return (token, s.namn)
+    }
+
+    static func hamta(token: String) async throws -> PassSvar? {
+        try pass(try await anrop("GET", "api/hemkomst/pass", token: token, kropp: nil))
+    }
+
+    static func gaUt(token: String, hemSenast: Date, position p: Position?) async throws -> PassSvar? {
+        var kropp = position(p)
+        kropp["hem_senast"] = iso.string(from: hemSenast)
+        return try pass(try await anrop("POST", "api/hemkomst/pass", token: token, kropp: kropp))
+    }
+
+    static func svara(token: String, _ handling: Handling, position p: Position?) async throws -> PassSvar? {
+        var kropp = position(p)
+        kropp["handling"] = handling.rawValue
+        return try pass(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
+    }
+}
