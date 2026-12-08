@@ -1,0 +1,6299 @@
+{
+ "forhandsvisning": {
+  "zon|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "zon|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "zon|0|drawing-source": [],
+  "zon|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|1|drawing-source": [],
+  "zon|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|2|drawing-source": [],
+  "zon|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|3|drawing-source": [],
+  "zon|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.15,
+          56.04
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|5|drawing-source": [],
+  "boundary|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "boundary|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "boundary|0|drawing-source": [],
+  "boundary|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|1|drawing-source": [],
+  "boundary|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|2|drawing-source": [],
+  "boundary|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|3|drawing-source": [],
+  "boundary|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.15,
+          56.04
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|5|drawing-source": [],
+  "nature|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "nature|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "nature|0|drawing-source": [],
+  "nature|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|1|drawing-source": [],
+  "nature|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|2|drawing-source": [],
+  "nature|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|3|drawing-source": [],
+  "nature|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.15,
+          56.04
+         ],
+         [
+          15.1,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.15,
+           56.04
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|5|drawing-source": [],
+  "mainRoad|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "mainRoad|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "mainRoad|0|drawing-source": [],
+  "mainRoad|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|1|drawing-source": [],
+  "mainRoad|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|2|drawing-source": [],
+  "mainRoad|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|3|drawing-source": [],
+  "mainRoad|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|5|drawing-source": [],
+  "ingen|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "ingen|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "ingen|0|drawing-source": [],
+  "ingen|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|1|drawing-source": [],
+  "ingen|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|2|drawing-source": [],
+  "ingen|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|3|drawing-source": [],
+  "ingen|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|5|drawing-source": [],
+  "ritUtanTyp|0|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "ritUtanTyp|0|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ]
+  ],
+  "ritUtanTyp|0|drawing-source": [],
+  "ritUtanTyp|1|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|1|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|1|drawing-source": [],
+  "ritUtanTyp|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|2|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|2|drawing-source": [],
+  "ritUtanTyp|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|3|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|3|drawing-source": [],
+  "ritUtanTyp|5|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-close-source",
+    {
+     "type": "FeatureCollection",
+     "features": []
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|5|drawing-close-source": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ],
+         [
+          15.15,
+          56.04
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   [
+    "drawing-points-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 0
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.1,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 1
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.2,
+         56.15
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 2
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.3,
+         56.1
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 3
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.25,
+         56.05
+        ]
+       }
+      },
+      {
+       "type": "Feature",
+       "properties": {
+        "index": 4
+       },
+       "geometry": {
+        "type": "Point",
+        "coordinates": [
+         15.15,
+         56.04
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|5|drawing-source": []
+ },
+ "frihand": {
+  "zon|0|alla": [],
+  "zon|0|drawing-source": [],
+  "zon|1|alla": [],
+  "zon|1|drawing-source": [],
+  "zon|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|2|drawing-source": [],
+  "zon|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|3|drawing-source": [],
+  "zon|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "zon|4|drawing-source": [],
+  "boundary|0|alla": [],
+  "boundary|0|drawing-source": [],
+  "boundary|1|alla": [],
+  "boundary|1|drawing-source": [],
+  "boundary|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|2|drawing-source": [],
+  "boundary|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|3|drawing-source": [],
+  "boundary|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "boundary|4|drawing-source": [],
+  "nature|0|alla": [],
+  "nature|0|drawing-source": [],
+  "nature|1|alla": [],
+  "nature|1|drawing-source": [],
+  "nature|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|2|drawing-source": [],
+  "nature|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|3|drawing-source": [],
+  "nature|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           15.1,
+           56.1
+          ],
+          [
+           15.2,
+           56.15
+          ],
+          [
+           15.3,
+           56.1
+          ],
+          [
+           15.25,
+           56.05
+          ],
+          [
+           15.1,
+           56.1
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "nature|4|drawing-source": [],
+  "mainRoad|0|alla": [],
+  "mainRoad|0|drawing-source": [],
+  "mainRoad|1|alla": [],
+  "mainRoad|1|drawing-source": [],
+  "mainRoad|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|2|drawing-source": [],
+  "mainRoad|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|3|drawing-source": [],
+  "mainRoad|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "mainRoad|4|drawing-source": [],
+  "ingen|0|alla": [],
+  "ingen|0|drawing-source": [],
+  "ingen|1|alla": [],
+  "ingen|1|drawing-source": [],
+  "ingen|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|2|drawing-source": [],
+  "ingen|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|3|drawing-source": [],
+  "ingen|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ingen|4|drawing-source": [],
+  "ritUtanTyp|0|alla": [],
+  "ritUtanTyp|0|drawing-source": [],
+  "ritUtanTyp|1|alla": [],
+  "ritUtanTyp|1|drawing-source": [],
+  "ritUtanTyp|2|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|2|drawing-source": [],
+  "ritUtanTyp|3|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|3|drawing-source": [],
+  "ritUtanTyp|4|alla": [
+   [
+    "drawing-source",
+    {
+     "type": "FeatureCollection",
+     "features": [
+      {
+       "type": "Feature",
+       "properties": {},
+       "geometry": {
+        "type": "LineString",
+        "coordinates": [
+         [
+          15.1,
+          56.1
+         ],
+         [
+          15.2,
+          56.15
+         ],
+         [
+          15.3,
+          56.1
+         ],
+         [
+          15.25,
+          56.05
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "ritUtanTyp|4|drawing-source": []
+ },
+ "tom": [
+  [
+   "drawing-source",
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ],
+  [
+   "drawing-points-source",
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ],
+  [
+   "drawing-close-source",
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ]
+ ],
+ "tomUtanPunkter": [
+  [
+   "drawing-source",
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ],
+  [
+   "drawing-close-source",
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ]
+ ],
+ "kastar": [],
+ "avslut": {
+  "linje mainRoad röd (koordinater)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "mainRoad",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       }
+      ],
+      "isLine": true,
+      "farg": "red"
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje mainRoad utan färg": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "mainRoad",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       }
+      ],
+      "isLine": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje stickväg med färg (färg ska ignoreras)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "sideRoad",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       }
+      ],
+      "isLine": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje boundary stängs": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "boundary",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isLine": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje nature med 2 punkter stängs inte": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "nature",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       }
+      ],
+      "isLine": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje 1 punkt sparas inte": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje utan typ sparas inte": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje från SVG-bana": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "ditch",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       }
+      ],
+      "isLine": true
+     }
+    ]
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje mainRoad från SVG-bana med färg": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "mainRoad",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       }
+      ],
+      "isLine": true,
+      "farg": "yellow"
+     }
+    ]
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "linje SVG-bana 1 punkt": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon blött (koordinater)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "wet",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon gallring med trädslag": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "gallring",
+      "tradslag": "gran",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon gallring utan trädslag": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "gallring",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon blött med trädslag (ska ignoreras)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "wet",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon 2 punkter sparas inte": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon utan typ sparas inte": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon från SVG-bana": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "steep",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon gallring från SVG-bana med trädslag": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "gallring",
+      "tradslag": "bjork",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "zon SVG-bana 2 punkter": [
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "finishLineFromCoords direkt (dubbelklick)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "lineType": "mainRoad",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       }
+      ],
+      "isLine": true,
+      "farg": "blue"
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsDrawMode",
+    false
+   ],
+   [
+    "setDrawType",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ],
+  "finishZoneFromCoords direkt (snap)": [
+   [
+    "saveToHistory",
+    2
+   ],
+   [
+    "setMarkers",
+    [
+     {
+      "id": "fanns-redan"
+     },
+     {
+      "id": 1700000000000,
+      "zoneType": "gallring",
+      "tradslag": "tall",
+      "path": [
+       {
+        "x": 15100,
+        "y": 56100
+       },
+       {
+        "x": 15200,
+        "y": 56150
+       },
+       {
+        "x": 15300,
+        "y": 56100
+       },
+       {
+        "x": 15250,
+        "y": 56050
+       },
+       {
+        "x": 15150,
+        "y": 56040
+       },
+       {
+        "x": 15100,
+        "y": 56100
+       }
+      ],
+      "isZone": true
+     }
+    ]
+   ],
+   [
+    "clearDrawingPreview"
+   ],
+   [
+    "setCurrentDrawCoords",
+    []
+   ],
+   [
+    "setCurrentPath",
+    []
+   ],
+   [
+    "setIsZoneMode",
+    false
+   ],
+   [
+    "setZoneType",
+    null
+   ],
+   [
+    "setGallringTradslag",
+    null
+   ],
+   [
+    "setIsDrawing",
+    false
+   ],
+   [
+    "setDrawPaused",
+    false
+   ]
+  ]
+ },
+ "gpsLinje": [
+  [
+   "mainRoad",
+   "red",
+   [
+    {
+     "id": 1700000000000,
+     "lineType": "mainRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true,
+     "farg": "red"
+    },
+    {
+     "id": 1700000000000,
+     "lineType": "mainRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true,
+     "farg": "red"
+    }
+   ]
+  ],
+  [
+   "mainRoad",
+   null,
+   [
+    {
+     "id": 1700000000000,
+     "lineType": "mainRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    },
+    {
+     "id": 1700000000000,
+     "lineType": "mainRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    }
+   ]
+  ],
+  [
+   "sideRoad",
+   "red",
+   [
+    {
+     "id": 1700000000000,
+     "lineType": "sideRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    },
+    {
+     "id": 1700000000000,
+     "lineType": "sideRoad",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    }
+   ]
+  ],
+  [
+   "ditch",
+   null,
+   [
+    {
+     "id": 1700000000000,
+     "lineType": "ditch",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    },
+    {
+     "id": 1700000000000,
+     "lineType": "ditch",
+     "path": [
+      {
+       "x": 15100,
+       "y": 56100
+      },
+      {
+       "x": 15200,
+       "y": 56150
+      },
+      {
+       "x": 15300,
+       "y": 56100
+      },
+      {
+       "x": 15250,
+       "y": 56050
+      },
+      {
+       "x": 15150,
+       "y": 56040
+      }
+     ],
+     "isLine": true,
+     "gpsRecorded": true
+    }
+   ]
+  ]
+ ],
+ "gpsYta": [
+  [
+   {
+    "id": 1700000000000,
+    "zoneType": "wet",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     },
+     {
+      "x": 15250,
+      "y": 56050
+     },
+     {
+      "x": 15150,
+      "y": 56040
+     }
+    ],
+    "isZone": true,
+    "gpsRecorded": true
+   },
+   {
+    "id": 1700000000000,
+    "isLine": true,
+    "lineType": "boundary",
+    "nummer": 7,
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     },
+     {
+      "x": 15250,
+      "y": 56050
+     },
+     {
+      "x": 15150,
+      "y": 56040
+     }
+    ],
+    "gpsRecorded": true
+   }
+  ],
+  {
+   "id": 1700000000000,
+   "isLine": true,
+   "lineType": "boundary",
+   "nummer": 7,
+   "path": [
+    {
+     "x": 15100,
+     "y": 56100
+    },
+    {
+     "x": 15200,
+     "y": 56150
+    },
+    {
+     "x": 15300,
+     "y": 56100
+    },
+    {
+     "x": 15250,
+     "y": 56050
+    },
+    {
+     "x": 15150,
+     "y": 56040
+    }
+   ],
+   "gpsRecorded": true
+  }
+ ],
+ "omrade": [
+  {
+   "id": 1700000000000,
+   "isLine": true,
+   "lineType": "boundary",
+   "nummer": 3,
+   "path": [
+    {
+     "x": 15100,
+     "y": 56100
+    },
+    {
+     "x": 15200,
+     "y": 56150
+    },
+    {
+     "x": 15300,
+     "y": 56100
+    },
+    {
+     "x": 15250,
+     "y": 56050
+    },
+    {
+     "x": 15150,
+     "y": 56040
+    }
+   ]
+  },
+  {
+   "id": 1700000000000,
+   "isLine": true,
+   "lineType": "boundary",
+   "path": []
+  }
+ ],
+ "pil": [
+  [
+   {
+    "id": 1700000000000,
+    "arrowType": "drivedirection",
+    "x": 12.5,
+    "y": 99,
+    "lng": 15.3,
+    "lat": 56.2,
+    "rotation": 0,
+    "angle": 0,
+    "isArrow": true
+   }
+  ],
+  [
+   {
+    "id": 1700000000000,
+    "arrowType": "fellingdirection",
+    "x": 12.5,
+    "y": 99,
+    "lng": 15.3,
+    "lat": 56.2,
+    "rotation": 0,
+    "angle": 0,
+    "isArrow": true
+   }
+  ],
+  [
+   {
+    "id": 1700000000000,
+    "arrowType": "ovrig",
+    "x": 12.5,
+    "y": 99,
+    "lng": 15.3,
+    "lat": 56.2,
+    "rotation": 0,
+    "angle": 0,
+    "isArrow": true
+   }
+  ]
+ ]
+}
