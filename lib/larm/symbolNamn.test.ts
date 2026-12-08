@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SYMBOL_GRUPP, SYMBOL_NAMN, symbolNamn } from './grupper';
 import { MENY_KATEGORIER } from '../symboler';
 
-const page = readFileSync('app/planering/page.tsx', 'utf8');
+const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // markeringarnas lager bor i markorLager (steg 2B-3)
 
 describe('symbolens namn', () => {
   it('varje symboltyp med grupp har ett namn (utom "default")', () => {

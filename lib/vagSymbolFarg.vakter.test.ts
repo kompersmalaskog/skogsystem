@@ -27,7 +27,7 @@ describe('sidans koppling', () => {
   it('spöket syns bara medan frågan står: vägarna i föreslagen färg, symbolerna med halv styrka', () => {
     expect(sida).toContain('useEffect(() => { setVagSpokeAktiv(vagForslagListSynlig); }, [vagForslagListSynlig]);');
     expect(sida).toContain('const vagSpoke = vagSpokeAktiv && harVagForslag(vagForslag) ? vagForslag : null;');
-    expect(sida).toContain("if (vagSpokeSymboler.has(String(m.id))) opacity = VAGSYMBOL_SPOKE_OPACITET;");
+    expect(las('lib/karta/markorLager.ts')).toContain("if (vagSpokeSymboler.has(String(m.id))) opacity = VAGSYMBOL_SPOKE_OPACITET;");   // bygget bor i markorLager (steg 2B-3)
     expect(sida).toContain("...(m.lineType === 'mainRoad' && vagSpokeFarg.has(String(m.id)) ? { farg: vagSpokeFarg.get(String(m.id)) } : {})");
   });
 

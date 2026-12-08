@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { VAG_KANT_FARG, arStickvag } from './kartstil';
 import { SYMBOL_LAGER, SYMBOL_UNDANTAG } from './symbolZoom';
 
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+// Markeringarnas lager och features bor i lib/karta/markorLager (steg 2B-3): vakten läser både sidan och den filen.
+const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'lib/karta/markorLager.ts'), 'utf8');
 
 /** Id:t på lagret som äger varje 'text-field' i page.tsx (närmaste id: före). */
 function textLager(): string[] {

@@ -224,7 +224,7 @@ describe('zonerna', () => {
 
 describe('symboler och pilar', () => {
   it('symbolernas storlekskurva (markers-layer)', () => {
-    const block = mellan(KALLA, /id: 'markers-layer',/, /'icon-allow-overlap'/, 'markers-layer');
+    const block = mellan(readFileSync('lib/karta/markorLager.ts', 'utf8').replace(/\r\n/g, '\n'), /id: 'markers-layer',/, /'icon-allow-overlap'/, 'markers-layer');
     expect(stopp(block, 'icon-size')).toEqual(IKON_STORLEK.map((s) => [...s]));
   });
 

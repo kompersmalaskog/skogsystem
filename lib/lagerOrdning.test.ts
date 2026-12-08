@@ -185,8 +185,9 @@ describe('vakt: varje lager i koden har en regel — ett nytt lager kan inte ham
   it('sidan installerar ordningen, sorterar röda faror överst och nu-vägen överst — och har inga egna moveLayer-regler för spår och symboler kvar', () => {
     const sida = las('app/planering/page.tsx');
     expect(sida).toContain('installeraLagerOrdning(map);');
-    expect(sida).toContain("'symbol-z-order': 'auto',");
-    expect(sida).toContain("'symbol-sort-key': symbolSortKey(Array.from(KORVY_FARO_TYPER)),");
+    const markor = las('lib/karta/markorLager.ts');   // symbollagrets spec bor i markorLager (steg 2B-3)
+    expect(markor).toContain("'symbol-z-order': 'auto',");
+    expect(markor).toContain("'symbol-sort-key': symbolSortKey(Array.from(KORVY_FARO_TYPER)),");
     expect(sida.match(/'line-sort-key': VAG_SORT_KEY/g)?.length).toBe(3);   // kant, fyllning och streck
     expect(sida).toContain("...BASVAG_STRECK_LAYOUT, 'line-sort-key': VAG_SORT_KEY");
     expect(sida).not.toContain('KORVY_Z_ORDNING');
