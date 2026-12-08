@@ -6,6 +6,7 @@ import { lagerRang } from './lagerOrdning';
 // Vakt mot att körvyns nya meny/snabbtryck (pill, plusrad, placering, prickar, Mät/Rita, kvitto) kopplas bort eller läcker in i planeringsvyn.
 // planering/page.tsx är 23 000 rader och körs inte i enhetstester; beteendet är provat i den riktiga sidan (testsele, se PR) och
 // reglerna i lib/*.test.ts. Det här provet läser källan och låser kopplingarna — bryts något vid en merge eller refaktor larmar det.
+import { RITNING_KALLA } from './testStod/ritningKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + las('../lib/karta/markorLager.ts');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
@@ -210,7 +211,8 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
     expect(page).toContain("{ id: 'trail', name: 'Stig/Led',");
     expect(page).toContain("{ id: 'sideRoadRed', name: 'Stickväg Röd', color: LEGEND.fara, striped: false },");   // typen finns kvar (befintliga stickvägar, gallringsverktyget) men står inte i Rita linje
     expect(page).not.toContain("name: 'Stickväg', key: t.id");
-    expect(page).toContain("{ id: Date.now(), isLine: true, lineType: 'boundary', nummer, path }");   // Nytt område
+    expect(page).toContain("nyGransOmrade(Date.now(), nummer, path)");   // Nytt område (objektet byggs i lib/karta/ritning.ts)
+    expect(RITNING_KALLA).toContain("return { id, isLine: true, lineType: 'boundary', nummer, path,");   // Nytt område
   });
   it('etiketten i figuren följer punkterna — en BILD per text i ett symbollager (inte textlager eller HTML-markör)', () => {
     expect(page).toContain("map.getSource('figur-etikett-source')");

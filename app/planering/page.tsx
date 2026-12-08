@@ -361,8 +361,9 @@ import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/k
 import { harXY } from '../../lib/karta/typer'
 import { laggTillKartaGrund } from '../../lib/karta/kartaGrund'
 import { byggKartaStil } from '../../lib/karta/kartaStil'
+import { arPolygonRitning, narFirstaPunkten, nyGransOmrade, nyLinje, nyPil, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning } from '../../lib/karta/ritning'
 import { byggMarkorFeatures, markersLayerSpec, markersPrickSpec, markersHitSpec, markersKorvyLabelSpec } from '../../lib/karta/markorLager'
-import { POLYGON_LINE_TYPES, MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
+import { MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
 import { vinnandeKategoriForKarta } from '../../lib/karta/klickKarta'
 import { BLOTT_ORD_FRAN_ZOOM, laggTillHogPrickar } from '../../lib/karta/hogLager'
 import { ArrowRotationControl } from '../../components/karta/ArrowRotationControl'
@@ -5041,17 +5042,7 @@ export default function PlannerPage() {
         if (isArrowMode && arrowType) {
           saveToHistory([...markers]);
           const arrowLL = svgToLatLon(svgPos.x, svgPos.y);
-          const newArrow = {
-            id: Date.now(),
-            arrowType,
-            x: svgPos.x,
-            y: svgPos.y,
-            lng: arrowLL.lon,   // geo sparas direkt (nya pilar) — x/y behålls för bakåtkomp.
-            lat: arrowLL.lat,
-            rotation: 0,
-            angle: 0,
-            isArrow: true,
-          };
+          const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL);   // geo sparas direkt (nya pilar) — x/y behålls för bakåtkomp.
           setMarkers((prev: any[]) => [...prev, newArrow]);
           setIsArrowMode(false);
           setArrowType(null);
@@ -5126,25 +5117,7 @@ export default function PlannerPage() {
       freehandCoordsRef.current.push(coord);
 
       // Uppdatera GeoJSON preview direkt via source (snabbare än setState varje punkt)
-      try {
-        const drawSrc = map.getSource('drawing-source') as any;
-        if (drawSrc && freehandCoordsRef.current.length >= 2) {
-          const coords = freehandCoordsRef.current;
-          // Visa som polygon BARA för polygon-typer (boundary, nature, zoner)
-          const isPolygonType = isZoneMode || (isDrawMode && POLYGON_LINE_TYPES.has(drawType || ''));
-          const showAsPolygon = isPolygonType && coords.length >= 3;
-          drawSrc.setData({
-            type: 'FeatureCollection',
-            features: [{
-              type: 'Feature',
-              properties: {},
-              geometry: showAsPolygon
-                ? { type: 'Polygon', coordinates: [[...coords, coords[0]]] }
-                : { type: 'LineString', coordinates: coords },
-            }],
-          });
-        }
-      } catch { /* source not ready */ }
+      frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));
     };
 
     const onPointerUp = (e: MouseEvent | TouchEvent) => {
@@ -5163,12 +5136,9 @@ export default function PlannerPage() {
         const simplified = simplifyCoords(coords, 0.00002);
 
         // Snap-to-start: auto-close om freehand slutar nära startpunkten
-        const shouldClose = isZoneMode || (isDrawMode && POLYGON_LINE_TYPES.has(drawType || ''));
+        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
         if (shouldClose && simplified.length >= 3) {
-          const firstScreen = map.project(simplified[0] as any);
-          const lastScreen = map.project(simplified[simplified.length - 1] as any);
-          const snapDist = Math.sqrt((firstScreen.x - lastScreen.x) ** 2 + (firstScreen.y - lastScreen.y) ** 2);
-          if (snapDist < 15) {
+          if (narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])) {
             const closed = [...simplified.slice(0, -1), simplified[0]];
             if (isDrawMode) finishLineFromCoords(slutaRitning(closed, true));
             if (isZoneMode) finishZoneFromCoords(slutaRitning(closed, true));
@@ -5186,17 +5156,11 @@ export default function PlannerPage() {
         const detta: TryckPunkt = { x: tryckPx.x, y: tryckPx.y, tid: Date.now() };
         if (arDubbeltryck(senasteTryckRef.current, detta)) return;   // samma tryck igen (dubbelhändelse/dubbelklick) → aldrig en andra punkt
         senasteTryckRef.current = detta;
-        const shouldClose = isZoneMode || (isDrawMode && POLYGON_LINE_TYPES.has(drawType || ''));
+        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
 
         // Klick nära första punkten → stäng polygon (bara för polygon-typer)
         if (shouldClose && currentDrawCoords.length >= 3) {
-          const first = currentDrawCoords[0];
-          const firstScreen = map.project(first as any);
-          const clickScreen = map.project(lastCoord as any);
-          const ddx = firstScreen.x - clickScreen.x;
-          const ddy = firstScreen.y - clickScreen.y;
-          const closeDist = Math.sqrt(ddx * ddx + ddy * ddy);
-          if (closeDist < 15) {
+          if (narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)) {
             const closed = [...currentDrawCoords, currentDrawCoords[0]];
             if (isDrawMode) finishLineFromCoords(slutaRitning(closed, true));
             if (isZoneMode) finishZoneFromCoords(slutaRitning(closed, true));
@@ -5218,7 +5182,7 @@ export default function PlannerPage() {
       if (!isDrawingMode) return;
       e.preventDefault();
       if (currentDrawCoords.length >= 2) {
-        const shouldClose = isZoneMode || (isDrawMode && POLYGON_LINE_TYPES.has(drawType || ''));
+        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
         // Punkterna sparas exakt som tryckta: ytor sluts med första punkten, linjer lämnas som de är. Ingen utjämning.
         const finalCoords = slutaRitning(currentDrawCoords, shouldClose);
         if (isDrawMode) finishLineFromCoords(finalCoords);
@@ -5967,7 +5931,7 @@ export default function PlannerPage() {
         const f0 = ringCoords[0], l0 = ringCoords[ringCoords.length - 1];
         if (f0 && l0 && (f0[0] !== l0[0] || f0[1] !== l0[1])) ringCoords.push([f0[0], f0[1]]);
         const path = ringCoords.map(([lng, lat]) => latLonToSvg(lat, lng));
-        const nyGrans: any = { id: Date.now(), isLine: true, lineType: 'boundary', nummer, path };
+        const nyGrans: any = nyGransOmrade(Date.now(), nummer, path);
         saveToHistory([...markers]);
         setMarkers((prev: any[]) => [...prev, nyGrans]);
         saveMarkerToDb(nyGrans);
@@ -6014,14 +5978,7 @@ export default function PlannerPage() {
   const clearDrawingPreview = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    try {
-      const s1 = map.getSource('drawing-source') as any;
-      const s2 = map.getSource('drawing-points-source') as any;
-      const s3 = map.getSource('drawing-close-source') as any;
-      if (s1) s1.setData({ type: 'FeatureCollection', features: [] });
-      if (s2) s2.setData({ type: 'FeatureCollection', features: [] });
-      if (s3) s3.setData({ type: 'FeatureCollection', features: [] });
-    } catch { /* ok */ }
+    tomRitForhandsvisning(map);
   };
 
   // === "Redigera hörn" (dra hörnen) — corner-drag på boundary-markörer. Behåller markörernas id →
@@ -6155,121 +6112,11 @@ export default function PlannerPage() {
     } catch { /* */ }
   };
 
-  const finishLineFromCoords = (coords: [number, number][]) => {
-    if (coords.length > 1 && drawType) {
-      saveToHistory([...markers]);
-      const svgPath = coords.map(([lng, lat]) => latLonToSvg(lat, lng));
-      const newLine = {
-        id: Date.now(),
-        lineType: drawType,
-        path: svgPath,
-        isLine: true,
-        ...(drawType === 'mainRoad' && drawFarg ? { farg: drawFarg } : {}),
-      };
-      setMarkers((prev: any[]) => [...prev, newLine]);
-    }
-    clearDrawingPreview();
-    setCurrentDrawCoords([]);
-    setCurrentPath([]);
-    setIsDrawMode(false);
-    setDrawType(null);
-    setIsDrawing(false);
-    setDrawPaused(false);
-  };
-
-  const finishZoneFromCoords = (coords: [number, number][]) => {
-    if (coords.length > 2 && zoneType) {
-      saveToHistory([...markers]);
-      const svgPath = coords.map(([lng, lat]) => latLonToSvg(lat, lng));
-      const newZone = {
-        id: Date.now(),
-        zoneType,
-        ...(zoneType === 'gallring' && gallringTradslag ? { tradslag: gallringTradslag } : {}),
-        path: svgPath,
-        isZone: true,
-      };
-      setMarkers((prev: any[]) => [...prev, newZone]);
-    }
-    clearDrawingPreview();
-    setCurrentDrawCoords([]);
-    setCurrentPath([]);
-    setIsZoneMode(false);
-    setZoneType(null);
-    setGallringTradslag(null);
-    setIsDrawing(false);
-    setDrawPaused(false);
-  };
-
   // === MapLibre: Uppdatera ritnings-preview layers ===
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !mapLibreReady) return;
-    try {
-      const drawSrc = map.getSource('drawing-source') as any;
-      const ptsSrc = map.getSource('drawing-points-source') as any;
-      const closeSrc = map.getSource('drawing-close-source') as any;
-      if (!drawSrc || !ptsSrc) return;
-
-      if (currentDrawCoords.length < 2) {
-        drawSrc.setData({ type: 'FeatureCollection', features: [] });
-        if (closeSrc) closeSrc.setData({ type: 'FeatureCollection', features: [] });
-        // Visa enskilda punkter
-        if (currentDrawCoords.length === 1) {
-          ptsSrc.setData({
-            type: 'FeatureCollection',
-            features: [{
-              type: 'Feature',
-              properties: {},
-              geometry: { type: 'Point', coordinates: currentDrawCoords[0] }
-            }]
-          });
-        } else {
-          ptsSrc.setData({ type: 'FeatureCollection', features: [] });
-        }
-        return;
-      }
-
-      // Visa som polygon BARA för polygon-typer (boundary, nature, zoner)
-      const isPolygonType = isZoneMode || (isDrawMode && POLYGON_LINE_TYPES.has(drawType || ''));
-      const showAsPolygon = isPolygonType && currentDrawCoords.length >= 3;
-      const feature = {
-        type: 'Feature' as const,
-        properties: {},
-        geometry: showAsPolygon ? {
-          type: 'Polygon' as const,
-          coordinates: [[...currentDrawCoords, currentDrawCoords[0]]]
-        } : {
-          type: 'LineString' as const,
-          coordinates: currentDrawCoords
-        }
-      };
-      drawSrc.setData({ type: 'FeatureCollection', features: [feature] });
-
-      // Streckad stängningslinje (sista → första punkt) — bara för polygon-typer
-      if (closeSrc && isPolygonType && currentDrawCoords.length >= 2) {
-        closeSrc.setData({
-          type: 'FeatureCollection',
-          features: [{
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'LineString',
-              coordinates: [currentDrawCoords[currentDrawCoords.length - 1], currentDrawCoords[0]]
-            }
-          }]
-        });
-      } else if (closeSrc) {
-        closeSrc.setData({ type: 'FeatureCollection', features: [] });
-      }
-
-      // Ritpunkter (vertices)
-      const pointFeatures = currentDrawCoords.map((coord, i) => ({
-        type: 'Feature' as const,
-        properties: { index: i },
-        geometry: { type: 'Point' as const, coordinates: coord }
-      }));
-      ptsSrc.setData({ type: 'FeatureCollection', features: pointFeatures });
-    } catch (e) { console.error('[MapLibre] drawing preview error:', e); }
+    uppdateraRitForhandsvisning(map, currentDrawCoords, arPolygonRitning(isZoneMode, isDrawMode, drawType));
   }, [currentDrawCoords, isDrawMode, isZoneMode, drawType, mapLibreReady]);
 
   // === MapLibre: Click-handlers för linjer/zoner ===
@@ -10671,9 +10518,9 @@ export default function PlannerPage() {
           saveToHistory([...markers]);
           const zt = ytaTypAv(gpsLineType);
           if (zt) {
-            setMarkers(prev => [...prev, { id: Date.now(), zoneType: zt, path: r.ring, isZone: true, gpsRecorded: true }]);
+            setMarkers(prev => [...prev, nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })]);
           } else {
-            nyttOmrade = { id: Date.now(), isLine: true, lineType: 'boundary', nummer: numreringRef.current.nastaGransNr, path: r.ring, gpsRecorded: true };
+            nyttOmrade = nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true });
             setMarkers((prev: any[]) => [...prev, nyttOmrade]);
             saveMarkerToDb(nyttOmrade);
           }
@@ -10681,14 +10528,7 @@ export default function PlannerPage() {
       }
     } else if (save && gpsPathRef.current.length > 1 && gpsLineType) {
       saveToHistory([...markers]);
-      const newLine = {
-        id: Date.now(),
-        lineType: gpsLineType,
-        path: [...gpsPathRef.current],
-        isLine: true,
-        gpsRecorded: true,
-        ...(gpsLineType === 'mainRoad' && gpsFargRef.current ? { farg: gpsFargRef.current } : {}),
-      };
+      const newLine = nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current });
       setMarkers(prev => [...prev, newLine]);
     }
 
@@ -10744,14 +10584,7 @@ export default function PlannerPage() {
 
     if (gpsPathRef.current.length > 1 && currentLineType) {
       saveToHistory([...markers]);
-      const newLine = {
-        id: Date.now(),
-        lineType: currentLineType,
-        path: [...gpsPathRef.current],
-        isLine: true,
-        gpsRecorded: true,
-        ...(currentLineType === 'mainRoad' && gpsFargRef.current ? { farg: gpsFargRef.current } : {}),
-      };
+      const newLine = nyLinje(Date.now(), currentLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current });
       setMarkers(prev => [...prev, newLine]);
       const lineType = lineTypes.find(t => t.id === currentLineType);
       setSavedVagColor(lineType?.color || '#fff');
@@ -11260,57 +11093,11 @@ export default function PlannerPage() {
   }, []);
 
   // === KARTA INTERAKTION ===
-  const finishLine = () => {
-    // Använd MapLibre-coords om de finns, annars SVG-coords
-    if (currentDrawCoords.length > 1 && drawType) {
-      const shouldClose = POLYGON_LINE_TYPES.has(drawType) && currentDrawCoords.length >= 3;
-      finishLineFromCoords(slutaRitning(currentDrawCoords, shouldClose));   // exakt de tryckta punkterna — ingen utjämning
-      return;
-    }
-    if (currentPath.length > 1 && drawType) {
-      saveToHistory([...markers]);
-      const newLine = {
-        id: Date.now(),
-        lineType: drawType,
-        path: [...currentPath],
-        isLine: true,
-        ...(drawType === 'mainRoad' && drawFarg ? { farg: drawFarg } : {}),
-      };
-      setMarkers(prev => [...prev, newLine]);
-    }
-    setCurrentPath([]);
-    setCurrentDrawCoords([]);
-    setIsDrawMode(false);
-    setDrawType(null);
-    setIsDrawing(false);
-    setDrawPaused(false);
-  };
-
-  const finishZone = () => {
-    // Använd MapLibre-coords om de finns, annars SVG-coords
-    if (currentDrawCoords.length > 2 && zoneType) {
-      finishZoneFromCoords(slutaRitning(currentDrawCoords, true));   // hörn exakt där man tryckte + första punkten sist — ingen utjämning, för alla zontyper
-      return;
-    }
-    if (currentPath.length > 2 && zoneType) {
-      saveToHistory([...markers]);
-      const newZone = {
-        id: Date.now(),
-        zoneType,
-        ...(zoneType === 'gallring' && gallringTradslag ? { tradslag: gallringTradslag } : {}),
-        path: [...currentPath],
-        isZone: true,
-      };
-      setMarkers(prev => [...prev, newZone]);
-    }
-    setCurrentPath([]);
-    setCurrentDrawCoords([]);
-    setIsZoneMode(false);
-    setZoneType(null);
-    setGallringTradslag(null);
-    setIsDrawing(false);
-    setDrawPaused(false);
-  };
+  // Avsluta en ritning (linje/yta sparas som markering, ritläget nollställs): lib/karta/ritning, golden-testat. Sidan äger tillståndet och skickar in det.
+  const { finishLineFromCoords, finishZoneFromCoords, finishLine, finishZone } = skapaRitAvslut({
+    drawType, drawFarg, zoneType, gallringTradslag, currentDrawCoords, currentPath, markers, latLonToSvg, saveToHistory, setMarkers, clearDrawingPreview,
+    setCurrentDrawCoords, setCurrentPath, setIsDrawMode, setDrawType, setIsDrawing, setDrawPaused, setIsZoneMode, setZoneType, setGallringTradslag,
+  });
 
   // Dra-för-att-rita med offset
   const drawOffset = 0; // Ritas direkt där fingret är

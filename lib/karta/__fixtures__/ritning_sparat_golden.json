@@ -1,0 +1,234 @@
+{
+ "linje": [
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "lineType": "mainRoad",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     }
+    ],
+    "isLine": true,
+    "farg": "red"
+   },
+   "typ": "linje"
+  },
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "lineType": "mainRoad",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     }
+    ],
+    "isLine": true,
+    "farg": "blue"
+   },
+   "typ": "linje"
+  },
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "lineType": "mainRoad",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     }
+    ],
+    "isLine": true,
+    "farg": "red",
+    "comment": "Kör inte här i blött"
+   },
+   "typ": "linje"
+  },
+  {
+   "vad": "radera",
+   "objektId": "objekt-1",
+   "markerId": "1700000000000",
+   "kontext": null
+  }
+ ],
+ "zon": [
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "zoneType": "gallring",
+    "tradslag": "gran",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     },
+     {
+      "x": 15250,
+      "y": 56050
+     },
+     {
+      "x": 15100,
+      "y": 56100
+     }
+    ],
+    "isZone": true
+   },
+   "typ": "zon"
+  },
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "zoneType": "gallring",
+    "tradslag": "gran",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     },
+     {
+      "x": 15250,
+      "y": 56050
+     },
+     {
+      "x": 15100,
+      "y": 56100
+     }
+    ],
+    "isZone": true,
+    "comment": "Lämna kvar"
+   },
+   "typ": "zon"
+  },
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "zoneType": "gallring",
+    "tradslag": "tall",
+    "path": [
+     {
+      "x": 15100,
+      "y": 56100
+     },
+     {
+      "x": 15200,
+      "y": 56150
+     },
+     {
+      "x": 15300,
+      "y": 56100
+     },
+     {
+      "x": 15250,
+      "y": 56050
+     },
+     {
+      "x": 15100,
+      "y": 56100
+     }
+    ],
+    "isZone": true
+   },
+   "typ": "zon"
+  },
+  {
+   "vad": "radera",
+   "objektId": "objekt-1",
+   "markerId": "1700000000000",
+   "kontext": null
+  }
+ ],
+ "pil": [
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "arrowType": "drivedirection",
+    "x": 12.5,
+    "y": 99,
+    "lng": 15.3,
+    "lat": 56.2,
+    "rotation": 0,
+    "angle": 0,
+    "isArrow": true
+   },
+   "typ": "pil"
+  },
+  {
+   "vad": "spara",
+   "objektId": "objekt-1",
+   "data": {
+    "id": 1700000000000,
+    "arrowType": "drivedirection",
+    "x": 12.5,
+    "y": 99,
+    "lng": 15.3,
+    "lat": 56.2,
+    "rotation": 90,
+    "angle": 90,
+    "isArrow": true
+   },
+   "typ": "pil"
+  },
+  {
+   "vad": "radera",
+   "objektId": "objekt-1",
+   "markerId": "1700000000000",
+   "kontext": null
+  }
+ ]
+}

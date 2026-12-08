@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { RITNING_KALLA } from './testStod/ritningKalla';
 import { arDubbeltryck, arEmuleradMus, slutaRitning, utanDubbletter, type LngLat } from './ritaPunkter';
 
 // Punktlistorna är RIKTIGA rader ur planering_markeringar (data.path, {x,y}) från Martins ritning 2026-10-13.
@@ -131,7 +132,7 @@ describe('dubbla pekarhändelser', () => {
 });
 
 // Kopplingen i page.tsx (23 000 rader går inte att montera i vitest) — larmar om utjämningen eller dubbelhändelserna kommer tillbaka.
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + RITNING_KALLA).replace(/\r\n/g, '\n');
 describe('page.tsx: ingen utjämning av ritade markeringar, inga dubbla pekarhändelser', () => {
   it('smoothCoords / Chaikin finns inte kvar', () => {
     expect(page).not.toMatch(/smoothCoords\(/);
