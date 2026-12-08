@@ -3,7 +3,7 @@ import Foundation
 import Security
 
 enum Nyckelring {
-    private static let tjanst = "se.kompersmalaskog.hemkomst"
+    private static let tjanst = "se.kompersmalaskog.skogsystem"
     private static let konto = "token"
 
     private static var bas: [String: Any] {

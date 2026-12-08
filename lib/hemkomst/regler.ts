@@ -109,6 +109,21 @@ export function autoHemSenast(sistaSignal: string, restid: number): string {
   return new Date(Date.parse(sistaSignal) + (MASKIN_TYST_MIN + restid + HEM_MARGINAL_MIN) * MIN).toISOString();
 }
 
+/**
+ * Föraren åker bil (telefonen märker det): Hem senast = nu + körtid härifrån + marginal, men bara FRAMÅT och bara innan larmet gått.
+ * Ett larm som redan gått stängs aldrig av en bil i rörelse — bara föraren gör det. null = ingen ändring.
+ */
+export function korHemSenast(
+  pass: Pick<Pass, 'hem_senast' | 'larm_tid'>,
+  pos: { lat: number; lng: number },
+  hem: { lat: number; lng: number },
+  nu: number,
+): string | null {
+  if (pass.larm_tid) return null;
+  const ny = nu + (restidMin(pos, hem) + HEM_MARGINAL_MIN) * MIN;
+  return ny > Date.parse(pass.hem_senast) ? new Date(ny).toISOString() : null;
+}
+
 export type Signal = { tid: string; lat: number | null; lng: number | null };
 export type Atgard =
   | { typ: 'starta'; hem_senast: string }

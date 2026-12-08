@@ -1,6 +1,6 @@
 // Ute. Två lägen:
 //  - Vakten är igång (borta från maskinen, farligt jobb, motorsåg): vad som pågår, "Tyst så länge du rör dig", Klar.
-//  - Annars: Hem senast stort, Motorsåg och Farligt jobb, sist Jag är hemma (som iPhone-appen normalt sköter själv).
+//  - Annars: Hem senast stort och EN knapp, Farligt jobb (motorsåg ingår). Hemma och +1 timme finns i påminnelsen.
 // Läget kommer från servern; färgen förstärker bara ordet.
 import SwiftUI
 
@@ -8,7 +8,6 @@ struct PassVy: View {
     @EnvironmentObject var modell: Modell
     @EnvironmentObject var vakt: Vakt
     let pass: PassSvar
-    @State private var fragaHemma = false
 
     private var vaktOrsak: KontrollOrsak? { vakt.orsak ?? pass.kontroll_orsak }
 
@@ -22,13 +21,6 @@ struct PassVy: View {
                     vanligt
                 }
             }
-        }
-        // Att avsluta stänger av larmet. Ett snett tryck får aldrig göra det, därför en fråga.
-        .confirmationDialog("Är du hemma?", isPresented: $fragaHemma) {
-            Button("Ja, jag är hemma") { Task { await modell.svara(.hemma) } }
-            Button("Nej", role: .cancel) {}
-        } message: {
-            Text("Larmet stängs av.")
         }
     }
 
@@ -78,19 +70,26 @@ struct PassVy: View {
             .knapp(.sekundar)
     }
 
-    // Ingen primär här: inget av valen är skärmens självklara handling. Hem senast är skärmens tal.
+    // Inget att trycka i vanliga fall: Hem senast följer maskinen och bilen, hemma märks av telefonen.
+    // Påminnelsen före Hem senast har Jag är hemma och +1 timme, så de behövs inte här.
     @ViewBuilder private var vanligt: some View {
-        Text(pass.kalla == "maskin" ? "Hem senast (räknas själv)" : "Hem senast").font(Typ.meta).foregroundStyle(Farg.text2)
+        // Sen eller larm: skärmens enda primära knapp. Ett svar avblåser larmet (servern meddelar dem som fick det).
+        if pass.lage == .larm || pass.lage == .sen {
+            Button {
+                Task { await modell.svara(pass.lage == .larm ? .allt_bra : .forlang) }
+            } label: {
+                Text("Jag är ok")
+            }
+            .knapp(.primar)
+            .disabled(modell.arbetar)
+        }
+        Text("Hem senast").font(Typ.meta).foregroundStyle(Farg.text2)
         Text(Klocka.text(pass.hem_senast))
             .font(Typ.tal)
             .foregroundStyle(Farg.text)
-        Button {
-            Task { await modell.borjaJobb(.motorsag) }
-        } label: {
-            Text("Motorsåg")
-        }
-        .knapp(.sekundar)
-        .disabled(modell.arbetar)
+        Text("Flyttas själv").font(Typ.meta).foregroundStyle(Farg.text2)
+            .padding(.bottom, Avstand.s)
+        // Motorsåg och andra farliga moment: EN knapp. Klockan frågar bara om du blir helt stilla.
         Button {
             Task { await modell.borjaJobb(.riskjobb) }
         } label: {
@@ -98,11 +97,5 @@ struct PassVy: View {
         }
         .knapp(.sekundar)
         .disabled(modell.arbetar)
-        Button { fragaHemma = true } label: { Text("Jag är hemma") }
-            .knapp(.sekundar)
-            .disabled(modell.arbetar)
-        Button { Task { await modell.svara(.forlang) } } label: { Text("+1 timme") }
-            .knapp(.tertiar)
-            .disabled(modell.arbetar)
     }
 }

@@ -30,3 +30,10 @@ describe('andringFor', () => {
     expect(andringFor('hemma', pass({ kontroll_orsak: 'borta' }), nu)).toMatchObject({ avslutad_tid: '2026-12-08T12:00:00.000Z', kontroll_orsak: null });
   });
 });
+
+describe('bil', () => {
+  it('kör stoppar frågorna (föraren är inte ute i skogen), ändrar inget utan frågor', () => {
+    expect(andringFor('kor', pass({ kontroll_orsak: 'borta' }), nu)).toEqual({ kontroll_orsak: null, kontroll_start: null, kontroll_senast: null });
+    expect(andringFor('kor', pass(), nu)).toEqual({});
+  });
+});

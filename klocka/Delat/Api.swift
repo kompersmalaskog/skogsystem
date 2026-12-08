@@ -65,7 +65,7 @@ enum ApiFel: Error {
 }
 
 enum Handling: String, Codable {
-    case hemma, forlang, allt_bra, sallskap, vakt, larm, borta, riskjobb, motorsag, tillbaka
+    case hemma, forlang, allt_bra, sallskap, vakt, fragat, larm, borta, riskjobb, motorsag, tillbaka, kor
 }
 
 enum Enhet: String {

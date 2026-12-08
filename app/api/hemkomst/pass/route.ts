@@ -20,7 +20,7 @@
 // avblåser det: alla som fick larmet får veta (hemkomst_hemma).
 import { NextRequest, NextResponse } from 'next/server';
 import { klockansMedarbetare, serviceKlient } from '@/lib/hemkomst/klocka';
-import { forlangd, giltigPosition, hemSenastFel, larmGrans, nastaKontroll, passLage, type Pass } from '@/lib/hemkomst/regler';
+import { forlangd, giltigPosition, hemSenastFel, korHemSenast, larmGrans, nastaKontroll, passLage, type Pass } from '@/lib/hemkomst/regler';
 import { HANDLINGAR, andringFor, type Handling } from '@/lib/hemkomst/handlingar';
 import { HEMKOMST_HEMMA, HEMKOMST_LARM, koaTillMottagare } from '@/lib/hemkomst/larm';
 
@@ -155,6 +155,12 @@ export async function PATCH(req: NextRequest) {
   const nu = Date.now();
   const nuIso = new Date(nu).toISOString();
   const andring: Record<string, unknown> = { senast_hord_tid: nuIso, ...positionFalt(body, nuIso), ...andringFor(handling, pass, nu) };
+  // Bil på väg: Hem senast följer med framåt, så att ingen larmas medan föraren kör hem.
+  if (handling === 'kor') {
+    const pos = giltigPosition(body?.lat, body?.lng);
+    const ny = pos && b.hem ? korHemSenast(pass, pos, b.hem, nu) : null;
+    if (ny) andring.hem_senast = ny;
+  }
   // Ett svar från föraren efter ett larm är över larmet: frågorna och fristen börjar om (larmar igen om hen tystnar på nytt).
   // 'borta'/'tillbaka' kommer från telefonen, inte från föraren — de avblåser aldrig ett larm.
   const svarFranForaren = handling === 'hemma' || handling === 'forlang' || handling === 'allt_bra' || handling === 'sallskap' || handling === 'riskjobb' || handling === 'motorsag';

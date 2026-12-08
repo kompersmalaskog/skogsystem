@@ -35,17 +35,18 @@ targets:
     info:
       path: Telefon/Info.plist
       properties:
-        CFBundleDisplayName: Hemkomst
+        CFBundleDisplayName: Skogsystem
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [location]
         NSLocationWhenInUseUsageDescription: "Appen märker när du kommer hem och när du går från maskinen, så att ingen behöver trycka."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Välj Alltid: då märker appen när du kommer hem och när du går från maskinen, också när den är stängd."
+        NSMotionUsageDescription: "Appen märker när du åker bil, så att du inte larmas medan du kör hem."
         NSHealthShareUsageDescription: "Används för att starta klockans vakt när du går från maskinen."
         NSHealthUpdateUsageDescription: "Används för att starta klockans vakt när du går från maskinen."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.hemkomst
+        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.skogsystem
         PRODUCT_NAME: Hemkomst
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
@@ -62,9 +63,9 @@ targets:
     info:
       path: Klocka/Info.plist
       properties:
-        CFBundleDisplayName: Hemkomst
+        CFBundleDisplayName: Skogsystem
         WKApplication: true
-        WKCompanionAppBundleIdentifier: se.kompersmalaskog.hemkomst
+        WKCompanionAppBundleIdentifier: se.kompersmalaskog.skogsystem
         WKRunsIndependentlyOfCompanionApp: true
         WKBackgroundModes: [workout-processing]
         NSLocationWhenInUseUsageDescription: "Positionen skickas med larmet, så att den som får det vet var du är."
@@ -72,7 +73,7 @@ targets:
         NSHealthUpdateUsageDescription: "Vakten körs som ett träningspass så att klockan kan känna efter rörelse medan du jobbar."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.hemkomst.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.skogsystem.watchkitapp
         PRODUCT_NAME: HemkomstKlocka
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "4"

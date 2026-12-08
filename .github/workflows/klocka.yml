@@ -7,8 +7,8 @@
 #                 ASC_KEY_ID         nyckelns Key ID
 #                 ASC_ISSUER_ID      Issuer ID
 #                 ASC_KEY_P8         hela innehållet i AuthKey_XXXX.p8
-#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.hemkomst (klockappen
-#               se.kompersmalaskog.hemkomst.watchkitapp följer med i samma app).
+#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.skogsystem (klockappen
+#               se.kompersmalaskog.skogsystem.watchkitapp följer med i samma app).
 name: klocka
 
 on:

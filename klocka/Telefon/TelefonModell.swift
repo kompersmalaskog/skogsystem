@@ -2,6 +2,7 @@
 // till när något händer (hemma, borta från maskinen, tillbaka) och visar det servern svarar.
 import Foundation
 import CoreLocation
+import CoreMotion
 import UIKit
 
 @MainActor
@@ -20,6 +21,12 @@ final class TelefonModell: NSObject, ObservableObject, CLLocationManagerDelegate
     static let MASKIN_RADIE = 100.0
     /// En maskin som skickat en punkt så här nyligen kör — då sitter föraren i den, hur långt telefonen än tycks vara.
     static let MASKIN_KOR_SEK = 3 * 60.0
+
+    /// Telefonens egen rörelseavkänning (samma som Hälsa och Kör-läget använder). Bilen behöver inte kopplas in.
+    private let aktivitet = CMMotionActivityManager()
+    /// Högst ett "kör"-besked per så här lång tid — Hem senast flyttas ändå bara framåt.
+    static let KOR_MELLAN_SEK = 10 * 60.0
+    private var senastKor = Date.distantPast
 
     private let lm = CLLocationManager()
     private var token: String?
@@ -132,18 +139,49 @@ final class TelefonModell: NSObject, ObservableObject, CLLocationManagerDelegate
     }
 
     /// Är föraren borta från maskinen? Bara när maskinen står still (annars sitter hen i den) och telefonen är långt därifrån.
+    /// Åker föraren bil är hen INTE ute i skogen: då "kör" i stället, så klockan aldrig frågar Allt bra? på vägen hem.
     private func kontrolleraMaskinen(_ plats: CLLocation?) async {
         await uppdatera()
-        guard let pass, let m = laget?.maskin, let plats else { return }
+        guard let pass, let plats else { return }
+        if await akerBil(plats) {
+            await skickaKor(plats)
+            return
+        }
+        guard let m = laget?.maskin else { return }
         let avstand = plats.distance(from: CLLocation(latitude: m.lat, longitude: m.lng))
         let kor = Date.now.timeIntervalSince(m.tid) < Self.MASKIN_KOR_SEK
         if pass.kontroll_orsak == nil, !kor, avstand > Self.MASKIN_RADIE {
             await svara(.borta, position: plats)
             KlockLank.delad.startaVakt(.borta)
-        } else if pass.kontroll_orsak == .borta, avstand <= Self.MASKIN_RADIE || kor {
+        } else if pass.kontroll_orsak != nil, kor {
+            // Maskinen kör igen = föraren sitter i hytten. Gäller också efter motorsåg och farligt jobb: ingen behöver trycka Klar.
+            await svara(.tillbaka, position: plats)
+            KlockLank.delad.stoppaVakt()
+        } else if pass.kontroll_orsak == .borta, avstand <= Self.MASKIN_RADIE {
             await svara(.tillbaka, position: plats)
             KlockLank.delad.stoppaVakt()
         }
+    }
+
+    /// Bil = telefonens rörelseavkänning säger "i fordon" de senaste 3 minuterna med minst medelhög säkerhet,
+    /// eller GPS-farten är över 30 km/h (ingen går så fort i skogen). Utan lov för Rörelse räknas bara farten.
+    private func akerBil(_ plats: CLLocation) async -> Bool {
+        if plats.speed > 8.3 { return true }
+        guard CMMotionActivityManager.isActivityAvailable(),
+              CMMotionActivityManager.authorizationStatus() != .denied,
+              CMMotionActivityManager.authorizationStatus() != .restricted else { return false }
+        let fran = Date.now.addingTimeInterval(-3 * 60)
+        let lista: [CMMotionActivity] = await withCheckedContinuation { c in
+            aktivitet.queryActivityStarting(from: fran, to: .now, to: .main) { a, _ in c.resume(returning: a ?? []) }
+        }
+        return lista.contains { $0.automotive && $0.confidence != .low }
+    }
+
+    private func skickaKor(_ plats: CLLocation) async {
+        guard Date.now.timeIntervalSince(senastKor) >= Self.KOR_MELLAN_SEK || pass?.kontroll_orsak != nil else { return }
+        senastKor = .now
+        await svara(.kor, position: plats)
+        KlockLank.delad.stoppaVakt()
     }
 
     private func iBakgrunden(_ jobb: @escaping () async -> Void) {

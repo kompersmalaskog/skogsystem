@@ -121,3 +121,20 @@ describe('frågorna Allt bra?', () => {
     expect(larmText(pass({ larm_orsak: 'hem' }), 'Martin').title).toBe('Martin har inte kommit hem');
   });
 });
+
+import { korHemSenast } from './regler';
+
+describe('korHemSenast', () => {
+  const nu = Date.parse('2026-12-08T15:00:00.000Z');
+  const hem = { lat: 56.9, lng: 14.8 };
+  const pos = { lat: 57.0, lng: 14.8 }; // ~11 km fågelväg → 15,6 km väg → 16 min
+  it('flyttar Hem senast framåt till nu + körtid + 30 min', () => {
+    expect(korHemSenast({ hem_senast: '2026-12-08T15:10:00.000Z', larm_tid: null }, pos, hem, nu)).toBe('2026-12-08T15:46:00.000Z');
+  });
+  it('aldrig bakåt', () => {
+    expect(korHemSenast({ hem_senast: '2026-12-08T18:00:00.000Z', larm_tid: null }, pos, hem, nu)).toBeNull();
+  });
+  it('ett larm som gått stängs aldrig av en bil', () => {
+    expect(korHemSenast({ hem_senast: '2026-12-08T14:00:00.000Z', larm_tid: '2026-12-08T14:20:00.000Z' }, pos, hem, nu)).toBeNull();
+  });
+});

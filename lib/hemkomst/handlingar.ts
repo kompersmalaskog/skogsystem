@@ -1,7 +1,7 @@
 // Vad varje tryck (eller iPhone-appens zon) gör med ett pass. Ren modul — reglerna på ett ställe, testade i handlingar.test.ts.
 import { forlangd, nastaKontroll, sallskapKontroll, type Pass } from './regler';
 
-export const HANDLINGAR = ['hemma', 'forlang', 'allt_bra', 'sallskap', 'vakt', 'fragat', 'larm', 'borta', 'riskjobb', 'motorsag', 'tillbaka'] as const;
+export const HANDLINGAR = ['hemma', 'forlang', 'allt_bra', 'sallskap', 'vakt', 'fragat', 'larm', 'borta', 'riskjobb', 'motorsag', 'tillbaka', 'kor'] as const;
 export type Handling = (typeof HANDLINGAR)[number];
 
 /** Ändringen en handling gör på passet. Ren, så reglerna går att läsa på ett ställe. */
@@ -22,6 +22,9 @@ export function andringFor(handling: Handling, pass: Pass, nu: number): Record<s
       return pass.kontroll_orsak ? {} : { kontroll_orsak: 'borta', kontroll_start: nuIso, kontroll_senast: nastaKontroll(nu) };
     case 'riskjobb': case 'motorsag': return { kontroll_orsak: handling, kontroll_start: nuIso, kontroll_senast: nastaKontroll(nu) };
     case 'tillbaka': return { kontroll_orsak: null, kontroll_start: null, kontroll_senast: null };
+    // Telefonen märker att föraren åker bil: hen är inte ute ensam i skogen längre, så frågorna slutar.
+    // Hem senast flyttas av rutten (den behöver hembasen och positionen, se korHemSenast).
+    case 'kor': return pass.kontroll_orsak ? { kontroll_orsak: null, kontroll_start: null, kontroll_senast: null } : {};
   }
 }
 

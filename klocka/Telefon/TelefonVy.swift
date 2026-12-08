@@ -117,7 +117,7 @@ struct HemVy: View {
                         }
                         Divider().overlay(Farg.linje).padding(.leading, Avstand.l)
                         rad("Klockan", ok: WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled,
-                            annars: "Installera Hemkomst på klockan (appen Watch → Tillgängliga appar).", tryck: nil)
+                            annars: "Installera Skogsystem på klockan (appen Watch → Tillgängliga appar).", tryck: nil)
                         Divider().overlay(Farg.linje).padding(.leading, Avstand.l)
                         rad("Hembasen", ok: modell.laget?.hem != nil,
                             annars: "Din hemadress saknas i Skogsystem. Be arbetsledningen lägga in den.", tryck: nil)
