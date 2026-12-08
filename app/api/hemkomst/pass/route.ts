@@ -6,12 +6,14 @@
 //   PATCH { handling, lat?, lng? }        →
 //          'hemma'     Jag är hemma (knappen, eller iPhone-appen när föraren kommer in i hemzonen)
 //          'forlang'   +1 timme
-//          'allt_bra'  svar på "Allt bra?" (nästa fråga om 20 min)
-//          'sallskap'  Har sällskap: inga frågor på en timme
-//          'borta'     iPhone-appen: föraren har gått från maskinen → frågorna börjar
-//          'riskjobb'  ett tryck på klockan: farligt jobb → frågorna börjar (var 20:e minut)
-//          'motorsag'  ett tryck på klockan: Motorsåg → frågorna börjar (var 15:e minut)
-//          'tillbaka'  iPhone-appen: tillbaka vid maskinen, eller Klar med det farliga jobbet → frågorna slutar
+//          'allt_bra'  svar på "Allt bra?" (klockan frågar bara när föraren legat helt stilla i 3 minuter)
+//          'sallskap'  Har sällskap: klockan frågar inte på en timme
+//          'vakt'      klockans tysta livstecken medan den vaktar (flyttar serverns frist, 45 min)
+//          'larm'      klockan: stilla 3 min och inget svar på 1 min → larm direkt
+//          'borta'     iPhone-appen: föraren har gått från maskinen → klockan börjar vakta
+//          'riskjobb'  ett tryck på klockan: farligt jobb → klockan börjar vakta
+//          'motorsag'  ett tryck på klockan: Motorsåg → klockan börjar vakta
+//          'tillbaka'  iPhone-appen: tillbaka vid maskinen, eller Klar → vakten slutar
 //
 // Larmet skickas ALDRIG härifrån — servern larmar när det är tyst (lib/hemkomst/larm.ts, cronen). Ett svar efter ett larm
 // avblåser det: alla som fick larmet får veta (hemkomst_hemma).
@@ -19,20 +21,29 @@ import { NextRequest, NextResponse } from 'next/server';
 import { klockansMedarbetare, serviceKlient } from '@/lib/hemkomst/klocka';
 import { forlangd, giltigPosition, hemSenastFel, larmGrans, nastaKontroll, passLage, type Pass } from '@/lib/hemkomst/regler';
 import { HANDLINGAR, andringFor, type Handling } from '@/lib/hemkomst/handlingar';
-import { HEMKOMST_HEMMA, koaTillMottagare } from '@/lib/hemkomst/larm';
+import { HEMKOMST_HEMMA, HEMKOMST_LARM, koaTillMottagare } from '@/lib/hemkomst/larm';
 
 export const dynamic = 'force-dynamic';
 
-const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, maskin_lat, maskin_lng, senaste_maskin_tid, kontroll_orsak, kontroll_start, kontroll_senast';
+const KOLUMNER = 'id, medarbetare_id, startad_tid, hem_senast, avslutad_tid, larm_tid, larm_orsak, senaste_lat, senaste_lng, senaste_pos_tid, senast_hord_tid, kalla, maskin_lat, maskin_lng, senaste_maskin_tid, kontroll_orsak, kontroll_start, kontroll_senast';
 
 type PassRad = Pass & { maskin_lat: number | null; maskin_lng: number | null; senaste_maskin_tid: string | null };
 
-function svar(pass: PassRad | null, hem: { lat: number; lng: number } | null, status = 200) {
+type Plats = { lat: number; lng: number };
+type Maskin = { lat: number; lng: number; tid: string } | null;
+type Bas = { hem: Plats | null; maskin: Maskin };
+
+function svar(pass: PassRad | null, bas: Bas, status = 200) {
   const nu = Date.now();
+  const fran = pass && pass.maskin_lat != null && pass.maskin_lng != null && pass.senaste_maskin_tid
+    ? { lat: pass.maskin_lat, lng: pass.maskin_lng, tid: pass.senaste_maskin_tid } : null;
+  // Den färskaste av maskinens live-signal och det cronen sparade på passet.
+  const maskin = bas.maskin && (!fran || Date.parse(bas.maskin.tid) >= Date.parse(fran.tid)) ? bas.maskin : fran;
   return NextResponse.json({
     ok: true,
     server_tid: new Date(nu).toISOString(),
-    hem,
+    hem: bas.hem,
+    maskin,
     pass: pass && {
       id: pass.id,
       kalla: pass.kalla ?? 'manuell',
@@ -42,7 +53,6 @@ function svar(pass: PassRad | null, hem: { lat: number; lng: number } | null, st
       larm_har_gatt: !!pass.larm_tid,
       kontroll_orsak: pass.kontroll_orsak ?? null,
       kontroll_senast: pass.kontroll_senast ?? null,
-      maskin: pass.maskin_lat != null && pass.maskin_lng != null ? { lat: pass.maskin_lat, lng: pass.maskin_lng, tid: pass.senaste_maskin_tid } : null,
     },
   }, { status });
 }
@@ -55,11 +65,20 @@ async function pagaende(sb: Sb, medarbetareId: string) {
   return sb.from('hemkomst_pass').select(KOLUMNER).eq('medarbetare_id', medarbetareId).is('avslutad_tid', null).maybeSingle();
 }
 
-/** Hembasen (för iPhone-appens zon). Saknas den kan appen inte stänga passet av sig själv — då frågar den. */
-async function hembas(sb: Sb, medarbetareId: string): Promise<{ lat: number; lng: number } | null> {
-  const r = await sb.from('medarbetare').select('hem_lat, hem_lng').eq('id', medarbetareId).maybeSingle();
-  const lat = Number((r.data as any)?.hem_lat), lng = Number((r.data as any)?.hem_lng);
-  return giltigPosition(lat, lng);
+/**
+ * Hembasen och maskinens senaste signal i dag (för iPhone-appens två zoner). Saknas hembasen kan appen inte stänga passet av sig
+ * själv — då frågar den. Maskinen läses live (inte bara cronens kopia), så "har jag gått från maskinen?" jämförs mot där den står nu.
+ */
+async function bas(sb: Sb, medarbetareId: string): Promise<Bas> {
+  const r = await sb.from('medarbetare').select('hem_lat, hem_lng, maskin_id').eq('id', medarbetareId).maybeSingle();
+  const hem = giltigPosition(Number((r.data as any)?.hem_lat), Number((r.data as any)?.hem_lng));
+  const maskinId = (r.data as any)?.maskin_id as string | null;
+  if (!maskinId) return { hem, maskin: null };
+  const idag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
+  const s = await sb.rpc('hemkomst_maskinsignal', { p_maskin_ids: [maskinId], p_datum: idag });
+  const rad = ((s.data ?? []) as any[])[0];
+  const pos = rad ? giltigPosition(rad.lat, rad.lng) : null;
+  return { hem, maskin: rad && pos ? { ...pos, tid: rad.tid } : null };
 }
 
 function positionFalt(body: any, nu: string) {
@@ -71,10 +90,10 @@ export async function GET(req: NextRequest) {
   const sb = serviceKlient();
   const med = await klockansMedarbetare(sb, req.headers.get('authorization'));
   if (!med) return fel(401, 'Inte kopplad');
-  const [r, hem] = await Promise.all([pagaende(sb, med.id), hembas(sb, med.id)]);
+  const [r, b] = await Promise.all([pagaende(sb, med.id), bas(sb, med.id)]);
   if (r.error) return fel(500, 'Kunde inte läsas');
   if (r.data) await sb.from('hemkomst_pass').update({ senast_hord_tid: new Date().toISOString() }).eq('id', (r.data as PassRad).id);
-  return svar((r.data as PassRad | null) ?? null, hem);
+  return svar((r.data as PassRad | null) ?? null, b);
 }
 
 export async function POST(req: NextRequest) {
@@ -85,12 +104,12 @@ export async function POST(req: NextRequest) {
   const nu = Date.now();
   const tidFel = hemSenastFel(body?.hem_senast, nu);
   if (tidFel) return fel(400, tidFel);
-  const hem = await hembas(sb, med.id);
+  const b = await bas(sb, med.id);
 
   // Pågår redan ett pass svarar vi med det — ett nytt tryck får aldrig tyst avsluta ett pass som kan vara ett riktigt larm.
   const finns = await pagaende(sb, med.id);
   if (finns.error) return fel(500, 'Kunde inte startas. Försök igen.');
-  if (finns.data) return svar(finns.data as PassRad, hem);
+  if (finns.data) return svar(finns.data as PassRad, b);
 
   const nuIso = new Date(nu).toISOString();
   const ins = await sb.from('hemkomst_pass').insert({
@@ -99,10 +118,10 @@ export async function POST(req: NextRequest) {
   }).select(KOLUMNER).single();
   if (ins.error) {
     // Två tryck samtidigt: det unika indexet tar det andra → svara med det som pågår.
-    if (ins.error.code === '23505') { const r = await pagaende(sb, med.id); if (r.data) return svar(r.data as PassRad, hem); }
+    if (ins.error.code === '23505') { const r = await pagaende(sb, med.id); if (r.data) return svar(r.data as PassRad, b); }
     return fel(500, 'Kunde inte startas. Försök igen.');
   }
-  return svar(ins.data as PassRad, hem, 201);
+  return svar(ins.data as PassRad, b, 201);
 }
 
 export async function PATCH(req: NextRequest) {
@@ -113,11 +132,11 @@ export async function PATCH(req: NextRequest) {
   const handling = body?.handling as Handling;
   if (!HANDLINGAR.includes(handling)) return fel(400, 'Okänd handling');
 
-  const [r, hem] = await Promise.all([pagaende(sb, med.id), hembas(sb, med.id)]);
+  const [r, b] = await Promise.all([pagaende(sb, med.id), bas(sb, med.id)]);
   if (r.error) return fel(500, 'Kunde inte sparas. Försök igen.');
   const pass = r.data as PassRad | null;
   // Inget pågår (redan hemma, eller tryckt två gånger): det är svaret, inget fel.
-  if (!pass) return svar(null, hem);
+  if (!pass) return svar(null, b);
 
   const nu = Date.now();
   const nuIso = new Date(nu).toISOString();
@@ -125,9 +144,12 @@ export async function PATCH(req: NextRequest) {
   // Ett svar från föraren efter ett larm är över larmet: frågorna och fristen börjar om (larmar igen om hen tystnar på nytt).
   // 'borta'/'tillbaka' kommer från telefonen, inte från föraren — de avblåser aldrig ett larm.
   const svarFranForaren = handling === 'hemma' || handling === 'forlang' || handling === 'allt_bra' || handling === 'sallskap' || handling === 'riskjobb' || handling === 'motorsag';
+  // Klockans larm när ett larm redan gått: inget nytt (en gång per larm).
+  if (handling === 'larm' && pass.larm_tid) return svar(pass, b);
   if (pass.larm_tid && svarFranForaren && handling !== 'hemma') {
     andring.larm_tid = null;
-    if (pass.kontroll_orsak && !andring.kontroll_senast) andring.kontroll_senast = nastaKontroll(nu, pass.kontroll_orsak);
+    andring.larm_orsak = null;
+    if (pass.kontroll_orsak && !andring.kontroll_senast) andring.kontroll_senast = nastaKontroll(nu);
     if (Date.parse(pass.hem_senast) <= nu && !andring.hem_senast) andring.hem_senast = forlangd(pass.hem_senast, nu);
   }
 
@@ -135,10 +157,17 @@ export async function PATCH(req: NextRequest) {
   if (upd.error) return fel(500, 'Kunde inte sparas. Försök igen.');
   const ny = (upd.data as PassRad | null) ?? null;
 
+  // Klockans larm går ut direkt — inte efter nästa cron. Larmet får aldrig falla för att kön inte gick att skriva: då larmar cronen
+  // ändå (larm_tid är satt, men byggHemkomstNotis kräver en rad — därför loggas felet högt).
+  if (handling === 'larm' && ny) {
+    const k = await koaTillMottagare(sb, ny, HEMKOMST_LARM);
+    if (k.fel) console.error('[hemkomst] LARM från klockan kunde inte köas:', k.fel);
+  }
+
   // Har larmet gått får alla som fick det veta att föraren har svarat. Ett fel här får aldrig göra svaret ogjort.
   if (pass.larm_tid && ny && svarFranForaren) {
     const k = await koaTillMottagare(sb, ny, HEMKOMST_HEMMA, nuIso);
     if (k.fel) console.error('[hemkomst] svar efter larm:', k.fel);
   }
-  return svar(handling === 'hemma' ? null : ny, hem);
+  return svar(handling === 'hemma' ? null : ny, b);
 }

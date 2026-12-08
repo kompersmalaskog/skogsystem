@@ -19,14 +19,21 @@ export const MASKIN_TYST_MIN = 45;
 export const HEM_MARGINAL_MIN = 30;
 /** En maskinsignal äldre än så här startar inget nytt pass (den är från förut, inte "maskinen kör nu"). */
 export const MASKIN_FARSK_MIN = 15;
-export const KONTROLL_MIN = 20;
-/** Motorsåg (Martin 2026-12-08): tätare frågor. 15 och inte 10 — nära en tankning, och 10 ger falsklarm mitt i en fällning. */
-export const MOTORSAG_MIN = 15;
-export type KontrollOrsak = 'borta' | 'riskjobb' | 'motorsag';
-export const kontrollIntervall = (orsak: KontrollOrsak | null | undefined): number => (orsak === 'motorsag' ? MOTORSAG_MIN : KONTROLL_MIN);
-export const KONTROLL_SVAR_MIN = 2;
-/** "Har sällskap" (markägaren, en kollega): frågorna pausas så länge. Fallavkänningen och Hem senast gäller som vanligt. */
+/**
+ * Klockans vakt (Martin 2026-12-08: "den kan inte fråga var 10:e minut, då hinner man inte jobba"). Medan föraren är borta från
+ * maskinen, gör ett farligt jobb eller kör motorsåg känner klockan efter rörelse och är TYST så länge hen rör sig. Helt stilla
+ * STILLA_MIN minuter → "Allt bra?" med kraftig vibration → inget svar på SVAR_SEK sekunder → klockan larmar direkt ('larm').
+ * Klockan säger "jag lever" tyst (handling 'vakt') medan den vaktar; hör servern inget på VAKT_TYST_MAX_MIN larmar SERVERN
+ * (klockan död, eller ingen täckning — då kan det bli ett larm i onödan, det är priset för att tystnad aldrig får betyda "allt väl").
+ */
+export const STILLA_MIN = 3;
+export const SVAR_SEK = 60;
+export const VAKT_TYST_MAX_MIN = 45;
+/** "Har sällskap" (markägaren, en kollega): klockan frågar inte på så länge. Fallavkänningen och Hem senast gäller som vanligt. */
 export const SALLSKAP_MIN = 60;
+export type KontrollOrsak = 'borta' | 'riskjobb' | 'motorsag';
+/** Varför larmet gick: klockan såg föraren ligga stilla utan att svara, servern hörde inget från klockan, eller inte hemma i tid. */
+export type LarmOrsak = 'stilla' | 'tyst' | 'hem';
 /** Körtid: fågelväg × 1,4 (vägfaktor) i 60 km/h, minst 10 minuter. Avsiktligt grovt och utan nätanrop — marginalen tar resten. */
 export const VAGFAKTOR = 1.4;
 export const SNITT_KMH = 60;
@@ -49,6 +56,7 @@ export type Pass = {
   kontroll_orsak?: KontrollOrsak | null;
   kontroll_start?: string | null;
   kontroll_senast?: string | null;
+  larm_orsak?: LarmOrsak | null;
 };
 
 type Frist = Pick<Pass, 'hem_senast' | 'avslutad_tid' | 'larm_tid'> & { kontroll_senast?: string | null };
@@ -76,10 +84,9 @@ export function skaLarma(p: Frist, nu: number): boolean {
   return !p.avslutad_tid && !p.larm_tid && nu >= larmGrans(p);
 }
 
-/** Nästa frist för "Allt bra?": KONTROLL_MIN till frågan + KONTROLL_SVAR_MIN att svara. */
-export const nastaKontroll = (nu: number, orsak: KontrollOrsak | null | undefined): string =>
-  new Date(nu + (kontrollIntervall(orsak) + KONTROLL_SVAR_MIN) * MIN).toISOString();
-export const sallskapKontroll = (nu: number): string => new Date(nu + (SALLSKAP_MIN + KONTROLL_SVAR_MIN) * MIN).toISOString();
+/** Serverns frist medan klockan vaktar: nästa livstecken senast om VAKT_TYST_MAX_MIN. */
+export const nastaKontroll = (nu: number): string => new Date(nu + VAKT_TYST_MAX_MIN * MIN).toISOString();
+export const sallskapKontroll = (nu: number): string => new Date(nu + Math.max(SALLSKAP_MIN, VAKT_TYST_MAX_MIN) * MIN).toISOString();
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Automatiken: maskinen och hembasen
@@ -171,14 +178,18 @@ export function fornamnAv(namn: string | null | undefined): string {
   return n ? n.split(/\s+/)[0] : 'En förare';
 }
 
+const vadGjorde = (o: KontrollOrsak | null | undefined): string =>
+  o === 'motorsag' ? 'Kör motorsåg' : o === 'riskjobb' ? 'Gör ett farligt jobb' : 'Är borta från maskinen';
+
 /** Pushen till admin och mottagarna. Säger vad som hänt och vad man ska göra — ring först. */
 export function larmText(p: Pass, namn: string | null): { title: string; body: string } {
   const vem = fornamnAv(namn);
-  const kontroll = p.kontroll_senast && p.kontroll_orsak && Date.parse(p.kontroll_senast) <= Date.parse(p.hem_senast) + LARM_EFTER_MIN * MIN;
-  if (kontroll) {
-    const vad = p.kontroll_orsak === 'motorsag' ? 'Började köra motorsåg' : p.kontroll_orsak === 'riskjobb' ? 'Började ett farligt jobb' : 'Gick från maskinen';
-    const pos = p.senaste_lat != null && p.senaste_lng != null && p.senaste_pos_tid ? `Senast sedd ${klockslag(p.senaste_pos_tid)}.` : 'Ingen position.';
-    return { title: `${vem} svarar inte`, body: `${vad} ${klockslag(p.kontroll_start ?? p.kontroll_senast!)} och svarar inte på Allt bra?. ${pos} Ring ${vem} nu.` };
+  const pos = p.senaste_lat != null && p.senaste_lng != null && p.senaste_pos_tid ? `Senast sedd ${klockslag(p.senaste_pos_tid)}.` : 'Ingen position.';
+  if (p.larm_orsak === 'stilla') {
+    return { title: `${vem} ligger stilla`, body: `${vadGjorde(p.kontroll_orsak)}. Har inte rört sig på ${STILLA_MIN} minuter och svarar inte. ${pos} Ring ${vem} nu.` };
+  }
+  if (p.larm_orsak === 'tyst') {
+    return { title: `${vem} hörs inte`, body: `${vadGjorde(p.kontroll_orsak)}. Klockan har inte hörts av på ${VAKT_TYST_MAX_MIN} minuter (död klocka eller ingen täckning). ${pos} Ring ${vem} nu.` };
   }
   const delar = [
     `Skulle vara hemma ${klockslag(p.hem_senast)} och har inte svarat.`,

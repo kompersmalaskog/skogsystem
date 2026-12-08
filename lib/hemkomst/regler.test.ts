@@ -110,14 +110,14 @@ describe('frågorna Allt bra?', () => {
     expect(skaLarma(p, Date.parse('2026-12-08T12:00:00.000Z'))).toBe(true);
     expect(larmGrans({ ...p, kontroll_senast: null })).toBe(hem + 15 * MIN);
   });
-  it('motorsåg frågar var 15:e minut, annars var 20:e, plus 2 minuter att svara', () => {
-    const t = Date.parse('2026-12-08T12:00:00.000Z');
-    expect(nastaKontroll(t, 'motorsag')).toBe('2026-12-08T12:17:00.000Z');
-    expect(nastaKontroll(t, 'borta')).toBe('2026-12-08T12:22:00.000Z');
+  it('medan klockan vaktar ska den höras av inom 45 minuter', () => {
+    expect(nastaKontroll(Date.parse('2026-12-08T12:00:00.000Z'))).toBe('2026-12-08T12:45:00.000Z');
   });
-  it('larmtexten säger vad föraren gjorde när frågorna inte besvarades', () => {
-    const t = larmText(pass({ kontroll_orsak: 'motorsag', kontroll_start: '2026-12-08T12:00:00.000Z', kontroll_senast: '2026-12-08T12:17:00.000Z' }), 'Martin');
-    expect(t.title).toBe('Martin svarar inte');
-    expect(t.body).toContain('Började köra motorsåg 13:00');
+  it('larmtexten säger varför: stilla, tyst klocka eller inte hemma', () => {
+    const stilla = larmText(pass({ kontroll_orsak: 'motorsag', larm_orsak: 'stilla' }), 'Martin');
+    expect(stilla.title).toBe('Martin ligger stilla');
+    expect(stilla.body).toBe('Kör motorsåg. Har inte rört sig på 3 minuter och svarar inte. Ingen position. Ring Martin nu.');
+    expect(larmText(pass({ kontroll_orsak: 'borta', larm_orsak: 'tyst' }), 'Martin').title).toBe('Martin hörs inte');
+    expect(larmText(pass({ larm_orsak: 'hem' }), 'Martin').title).toBe('Martin har inte kommit hem');
   });
 });

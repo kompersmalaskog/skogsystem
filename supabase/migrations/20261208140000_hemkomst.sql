@@ -16,8 +16,10 @@ create table if not exists public.hemkomst_pass (
   startad_tid     timestamptz not null default now(),
   hem_senast      timestamptz not null,
   avslutad_tid    timestamptz,
-  -- Sätts av servern när larmet köas; en gång per pass. Förlänger föraren efter larmet nollställs den inte (larmet har gått).
+  -- Sätts när larmet går; ett svar från föraren efter larmet nollställer den (larmar igen om hen tystnar på nytt).
   larm_tid        timestamptz,
+  -- 'stilla' = klockan såg föraren ligga stilla utan att svara, 'tyst' = klockan hördes inte av, 'hem' = inte hemma i tid.
+  larm_orsak      text check (larm_orsak in ('stilla', 'tyst', 'hem')),
   -- Senast kända position (klockans GPS när hen tryckte något). Null = klockan gav ingen position.
   senaste_lat     double precision,
   senaste_lng     double precision,
@@ -31,8 +33,9 @@ create table if not exists public.hemkomst_pass (
   senaste_maskin_tid timestamptz,
   maskin_lat      double precision,
   maskin_lng      double precision,
-  -- Frågorna "Allt bra?": medan föraren är borta från maskinen, gör ett farligt jobb eller kör motorsåg ska ett svar komma före kontroll_senast.
-  -- Null = inga frågor just nu. Servern larmar när tiden passerat utan svar, precis som för Hem senast.
+  -- Klockans vakt: medan föraren är borta från maskinen, gör ett farligt jobb eller kör motorsåg känner klockan efter rörelse och
+  -- frågar bara när hen legat stilla. Klockan säger tyst "jag lever"; kontroll_senast = när servern senast ska ha hört det.
+  -- Null = ingen vakt just nu.
   kontroll_orsak  text check (kontroll_orsak in ('borta', 'riskjobb', 'motorsag')),
   kontroll_start  timestamptz,
   kontroll_senast timestamptz,
