@@ -1,0 +1,4434 @@
+{
+ "kallor": {
+  "planering": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "planering + vägsymbol-spöke": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.5,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.5,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy Giant (skördare, Klar på två symboler)": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.809,
+       "dist": 182,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.659,
+       "dist": 262,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.678,
+       "dist": 252,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.593,
+       "dist": 297,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.708,
+       "dist": 236,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 0.693,
+       "dist": 244,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.494,
+       "dist": 350,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.696,
+       "dist": 242,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 0.828,
+       "dist": 172,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.657,
+       "dist": 263,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.49,
+       "dist": 352,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.4,
+       "dist": 475,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.539,
+       "dist": 326,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 142,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 0.824,
+       "dist": 174,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 246,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 287,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 407,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 47,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 0.964,
+       "dist": 99,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy Giant, prickarna släckta i lagerväljaren": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.809,
+       "dist": 182,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.659,
+       "dist": 262,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.678,
+       "dist": 252,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.593,
+       "dist": 297,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.708,
+       "dist": 236,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 0.693,
+       "dist": 244,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.494,
+       "dist": 350,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.696,
+       "dist": 242,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 0.828,
+       "dist": 172,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.657,
+       "dist": 263,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.49,
+       "dist": 352,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.4,
+       "dist": 475,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.539,
+       "dist": 326,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 142,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 0.824,
+       "dist": 174,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 246,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 287,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 407,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy skotare (ingen dämpning)": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.809,
+       "dist": 182,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.659,
+       "dist": 262,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.678,
+       "dist": 252,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.593,
+       "dist": 297,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.708,
+       "dist": 236,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 0.693,
+       "dist": 244,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.494,
+       "dist": 350,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.696,
+       "dist": 242,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 0.828,
+       "dist": 172,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.657,
+       "dist": 263,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.49,
+       "dist": 352,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.4,
+       "dist": 475,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.539,
+       "dist": 326,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 142,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 0.824,
+       "dist": 174,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 246,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 287,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 407,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 47,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 0.964,
+       "dist": 99,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy utan GPS-position": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy 25 m från bron (inom fällningsradien), Klar på bro och naturhörna": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.35,
+       "dist": 25,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.4,
+       "dist": 426,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.779,
+       "dist": 198,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.4,
+       "dist": 418,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.961,
+       "dist": 101,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 1,
+       "dist": 72,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.507,
+       "dist": 343,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.876,
+       "dist": 146,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 0.35,
+       "dist": 5,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.35,
+       "dist": 412,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.4,
+       "dist": 475,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.531,
+       "dist": 330,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.4,
+       "dist": 426,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 313,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 1,
+       "dist": 30,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 414,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 267,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 291,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 167,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": 77,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy 35 m från bron (mellan 30 och 40 m)": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 1,
+       "dist": 35,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.4,
+       "dist": 427,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.76,
+       "dist": 208,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.4,
+       "dist": 410,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.976,
+       "dist": 93,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 1,
+       "dist": 71,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.49,
+       "dist": 352,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.895,
+       "dist": 136,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 1,
+       "dist": 14,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.4,
+       "dist": 414,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.4,
+       "dist": 468,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.516,
+       "dist": 338,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.4,
+       "dist": 417,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 312,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 1,
+       "dist": 40,
+       "nearby": true,
+       "withinRadius": true,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 414,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 276,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 300,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 163,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": 76,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "körvy 100 m från bron (nära men utanför radien)": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.963,
+       "dist": 100,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.4,
+       "dist": 436,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.642,
+       "dist": 271,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.468,
+       "dist": 364,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 1,
+       "dist": 62,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 0.968,
+       "dist": 97,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.4,
+       "dist": 413,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 1,
+       "dist": 79,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 1,
+       "dist": 78,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.4,
+       "dist": 434,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.4,
+       "dist": 421,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.413,
+       "dist": 393,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.466,
+       "dist": 365,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 316,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 0.955,
+       "dist": 104,
+       "nearby": true,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 421,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 336,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 363,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 148,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 0.961,
+       "dist": 101,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "minikarta (körvy, annan position)": [
+   {
+    "type": "FeatureCollection",
+    "features": [
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "bridge",
+       "id": "m1",
+       "opacity": 0.88,
+       "dist": 144,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4718158450276,
+        56.29862527444749
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m2",
+       "opacity": 0.507,
+       "dist": 343,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471848031388546,
+        56.30244986324979
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m3",
+       "opacity": 0.64,
+       "dist": 272,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "bada"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.469157680764809,
+        56.29916698404313
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "culturemonument",
+       "id": "m4",
+       "opacity": 0.601,
+       "dist": 293,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47735189911058,
+        56.301077849759636
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m5",
+       "opacity": 0.85,
+       "dist": 160,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473510993370837,
+        56.29806856366304
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "felloutside",
+       "id": "m6",
+       "opacity": 0.805,
+       "dist": 184,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472357648770217,
+        56.29798522372525
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m7",
+       "opacity": 0.409,
+       "dist": 395,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467164915870674,
+        56.2999140670569
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m8",
+       "opacity": 0.854,
+       "dist": 158,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.474444397838317,
+        56.29818321560603
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "manualfelling",
+       "id": "m9",
+       "opacity": 0.914,
+       "dist": 126,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472169894998022,
+        56.29865944382198
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m10",
+       "opacity": 0.499,
+       "dist": 347,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.470850254199172,
+        56.30225341911071
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "naturecorner",
+       "id": "m11",
+       "opacity": 0.492,
+       "dist": 351,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.47807072783841,
+        56.301408114027396
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m12",
+       "opacity": 0.4,
+       "dist": 454,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467894473385487,
+        56.29688394597586
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m13",
+       "opacity": 0.574,
+       "dist": 307,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.478022448296988,
+        56.30069686718687
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m14",
+       "opacity": 1,
+       "dist": 220,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472631232838271,
+        56.30142894901185
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "note",
+       "id": "m15",
+       "opacity": 0.886,
+       "dist": 141,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.471756836699194,
+        56.29871159081163
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m16",
+       "opacity": 1,
+       "dist": 326,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.472153801817548,
+        56.302345688327556
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m17",
+       "opacity": 1,
+       "dist": 324,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.468277920232241,
+        56.29961047156924
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "warning",
+       "id": "m18",
+       "opacity": 1,
+       "dist": 403,
+       "nearby": false,
+       "withinRadius": false,
+       "kommentar": null
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.467728177187258,
+        56.297842355260464
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "highstump",
+       "id": 1795536165549,
+       "opacity": 1,
+       "dist": 49,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "viktigt"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473494900190364,
+        56.299952046257125
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "eternitytree",
+       "id": "m-ev1",
+       "opacity": 1,
+       "dist": 75,
+       "nearby": false,
+       "withinRadius": false,
+       "liten": true,
+       "kommentar": "text"
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.4723683775572,
+        56.29931211459194
+       ]
+      }
+     },
+     {
+      "type": "Feature",
+      "properties": {
+       "type": "odlingsrose",
+       "id": "m-ro1",
+       "opacity": 1,
+       "dist": null,
+       "nearby": false,
+       "withinRadius": false,
+       "prick": true
+      },
+      "geometry": {
+       "type": "Point",
+       "coordinates": [
+        14.473344697172609,
+        56.29913948186366
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "objektet saknar position": [
+   {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  ]
+ },
+ "lager": {
+  "markers-layer": {
+   "id": "markers-layer",
+   "type": "symbol",
+   "source": "markers-source",
+   "layout": {
+    "icon-image": [
+     "concat",
+     "marker-",
+     [
+      "get",
+      "type"
+     ]
+    ],
+    "icon-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.15,
+     12,
+     0.2,
+     13,
+     0.3,
+     14,
+     0.4,
+     15,
+     0.5,
+     16,
+     0.6,
+     17,
+     0.75
+    ],
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true,
+    "icon-padding": 2,
+    "icon-pitch-alignment": "viewport",
+    "icon-rotation-alignment": "viewport",
+    "icon-anchor": "center",
+    "symbol-placement": "point",
+    "symbol-z-order": "auto",
+    "symbol-sort-key": [
+     "case",
+     [
+      "in",
+      [
+       "get",
+       "type"
+      ],
+      [
+       "literal",
+       [
+        "powerline",
+        "warning",
+        "steep",
+        "groundcable"
+       ]
+      ]
+     ],
+     2,
+     1
+    ]
+   },
+   "filter": [
+    "!=",
+    [
+     "get",
+     "prick"
+    ],
+    true
+   ],
+   "paint": {
+    "icon-opacity": [
+     "number",
+     [
+      "get",
+      "opacity"
+     ],
+     1
+    ],
+    "icon-opacity-transition": {
+     "duration": 300
+    }
+   }
+  },
+  "markers-prick": {
+   "id": "markers-prick",
+   "type": "circle",
+   "source": "markers-source",
+   "filter": [
+    "==",
+    [
+     "get",
+     "prick"
+    ],
+    true
+   ],
+   "paint": {
+    "circle-radius": 5,
+    "circle-color": [
+     "match",
+     [
+      "get",
+      "type"
+     ],
+     "eternitytree",
+     "#30D158",
+     "odlingsrose",
+     "#B5651D",
+     "#30D158"
+    ],
+    "circle-opacity": 1,
+    "circle-stroke-width": 1.5,
+    "circle-stroke-color": "#1a1a1a",
+    "circle-stroke-opacity": 1,
+    "circle-pitch-alignment": "viewport"
+   }
+  },
+  "markers-korvy-label": {
+   "id": "markers-korvy-label",
+   "type": "symbol",
+   "source": "markers-source",
+   "filter": [
+    "match",
+    [
+     "get",
+     "type"
+    ],
+    [
+     "powerline",
+     "warning",
+     "steep",
+     "groundcable"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "match",
+     [
+      "get",
+      "type"
+     ],
+     "powerline",
+     "El-ledning",
+     "warning",
+     "Varning",
+     "steep",
+     "Brant",
+     "groundcable",
+     "Markkabel",
+     ""
+    ],
+    "text-size": 14,
+    "text-offset": [
+     0,
+     1.2
+    ],
+    "text-anchor": "top",
+    "text-allow-overlap": true,
+    "text-ignore-placement": true,
+    "text-pitch-alignment": "viewport",
+    "text-rotation-alignment": "viewport",
+    "text-font": [
+     "Open Sans Semibold",
+     "Open Sans Regular",
+     "Arial Unicode MS Regular"
+    ],
+    "visibility": "none"
+   },
+   "paint": {
+    "text-color": "#fff",
+    "text-halo-color": "rgba(0,0,0,0.6)",
+    "text-halo-width": 1.2
+   }
+  },
+  "markers-hit": {
+   "id": "markers-hit",
+   "type": "circle",
+   "source": "markers-source",
+   "paint": {
+    "circle-radius": [
+     "case",
+     [
+      "all",
+      [
+       "has",
+       "kommentar"
+      ],
+      [
+       "!=",
+       [
+        "get",
+        "kommentar"
+       ],
+       null
+      ]
+     ],
+     44,
+     22
+    ],
+    "circle-color": "rgba(0,0,0,0)"
+   }
+  }
+ },
+ "miniLager": {
+  "markers-layer": {
+   "layout": {
+    "icon-image": [
+     "concat",
+     "marker-",
+     [
+      "get",
+      "type"
+     ]
+    ],
+    "icon-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.12,
+     12,
+     0.16,
+     13,
+     0.24,
+     14,
+     0.32,
+     15,
+     0.4,
+     16,
+     0.48,
+     17,
+     0.6
+    ],
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true,
+    "icon-padding": 2,
+    "icon-pitch-alignment": "viewport",
+    "icon-rotation-alignment": "viewport",
+    "icon-anchor": "center",
+    "symbol-placement": "point",
+    "symbol-z-order": "auto",
+    "symbol-sort-key": [
+     "case",
+     [
+      "in",
+      [
+       "get",
+       "type"
+      ],
+      [
+       "literal",
+       [
+        "powerline",
+        "warning",
+        "steep",
+        "groundcable"
+       ]
+      ]
+     ],
+     2,
+     1
+    ]
+   },
+   "paint": {
+    "icon-opacity": [
+     "number",
+     [
+      "get",
+      "opacity"
+     ],
+     1
+    ],
+    "icon-opacity-transition": {
+     "duration": 300
+    }
+   },
+   "filter": [
+    "!=",
+    [
+     "get",
+     "prick"
+    ],
+    true
+   ],
+   "id": "markers-layer",
+   "type": "symbol",
+   "source": "markers-source"
+  },
+  "markers-prick": {
+   "layout": {},
+   "paint": {
+    "circle-radius": 5,
+    "circle-color": [
+     "match",
+     [
+      "get",
+      "type"
+     ],
+     "eternitytree",
+     "#30D158",
+     "odlingsrose",
+     "#B5651D",
+     "#30D158"
+    ],
+    "circle-opacity": 1,
+    "circle-stroke-width": 1.5,
+    "circle-stroke-color": "#1a1a1a",
+    "circle-stroke-opacity": 1,
+    "circle-pitch-alignment": "viewport"
+   },
+   "filter": [
+    "==",
+    [
+     "get",
+     "prick"
+    ],
+    true
+   ],
+   "id": "markers-prick",
+   "type": "circle",
+   "source": "markers-source"
+  },
+  "markers-korvy-label": {
+   "layout": {
+    "text-field": "",
+    "text-size": 14,
+    "text-offset": [
+     0,
+     1.2
+    ],
+    "text-anchor": "top",
+    "text-allow-overlap": true,
+    "text-ignore-placement": true,
+    "text-pitch-alignment": "viewport",
+    "text-rotation-alignment": "viewport",
+    "text-font": [
+     "Open Sans Semibold",
+     "Open Sans Regular",
+     "Arial Unicode MS Regular"
+    ],
+    "visibility": "none"
+   },
+   "paint": {
+    "text-color": "#fff",
+    "text-halo-color": "rgba(0,0,0,0.6)",
+    "text-halo-width": 1.2
+   },
+   "filter": [
+    "match",
+    [
+     "get",
+     "type"
+    ],
+    [
+     "powerline",
+     "warning",
+     "steep",
+     "groundcable"
+    ],
+    true,
+    false
+   ],
+   "id": "markers-korvy-label",
+   "type": "symbol",
+   "source": "markers-source"
+  },
+  "markers-hit": {
+   "layout": {},
+   "paint": {
+    "circle-radius": [
+     "case",
+     [
+      "all",
+      [
+       "has",
+       "kommentar"
+      ],
+      [
+       "!=",
+       [
+        "get",
+        "kommentar"
+       ],
+       null
+      ]
+     ],
+     44,
+     22
+    ],
+    "circle-color": "rgba(0,0,0,0)"
+   },
+   "id": "markers-hit",
+   "type": "circle",
+   "source": "markers-source"
+  }
+ }
+}
