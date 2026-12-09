@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 
-let jag: { id: string; roll: 'admin' | 'forare' } = { id: 'm', roll: 'admin' };
+let jag: { id: string; roll: 'admin' | 'forare'; maskin_id?: string | null } = { id: 'm', roll: 'admin' };
 vi.mock('@/lib/CurrentMedarbetareContext', () => ({ useCurrentMedarbetare: () => ({ medarbetare: jag, loading: false }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 vi.mock('@/lib/enhetMaskin', () => ({ hamtaEnhetMaskin: () => null }));
@@ -29,7 +29,15 @@ vi.mock('@/lib/arbetsmiljo/kemikalier', async (orig) => ({
   bladLank: async (_sb: unknown, s: string) => { lankar.push(s); return `https://signerad.example/${s}`; },
   bytBlad: async (...a: unknown[]) => { bytta.push(a.slice(1)); return null; },
   sparaKoder: async (...a: unknown[]) => { sparat.push(a.slice(1)); return true; },
+  minPlats: async (_sb: unknown, id: string, plats: string, lagg: boolean) => {
+    minaAnrop.push([id, plats, lagg]);
+    if (minSvar) return minSvar;
+    const k = lista!.find(x => x.id === id)!;
+    return { platser: lagg ? [...(k.platser ?? []), plats] : (k.platser ?? []).filter((x: string) => x !== plats) };
+  },
 }));
+const minaAnrop: unknown[][] = [];
+let minSvar: any = null;
 const gjort: unknown[][] = [];
 let gjorda: any[] = [];
 vi.mock('@/lib/arbetsmiljo/arshjul', async (orig) => ({
@@ -52,7 +60,7 @@ import Kemikalier from './Kemikalier';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let el: HTMLDivElement;
 beforeEach(() => {
-  jag = { id: 'm', roll: 'admin' }; lasSvar = { ok: false, olaslig: true }; sokSvar = { status: 'inget' }; sokningar.length = 0; bytta.length = 0; sparat.length = 0; tillagda.length = 0; andradePlatser.length = 0; platserSvar = PLATSER; lankar.length = 0; gjort.length = 0; gjorda = [];
+  jag = { id: 'm', roll: 'admin' }; minaAnrop.length = 0; minSvar = null; lasSvar = { ok: false, olaslig: true }; sokSvar = { status: 'inget' }; sokningar.length = 0; bytta.length = 0; sparat.length = 0; tillagda.length = 0; andradePlatser.length = 0; platserSvar = PLATSER; lankar.length = 0; gjort.length = 0; gjorda = [];
   lista = [
     { id: 'a', namn: 'Hydraulolja', varFinns: null, platser: ['maskin:PONS'], sdbSokvag: 'a/1.pdf', sdbTid: '2026-11-01T10:00:00Z', hKoder: [] },
     { id: 'b', namn: 'Avfettning', varFinns: null, sdbSokvag: null, sdbTid: null },
@@ -303,5 +311,63 @@ describe('Kemikalier', () => {
     await klick('[data-kem="a"]');
     await klick('[data-kem-var]');
     expect(q('[data-kem-andra-platser]')).toBeNull();
+  });
+
+  it('FINNS HOS MIG OCKSÅ: föraren lägger till sin maskin med ett tryck, och kan ta bort den igen', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min]')!.textContent).toContain('Finns i Wisent också');
+    await klick('[data-kem-min-lagg="maskin:A030353"]');
+    expect(minaAnrop).toEqual([['a', 'maskin:A030353', true]]);
+    expect(q('[data-kem-min-har="maskin:A030353"]')!.textContent).toContain('Finns i Wisent');
+    await klick('[data-kem-min-bort="maskin:A030353"]');
+    expect(minaAnrop[1]).toEqual(['a', 'maskin:A030353', false]);
+    expect(q('[data-kem-min-lagg="maskin:A030353"]')).not.toBeNull();
+    // Andra platser bakom ett tryck, bara att lägga till
+    expect(q('[data-kem-min-andra]')).toBeNull();
+    await klick('[data-kem-min-annan]');
+    expect(q('[data-kem-min-andra] [data-kem-min-lagg="plats:p1"]')).not.toBeNull();
+    // Giant har den redan — den står inte som val
+    expect(q('[data-kem-min-andra] [data-kem-min-lagg="maskin:PONS"]')).toBeNull();
+  });
+
+  it('en förare utan egen maskin väljer var hen har den; en plats hen inte äger går inte att ta bort', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: null };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min-andra]')).not.toBeNull();
+    expect(q('[data-kem-min-bort]')).toBeNull();
+    await klick('[data-kem-min-lagg="plats:p1"]');
+    expect(minaAnrop).toEqual([['a', 'plats:p1', true]]);
+  });
+
+  it('går det inte att spara säger det varför', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    minSvar = { fel: 'Kunde inte spara just nu. Försök igen.' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    await klick('[data-kem-min-lagg="maskin:A030353"]');
+    expect(q('[role="alert"]')!.textContent).toContain('Kunde inte spara');
+    expect(q('[data-kem-min-har]')).toBeNull();
+  });
+
+  it('admin har platsväljaren och ser inte "Har du den också?"', async () => {
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min]')).toBeNull();
+  });
+
+  it('ÄR DET DEN HÄR?: när man lägger till föreslås det som redan finns, och ett tryck öppnar den', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem-ny]');
+    expect(q('[data-kem-forslag]')).toBeNull();
+    await skriv('Vad heter den?', 'hydraul');
+    await vanta();
+    expect(q('[data-kem-forslag]')!.textContent).toContain('Hydraulolja');
+    await klick('[data-kem-forslag-rad="a"]');
+    expect(q('[data-kem-spara]')).toBeNull();
+    expect(q('[data-kem-min-lagg="maskin:A030353"]')).not.toBeNull();
   });
 });

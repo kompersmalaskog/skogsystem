@@ -20,7 +20,7 @@ import { AVSTAND, FARG, INAKTIV, KNAPP, RADIE, ROT_MIN_HOJD, TYP, VY_ROT, design
 import { komprimeraMarkeringFoto } from '@/lib/markeringFoto';
 import {
   CMR_REGEL, PIKTOGRAM_NAMN, andraPlatser, arCmr, bildFel, bladLank, bytBlad, faraRad, faror, filFel, gransvardeText, grupperaPaPlats,
-  hamtaKemikalier, hamtaPlatser, laggTill, maskinNyckel, mejlLank, ordna, piktogram, piktogramBild, platsText, radUnder, sparaKoder, svar,
+  hamtaKemikalier, hamtaPlatser, laggTill, liknande, maskinNyckel, mejlLank, minPlats, minaPlatser, ordna, piktogram, piktogramBild, platsText, radUnder, sparaKoder, svar,
   svarUnder, taBort, type Kemikalie, type Piktogram, type Plats,
 } from '@/lib/arbetsmiljo/kemikalier';
 import { lasEtikettApi, lasKoderApi, sokBladApi, type Blad, type SokSvar } from '@/lib/arbetsmiljo/hittaBlad';
@@ -198,6 +198,21 @@ export default function Kemikalier() {
     return id ? maskinNyckel(id) : null;
   })();
   const platsLista = Array.isArray(platser) ? platser : [];
+  // Förarens egna platser (maskinen och bilen). Ta bort får man bara det databasen räknar som ens eget:
+  // medarbetarradens maskin eller en bil där man är ansvarig.
+  const serverMaskin = medarbetare?.maskin_id ? maskinNyckel(medarbetare.maskin_id) : null;
+  const mina = minaPlatser(platsLista, [egenMaskin, serverMaskin], medarbetare?.id ?? null);
+  const kanTaBort = (p: Plats) => p.nyckel === serverMaskin || (!!medarbetare?.id && p.ansvarig === medarbetare.id);
+  const [visaAndra, setVisaAndra] = useState(false);
+
+  const vaxlaMin = async (id: string, plats: string, laggTill: boolean) => {
+    setSparar(true); setFel(null);
+    const r = await minPlats(supabase, id, plats, laggTill);
+    setSparar(false);
+    if ('fel' in r) { setFel(r.fel); return; }
+    setData(d => d && d !== 'fel' ? { ...d, lista: d.lista.map(k => k.id === id ? { ...k, platser: r.platser } : k) } : d);
+    setVisaAndra(false);
+  };
 
   const vald = data && data !== 'fel' && valdId ? data.lista.find(k => k.id === valdId) ?? null : null;
 
@@ -243,7 +258,7 @@ export default function Kemikalier() {
 
   const stang = () => {
     sokNr.current++;
-    setValdId(null); setNy(false); setAndraVal(null); setBekraftaBort(false); setFel(null); setFil(null); setFoto(null); setNamn(''); setValdaPlatser([]);
+    setValdId(null); setNy(false); setAndraVal(null); setVisaAndra(false); setBekraftaBort(false); setFel(null); setFil(null); setFoto(null); setNamn(''); setValdaPlatser([]);
     setSok(null); setTillverkare(null); setBladKalla(null); setFilBlad(null);
   };
 
@@ -431,6 +446,45 @@ export default function Kemikalier() {
           {piktogram(vald.hKoder).length > 0 && (
             <div style={{ marginBottom: AVSTAND.l }}><Symboler koder={vald.hKoder} stor /></div>
           )}
+          {!arAdmin && kravPlats && (() => {
+            const har = new Set(vald.platser ?? []);
+            const andra = platsLista.filter(p => !har.has(p.nyckel) && !mina.some(m => m.nyckel === p.nyckel));
+            return (
+              <Sektion rubrik="Har du den också?" kort={false} not={mina.length ? undefined : 'Tryck där du har den.'}>
+                <div data-kem-min style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
+                  {mina.map(p => har.has(p.nyckel) ? (
+                    <div key={p.nyckel} data-kem-min-har={p.nyckel}
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+                      <span style={{ ...TYP.text, color: FARG.gron }}>✓ Finns i {p.namn}</span>
+                      {kanTaBort(p) && (
+                        <button type="button" data-kem-min-bort={p.nyckel} disabled={sparar}
+                          onClick={() => void vaxlaMin(vald.id, p.nyckel, false)}
+                          style={{ ...KNAPP.tertiar, width: 'auto' }}>Ta bort</button>
+                      )}
+                    </div>
+                  ) : (
+                    <button key={p.nyckel} type="button" data-kem-min-lagg={p.nyckel} disabled={sparar}
+                      onClick={() => void vaxlaMin(vald.id, p.nyckel, true)}
+                      style={{ ...KNAPP.sekundar, width: '100%', ...(sparar ? INAKTIV : {}) }}>Finns i {p.namn} också</button>
+                  ))}
+                  {andra.length > 0 && (mina.length && !visaAndra ? (
+                    <button type="button" data-kem-min-annan onClick={() => setVisaAndra(true)}
+                      style={{ ...KNAPP.tertiar, width: 'auto', alignSelf: 'flex-start' }}>Någon annanstans</button>
+                  ) : (
+                    <div data-kem-min-andra style={{ display: 'flex', flexWrap: 'wrap', gap: AVSTAND.s }}>
+                      {andra.map(p => (
+                        <button key={p.nyckel} type="button" data-kem-min-lagg={p.nyckel} disabled={sparar}
+                          onClick={() => void vaxlaMin(vald.id, p.nyckel, true)}
+                          style={{ ...KNAPP.sekundar, width: 'auto', minHeight: 44, padding: `0 ${AVSTAND.m}px`, ...(sparar ? INAKTIV : {}) }}>
+                          {p.namn}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </Sektion>
+            );
+          })()}
           {faror(vald.hKoder).length > 0 && (
             <Sektion rubrik="Det här är farligt" kort={false}>
               {faror(vald.hKoder).map((f, i, alla) => (
@@ -509,6 +563,21 @@ export default function Kemikalier() {
               onTryck={() => fotoRef.current?.click()} />
           </Sektion>
           <Falt etikett="Vad heter den?" value={namn} onChange={setNamn} placeholder="T.ex. Hydraulolja Biohyd 46" />
+          {data && data !== 'fel' && (() => {
+            const forslag = liknande(data.lista, namn);
+            if (!forslag.length) return null;
+            return (
+              <div data-kem-forslag>
+                <Sektion rubrik="Är det den här?" not="Finns den redan räcker det att trycka på den och säga var du har den.">
+                  {forslag.map((k, i) => (
+                    <Rad key={k.id} titel={k.namn} pil sista={i === forslag.length - 1} attr={{ 'data-kem-forslag-rad': k.id }}
+                      under={platsText(k, platsLista) ?? undefined}
+                      onTryck={() => { const id = k.id; stang(); setValdId(id); }} />
+                  ))}
+                </Sektion>
+              </div>
+            );
+          })()}
           <Sektion rubrik="Var finns den?" kort={false} not={kravPlats ? 'Tryck på alla ställen där den finns.' : undefined}>
             {kravPlats ? <PlatsVal platser={platsLista} valda={valdaPlatser} onChange={setValdaPlatser} />
               : platser === 'fel' ? (
