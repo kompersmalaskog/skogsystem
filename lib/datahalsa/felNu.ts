@@ -97,6 +97,11 @@ export function laktText(s: FelSerie): string {
   return s.filtyp === 'HPR' ? 'Läkt – nästa fil skrev in allt' : 'Läkt – en senare fil gick in utan fel'
 }
 
+/** Molnet har filen men importdatorn har inte tagit in den på två timmar (import_larm_kontroll, maskinfil_inkorg). */
+const VANTAR_PA_DATORN = /väntar på importdatorn/i
+export const GOR_VANTAR_PA_DATORN =
+  'Starta importdatorn, eller starta om den om den redan är på. Filerna ligger säkert i molnet och går in av sig själva.'
+
 export function felNu(d: FelNuIn): FelNu {
   const problem: Problem[] = []
   const uppgifter: Problem[] = []
@@ -116,7 +121,8 @@ export function felNu(d: FelNuIn): FelNu {
       for (const [i, r] of (rader.length > 0 ? rader : ['Importen felar']).entries()) {
         problem.push({
           id: `live:${i}`, sektion: 'filer', text: r,
-          gor: /kolla|väntar/i.test(r) ? null : `Kolla importdatorn om det inte går över med nästa fil.${startade && i === 0 ? ` ${startade}.` : ''}`,
+          gor: VANTAR_PA_DATORN.test(r) ? GOR_VANTAR_PA_DATORN
+            : /kolla|väntar/i.test(r) ? null : `Kolla importdatorn om det inte går över med nästa fil.${startade && i === 0 ? ` ${startade}.` : ''}`,
           lasfel: false,
         })
       }
