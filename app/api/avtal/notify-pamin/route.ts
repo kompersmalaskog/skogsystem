@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { kravRoll, ADMIN_ROLLER } from "@/lib/auth/server";
 import { createClient } from "@supabase/supabase-js";
+import { skickaPushTillMedarbetare } from "@/lib/push/skickaTillMedarbetare";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,10 +11,19 @@ export const maxDuration = 60;
  * POST /api/avtal/notify-pamin
  *
  * Kollar alla aktiva avtal med slut_datum 30/7/0 dagar bort. För varje
- * match som inte redan notifierats, skickar push till admin via
- * /api/notify. Bokför i avtal_pamin_skickad.
+ * match som inte redan notifierats, skickar push till alla admin. Bokför i
+ * avtal_pamin_skickad.
  *
- * Autentisering: Bearer <AVTAL_NOTIFY_SECRET>.
+ * Schema: Vercel-cron (vercel.json, 05:10 UTC) → Bearer CRON_SECRET, den enda bearer som middleware släpper igenom
+ * utan session. Det gamla pg_cron-jobbet avtal-daily-notify skickade aldrig något: vault-secrets avtal_notify_* fanns
+ * inte, så funktionen returnerade NULL varje dag medan cron-loggen sa "succeeded". AVTAL_NOTIFY_SECRET accepteras
+ * fortfarande för manuell körning med bearer, men middleware släpper inte igenom den — en manuell körning görs som
+ * inloggad admin.
+ *
+ * Pushen skickas DIREKT härifrån (lib/push/skickaTillMedarbetare), inte via fetch till /api/notify: den rutten kräver
+ * en inloggad admin, fetchen bar ingen session och fick 401 varje gång — medan rutten ändå räknade utskicket som lyckat
+ * och bokförde påminnelsen som skickad. Bokföringen sker nu bara när minst en admin faktiskt fick pushen; fick ingen
+ * den svarar rutten 500 så det syns i cron-loggen, och påminnelsen kan skickas om samma dag.
  */
 
 const KATEGORI_LABEL: Record<string, string> = {
@@ -33,11 +43,11 @@ function addDagar(dagar: number) {
 }
 
 export async function POST(req: NextRequest) {
-  const url = new URL(req.url);
-  const secret = process.env.AVTAL_NOTIFY_SECRET;
   const auth = req.headers.get("authorization") || "";
-  // Bearer-hemligheten (pg_cron) ELLER en inloggad admin (manuell körning). Ingen nyckel i URL:en.
-  if (!secret || auth !== `Bearer ${secret}`) {
+  // CRON_SECRET = Vercel-cron; AVTAL_NOTIFY_SECRET = manuell med bearer; annars en inloggad admin. Ingen nyckel i URL:en.
+  const godkand = [process.env.CRON_SECRET, process.env.AVTAL_NOTIFY_SECRET]
+    .some((s) => s && auth === `Bearer ${s}`);
+  if (!godkand) {
     const vakt = await kravRoll(ADMIN_ROLLER);
     if (!vakt.ok) return vakt.res;
   }
@@ -68,6 +78,7 @@ export async function POST(req: NextRequest) {
 
   const utskick: any[] = [];
   const hoppade: any[] = [];
+  const ejLevererade: any[] = [];
 
   for (const a of avtalLista || []) {
     if (!a.slut_datum) continue;
@@ -88,24 +99,19 @@ export async function POST(req: NextRequest) {
       : `${KATEGORI_LABEL[a.kategori] || 'Avtal'} ${träff.label} — ${a.namn}`;
     const body = `${a.leverantor ? a.leverantor + " · " : ""}${a.slut_datum}`;
 
+    let levererad = false;
     for (const m of mottagare || []) {
       try {
-        await fetch(`${url.origin}/api/notify`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            medarbetare_id: m.id,
-            title,
-            body,
-            url: "/avtal",
-          }),
-        });
-        utskick.push({ avtal_id: a.id, mottagare: m.namn });
+        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/avtal", tag: `avtal-pamin-${a.id}-${träff.dagar}` });
+        utskick.push({ avtal_id: a.id, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
+        if (u.ok) levererad = true;
       } catch (e: any) {
-        utskick.push({ avtal_id: a.id, mottagare: m.namn, fel: e?.message });
+        utskick.push({ avtal_id: a.id, mottagare: m.namn, ok: false, fel: e?.message || String(e) });
       }
     }
 
+    // Bokför bara när någon fick pushen. Annars är påminnelsen inte skickad, och en omkörning samma dag ska få försöka igen.
+    if (!levererad) { ejLevererade.push({ avtal_id: a.id, datum: a.slut_datum, dagar_fore: träff.dagar }); continue; }
     await supabase.from("avtal_pamin_skickad").insert({
       avtal_id: a.id,
       datum: a.slut_datum,
@@ -113,13 +119,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // En påminnelse som skulle gått ut idag men inte nådde någon är ett fel — status 500 syns i cron-loggen.
+  const ok = ejLevererade.length === 0;
+  if (!ok) console.error("[avtal/notify-pamin] ingen fick pushen för:", JSON.stringify(ejLevererade));
   return NextResponse.json({
-    ok: true,
+    ok,
     idag: idagStr(),
     utskick_antal: utskick.length,
     hoppade_antal: hoppade.length,
+    ej_levererade_antal: ejLevererade.length,
     utskick,
-  });
+    hoppade,
+    ej_levererade: ejLevererade,
+  }, { status: ok ? 200 : 500 });
 }
 
 export async function GET(req: NextRequest) { return POST(req); }
