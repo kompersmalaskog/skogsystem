@@ -80,11 +80,11 @@ describe('pil', () => {
     }
   });
   it('en enkel pil byggs av nyPil, sparar historik, läggs sist och läget släpps', () => {
-    const { klick, anrop } = bygg({ isArrowMode: true, arrowType: 'drivedirection' });
+    const { klick, anrop } = bygg({ isArrowMode: true, arrowType: 'korpil' });
     klick(e(56.5, 14.5));
     expect(anrop.map((x) => x[0])).toEqual(['historik', 'setMarkers', 'arrowMode', 'arrowType']);
     const ny = anrop[1][1][1];
-    expect(ny).toMatchObject({ isArrow: true, arrowType: 'drivedirection', rotation: 0, x: 145, y: 565, lat: 56.5, lng: 14.5 });
+    expect(ny).toMatchObject({ isArrow: true, arrowType: 'korpil', rotation: 0, x: 145, y: 565, lat: 56.5, lng: 14.5 });
     expect(anrop[2]).toEqual(['arrowMode', false]);
     expect(anrop[3]).toEqual(['arrowType', null]);
   });
