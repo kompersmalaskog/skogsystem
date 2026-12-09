@@ -7,7 +7,9 @@
 //  1. Överst svaret: "Allt fungerar" eller "N saker är fel" + en rad
 //     per problem, i ord, med vad man gör. EN sanning: listan kommer
 //     ur lib/datahalsa/felNu och är samma som startsidans prick räknar.
-//  2. Ett kort syns bara när det har ett problem NU. Resten ligger
+//  2. Ett kort syns bara när det har ett problem NU, eller en uppgift
+//     (koordinater, lass att granska: att göra, inget fel — Martin
+//     2026-12-09, "larma bara när något är trasigt"). Resten ligger
 //     bakom EN grå rad längst ner ("Visa allt · 7 kontroller").
 //  3. Historiken (läkta fel) står bara där, grått, i ord.
 //
@@ -77,8 +79,8 @@ function Laser() {
 }
 
 // ── SVARET — det enda på sidan som lyser ──
-function Svar({ besked, problem, kontrollerat, onForsokIgen }: {
-  besked: Besked; problem: Problem[]; kontrollerat: string | null; onForsokIgen: () => void
+function Svar({ besked, problem, uppgifter, kontrollerat, onForsokIgen }: {
+  besked: Besked; problem: Problem[]; uppgifter: number; kontrollerat: string | null; onForsokIgen: () => void
 }) {
   return (
     <section data-testid="svar" data-niva={besked.niva} aria-live="polite"
@@ -104,6 +106,12 @@ function Svar({ besked, problem, kontrollerat, onForsokIgen }: {
       )}
       {besked.niva === 'gron' && kontrollerat && (
         <div data-testid="svar-kontrollerat" style={{ ...TYP.meta, color: FARG.text3 }}>{kontrollerat}</div>
+      )}
+      {besked.niva !== 'laddar' && uppgifter > 0 && (
+        // En uppgift är inget fel: ingen färg, bara var den finns.
+        <div data-testid="svar-uppgifter" style={{ ...TYP.meta, color: FARG.text2 }}>
+          {uppgifter === 1 ? '1 sak att göra nedan' : `${uppgifter} saker att göra nedan`}
+        </div>
       )}
     </section>
   )
@@ -280,9 +288,10 @@ export default function DatahalsaPage() {
   const d = useDatahalsa()
   const [visaAllt, setVisaAllt] = useState(false)
 
-  // Kort med ett problem NU står uppe. Resten ligger bakom raden längst ner.
+  // Kort med ett problem NU står uppe, sedan kort med en uppgift (att göra, inget fel). Resten ligger bakom raden längst ner.
   const medProblem = SEKTIONER.filter((id) => d.problem.some((p) => p.sektion === id))
-  const utanProblem = SEKTIONER.filter((id) => !medProblem.includes(id))
+  const medUppgift = SEKTIONER.filter((id) => !medProblem.includes(id) && d.uppgifter.some((p) => p.sektion === id))
+  const utanProblem = SEKTIONER.filter((id) => !medProblem.includes(id) && !medUppgift.includes(id))
   const laddar = d.besked.niva === 'laddar'
 
   const nu = Date.now()
@@ -300,9 +309,10 @@ export default function DatahalsaPage() {
         maxWidth: 560, margin: '0 auto', boxSizing: 'border-box',
         padding: `${underTopbar(AVSTAND.l)} ${AVSTAND.sidmarginal}px ${medSafeBotten(AVSTAND.xxl)}`,
       }}>
-        <Svar besked={d.besked} problem={d.problem} kontrollerat={kontrollerat} onForsokIgen={d.lasOm} />
+        <Svar besked={d.besked} problem={d.problem} uppgifter={d.uppgifter.length} kontrollerat={kontrollerat} onForsokIgen={d.lasOm} />
 
         {!laddar && medProblem.map((id) => <Kortet key={id} id={id} d={d} />)}
+        {!laddar && medUppgift.map((id) => <Kortet key={id} id={id} d={d} />)}
 
         {!laddar && utanProblem.length > 0 && (
           <>

@@ -127,7 +127,8 @@ describe(`Datahälsa — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen 
             expect(r.problemToppar[i][0], `${var_}: problem ${i + 1} ligger under problem ${i}`).toBeGreaterThanOrEqual(r.problemToppar[i - 1][1])
           }
           if (lage.namn === 'fel') {
-            expect(r.problemToppar.length, `${var_}: fem problem`).toBe(5)
+            // Fyra fel; de 19 lassen är en uppgift (2026-12-09), inte ett av felen.
+            expect(r.problemToppar.length, `${var_}: fyra problem`).toBe(4)
             expect(r.antalTryck, `${var_}: Försök igen + Visa-raden`).toBeGreaterThanOrEqual(2)
           }
           if (lage.namn === 'laddar') expect(r.antalTryck, `${var_}: inget att trycka på medan det läses`).toBe(0)

@@ -56,11 +56,13 @@ describe('FACIT PROD 2026-11-25', () => {
     expect(r.problem[0].gor).toMatch(/Inkommande/)
     expect(beskedAv(r.problem, false).rubrik).toBe('1 sak är fel')
   })
-  it('19 obekräftade lass (som i prod 2026-11-26) är ett problem tills de granskats', () => {
+  it('19 obekräftade lass (som i prod 2026-12-08) är en UPPGIFT, inget fel: pricken är grön', () => {
     const r = felNu(friskt({ lass: { fel: null, data: { antal: 19, m3: 380 } } }))
-    expect(r.problem).toEqual([{
+    expect(r.problem).toEqual([])
+    expect(beskedAv(r.problem, false).rubrik).toBe('Allt fungerar')
+    expect(r.uppgifter).toEqual([{
       id: 'lass:obekraftade', sektion: 'skotarlass', lasfel: false,
-      text: '19 lass väntar på granskning — 380 m³ räknas inte som skotat', gor: 'Bekräfta, slå ihop eller stryk dem nedan.',
+      text: '19 lass att granska', gor: 'Bekräfta, slå ihop eller stryk dem. Tills dess räknas 380 m³ inte som skotat.',
     }])
   })
 })
@@ -148,22 +150,38 @@ describe('importfelen: ett fel tills det läkt', () => {
   })
 })
 
-describe('invarianter, koordinater, lass: bara när något finns', () => {
-  it('noll av allt ger inga problem', () => expect(felNu(friskt()).problem).toEqual([]))
-  it('varje sak som finns är ett eget problem med vad man gör', () => {
-    const r = felNu(friskt({
-      invarianter: { fel: null, data: { over24h: 1, dubbletter: 2, tomgang: 3 } },
-      koordinat: { fel: null, data: { koordlosa: 4, dupTrakt: 1 } },
-    }))
+describe('invarianter: bara när något finns · koordinater: en uppgift · trakt på flera VO: inget', () => {
+  it('noll av allt ger inga problem och inga uppgifter', () => {
+    const r = felNu(friskt())
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([])
+  })
+  it('invarianterna är fel, var sak för sig med vad man gör', () => {
+    const r = felNu(friskt({ invarianter: { fel: null, data: { over24h: 1, dubbletter: 2, tomgang: 3 } } }))
     expect(r.problem.map((p) => p.text)).toEqual([
       '1 dag med mer än 24 timmar motortid',
       '2 dagar där två förare har exakt samma tid',
       '3 rader där tomgången inte går ihop med motortiden',
-      '4 arbetsdagar på objekt utan koordinat — km blir 0 i lönen',
-      '1 trakt ligger på flera VO-nummer',
     ])
-    expect(r.problem.every((p) => !!p.gor)).toBe(true)
-    expect(r.problem.map((p) => p.sektion)).toEqual(['invarianter', 'invarianter', 'invarianter', 'koordinat', 'koordinat'])
+    expect(r.problem.every((p) => !!p.gor && p.sektion === 'invarianter')).toBe(true)
+  })
+  it('dagar utan koordinat (11 i prod 2026-12-08) är en uppgift, aldrig ett fel', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 11, dupTrakt: 0 } } }))
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([{
+      id: 'koord:losa', sektion: 'koordinat', lasfel: false,
+      text: '11 arbetsdagar saknar koordinat', gor: 'Lägg in koordinat på objektet, annars blir km 0 i lönen.',
+    }])
+  })
+  it('en trakt på flera VO-nummer (Rössmåla, båda med koordinat) larmar inte alls', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 0, dupTrakt: 1 } } }))
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([])
+  })
+  it('prod 2026-12-08 utan bruset: lass + koordinater ger 0 fel och 2 uppgifter', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 11, dupTrakt: 1 } }, lass: { fel: null, data: { antal: 19, m3: 380 } } }))
+    expect(beskedAv(r.problem, false)).toMatchObject({ niva: 'gron', rubrik: 'Allt fungerar' })
+    expect(r.uppgifter.map((u) => u.id)).toEqual(['koord:losa', 'lass:obekraftade'])
   })
 })
 
@@ -191,7 +209,7 @@ describe('ETT LÄSFEL ÄR ALLTID ETT PROBLEM — aldrig "Allt fungerar"', () => 
     expect(felNu(friskt({ invarianter: { fel: null, data: null } })).problem).toHaveLength(1)
   })
   it('läsfel tillsammans med ett riktigt fel: båda räknas, rubriken säger fel', () => {
-    const r = felNu(friskt({ koordinat: { fel: 'x', data: null }, lass: { fel: null, data: { antal: 2, m3: 40 } } }))
+    const r = felNu(friskt({ koordinat: { fel: 'x', data: null }, invarianter: { fel: null, data: { over24h: 1, dubbletter: 0, tomgang: 0 } } }))
     expect(beskedAv(r.problem, false)).toMatchObject({ niva: 'rod', rubrik: '2 saker är fel' })
   })
   it('när importfelen inte går att läsa finns ingen bedömning att visa', () => {

@@ -155,11 +155,13 @@ describe('ett fel som INTE läkt står i svaret', () => {
     expect(q('[data-kontroll="parkerade_filer"]')!.dataset.lage).toBe('larm')
   })
 
-  it('obekräftade lass: problemraden, och lasskortet står uppe så de går att granska', () => {
+  it('obekräftade lass: ingen röd prick, "1 sak att göra nedan", och lasskortet står uppe så de går att granska', () => {
     vi.setSystemTime(new Date(NU))
     rita({ lass: { antal: 19, m3: 380 } })
-    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
-    expect(q('[data-problem="lass:obekraftade"]')!.textContent).toContain('19 lass väntar på granskning')
+    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('Allt fungerar')
+    expect(q('[data-testid="svar"]')!.dataset.niva).toBe('gron')
+    expect(q('[data-problem="lass:obekraftade"]')).toBeNull()
+    expect(q('[data-testid="svar-uppgifter"]')!.textContent).toBe('1 sak att göra nedan')
     expect(kort()).toEqual(['skotarlass'])
   })
 })

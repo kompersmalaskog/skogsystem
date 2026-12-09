@@ -134,9 +134,9 @@ export function useAttGora(): AttGora {
 
   const byggt = useMemo(() => {
     if (laddar) return { saker: [] as Sak[], arbetstid: [] as ArbetstidForare[], arbetstidVarningar: [] as string[] };
-    return byggAttGora({ ...indata, leverans: leverans as AttGoraIndata["leverans"] }, ymdLokal(new Date()));
+    return byggAttGora({ ...indata, leverans: leverans as AttGoraIndata["leverans"], datahalsaUppgifter: dh.uppgifter }, ymdLokal(new Date()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laddar, indata, dh.leverans.data, dh.leverans.fel]);
+  }, [laddar, indata, dh.leverans.data, dh.leverans.fel, dh.uppgifter]);
 
   return { laddar, saker: byggt.saker, arbetstid: byggt.arbetstid, arbetstidVarningar: byggt.arbetstidVarningar, vilobrott: indata.vilobrott.data ?? [], ladda };
 }
