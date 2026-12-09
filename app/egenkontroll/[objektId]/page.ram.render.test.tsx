@@ -176,10 +176,10 @@ describe('ramen: kartan är hela vyn, med huvud och ark — ingen brickvägg', (
     expect(fragaRad('stubbe')).toBeNull();
   });
 
-  it('Notera här, Foto, Lager och Centrera ligger vid kartan; kommentaren i arket', async () => {
+  it('Notera, Lager och Centrera ligger vid kartan (EN knapp för foto och notering); kommentaren i arket', async () => {
     await montera();
-    const notera = knappar().find((b) => b.textContent?.includes('Notera här'))!;
-    expect(notera).toBeDefined();
+    expect(knappar().filter((b) => b.getAttribute('aria-label') === 'Notera')).toHaveLength(1);
+    expect(knappar().some((b) => b.getAttribute('aria-label') === 'Foto' || b.getAttribute('aria-label') === 'Notera här')).toBe(false);
     expect(knappar().some((b) => b.getAttribute('aria-label') === 'Kartlager')).toBe(true);
     expect(document.querySelector('[data-testid=foto-input]')).not.toBeNull();
     expect(document.querySelector('[data-testid=centrera-knapp]')).not.toBeNull();
@@ -200,7 +200,7 @@ describe('ramen: kartan är hela vyn, med huvud och ark — ingen brickvägg', (
 
   it('sidoknapparna syns i sänkt och dock, och göms i hel', async () => {
     await montera();
-    const syns = () => knappar().some((b) => /Notera här/.test(b.textContent ?? '')) && knappar().some((b) => b.getAttribute('aria-label') === 'Kartlager');
+    const syns = () => knappar().some((b) => b.getAttribute('aria-label') === 'Notera') && knappar().some((b) => b.getAttribute('aria-label') === 'Kartlager');
     expect(syns()).toBe(true);        // sänkt
     await klick(grepp());
     expect(syns()).toBe(true);        // dock
@@ -493,10 +493,10 @@ describe('RUNDA UTAN KOORDINATER: tom kartbakgrund, förklarande rad, frågorna 
     expect(svaraPaPunkt).toHaveBeenCalledWith('u0', 'bra', 'utforande');
   });
 
-  it('Centrera är dold utan position, men Notera här och Lager finns', async () => {
+  it('Centrera är dold utan position, men Notera och Lager finns', async () => {
     await montera();
     expect(document.querySelector('[data-testid=centrera-knapp]')!.getAttribute('aria-hidden')).toBe('true');
-    expect(knappar().some((b) => /Notera här/.test(b.textContent ?? ''))).toBe(true);
+    expect(knappar().some((b) => b.getAttribute('aria-label') === 'Notera')).toBe(true);
   });
 });
 
@@ -655,7 +655,7 @@ describe('BRED SKÄRM (tavla 14): rundan är en panel till höger, kartan fyller
     expect(ram.style.right).toBe('0px');
     expect(ram.style.transform).toBe('translateZ(0)');
     expect((document.querySelector('[data-testid=rund-ark]') as HTMLElement).hidden).toBe(true);
-    expect(text()).toContain('Notera här');
+    expect(document.querySelector('[aria-label=Notera]')).not.toBeNull();
     await act(async () => { (document.querySelector('[aria-label="Visa rundan"]') as HTMLElement).click(); });
     expect(ram.style.right).not.toBe('0px');
     expect((document.querySelector('[data-testid=rund-ark]') as HTMLElement).hidden).toBe(false);

@@ -102,7 +102,7 @@ export type SkickadRad = {
   korde_datum: string | null;
   regn_mm: number | null;
   objekt_namn: string | null;
-  omdome: 'bra' | 'avvikelse';
+  omdome: 'bra' | 'battre' | 'avvikelse';
   text: string;
   skickad_av: string;
   skickad_at: string;
@@ -112,7 +112,7 @@ export type SkickadRad = {
 /** Raderna under bilden på förarens sida: trakten, var och när han körde, och regnet om det fanns. */
 export function bildSidaRader(r: SkickadRad): string[] {
   const ut: string[] = [];
-  ut.push([r.objekt_namn?.trim() || 'Egenkontrollen', r.omdome === 'bra' ? 'Bra' : 'Dåligt'].join(' · '));
+  ut.push([r.objekt_namn?.trim() || 'Egenkontrollen', r.omdome === 'bra' ? 'Bra' : r.omdome === 'battre' ? 'Kan bli bättre' : 'Dåligt'].join(' · '));
   const dag = dagText(r.korde_datum);
   if (dag) ut.push([r.maskin_namn, `du körde här ${dag}`].filter(Boolean).join(' · '));
   if (r.regn_mm != null) ut.push(r.regn_mm < 0.5 ? 'Inget regn dagen innan' : `${Math.round(r.regn_mm)} mm regn dagen innan`);

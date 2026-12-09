@@ -15,15 +15,20 @@ const foto = (punktId: string): NyPost => ({
 });
 
 describe('arkets regler', () => {
-  it('två omdömen: Bra och Dåligt, och Dåligt är en avvikelse', () => {
-    expect(FOTO_OMDOMEN.map((o) => [o.ton, o.etikett])).toEqual([['bra', 'Bra'], ['avvikelse', 'Dåligt']]);
+  it('tre omdömen: Bra, Bättre och Dåligt — Bättre är "kan bli bättre", Dåligt är en avvikelse', () => {
+    expect(FOTO_OMDOMEN.map((o) => [o.ton, o.etikett])).toEqual([['bra', 'Bra'], ['battre', 'Bättre'], ['avvikelse', 'Dåligt']]);
   });
   it('omdöme, typ och position krävs — i den ordningen', () => {
-    expect(fotoSparKrav({ ton: null, typ: 'grans', position: POS })).toEqual({ kan: false, saknas: 'Välj Bra eller Dåligt.' });
-    expect(fotoSparKrav({ ton: 'avvikelse', typ: null, position: POS }).saknas).toBe('Välj vad det gäller.');
-    expect(fotoSparKrav({ ton: 'avvikelse', typ: 'grans', position: null }).kan).toBe(false);
-    expect(fotoSparKrav({ ton: 'avvikelse', typ: 'grans', position: POS })).toEqual({ kan: true, saknas: null });
-    expect(fotoSparKrav({ ton: 'bra', typ: 'toppar', position: POS }).kan).toBe(true);
+    expect(fotoSparKrav({ ton: null, typ: 'grans', position: POS, harFoto: true })).toEqual({ kan: false, saknas: 'Välj Bra, Bättre eller Dåligt.' });
+    expect(fotoSparKrav({ ton: 'avvikelse', typ: null, position: POS, harFoto: true }).saknas).toBe('Välj vad det gäller.');
+    expect(fotoSparKrav({ ton: 'avvikelse', typ: 'grans', position: null, harFoto: true }).kan).toBe(false);
+    expect(fotoSparKrav({ ton: 'avvikelse', typ: 'grans', position: POS, harFoto: true })).toEqual({ kan: true, saknas: null });
+    expect(fotoSparKrav({ ton: 'bra', typ: 'toppar', position: POS, harFoto: true }).kan).toBe(true);
+  });
+  it('utan foto: Bra och Bättre går att spara, Dåligt kräver ett foto', () => {
+    expect(fotoSparKrav({ ton: 'bra', typ: 'korspar', position: POS, harFoto: false }).kan).toBe(true);
+    expect(fotoSparKrav({ ton: 'battre', typ: 'korspar', position: POS, harFoto: false }).kan).toBe(true);
+    expect(fotoSparKrav({ ton: 'avvikelse', typ: 'korspar', position: POS, harFoto: false })).toEqual({ kan: false, saknas: 'Dåligt kräver ett foto.' });
   });
   it('raden är en rad och kapas', () => {
     expect(rensaFotoText('a\n\nb   c')).toBe('a b c');
@@ -97,6 +102,7 @@ describe('ett foto svarar på frågan med samma ämne (fotoBesvarar)', () => {
   it('Bra-foto ger Bra, Dåligt-foto ger Kan bli bättre — aldrig en avvikelse på en utförandefråga', () => {
     expect(fotoBesvarar('korspar', 'bra', punkter)).toEqual({ punktId: 'k', status: 'bra' });
     expect(fotoBesvarar('korspar', 'avvikelse', punkter)).toEqual({ punktId: 'k', status: 'battre' });
+    expect(fotoBesvarar('korspar', 'battre', punkter)).toEqual({ punktId: 'k', status: 'battre' });
   });
   it('en redan besvarad fråga skrivs aldrig över', () => {
     expect(fotoBesvarar('stubbhojd', 'bra', punkter)).toBeNull();

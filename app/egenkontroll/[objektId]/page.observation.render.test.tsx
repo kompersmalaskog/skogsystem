@@ -133,19 +133,19 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('kartan: Notera här', () => {
-  it('sidan monterar utan att kasta (hookordning) och visar kartan med knappen "Notera här"', async () => {
+describe('kartan: Notera', () => {
+  it('sidan monterar utan att kasta (hookordning) och visar kartan med EN knapp "Notera"', async () => {
     await montera();
     expect(document.querySelector('[data-testid=karta]')).not.toBeNull();
-    expect(knapp('Notera här')).toBeDefined();
+    expect((document.querySelector('[aria-label=Notera]') as HTMLButtonElement)).not.toBeNull();
+    expect(knappar().some((b) => b.getAttribute('aria-label') === 'Notera här' || b.getAttribute('aria-label') === 'Foto')).toBe(false);
   });
 
   it('knappen har en tryckyta pa minst 52 och ett neutralt namn', async () => {
     await montera();
-    const k = knapp('Notera här');
+    const k = (document.querySelector('[aria-label=Notera]') as HTMLButtonElement);
     expect(Number.parseInt(k.style.minHeight, 10)).toBeGreaterThanOrEqual(52);
     expect(k.textContent).not.toMatch(/avvikelse/i);
-    expect(k.getAttribute('aria-label')).toBe('Notera här');
   });
 
   it('kartan far observationerna SEPARAT fran punkterna', async () => {
@@ -155,12 +155,16 @@ describe('kartan: Notera här', () => {
     expect(karta.getAttribute('data-punkter')).toBe('2'); // bara planpunkterna
   });
 
-  it('TRYCK: arket oppnas med positionen fran trycket som kvitto', async () => {
+  it('KAMERAN AVBRUTEN: arket kommer ändå, utan bild, med Ta foto överst', async () => {
     await montera();
-    await klick(knapp('Notera här'));
-    const ark = document.querySelector('[role=dialog][aria-label="Notera här"]');
-    expect(ark).not.toBeNull();
-    expect(ark!.textContent).toContain('Position tagen · 56.0501, 14.0502 · ±6 m');
+    const input = document.querySelector('[data-testid=foto-input]') as HTMLInputElement;
+    input.click = vi.fn();
+    await klick((document.querySelector('[aria-label=Notera]') as HTMLButtonElement));
+    expect(input.click).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-testid=fobs-ta-foto]')).toBeNull();
+    await act(async () => { input.dispatchEvent(new Event('cancel')); });
+    expect(document.querySelector('[data-testid=fobs-ta-foto]')).not.toBeNull();
+    expect(text()).toContain('Vad gäller det?');
   });
 
   it('tryck pa en observation pa kartan oppnar den for andring', async () => {

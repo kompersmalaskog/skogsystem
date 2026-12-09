@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// MÄTT I RIKTIG CHROMIUM: rundvyns knapprad på kartan har fyra knappar sedan Foto kom (Notera här, Foto, Rita, Lager). jsdom räknar ingen
+// MÄTT I RIKTIG CHROMIUM: rundvyns knapprad på kartan: Notera (EN knapp för foto och notering sedan 2026-12-09), Rita, Lager. jsdom räknar ingen
 // layout — att raden går ut över kanten, att knapparna överlappar eller att en träffyta krymper under 44 px syns bara här.
-// Raden är kopierad ur app/egenkontroll/[objektId]/page.tsx (kolumnStil + de fyra KartKnapp) med de RIKTIGA komponenterna.
+// Raden är kopierad ur app/egenkontroll/[objektId]/page.tsx (kolumnStil + KartKnapp-raden) med de RIKTIGA komponenterna.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
@@ -17,8 +17,7 @@ function Rad() {
   return (
     <div style={{ position: 'fixed', left: 0, right: 0, bottom: 200, marginLeft: 'auto', marginRight: 'auto', maxWidth: KOLUMN.ark, boxSizing: 'border-box', padding: `0 ${AVSTAND.l}px`, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: AVSTAND.s }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: AVSTAND.s }}>
-        <KartKnapp ikon="add_location_alt" etikett="Notera här" onClick={() => {}} stor smalt />
-        <KartKnapp ikon="photo_camera" etikett="Foto" onClick={() => {}} ordSmalt />
+        <KartKnapp ikon="photo_camera" etikett="Notera" onClick={() => {}} stor smalt />
         <KartKnapp ikon="edit" etikett="Rita" onClick={() => {}} ordSmalt />
       </div>
       <div><KartKnapp ikon="layers" etikett="Lager" ariaLabel="Kartlager" onClick={() => {}} ordSmalt /></div>
@@ -26,7 +25,7 @@ function Rad() {
   );
 }
 
-describe(`Kartans knapprad med Foto — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chromium i miljön'}`, () => {
+describe(`Kartans knapprad — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chromium i miljön'}`, () => {
   it.skipIf(!CHROMIUM)('ingen knapp utanför skärmen, ingen överlappning, träffytor minst 44 px', async () => {
     const c = document.createElement('div'); document.body.appendChild(c);
     const r = createRoot(c); await act(async () => { r.render(<Rad />); });

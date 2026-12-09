@@ -156,10 +156,10 @@ afterEach(async () => {
 });
 
 describe('Rita-knappen', () => {
-  it('finns bredvid Notera här pa en pagaende runda, och sidan monterar utan att kasta (hookordning)', async () => {
+  it('finns bredvid Notera pa en pagaende runda, och sidan monterar utan att kasta (hookordning)', async () => {
     await montera();
     expect(hittaKnapp('Rita')).toBeDefined();
-    expect(hittaKnapp('Notera här')).toBeDefined();
+    expect((document.querySelector('[aria-label=Notera]') as HTMLButtonElement | null)).not.toBeNull();
     expect(ritaRad()).toBeNull();
   });
 
@@ -168,16 +168,16 @@ describe('Rita-knappen', () => {
     noteringarSvar = [notering('n1')];
     await montera();
     expect(hittaKnapp('Rita')).toBeUndefined();
-    expect(hittaKnapp('Notera här')).toBeUndefined();
+    expect((document.querySelector('[aria-label=Notera]') as HTMLButtonElement | null)).toBeNull();
     expect(kartProps.onValjNotering).toBeUndefined();
     expect(kartan().getAttribute('data-noteringar')).toBe('1');   // men de SYNS
   });
 
-  it('ett tryck ersatter Notera här och Lager med EN rad: Punkt · Linje · Pil · ×', async () => {
+  it('ett tryck ersatter Notera och Lager med EN rad: Punkt · Linje · Pil · ×', async () => {
     await montera();
     await klick(knapp('Rita'));
     expect(ritaRad()).not.toBeNull();
-    expect(hittaKnapp('Notera här')).toBeUndefined();
+    expect((document.querySelector('[aria-label=Notera]') as HTMLButtonElement | null)).toBeNull();
     expect(hittaKnapp('Lager')).toBeUndefined();
     for (const v of ['Punkt', 'Linje', 'Pil']) expect(hittaKnapp(v)).toBeDefined();
     expect(document.querySelector('[aria-label="Avbryt ritandet"]')).not.toBeNull();

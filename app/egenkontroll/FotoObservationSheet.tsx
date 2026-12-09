@@ -1,7 +1,8 @@
 'use client';
 
-// FOTO FÖRST: arket som kommer upp när man tagit en bild med Foto-knappen på kartan.
-// Bilden, Bra eller Dåligt, vad det gäller, en rad text, Spara. Allt läggs i egenkontrollens kö i telefonen (observationen först,
+// NOTERA (en knapp, 2026-12-09): arket som kommer upp när man tryckt Notera på kartan. Kameran öppnas i samma tryck; avbryter man den
+// kommer arket ändå, utan bild ("Ta foto" ligger då överst). Bilden, Bra · Bättre · Dåligt, vad det gäller, en rad text, Spara.
+// Dåligt kräver ett foto. Allt läggs i egenkontrollens kö i telefonen (observationen först,
 // fotot efter) och skickas när nätet finns — arket stängs så fort telefonen sparat. Reglerna: lib/egenkontrollFotoObs.ts.
 //
 // Telefon: bilden överst, valen under. Från 900 px (iPad liggande, dator): bilden till vänster, valen till höger.
@@ -15,7 +16,7 @@ import Ark from '@/components/design/Ark';
 import { AVSTAND, FARG, IKON, KNAPP, RADIE, TRAFFYTA, TYP, INAKTIV } from '@/lib/design/tokens';
 import { OBSERVATION_TYPER, OBSERVATION_TYP_ETIKETT, nyttPunktId, type ObservationTyp } from '@/lib/egenkontrollObservation';
 import { FOTO_OMDOMEN, FOTO_TEXT_MAX, fotoSparKrav, rensaFotoText, type FotoOmdome } from '@/lib/egenkontrollFotoObs';
-import { byggSokvag } from '@/lib/egenkontrollfoto';
+import { byggSokvag, komprimeraBild } from '@/lib/egenkontrollfoto';
 import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 import { andraUtkast, skapaUtkast, utkastText, utkastTillPoster } from '@/lib/egenkontrollFotoUtkast';
 import type { Notering } from '@/lib/egenkontrollNotering';
@@ -41,7 +42,8 @@ const CSS = `
 export default function FotoObservationSheet({
   bild, egenkontrollId, position, reservPosition = null, onStang, onSparad, kanSkicka = false, startTyp = null,
 }: {
-  bild: Blob;
+  /** Bilden från kameran, eller null när kameran avbröts — då tas fotot (om det behövs) i arket. */
+  bild: Blob | null;
   egenkontrollId: string;
   /** Positionen just nu (följer GPS:en). Den första som finns frysas — det är där bilden togs. */
   position: Position | null;
@@ -56,13 +58,25 @@ export default function FotoObservationSheet({
   startTyp?: ObservationTyp | null;
 }) {
   const [ton, setTon] = useState<FotoOmdome | null>(null);
+  // Bilden kan komma senare: "Ta foto" i arket när kameran avbröts.
+  const [foto, setFoto] = useState<Blob | null>(bild);
+  const kamera = useRef<HTMLInputElement>(null);
+  const [fotoFel, setFotoFel] = useState<string | null>(null);
+  const fotoValt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fil = e.target.files?.[0];
+    e.target.value = '';
+    if (!fil) return;
+    setFotoFel(null);
+    try { setFoto(await komprimeraBild(fil)); }
+    catch (err) { setFotoFel(err instanceof Error ? err.message : 'Bilden kunde inte behandlas.'); }
+  };
   const [typ, setTyp] = useState<ObservationTyp | null>(startTyp);
   const [text, setText] = useState('');
   const [plats, setPlats] = useState<Position | null>(position);
   const [sparar, setSparar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
   // SPARAT (tavla 9): efter Spara ligger arket kvar och visar vem som körde här, vädret då och "Skicka till Daniel".
-  const [sparad, setSparad] = useState<{ punktId: string; ton: FotoOmdome; typ: ObservationTyp; text: string } | null>(null);
+  const [sparad, setSparad] = useState<Sparad | null>(null);
 
   // Ingen fix inom några sekunder (tät skog, iOS utan platsfråga): kartans mitt får duga — och arket säger det. Kommer en fix senare gäller den.
   const [reserv, setReserv] = useState(false);
@@ -82,8 +96,8 @@ export default function FotoObservationSheet({
     andra: (n, nytt) => setUtkast((l) => andraUtkast(l, n.id, nytt)),
   }), []);
 
-  const url = useMemo(() => URL.createObjectURL(bild), [bild]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const url = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   // VAR UPPSTOD DET? (tavla 11) — bara på ett Dåligt foto. Serverns fakta om platsen hämtas en gång när platsen finns; utan nät: inga fakta.
   const dalig = ton === 'avvikelse';
@@ -112,7 +126,7 @@ export default function FotoObservationSheet({
   const [atgard, setAtgard] = useState('');
   const fakta = dalig ? kontextRader(kontext) : [];
 
-  const grundKrav = fotoSparKrav({ ton, typ, position: plats });
+  const grundKrav = fotoSparKrav({ ton, typ, position: plats, harFoto: !!foto });
   // LUGN RUNDA (2026-12-05): orsaken är frivillig — ute på hygget ska ingen fråga stå i vägen för fotot.
   // Förslaget är förvalt som förut; väljer man bort allt sparas fotot utan orsak.
   const krav = grundKrav;
@@ -129,13 +143,15 @@ export default function FotoObservationSheet({
         typ: 'observation', rundaId: egenkontrollId, punktId, ton, obsTyp: typ,
         kommentar: text.trim() === '' ? null : text.trim(), lat: plats.lat, lng: plats.lng, tid,
       });
-      const fotoId = fotoIdRef.current;
-      await laggIEgenkontrollKo({
-        typ: 'foto', rundaId: egenkontrollId, punktId, fotoId, sokvag: byggSokvag(egenkontrollId, punktId),
-        buf: await bild.arrayBuffer(), mime: bild.type || 'image/jpeg', lat: plats.lat, lng: plats.lng, tagen: tid, uppladdad: false,
-      });
-      // Det man skrivit på bilden: efter fotot, i fotots fil — skickas när fotots rad finns.
-      for (const post of utkastTillPoster(utkast, egenkontrollId, fotoId)) await laggIEgenkontrollKo(post);
+      if (foto) {
+        const fotoId = fotoIdRef.current;
+        await laggIEgenkontrollKo({
+          typ: 'foto', rundaId: egenkontrollId, punktId, fotoId, sokvag: byggSokvag(egenkontrollId, punktId),
+          buf: await foto.arrayBuffer(), mime: foto.type || 'image/jpeg', lat: plats.lat, lng: plats.lng, tagen: tid, uppladdad: false,
+        });
+        // Det man skrivit på bilden: efter fotot, i fotots fil — skickas när fotots rad finns.
+        for (const post of utkastTillPoster(utkast, egenkontrollId, fotoId)) await laggIEgenkontrollKo(post);
+      }
       // Orsaken: i observationens fil, efter raden. Förslaget följer med, så det går att se hur ofta det stämde.
       if (ton === 'avvikelse' && visadeOrsaker.length > 0) {
         await laggIEgenkontrollKo({
@@ -143,7 +159,7 @@ export default function FotoObservationSheet({
           atgard: atgard.trim() === '' ? null : atgard.trim(),
         });
       }
-      setSparad({ punktId, ton, typ, text: text.trim() });
+      setSparad({ punktId, ton, typ, text: text.trim(), harFoto: !!foto });
       setSparar(false);
       onSparad(ton, typ);
     } catch (e) {
@@ -171,7 +187,7 @@ export default function FotoObservationSheet({
   }
 
   // Skriv på bilden: fotoytan tar hela skärmen i stället för arket (arket ligger annars ovanpå den). Valen ligger kvar i det här arkets minne.
-  if (rita) {
+  if (rita && url) {
     return (
       <FotoNoteringYta
         egenkontrollId={egenkontrollId}
@@ -191,7 +207,7 @@ export default function FotoObservationSheet({
 
   return (
     <Ark
-      rubrik="Foto"
+      rubrik="Notera"
       bred
       onStang={() => { if (!sparar) onStang(); }}
       fot={
@@ -207,18 +223,35 @@ export default function FotoObservationSheet({
       <style>{CSS}</style>
       <div className="fobs-ram">
         <div className="fobs-bild">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="Fotot du tog" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '60vh', objectFit: 'contain', background: FARG.bg }} />
-          <button
-            type="button"
-            data-testid="fobs-skriv"
-            onClick={() => setRita(true)}
-            disabled={sparar}
-            style={{ ...KNAPP.sekundar, marginTop: AVSTAND.s, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s }}
-          >
-            <Ikon namn="edit" storlek={IKON.text} farg="inherit" />
-            {utkastText(utkast.length)}
-          </button>
+          <input ref={kamera} type="file" accept="image/*" capture="environment" onChange={fotoValt} style={{ display: 'none' }} data-testid="fobs-kamera" />
+          {url ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="Fotot du tog" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '60vh', objectFit: 'contain', background: FARG.bg }} />
+              <button
+                type="button"
+                data-testid="fobs-skriv"
+                onClick={() => setRita(true)}
+                disabled={sparar}
+                style={{ ...KNAPP.sekundar, marginTop: AVSTAND.s, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s }}
+              >
+                <Ikon namn="edit" storlek={IKON.text} farg="inherit" />
+                {utkastText(utkast.length)}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              data-testid="fobs-ta-foto"
+              onClick={() => kamera.current?.click()}
+              disabled={sparar}
+              style={{ ...KNAPP.sekundar, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: AVSTAND.s }}
+            >
+              <Ikon namn="photo_camera" storlek={IKON.text} farg="inherit" />
+              Ta foto
+            </button>
+          )}
+          {fotoFel && <div style={{ ...TYP.meta, color: FARG.rod, marginTop: AVSTAND.s }} role="alert">{fotoFel}</div>}
           {fakta.length > 0 && (
             <div data-testid="fobs-fakta" style={{ marginTop: AVSTAND.s, padding: `${AVSTAND.s}px ${AVSTAND.m}px`, background: FARG.upphojt, borderRadius: RADIE.rad }}>
               {fakta.map((r, i) => (
@@ -236,7 +269,7 @@ export default function FotoObservationSheet({
               const vald = ton === o.ton;
               return (
                 <button key={o.ton} aria-pressed={vald} onClick={() => setTon(o.ton)} style={valKnapp(vald)}>
-                  <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: o.ton === 'bra' ? FARG.gron : FARG.rod, marginRight: AVSTAND.s, flexShrink: 0 }} />
+                  <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: o.ton === 'bra' ? FARG.gron : o.ton === 'battre' ? FARG.orange : FARG.rod, marginRight: AVSTAND.s, flexShrink: 0 }} />
                   {o.etikett}
                 </button>
               );
@@ -260,7 +293,7 @@ export default function FotoObservationSheet({
             value={text}
             onChange={(e) => setText(rensaFotoText(e.target.value))}
             maxLength={FOTO_TEXT_MAX}
-            placeholder="En rad om bilden (valfritt)"
+            placeholder={foto ? 'En rad om bilden (valfritt)' : 'En rad om det du ser (valfritt)'}
             aria-label="En rad om bilden"
             style={{
               ...TYP.text, width: '100%', minHeight: TRAFFYTA.min, boxSizing: 'border-box', padding: `0 ${AVSTAND.m}px`,
@@ -291,10 +324,10 @@ export default function FotoObservationSheet({
 // SPARAT (skiss tavla 9): bilden, vad den gäller, vem som körde här, vädret då — och skicka den till föraren.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-type Sparad = { punktId: string; ton: FotoOmdome; typ: ObservationTyp; text: string };
+type Sparad = { punktId: string; ton: FotoOmdome; typ: ObservationTyp; text: string; harFoto: boolean };
 
 function SparatVy({ url, sparad, kontext, kontextLage, kanSkicka, onStang }: {
-  url: string;
+  url: string | null;
   sparad: Sparad;
   kontext: OrsakKontext | null;
   kontextLage: 'laddar' | 'klar';
@@ -309,7 +342,8 @@ function SparatVy({ url, sparad, kontext, kontextLage, kanSkicka, onStang }: {
   const [skickat, setSkickat] = useState<string | null>(null);
   const [skickFel, setSkickFel] = useState<string | null>(null);
   const krav = skickaKrav({ maskin, text: rad });
-  const visaSkicka = kanSkicka && !!maskin?.forare && !skickat;
+  // Bara ett foto skickas till föraren — en notering utan bild har inget att visa honom.
+  const visaSkicka = kanSkicka && sparad.harFoto && !!maskin?.forare && !skickat;
 
   const skicka = async () => {
     if (!krav.kan || !maskin) return;
@@ -333,7 +367,7 @@ function SparatVy({ url, sparad, kontext, kontextLage, kanSkicka, onStang }: {
     }
   };
 
-  const omdome = sparad.ton === 'bra' ? 'Bra' : 'Dåligt';
+  const omdome = FOTO_OMDOMEN.find((o) => o.ton === sparad.ton)?.etikett ?? 'Dåligt';
   const rubrikStil = { ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s } as const;
   const kort = { background: FARG.upphojt, borderRadius: RADIE.knapp, padding: `${AVSTAND.m}px ${AVSTAND.l}px` } as const;
 
@@ -363,8 +397,8 @@ function SparatVy({ url, sparad, kontext, kontextLage, kanSkicka, onStang }: {
       <div className="fobs-ram" data-testid="fobs-sparat">
         <div className="fobs-bild">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt="Fotot du sparade" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '28vh', objectFit: 'contain', background: FARG.bg }} />
-          {sparad.text && <div style={{ ...TYP.listtitel, marginTop: AVSTAND.m }}>{sparad.text}</div>}
+          {url && <img src={url} alt="Fotot du sparade" style={{ width: '100%', borderRadius: RADIE.knapp, display: 'block', maxHeight: '28vh', objectFit: 'contain', background: FARG.bg }} />}
+          {sparad.text && <div style={{ ...TYP.listtitel, marginTop: url ? AVSTAND.m : 0 }}>{sparad.text}</div>}
           <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>
             {omdome} · {OBSERVATION_TYP_ETIKETT[sparad.typ]} · syns som prick på kartan
           </div>

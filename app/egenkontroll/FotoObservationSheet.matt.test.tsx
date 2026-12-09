@@ -49,8 +49,20 @@ describe(`Fotoarket med Skriv på bilden — ${CHROMIUM ? 'mätt i Chromium' : '
           const k = document.querySelector('[data-testid=fobs-skriv]') as HTMLElement;
           const img = document.querySelector('img[alt="Fotot du tog"]') as HTMLElement;
           const r = k.getBoundingClientRect(), ir = img.getBoundingClientRect();
-          return { h: r.height, w: r.width, under: r.top >= ir.bottom - 0.5, hoger: r.right, sidscroll: document.documentElement.scrollWidth > window.innerWidth, text: k.textContent };
+          const ton = Array.from(document.querySelectorAll('[aria-label="Omdöme"] button')).map((b) => {
+            const q = b.getBoundingClientRect();
+            return { t: b.textContent, h: q.height, w: q.width, l: q.left, r: q.right, rader: Math.round(q.height / 24) };
+          });
+          return { h: r.height, w: r.width, under: r.top >= ir.bottom - 0.5, hoger: r.right, sidscroll: document.documentElement.scrollWidth > window.innerWidth, text: k.textContent, ton };
         });
+        // Tre omdömen på en rad: Bra · Bättre · Dåligt — alla 44 px, inom skärmen, ingen överlappning.
+        expect(m.ton.map((t: { t: string | null }) => t.t)).toEqual(['Bra', 'Bättre', 'Dåligt']);
+        for (const t of m.ton) {
+          expect(t.h, `${s.w}: ${t.t} höjd`).toBeGreaterThanOrEqual(TRAFFYTA.min);
+          expect(t.w, `${s.w}: ${t.t} bredd`).toBeGreaterThanOrEqual(TRAFFYTA.min);
+          expect(t.r, `${s.w}: ${t.t} inom skärmen`).toBeLessThanOrEqual(s.w);
+        }
+        for (let i = 1; i < m.ton.length; i++) expect(m.ton[i].l, `${s.w}: överlapp`).toBeGreaterThanOrEqual(m.ton[i - 1].r);
         if (skriv) { fs.mkdirSync(skriv, { recursive: true }); await p.screenshot({ path: path.join(skriv, `fobs-${s.w}.png`) }); }
         expect(m.h, `${s.w}: höjd`).toBeGreaterThanOrEqual(TRAFFYTA.min);
         expect(m.under, `${s.w}: under bilden`).toBe(true);
