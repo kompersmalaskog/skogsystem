@@ -23,13 +23,13 @@ describe('spärren sitter på kartan och gäller alla ritlägen', () => {
 });
 
 describe('vilka lyssnare som är märkta', () => {
-  it('i sidan: ritverktygets klick och dubbelklick, mätningen, risa-delen och hörnen runt högarna (Högar i ett område) — och inga andra', () => {
+  it('i sidan: ritverktygets klick (dubbelklicket bor i ritPekare.ts), mätningen, risa-delen och hörnen runt högarna (Högar i ett område) — och inga andra', () => {
     const traffar = sida.match(/= tillatIRitlage\(/g) ?? [];
-    expect(traffar).toHaveLength(5);
+    expect(traffar).toHaveLength(4);
     expect(sida).toContain("const onClick = tillatIRitlage((e: any) => {\n      if (langtryckNereRef.current || Date.now() < langtryckSlukTillRef.current) return;");
     expect(sida).toContain('const onClick = tillatIRitlage(skapaRitKlick({');   // ritverktygets klick: hanteraren bor i lib/karta/ritKlick.ts, sidan märker den
     expect(las('lib/karta/ritKlick.ts')).toContain('if (larmPlacering) {');
-    expect(sida).toContain('const onDblClick = tillatIRitlage((e: any) => {');
+    expect(las('lib/karta/ritPekare.ts')).toContain('const onDblClick = tillatIRitlage((e: any) => {');   // dubbelklicket bor i lib/karta/ritPekare.ts (2B-6b)
     expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      const geo = measureGeoRef.current;');
     expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      setRisaTaps(');
   });

@@ -12,7 +12,8 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
   it('byggarna och förhandsvisningen kommer från lib/karta/ritning', () => {
     expect(page).toContain("lib/karta/ritning'");
     for (const namn of ['skapaRitAvslut(', 'nyLinje(', 'nyZon(', 'nyGransOmrade(', 'arPolygonRitning(', 'narFirstaPunkten(', 'tomRitForhandsvisning(', 'uppdateraRitForhandsvisning(', 'frihandsForhandsvisning(']) {
-      expect(page, namn).toContain(namn);
+      // narFirstaPunkten och frihandsForhandsvisning används av frihandens pekare, som sedan 2B-6b bor i lib/karta/ritPekare.ts
+      expect(page + '\n' + readFileSync(join(rot, 'lib/karta/ritPekare.ts'), 'utf8'), namn).toContain(namn);
     }
   });
   it('de gamla literalerna ligger inte kvar i sidan', () => {
@@ -37,9 +38,10 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
   });
   it('sidans anrop är de som golden/originalet bygger på (fel parameter ger fel sparad JSON eller fel förhandsvisning)', () => {
     expect(page).toContain('uppdateraRitForhandsvisning(map, currentDrawCoords, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
-    expect(page).toContain('frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
-    expect(page).toContain('narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])');
-    expect(page).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
+    const pekare = readFileSync(join(rot, 'lib/karta/ritPekare.ts'), 'utf8');   // frihandens pekare bor sedan 2B-6b i ritPekare.ts
+    expect(pekare).toContain('frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
+    expect(pekare).toContain('narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])');
+    expect(pekare).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
     expect(page).toContain('nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true })');
     expect(page).toContain('nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })');
     expect(readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8')).toContain('nyPil(Date.now(), arrowType, svgPos, arrowLL)');
