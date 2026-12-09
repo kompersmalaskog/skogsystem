@@ -33,7 +33,7 @@ export async function skickaFotoTillForare(sb: SupabaseClient, inn: SkickaIn, av
   // Punkten ligger kvar i telefonens kö (ingen täckning ute): ingen bild att skicka än.
   if (!p.data) return { ok: false, status: 409, fel: 'Fotot har inte kommit fram än. Försök igen när du har täckning.' };
   const punkt = p.data as { egenkontroll_id: string; kalla: string; status: string | null; lat: number | null; lng: number | null; besvarad: string | null };
-  if (punkt.kalla !== 'observation' || (punkt.status !== 'bra' && punkt.status !== 'avvikelse')) {
+  if (punkt.kalla !== 'observation' || (punkt.status !== 'bra' && punkt.status !== 'battre' && punkt.status !== 'avvikelse')) {
     return { ok: false, status: 400, fel: 'Bara ett foto kan skickas.' };
   }
   if (punkt.lat == null || punkt.lng == null) return { ok: false, status: 400, fel: 'Fotot saknar plats.' };
@@ -91,7 +91,7 @@ export async function skickaFotoTillForare(sb: SupabaseClient, inn: SkickaIn, av
   let notiser = 0;
   try {
     const { title, body } = skickaNotisText({
-      avsandare, text: inn.text, omdome: punkt.status as 'bra' | 'avvikelse',
+      avsandare, text: inn.text, omdome: punkt.status as 'bra' | 'battre' | 'avvikelse',
       objektNamn: rad.objekt_namn, kordeDatum, regnMm: rad.regn_mm,
     });
     notiser = await pushaTill(sb, forareId, { title, body, url: bildUrl(id), tag: `ek-bild-${id}` });

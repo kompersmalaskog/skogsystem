@@ -1138,7 +1138,8 @@ export default function EgenkontrollRundaPage() {
 
   // FOTO FÖRST (2026-12-03): kameran öppnas i SAMMA tryck (iOS kräver en riktig gest), bilden komprimeras och arket kommer upp.
   const fotoInput = useRef<HTMLInputElement>(null);
-  const [fotoObs, setFotoObs] = useState<Blob | null>(null);
+  // EN KNAPP (2026-12-09): "Notera" öppnar kameran. Bilden → arket. Avbryts kameran kommer arket ändå, utan bild ("cancel" på input).
+  const [fotoArk, setFotoArk] = useState<{ bild: Blob | null } | null>(null);
   // Påminnelsen om hänsynsbild i avslutsarket öppnar kameran med "Natur" förvalt (tavla 5).
   const [fotoStartTyp, setFotoStartTyp] = useState<ObservationTyp | null>(null);
   const taFoto = (startTyp: ObservationTyp | null = null) => {
@@ -1151,15 +1152,19 @@ export default function EgenkontrollRundaPage() {
     const fil = e.target.files?.[0];
     e.target.value = '';
     if (!fil) return;
-    try { setFotoObs(await komprimeraBild(fil)); }
+    try { setFotoArk({ bild: await komprimeraBild(fil) }); }
     catch (err) { setSparFel(err instanceof Error ? err.message : 'Bilden kunde inte behandlas.'); }
   };
 
-  const noteraHar = () => {
-    setSparFel(null);
-    if (pos.status === 'saknas') pos.forsokIgen();
-    setObservationSheet({ lage: 'ny', start: pos.status === 'ok' ? pos.position : null });
-  };
+  // Kameran avbröts: arket kommer ändå, utan bild — man kan notera något man inte fotograferat. (Webbläsare utan 'cancel' på
+  // en fil-input visar inget; trycket på Notera gör då ingenting, som förut på Foto.)
+  useEffect(() => {
+    const el = fotoInput.current;
+    if (!el) return;
+    const avbrot = () => setFotoArk({ bild: null });
+    el.addEventListener('cancel', avbrot);
+    return () => el.removeEventListener('cancel', avbrot);
+  }, [rundanKlar]);
 
   // RITA (PR 9a). Rita-knappen tander lagret Noteringar om det ar slackt: man ser annars inte det man ritar. Det ar det enda lager som tands av ett
   // verktyg - planens vagar och hyttsparet (underlagen) tands aldrig av sig sjalva.
@@ -1579,8 +1584,7 @@ export default function EgenkontrollRundaPage() {
                   <>
                     {!rundanKlar ? (
                       <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'flex-end', gap: AVSTAND.s }}>
-                        <KartKnapp ikon="add_location_alt" etikett="Notera här" onClick={noteraHar} stor smalt />
-                        <KartKnapp ikon="photo_camera" etikett="Foto" onClick={() => taFoto()} ordSmalt />
+                        <KartKnapp ikon="photo_camera" etikett="Notera" onClick={() => taFoto()} stor smalt />
                         <KartKnapp ikon="edit" etikett="Rita" onClick={startaRita} ordSmalt />
                       </div>
                     ) : <span />}
@@ -1809,14 +1813,14 @@ export default function EgenkontrollRundaPage() {
         {/* NOTERA HAR / ANDRA EN OBSERVATION. Bildens sokvag bar punktens id (lasbarande - ror inte byggSokvag). */}
         {/* KAMERANS INPUT ligger alltid i sidan (inte bara bland kartknapparna): avslutsarkets "Ta en bild" öppnar den också. */}
         {!rundanKlar && <input ref={fotoInput} type="file" accept="image/*" capture="environment" onChange={fotoValt} style={{ display: 'none' }} data-testid="foto-input" />}
-        {fotoObs && vy?.egenkontroll && (
+        {fotoArk && vy?.egenkontroll && (
           <FotoObservationSheet
-            bild={fotoObs}
+            bild={fotoArk.bild}
             startTyp={fotoStartTyp}
             egenkontrollId={vy.egenkontroll.id}
             position={pos.status === 'ok' ? pos.position : null}
             reservPosition={harKoordinat({ lat: kartLat, lng: kartLng }) ? { lat: kartLat as number, lng: kartLng as number } : null}
-            onStang={() => setFotoObs(null)}
+            onStang={() => setFotoArk(null)}
             kanSkicka={medarbetare?.roll === 'admin'}
             onSparad={async (ton, typ) => {
               // Arket ligger kvar och visar Sparat (vem körde här, skicka till föraren) — det stängs med Till kartan.

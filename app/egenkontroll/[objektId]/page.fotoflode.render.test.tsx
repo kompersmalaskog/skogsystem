@@ -145,13 +145,13 @@ async function valjBild() {
   await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
 }
 
-describe('Foto på kartan', () => {
+describe('Notera på kartan (kameran direkt)', () => {
   it('knappen finns på en pågående runda och öppnar kameran', async () => {
     await montera();
     const input = document.querySelector('[data-testid=foto-input]') as HTMLInputElement;
     const klickad = vi.fn();
     input.click = klickad;
-    await klick(knapp('Foto'));
+    await klick(document.querySelector('[aria-label=Notera]') as HTMLButtonElement);
     expect(klickad).toHaveBeenCalledTimes(1);
   });
 
@@ -178,9 +178,33 @@ describe('Foto på kartan', () => {
     expect(document.querySelector('[data-testid=karta]')!.getAttribute('data-observationer')).toBe('1');
   });
 
-  it('avslutad runda: ingen Foto-knapp', async () => {
+  it('tre omdömen: Bra · Bättre · Dåligt — Bättre sparas som "kan bli bättre"', async () => {
+    await montera();
+    await valjBild();
+    expect(iArket('Bra')).toBeDefined();
+    expect(iArket('Bättre')).toBeDefined();
+    expect(iArket('Dåligt')).toBeDefined();
+  });
+
+  it('utan bild (kameran avbröts): Bättre går att spara, Dåligt kräver ett foto', async () => {
+    await montera();
+    const input = document.querySelector('[data-testid=foto-input]') as HTMLInputElement;
+    await act(async () => { input.dispatchEvent(new Event('cancel')); });
+    expect(document.querySelector('[data-testid=fobs-ta-foto]')).not.toBeNull();
+    await klick(iArket('Dåligt'));
+    await klick(iArket('Gränser'));
+    expect(knapp(/^Spara/).disabled).toBe(true);
+    expect(text()).toContain('Dåligt kräver ett foto.');
+    await klick(iArket('Bättre'));
+    expect(knapp(/^Spara/).disabled).toBe(false);
+    await klick(knapp(/^Spara/));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(document.querySelector('[data-testid=karta]')!.getAttribute('data-observationer')).toBe('1');
+  });
+
+  it('avslutad runda: ingen Notera-knapp', async () => {
     vyn = { ...vyn, egenkontroll: { ...RUNDA, status: 'klar', klar: '2026-10-17T12:00:00Z' } };
     await montera();
-    expect(knappar().some((b) => b.textContent?.trim() === 'Foto' || b.textContent?.includes('photo_cameraFoto'))).toBe(false);
+    expect(document.querySelector('[aria-label=Notera]')).toBeNull();
   });
 });
