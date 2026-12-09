@@ -1,9 +1,11 @@
 'use client';
 
 // Kemikalier — svarar på EN fråga: "Har vi säkerhetsbladet för allt vi använder?".
-// Överst svaret, sedan en rad per produkt: namn, var den finns, och "Saknas" i orange när bladet saknas.
-// Ett tryck öppnar produkten med EN knapp: Öppna säkerhetsbladet, och fotot på etiketten. Admin byter blad, ändrar var den finns och tar bort.
-// ALLA lägger till det de köpt: foto på etiketten, namn, var (bladet om de har det). Saknas bladet får admin en push.
+// Överst svaret, sedan produkterna PER PLATS (den egna maskinen först): namn, farosymbolerna som på flaskan, och "Saknas" i orange när
+// bladet saknas. En produkt på två platser står under båda. Ett tryck öppnar produkten med EN knapp: Öppna säkerhetsbladet.
+// Produkten säger symbolerna med namn, farorna, var den finns, om bladet har ett gränsvärde och — bara för cancer- och fosterskadande —
+// de särskilda reglerna (AFS 2023:10). Admin byter blad, väljer platser och tar bort.
+// ALLA lägger till det de köpt: foto på etiketten, namn, platserna med ett tryck (bladet om de har det). Saknas bladet får admin en push.
 // Längst ner: riskbedömningen för kemikalier och (admin) årets genomgång som bockar av årshjulets punkt Kemikalierna.
 // Texterna: lib/arbetsmiljo/kemikalier.ts. ?id=<produkt> öppnar produkten (pushen).
 
@@ -16,8 +18,13 @@ import Sektion from '@/components/design/Sektion';
 import Falt from '@/components/design/Falt';
 import { AVSTAND, FARG, INAKTIV, KNAPP, RADIE, ROT_MIN_HOJD, TYP, VY_ROT, designCss, kolumnRot } from '@/lib/design/tokens';
 import { komprimeraMarkeringFoto } from '@/lib/markeringFoto';
-import { andraVar, bildFel, bladLank, bytBlad, faraRad, faror, filFel, hamtaKemikalier, laggTill, mejlLank, ordna, radUnder, sparaKoder, svar, taBort, type Kemikalie } from '@/lib/arbetsmiljo/kemikalier';
-import { lasEtikettApi, lasKoderApi, sokBladApi, type SokSvar } from '@/lib/arbetsmiljo/hittaBlad';
+import {
+  CMR_REGEL, PIKTOGRAM_NAMN, andraPlatser, arCmr, bildFel, bladLank, bytBlad, faraRad, faror, filFel, gransvardeText, grupperaPaPlats,
+  hamtaKemikalier, hamtaPlatser, laggTill, maskinNyckel, mejlLank, ordna, piktogram, piktogramBild, platsText, radUnder, sparaKoder, svar,
+  svarUnder, taBort, type Kemikalie, type Piktogram, type Plats,
+} from '@/lib/arbetsmiljo/kemikalier';
+import { lasEtikettApi, lasKoderApi, sokBladApi, type Blad, type SokSvar } from '@/lib/arbetsmiljo/hittaBlad';
+import { hamtaEnhetMaskin } from '@/lib/enhetMaskin';
 import { hamtaGjorda, markeraGjord, svenskArManad } from '@/lib/arbetsmiljo/arshjul';
 import { datumText } from '@/lib/arbetsmiljo/introduktion';
 
@@ -25,6 +32,52 @@ type Data = { lista: Kemikalie[]; genomgang: string | null | undefined };
 
 /** Var appen är med bladet: läser etiketten, letar, hittade ett (väntar på svar), hittade inget, eller kunde inte. */
 type Sok = null | 'laser' | 'soker' | Extract<SokSvar, { status: 'hittad' }> | 'inget' | 'fel' | 'olaslig';
+
+/** Svensk dag (YYYY-MM-DD) för att avgöra vilka maskiner som är i drift. */
+function idagSv(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
+}
+
+/** Farosymbolerna som på flaskan. I listan små utan text (namnet står i bildens alt); i produkten stora med namnet under. */
+function Symboler({ koder, stor = false }: { koder: readonly string[] | null | undefined; stor?: boolean }) {
+  const p = piktogram(koder);
+  if (!p.length) return null;
+  const sida = stor ? 56 : 26;
+  return (
+    <span data-kem-symboler={p.join(' ')} style={{ display: 'flex', flexWrap: 'wrap', gap: stor ? AVSTAND.m : AVSTAND.xs, alignItems: 'flex-start' }}>
+      {p.map((x: Piktogram) => (
+        <span key={x} style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', width: stor ? 72 : sida }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={piktogramBild(x)} alt={PIKTOGRAM_NAMN[x]} title={PIKTOGRAM_NAMN[x]} width={sida} height={sida} style={{ display: 'block' }} />
+          {stor && <span style={{ ...TYP.meta, color: FARG.text, textAlign: 'center', marginTop: AVSTAND.xs }}>{PIKTOGRAM_NAMN[x]}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Platserna att trycka på. Vald = fylld med en bock (färgen är aldrig ensam). Flera går att välja. */
+function PlatsVal({ platser, valda, onChange }: { platser: readonly Plats[]; valda: readonly string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div role="group" aria-label="Var finns den?" style={{ display: 'flex', flexWrap: 'wrap', gap: AVSTAND.s }}>
+      {platser.map(p => {
+        const pa = valda.includes(p.nyckel);
+        return (
+          <button key={p.nyckel} type="button" aria-pressed={pa} data-kem-plats={p.nyckel}
+            onClick={() => onChange(pa ? valda.filter(v => v !== p.nyckel) : [...valda, p.nyckel])}
+            style={{ ...KNAPP.sekundar, width: 'auto', minHeight: 44, padding: `0 ${AVSTAND.m}px`,
+              ...(pa ? { background: FARG.text, color: FARG.bg } : {}) }}>
+            {pa ? '✓ ' : ''}{p.namn}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function lika(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every(x => b.includes(x));
+}
 
 function oppnaFil(f: Blob) {
   const u = URL.createObjectURL(f);
@@ -95,14 +148,15 @@ export default function Kemikalier() {
   const [valdId, setValdId] = useState<string | null>(null);
   const [ny, setNy] = useState(false);
   const [namn, setNamn] = useState('');
-  const [plats, setPlats] = useState('');
+  const [platser, setPlatser] = useState<Plats[] | null | 'fel'>(null);
+  const [valdaPlatser, setValdaPlatser] = useState<string[]>([]);
+  const [andraVal, setAndraVal] = useState<string[] | null>(null);
   const [fil, setFil] = useState<File | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [fotoUrl, setFotoUrl] = useState<string | null>(null);
   const [kvitto, setKvitto] = useState<string | null>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
   const djuplankKlar = useRef(false);
-  const [andrarVar, setAndrarVar] = useState(false);
   const [bekraftaBort, setBekraftaBort] = useState(false);
   const [sparar, setSparar] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
@@ -110,7 +164,7 @@ export default function Kemikalier() {
   const [sok, setSok] = useState<Sok>(null);
   const [tillverkare, setTillverkare] = useState<string | null>(null);
   const [bladKalla, setBladKalla] = useState<string | null>(null);
-  const [filKoder, setFilKoder] = useState<string[] | null>(null);
+  const [filBlad, setFilBlad] = useState<Blad | null>(null);
   const lastAldre = useRef(false);
   const namnRef = useRef('');
   namnRef.current = namn;
@@ -130,6 +184,20 @@ export default function Kemikalier() {
   }, [medarbetare, arAdmin, ar]);
 
   useEffect(() => { void hamta(); }, [hamta]);
+
+  const hamtaP = useCallback(async () => {
+    setPlatser(null);
+    setPlatser((await hamtaPlatser(supabase, idagSv())) ?? 'fel');
+  }, []);
+  const harMedarbetare = !!medarbetare;
+  useEffect(() => { if (harMedarbetare) void hamtaP(); }, [harMedarbetare, hamtaP]);
+
+  // Den egna maskinen: enhetens maskin (maskindatorn), annars förarens. Den står först och är förvald när man lägger till.
+  const egenMaskin = (() => {
+    const id = hamtaEnhetMaskin() ?? medarbetare?.maskin_id ?? null;
+    return id ? maskinNyckel(id) : null;
+  })();
+  const platsLista = Array.isArray(platser) ? platser : [];
 
   const vald = data && data !== 'fel' && valdId ? data.lista.find(k => k.id === valdId) ?? null : null;
 
@@ -155,8 +223,8 @@ export default function Kemikalier() {
           if (!url) continue;
           const r = await fetch(url);
           if (!r.ok) continue;
-          const koder = await lasKoderApi(await r.blob());
-          if (koder && await sparaKoder(supabase, k.id, koder)) sparat = true;
+          const b = await lasKoderApi(await r.blob());
+          if (b && await sparaKoder(supabase, k.id, b.koder, b.gransvarde)) sparat = true;
         } catch { /* nästa gång */ }
       }
       if (sparat) void hamta();
@@ -175,8 +243,8 @@ export default function Kemikalier() {
 
   const stang = () => {
     sokNr.current++;
-    setValdId(null); setNy(false); setAndrarVar(false); setBekraftaBort(false); setFel(null); setFil(null); setFoto(null); setNamn(''); setPlats('');
-    setSok(null); setTillverkare(null); setBladKalla(null); setFilKoder(null);
+    setValdId(null); setNy(false); setAndraVal(null); setBekraftaBort(false); setFel(null); setFil(null); setFoto(null); setNamn(''); setValdaPlatser([]);
+    setSok(null); setTillverkare(null); setBladKalla(null); setFilBlad(null);
   };
 
   const leta = async (n: string, t: string | null) => {
@@ -228,8 +296,8 @@ export default function Kemikalier() {
     if (e) { setFel(e); return; }
     sokNr.current++; setSok(null); setBladKalla(null);
     if (sedan) { sedan(f); return; }
-    setFil(f); setFilKoder(null);
-    void lasKoderApi(f).then(k => setFilKoder(k));
+    setFil(f); setFilBlad(null);
+    void lasKoderApi(f).then(b => setFilBlad(b));
   };
 
   const valjFoto = (f: File | null) => {
@@ -246,7 +314,7 @@ export default function Kemikalier() {
 
   const spara = () => void kor(async () => {
     const bild = foto ? await komprimeraMarkeringFoto(foto).catch(() => foto) : null;
-    return laggTill(supabase, namn, plats, fil, bild, filKoder);
+    return laggTill(supabase, namn, valdaPlatser, fil, bild, filBlad?.koder ?? null, filBlad?.gransvarde ?? null);
   }, () => {
     const utanBlad = !fil;
     const n = namn.trim();
@@ -255,6 +323,27 @@ export default function Kemikalier() {
   });
 
   const s = data && data !== 'fel' ? svar(data.lista) : null;
+  const su = data && data !== 'fel' && data.lista.length > 0 ? svarUnder(data.lista) : null;
+  // Platserna krävs när man lägger till — men bara om de gick att läsa (annars stoppar ett nätfel ingen).
+  const kravPlats = platsLista.length > 0;
+  const kanSpara = !!namn.trim() && (!kravPlats || valdaPlatser.length > 0);
+
+  const rad = (k: Kemikalie, sista: boolean, gruppNyckel: string | null) => {
+    const fara = faraRad(k);
+    const symboler = piktogram(k.hKoder).length > 0;
+    const under = symboler || fara ? (
+      <span style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.xs, marginTop: AVSTAND.xs }}>
+        {symboler && <Symboler koder={k.hKoder} />}
+        {fara && <span style={{ color: FARG.orange }}>{fara}</span>}
+      </span>
+    ) : (!Array.isArray(platser) && !gruppNyckel ? radUnder(k) : undefined);
+    return (
+      <Rad key={`${gruppNyckel ?? 'x'}-${k.id}`} titel={k.namn} sista={sista} pil under={under}
+        hoger={k.sdbSokvag ? undefined : <span style={{ color: FARG.orange }}>Saknas</span>}
+        attr={{ 'data-kem': k.id }}
+        onTryck={() => { setFel(null); setValdId(k.id); }} />
+    );
+  };
 
   return (
     <div style={{ ...VY_ROT, minHeight: ROT_MIN_HOJD }}>
@@ -264,29 +353,48 @@ export default function Kemikalier() {
           <h1 data-testid="kem-svar" style={{ margin: 0, ...TYP.titel, color: s?.ton ? FARG.orange : FARG.text }}>
             {data === null ? 'Läser …' : data === 'fel' ? 'Kunde inte läsa kemikalierna' : s!.text}
           </h1>
-          {s?.under && <p style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 0` }}>{s.under}</p>}
+          {su ? (
+            <p data-kem-svar-under style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 0` }}>
+              {su.text}{su.orange && kravPlats && <> · <span style={{ color: FARG.orange }}>{su.orange}</span></>}
+            </p>
+          ) : s?.under && <p style={{ ...TYP.meta, color: FARG.text2, margin: `${AVSTAND.xs}px 0 0` }}>{s.under}</p>}
           {data === 'fel' && (
             <button type="button" onClick={() => { setData(null); void hamta(); }} style={{ ...KNAPP.sekundar, marginTop: AVSTAND.m }}>Försök igen</button>
           )}
         </header>
 
-        {data && data !== 'fel' && data.lista.length > 0 && (
-          <Sektion rubrik="Produkter">
-            {ordna(data.lista).map((k, i, alla) => (
-              <Rad key={k.id} titel={k.namn} sista={i === alla.length - 1} pil
-                under={faraRad(k) ? <>{radUnder(k)} · <span style={{ color: FARG.orange }}>{faraRad(k)}</span></> : radUnder(k)}
-                hoger={k.sdbSokvag ? undefined : <span style={{ color: FARG.orange }}>Saknas</span>}
-                attr={{ 'data-kem': k.id }}
-                onTryck={() => { setFel(null); setValdId(k.id); }} />
-            ))}
-          </Sektion>
+        {data && data !== 'fel' && data.lista.length > 0 && Array.isArray(platser) && (
+          grupperaPaPlats(data.lista, platser, egenMaskin).map(g => (
+            <div key={g.nyckel ?? 'utan'} data-kem-grupp={g.nyckel ?? 'utan'}>
+              <Sektion rubrik={g.nyckel === egenMaskin && egenMaskin ? `${g.namn} · din maskin` : g.namn}
+                not={g.nyckel === null ? (arAdmin ? 'Tryck på produkten och välj var den finns.' : 'Arbetsledningen väljer var de finns.') : undefined}>
+                {g.produkter.map((k, i, alla) => rad(k, i === alla.length - 1, g.nyckel))}
+              </Sektion>
+            </div>
+          ))
+        )}
+        {data && data !== 'fel' && data.lista.length > 0 && !Array.isArray(platser) && (
+          <>
+            {platser === 'fel' && (
+              <p data-kem-platsfel style={{ ...TYP.text, color: FARG.orange, margin: `0 0 ${AVSTAND.m}px` }}>
+                Kunde inte läsa platserna.{' '}
+                <button type="button" onClick={() => void hamtaP()} style={{ ...KNAPP.lank, display: 'inline', minHeight: 44 }}>Försök igen</button>
+              </p>
+            )}
+            <Sektion rubrik="Produkter">
+              {ordna(data.lista).map((k, i, alla) => rad(k, i === alla.length - 1, null))}
+            </Sektion>
+          </>
         )}
 
         {data && data !== 'fel' && (
           <>
             {kvitto && <p role="status" data-kem-kvitto style={{ ...TYP.text, color: FARG.gron, margin: `${AVSTAND.l}px 0 0` }}>✓ {kvitto}</p>}
-            <button type="button" data-kem-ny onClick={() => { setFel(null); setKvitto(null); setNy(true); }}
-              style={{ ...KNAPP.sekundar, width: '100%', marginTop: AVSTAND.l }}>Lägg till något du köpt</button>
+            <button type="button" data-kem-ny onClick={() => {
+              setFel(null); setKvitto(null); setNy(true);
+              setValdaPlatser(egenMaskin && platsLista.some(p => p.nyckel === egenMaskin) ? [egenMaskin] : []);
+            }}
+              style={{ ...KNAPP.sekundar, width: '100%', marginTop: AVSTAND.l, marginBottom: AVSTAND.xl }}>Lägg till något du köpt</button>
             <Sektion rubrik="Riskerna">
               <Rad titel="Riskbedömning för kemikalier" under="Tanka, byta olja, spraya, avgaser" href="/riskbedomning?typ=kemikalier" sista
                 attr={{ 'data-kem-risk': '1' }} />
@@ -320,6 +428,9 @@ export default function Kemikalier() {
             <img src={fotoUrl} alt={`Etiketten på ${vald.namn}`} data-kem-foto
               style={{ display: 'block', width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: RADIE.kort, background: FARG.upphojt, marginBottom: AVSTAND.l }} />
           )}
+          {piktogram(vald.hKoder).length > 0 && (
+            <div style={{ marginBottom: AVSTAND.l }}><Symboler koder={vald.hKoder} stor /></div>
+          )}
           {faror(vald.hKoder).length > 0 && (
             <Sektion rubrik="Det här är farligt" kort={false}>
               {faror(vald.hKoder).map((f, i, alla) => (
@@ -329,8 +440,28 @@ export default function Kemikalier() {
             </Sektion>
           )}
           <Sektion rubrik="Om produkten" kort={false}>
-            <Rad titel="Var den finns" under={radUnder(vald)} sista={!arAdmin || !vald.sdbSokvag}
-              onTryck={arAdmin ? () => { setPlats(vald.varFinns ?? ''); setAndrarVar(true); } : undefined} pil={arAdmin} />
+            <Rad titel="Var den finns" attr={{ 'data-kem-var': '1' }}
+              under={platsText(vald, platsLista) ?? (vald.varFinns?.trim() || <span style={{ color: FARG.orange }}>Inte vald</span>)}
+              onTryck={arAdmin && kravPlats ? () => setAndraVal(andraVal ? null : [...(vald.platser ?? [])]) : undefined} pil={arAdmin && kravPlats} />
+            {arAdmin && andraVal && (
+              <div data-kem-andra-platser style={{ padding: `${AVSTAND.s}px 0 ${AVSTAND.m}px` }}>
+                <PlatsVal platser={platsLista} valda={andraVal} onChange={setAndraVal} />
+                {(() => {
+                  const andrat = !lika(andraVal, vald.platser ?? []);
+                  return (
+                    <button type="button" data-kem-spara-platser disabled={sparar || !andrat}
+                      onClick={() => void kor(() => andraPlatser(supabase, vald.id, andraVal), () => setAndraVal(null))}
+                      style={{ ...KNAPP.sekundar, width: '100%', marginTop: AVSTAND.m, ...(sparar || !andrat ? INAKTIV : {}) }}>Spara</button>
+                  );
+                })()}
+              </div>
+            )}
+            <Rad titel="Gränsvärde" attr={{ 'data-kem-grans': '1' }} sista={!arCmr(vald.hKoder) && (!arAdmin || !vald.sdbSokvag)}
+              under={gransvardeText(vald.gransvarde, !!vald.sdbSokvag)} />
+            {arCmr(vald.hKoder) && (
+              <Rad titel="Särskilda regler" attr={{ 'data-kem-cmr': '1' }} sista={!arAdmin || !vald.sdbSokvag}
+                under={<span style={{ color: FARG.orange }}>{CMR_REGEL}</span>} />
+            )}
             {arAdmin && vald.sdbSokvag && (
               <Rad titel="Säkerhetsblad" sista
                 under={vald.sdbSokvag ? (vald.sdbTid ? `Uppladdat ${datumText(vald.sdbTid)}` : 'Finns') : <span style={{ color: FARG.orange }}>Saknas</span>}
@@ -341,19 +472,12 @@ export default function Kemikalier() {
           {arAdmin && !vald.sdbSokvag && (
             <BladSok sok={sok} fil={null} kalla={null} namn={vald.namn} tillverkare={null} avsandare={medarbetare?.namn ?? null}
               onLeta={() => void leta(vald.namn, null)}
-              onRatt={() => { if (sok && typeof sok === 'object') { const f = sok.fil; const k = sok.koder; setSok(null); void kor(() => bytBlad(supabase, vald.id, f, k), () => {}); } }}
+              onRatt={() => { if (sok && typeof sok === 'object') { const f = sok.fil; const k = sok.koder; const g = sok.gransvarde; setSok(null); void kor(() => bytBlad(supabase, vald.id, f, k, g), () => {}); } }}
               onFel={() => setSok('inget')}
               onValjFil={() => filRef.current?.click()} />
           )}
           {!vald.sdbSokvag && !arAdmin && (
             <p style={{ ...TYP.text, color: FARG.orange, margin: `${AVSTAND.m}px 0 0` }}>Säkerhetsbladet saknas. Arbetsledningen ordnar det.</p>
-          )}
-          {andrarVar && (
-            <div style={{ marginTop: AVSTAND.l }}>
-              <Falt etikett="Var den finns" value={plats} onChange={setPlats} placeholder="T.ex. Giant, verkstaden" autoFocus />
-              <button type="button" disabled={sparar} onClick={() => void kor(() => andraVar(supabase, vald.id, plats), () => setAndrarVar(false))}
-                style={{ ...KNAPP.sekundar, width: '100%', ...(sparar ? INAKTIV : {}) }}>Spara</button>
-            </div>
           )}
           {sparar && <p style={{ ...TYP.meta, color: FARG.text2 }}>Sparar …</p>}
           {fel && <p role="alert" style={{ ...TYP.text, color: FARG.orange, margin: `${AVSTAND.m}px 0 0` }}>{fel}</p>}
@@ -368,16 +492,16 @@ export default function Kemikalier() {
               style={{ ...KNAPP.tertiar, color: FARG.rod, marginTop: AVSTAND.xl }}>Används inte längre</button>
           ))}
           <input ref={filRef} type="file" accept="application/pdf,.pdf" hidden aria-hidden="true"
-            onChange={e => { const f = e.target.files?.[0] ?? null; e.target.value = ''; valjFil(f, ff => void kor(async () => bytBlad(supabase, vald.id, ff, await lasKoderApi(ff)), () => {})); }} />
+            onChange={e => { const f = e.target.files?.[0] ?? null; e.target.value = ''; valjFil(f, ff => void kor(async () => { const b = await lasKoderApi(ff); return bytBlad(supabase, vald.id, ff, b?.koder ?? null, b?.gransvarde ?? null); }, () => {})); }} />
         </Ark>
       )}
 
-      {/* Ny produkt: namn, var, blad (valfritt). EN knapp: Lägg till. */}
+      {/* Ny produkt: namn, platserna med ett tryck, blad (valfritt). EN knapp: Lägg till. */}
       {ny && (
         <Ark rubrik="Lägg till" onStang={stang}
-          fot={<button type="button" data-kem-spara disabled={sparar || !namn.trim()}
+          fot={<button type="button" data-kem-spara disabled={sparar || !kanSpara}
             onClick={spara}
-            style={{ ...KNAPP.primar, ...(sparar || !namn.trim() ? INAKTIV : {}) }}>{sparar ? 'Sparar …' : 'Lägg till'}</button>}>
+            style={{ ...KNAPP.primar, ...(sparar || !kanSpara ? INAKTIV : {}) }}>{sparar ? 'Sparar …' : 'Lägg till'}</button>}>
           <Sektion rubrik="Etiketten" kort={false}>
             <Rad titel="Foto på etiketten" sista attr={{ 'data-kem-fotorad': '1' }}
               under={foto ? foto.name : 'Appen läser namnet och letar upp säkerhetsbladet'}
@@ -385,15 +509,26 @@ export default function Kemikalier() {
               onTryck={() => fotoRef.current?.click()} />
           </Sektion>
           <Falt etikett="Vad heter den?" value={namn} onChange={setNamn} placeholder="T.ex. Hydraulolja Biohyd 46" />
-          <Falt etikett="Var finns den?" value={plats} onChange={setPlats} placeholder="T.ex. Giant, verkstaden" />
+          <Sektion rubrik="Var finns den?" kort={false} not={kravPlats ? 'Tryck på alla ställen där den finns.' : undefined}>
+            {kravPlats ? <PlatsVal platser={platsLista} valda={valdaPlatser} onChange={setValdaPlatser} />
+              : platser === 'fel' ? (
+                <p data-kem-platsfel style={{ ...TYP.text, color: FARG.orange, margin: 0 }}>
+                  Kunde inte läsa platserna.{' '}
+                  <button type="button" onClick={() => void hamtaP()} style={{ ...KNAPP.lank, display: 'inline', minHeight: 44 }}>Försök igen</button>
+                </p>
+              ) : <p style={{ ...TYP.meta, color: FARG.text2, margin: 0 }}>Läser platserna …</p>}
+          </Sektion>
           <BladSok sok={sok} fil={fil} kalla={bladKalla} namn={namn} tillverkare={tillverkare} avsandare={medarbetare?.namn ?? null}
             onLeta={() => void leta(namn, tillverkare)}
-            onRatt={() => { if (sok && typeof sok === 'object') { setFil(sok.fil); setBladKalla(sok.kalla); setFilKoder(sok.koder); setSok(null); } }}
+            onRatt={() => { if (sok && typeof sok === 'object') { setFil(sok.fil); setBladKalla(sok.kalla); setFilBlad({ koder: sok.koder, gransvarde: sok.gransvarde }); setSok(null); } }}
             onFel={() => setSok('inget')}
             onValjFil={() => filRef.current?.click()} />
-          {fil && faraRad({ hKoder: filKoder }) && (
+          {fil && piktogram(filBlad?.koder).length > 0 && (
+            <div style={{ margin: `${AVSTAND.m}px 0 0` }}><Symboler koder={filBlad?.koder} /></div>
+          )}
+          {fil && faraRad({ hKoder: filBlad?.koder ?? null }) && (
             <p data-kem-ny-fara style={{ ...TYP.text, color: FARG.orange, margin: `${AVSTAND.m}px 0 0` }}>
-              {faraRad({ hKoder: filKoder })}. Den ska ni titta på särskilt i riskbedömningen.
+              {faraRad({ hKoder: filBlad?.koder ?? null })}. Den ska ni titta på särskilt i riskbedömningen.
             </p>
           )}
           <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden aria-hidden="true"

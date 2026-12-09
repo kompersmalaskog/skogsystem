@@ -23,7 +23,7 @@ describe('kemikalier', () => {
 
   it('raden säger var den finns, eller att det inte är ifyllt', () => {
     expect(radUnder(k('A', true, 'Giant'))).toBe('Giant');
-    expect(radUnder(k('A', true, '  '))).toBe('Var den finns är inte ifyllt');
+    expect(radUnder(k('A', true, '  '))).toBe('Var den finns är inte vald');
   });
 
   it('bara PDF upp till 20 MB', () => {

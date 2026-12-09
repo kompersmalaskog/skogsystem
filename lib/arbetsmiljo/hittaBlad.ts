@@ -4,7 +4,7 @@
 export type Etikett = { namn: string; tillverkare: string | null };
 export type LasSvar = { ok: true; etikett: Etikett } | { ok: false; olaslig: boolean };
 export type SokSvar =
-  | { status: 'hittad'; fil: File; kalla: string; namnStammer: boolean; koder: string[] }
+  | { status: 'hittad'; fil: File; kalla: string; namnStammer: boolean; koder: string[]; gransvarde: boolean | null }
   | { status: 'inget' }
   | { status: 'fel' };
 
@@ -43,13 +43,17 @@ export async function sokBladApi(namn: string, tillverkare: string | null): Prom
     const kalla = typeof json.kalla === 'string' ? json.kalla : 'nätet';
     const fil = new File([b], `${namn.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60)}-sdb.pdf`, { type: 'application/pdf' });
     const koder = Array.isArray(json.koder) ? json.koder.filter((k): k is string => typeof k === 'string') : [];
-    return { status: 'hittad', fil, kalla, namnStammer: json.namnStammer === true, koder };
+    const g = typeof json.gransvarde === 'boolean' ? json.gransvarde : null;
+    return { status: 'hittad', fil, kalla, namnStammer: json.namnStammer === true, koder, gransvarde: g };
   } catch { return { status: 'fel' }; }
 }
 
-/** Faroangivelserna i ett blad (en fil man valt själv, eller ett äldre blad). null = gick inte att läsa. */
-export async function lasKoderApi(pdf: Blob): Promise<string[] | null> {
+export type Blad = { koder: string[]; gransvarde: boolean | null };
+
+/** Faroangivelserna och gränsvärdet i ett blad (en fil man valt själv, eller ett äldre blad). null = gick inte att läsa. */
+export async function lasKoderApi(pdf: Blob): Promise<Blad | null> {
   if (pdf.size > 3 * 1024 * 1024) return null;
   const { json } = await post({ steg: 'koder', pdf: await blobTillBase64(pdf) });
-  return json?.ok && Array.isArray(json.koder) ? json.koder.filter((k): k is string => typeof k === 'string') : null;
+  if (!json?.ok || !Array.isArray(json.koder)) return null;
+  return { koder: json.koder.filter((k): k is string => typeof k === 'string'), gransvarde: typeof json.gransvarde === 'boolean' ? json.gransvarde : null };
 }
