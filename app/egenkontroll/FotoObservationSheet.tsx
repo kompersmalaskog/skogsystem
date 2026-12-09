@@ -79,7 +79,7 @@ export default function FotoObservationSheet({
   const [rita, setRita] = useState(false);
   const lagring: NoteringLagring = useMemo(() => ({
     skapa: (i) => setUtkast((l) => skapaUtkast(l, i)),
-    andra: (id, nytt) => setUtkast((l) => andraUtkast(l, id, nytt)),
+    andra: (n, nytt) => setUtkast((l) => andraUtkast(l, n.id, nytt)),
   }), []);
 
   const url = useMemo(() => URL.createObjectURL(bild), [bild]);

@@ -7,19 +7,19 @@
 // Darfor: 76 pt hoga knappar, lopande summa och skadeandel ovanfor, och en
 // angra-knapp for senaste trycket.
 //
+// SPARAS I TELEFONEN FORST (2026-12-09): matningen, overhoppningen och bilden laggs i egenkontrollens ko och
+// skickas nar natet finns - man star ofta i bestandet utan tackning. Arket stangs direkt.
+//
 // SKADEANDELEN FARGAS ALDRIG ROTT. Det ar en matning, inte en avvikelse mot
 // planen. Samma gula som "kan bli battre".
 
 import { useEffect, useRef, useState } from 'react';
 import { T } from '@/lib/listTema';
-import {
-  sparaProvyta,
-  hoppaOverProvyta,
-  laggTillProvytaFoto,
-  type EgenkontrollProvyta,
-} from '@/lib/egenkontroll';
+import type { EgenkontrollProvyta } from '@/lib/egenkontroll';
 import { skadeandel } from '@/lib/provytor';
-import { komprimeraBild, byggSokvag, laddaUppFoto } from '@/lib/egenkontrollfoto';
+import { komprimeraBild, byggSokvag } from '@/lib/egenkontrollfoto';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
+import { tomtEllerNull } from '@/lib/egenkontrollKo';
 
 const GUL = '#FFD60A';
 
@@ -87,38 +87,37 @@ export default function ProvytaSheet({
     setSparar(true);
     setFel(null);
     try {
-      // Bilden UPP forst, precis som avvikelsen och stubben.
-      let sokvag: string | null = null;
-      if (bild) {
-        sokvag = byggSokvag(egenkontrollId, yta.id);
-        await laddaUppFoto(sokvag, bild);
-      }
-      await sparaProvyta(yta.id, {
-        antalFrisk: frisk,
-        antalSkadad: skadad,
-        stickvagsbreddM: tal(bredd),
-        stickvagsavstandM: tal(avstand),
-        grundytaM2Ha: tal(grundyta),
-        markessnitslad: snitslad,
-        noggrannhetM,
+      const tid = new Date().toISOString();
+      await laggIEgenkontrollKo({
+        typ: 'provyta', rundaId: egenkontrollId, provytaId: yta.id, tid,
+        matning: {
+          antalFrisk: frisk, antalSkadad: skadad, stickvagsbreddM: tal(bredd), stickvagsavstandM: tal(avstand), grundytaM2Ha: tal(grundyta),
+          markessnitslad: snitslad, noggrannhetM, kommentar: null,
+        },
       });
-      if (sokvag) {
-        await laggTillProvytaFoto({ egenkontrollId, provytaId: yta.id, sokvag });
+      if (bild) {
+        await laggIEgenkontrollKo({
+          typ: 'foto', rundaId: egenkontrollId, punktId: null, provytaId: yta.id, fotoId: crypto.randomUUID(),
+          sokvag: byggSokvag(egenkontrollId, yta.id), buf: await bild.arrayBuffer(), mime: 'image/jpeg',
+          lat: yta.lat, lng: yta.lng, tagen: tid, uppladdad: false,
+        });
       }
       onSparad();
     } catch (err) {
-      setFel(err instanceof Error ? err.message : 'Kunde inte spara.');
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
     } finally { setSparar(false); }
   };
 
   const hoppaOver = async () => {
+    const text = tomtEllerNull(skal);
+    if (!text) { setFel('Skriv varför ytan hoppas över — det ska synas i dokumentet.'); return; }
     setSparar(true);
     setFel(null);
     try {
-      await hoppaOverProvyta(yta.id, skal);
+      await laggIEgenkontrollKo({ typ: 'provytahopp', rundaId: egenkontrollId, provytaId: yta.id, skal: text, tid: new Date().toISOString() });
       onSparad();
     } catch (err) {
-      setFel(err instanceof Error ? err.message : 'Kunde inte hoppa över ytan.');
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
     } finally { setSparar(false); }
   };
 

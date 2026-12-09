@@ -18,7 +18,15 @@
 //  - Allt är idempotent: fotot har ett id från appen och laddas upp utan överskrivning (finns redan = kom fram förra gången), raden skrivs med
 //    samma id (23505 = finns redan). Uppdateringar sätter samma värden igen.
 
-export type KoTyp = 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation' | 'notering' | 'orsak';
+export type KoTyp =
+  | 'svar' | 'angra' | 'avvikelse' | 'kommentar' | 'foto' | 'rundkommentar' | 'observation' | 'notering' | 'orsak'
+  | 'obsandra' | 'obsbort' | 'provyta' | 'provytahopp' | 'stubbe' | 'noteringandra' | 'noteringbort';
+
+/** Provytans mätvärden som de skrivs (samma fält som sparaProvyta i lib/egenkontroll.ts). */
+export type KoProvytaMatning = {
+  antalFrisk: number; antalSkadad: number; stickvagsbreddM: number | null; stickvagsavstandM: number | null;
+  grundytaM2Ha: number | null; markessnitslad: boolean; noggrannhetM: number | null; kommentar: string | null;
+};
 
 interface KoBas {
   /** Postens id (också nyckeln i lagret). */
@@ -39,8 +47,9 @@ export type KoPost =
   | (KoBas & { typ: 'angra'; punktId: string; del: 'plan' | 'utforande'; svar: string })
   | (KoBas & { typ: 'avvikelse'; punktId: string; avvikelseTyp: string; kommentar: string | null; lat: number | null; lng: number | null; tid: string })
   | (KoBas & { typ: 'kommentar'; punktId: string; kommentar: string | null })
+  /** Ett foto på en punkt (punktId) eller, sedan 2026-12-09, på en provyta (provytaId, punktId null). Aldrig båda. */
   | (KoBas & {
-      typ: 'foto'; fotoId: string; punktId: string; sokvag: string; buf: ArrayBuffer; mime: string;
+      typ: 'foto'; fotoId: string; punktId: string | null; provytaId?: string | null; sokvag: string; buf: ArrayBuffer; mime: string;
       lat: number | null; lng: number | null; tagen: string; uppladdad: boolean;
     })
   | (KoBas & { typ: 'rundkommentar'; kommentar: string | null })
@@ -51,18 +60,40 @@ export type KoPost =
    */
   | (KoBas & { typ: 'observation'; punktId: string; ton: string; obsTyp: string; kommentar: string | null; lat: number; lng: number; tid: string })
   /**
-   * En notering ritad på ett foto INNAN det sparades (2026-12-04). Den ligger i fotots fil (`foto:<id>`), så den skickas efter fotot,
-   * och har appens id (23505 = kom fram förra gången). [u, v] i bildens koordinater, förskjutningen redan klämd (lib/egenkontrollFotoUtkast.ts).
+   * En NY notering. På ett foto (fotoId satt; också ritad INNAN fotot sparades, 2026-12-04) ligger den i fotots fil (`foto:<id>`) så den
+   * skickas efter fotot; på kartan (fotoId null, 2026-12-09) i sin egen fil. Appens id (23505 = kom fram förra gången). Fotot: [u, v] i
+   * bildens koordinater och förskjutningen redan klämd (klamEtikett). Kartan: [lng, lat] och ingen förskjutning (dx/dy null).
    */
   | (KoBas & {
-      typ: 'notering'; noteringId: string; fotoId: string; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
-      koordinater: [number, number][]; dx: number; dy: number;
+      typ: 'notering'; noteringId: string; fotoId: string | null; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
+      koordinater: [number, number][]; dx: number | null; dy: number | null;
     })
   /**
    * Orsaken till ett Dåligt foto (2026-12-04, lib/egenkontrollOrsak.ts). Samma fil som observationen (`punkt:id`), så den skickas efter
    * raden. En upsert på punkten: ändras valet ersätter den nya posten den gamla i telefonen, och servern behåller sin kontext.
    */
-  | (KoBas & { typ: 'orsak'; punktId: string; orsaker: string[]; foreslaget: string[]; atgard: string | null });
+  | (KoBas & { typ: 'orsak'; punktId: string; orsaker: string[]; foreslaget: string[]; atgard: string | null })
+  // ── 2026-12-09: det sista som skrevs direkt mot servern går också via kön ─────────────────────────────────────────
+  /** Ändrad ton, typ och kommentar på en observation ("Notera här" öppnad igen). Väntar observationen själv skrivs ändringen in i den. */
+  | (KoBas & { typ: 'obsandra'; punktId: string; ton: string; obsTyp: string; kommentar: string | null })
+  /** Borttagen observation. Väntar den själv försvinner den och allt som hör till den ur telefonen — inget skickas. */
+  | (KoBas & { typ: 'obsbort'; punktId: string })
+  /** Provytans mätning (`yta:<id>`). Senaste vinner: en ny mätning eller överhoppning ersätter en som väntar. */
+  | (KoBas & { typ: 'provyta'; provytaId: string; matning: KoProvytaMatning; tid: string })
+  /** Provytan hoppas över med ett skäl. */
+  | (KoBas & { typ: 'provytahopp'; provytaId: string; skal: string; tid: string })
+  /**
+   * En stubbe: bilden, täckningsgraden och punktens nya medelvärde. Ligger i punktens fil så medelvärdena räknas i ordning. Fotot har
+   * appens id: ett omförsök efter att raden skrivits räknar bara om medelvärdet (23505 = fotot finns redan).
+   */
+  | (KoBas & {
+      typ: 'stubbe'; punktId: string; fotoId: string; sokvag: string; buf: ArrayBuffer; mime: string; tackningsgrad: number;
+      lat: number | null; lng: number | null; tagen: string; uppladdad: boolean;
+    })
+  /** Ändrad text, avsikt och (på ett foto) förskjutning. Väntar noteringen själv skrivs ändringen in i den. dx/dy null = rör inte. */
+  | (KoBas & { typ: 'noteringandra'; noteringId: string; fotoId: string | null; etikett: string; avsikt: string; dx: number | null; dy: number | null })
+  /** Borttagen notering. Väntar den själv försvinner den ur telefonen och inget skickas. */
+  | (KoBas & { typ: 'noteringbort'; noteringId: string; fotoId: string | null });
 
 /** Det anroparen ger — resten fylls i av kön. */
 export type NyPost = KoPost extends infer P ? (P extends KoPost ? Omit<P, keyof KoBas> & { rundaId: string } : never) : never;
@@ -104,8 +135,13 @@ export function tomtEllerNull(varde: unknown): string | null {
 export const backoffMs = (forsok: number) => Math.min(120_000, 5_000 * 2 ** Math.max(0, forsok - 1));
 
 /** Vilken "fil" en post skriver i: posterna i samma fil skickas i ordning, olika filer oberoende av varandra. */
-export function koFil(p: Pick<KoPost, 'typ' | 'rundaId'> & { punktId?: string; fotoId?: string }): string {
-  if (p.typ === 'foto' || p.typ === 'notering') return `foto:${p.fotoId}`;
+export function koFil(
+  p: Pick<KoPost, 'typ' | 'rundaId'> & { punktId?: string | null; fotoId?: string | null; provytaId?: string | null; noteringId?: string },
+): string {
+  if (p.typ === 'foto') return `foto:${p.fotoId}`;
+  // En notering och dess ändringar i SAMMA fil: på ett foto fotots (den skickas efter fotot), på kartan sin egen.
+  if (p.typ === 'notering' || p.typ === 'noteringandra' || p.typ === 'noteringbort') return p.fotoId ? `foto:${p.fotoId}` : `notering:${p.noteringId}`;
+  if (p.typ === 'provyta' || p.typ === 'provytahopp') return `yta:${p.provytaId}`;
   if (p.typ === 'rundkommentar') return `runda:${p.rundaId}`;
   return `punkt:${p.punktId}`;
 }
@@ -136,7 +172,10 @@ export function skapaEgenkontrollKo(d: KoDeps) {
     // Kommentarer sparas som i databasen: tom text eller bara mellanslag = ingen kommentar.
     const ny = ('kommentar' in ny0 ? { ...ny0, kommentar: tomtEllerNull(ny0.kommentar) } : ny0) as NyPost;
     const alla = (await d.lager.alla()).filter((p) => p.nyckel !== skickas && !p.fel);
-    const sammaPunkt = (p: KoPost) => 'punktId' in p && 'punktId' in ny && p.typ !== 'foto' && p.punktId === (ny as { punktId: string }).punktId;
+    const sammaPunkt = (p: KoPost) =>
+      'punktId' in p && 'punktId' in ny && p.typ !== 'foto' && p.typ !== 'stubbe' && p.punktId === (ny as { punktId: string }).punktId;
+    // Allt i telefonen som hör till en punkt: dess egna poster, dess foton och orsak. (Används när en observation tas bort.)
+    const horTillPunkt = (p: KoPost, punktId: string) => 'punktId' in p && p.punktId === punktId;
     const bort: KoPost[] = [];
 
     if (ny.typ === 'angra') {
@@ -159,6 +198,50 @@ export function skapaEgenkontrollKo(d: KoDeps) {
       if (obs) { await d.lager.put({ ...obs, kommentar: ny.kommentar } as KoPost); andrad(); return true; }
     }
     if (ny.typ === 'orsak') bort.push(...alla.filter((p) => p.typ === 'orsak' && p.punktId === ny.punktId));
+
+    // OBSERVATIONEN: väntar den själv i telefonen skrivs ändringen in i den, och en borttagning tar bort den och allt som hör till
+    // den — då behöver servern aldrig höra talas om den.
+    if (ny.typ === 'obsandra' || ny.typ === 'obsbort') {
+      const obs = alla.find((p) => p.typ === 'observation' && p.punktId === ny.punktId);
+      if (obs && ny.typ === 'obsandra') {
+        await d.lager.put({ ...obs, ton: ny.ton, obsTyp: ny.obsTyp, kommentar: ny.kommentar } as KoPost);
+        for (const p of alla.filter((q) => q.typ === 'kommentar' && q.punktId === ny.punktId)) await d.lager.ta(p.nyckel);
+        andrad();
+        return true;
+      }
+      if (obs && ny.typ === 'obsbort') {
+        for (const p of alla.filter((q) => horTillPunkt(q, ny.punktId))) await d.lager.ta(p.nyckel);
+        andrad();
+        return false;
+      }
+      bort.push(...alla.filter((p) => p.typ === 'obsandra' && p.punktId === ny.punktId));
+      bort.push(...alla.filter((p) => p.typ === 'kommentar' && p.punktId === ny.punktId));
+      // Borttagen på servern: foton och orsaken som väntar skulle aldrig få någon rad att hänga på.
+      if (ny.typ === 'obsbort') bort.push(...alla.filter((p) => (p.typ === 'foto' || p.typ === 'orsak') && p.punktId === ny.punktId));
+    }
+    if (ny.typ === 'provyta' || ny.typ === 'provytahopp') {
+      bort.push(...alla.filter((p) => (p.typ === 'provyta' || p.typ === 'provytahopp') && p.provytaId === ny.provytaId));
+    }
+    // NOTERINGEN: samma sak som observationen.
+    if (ny.typ === 'noteringandra' || ny.typ === 'noteringbort') {
+      const not = alla.find((p) => p.typ === 'notering' && p.noteringId === ny.noteringId);
+      const andringar = alla.filter((p) => p.typ === 'noteringandra' && p.noteringId === ny.noteringId);
+      if (not && ny.typ === 'noteringandra') {
+        await d.lager.put({ ...not, etikett: ny.etikett, avsikt: ny.avsikt, ...(ny.dx != null && ny.dy != null ? { dx: ny.dx, dy: ny.dy } : null) } as KoPost);
+        andrad();
+        return true;
+      }
+      if (not && ny.typ === 'noteringbort') {
+        await d.lager.ta(not.nyckel);
+        for (const p of andringar) await d.lager.ta(p.nyckel);
+        andrad();
+        return false;
+      }
+      // Förra ändringen bar en förskjutning (etiketten flyttad) och den nya bara texten: förskjutningen följer med.
+      const forra = andringar.filter((p) => p.typ === 'noteringandra' && p.dx != null).pop() as Extract<KoPost, { typ: 'noteringandra' }> | undefined;
+      if (ny.typ === 'noteringandra' && ny.dx == null && forra) { (ny as { dx: number | null }).dx = forra.dx; (ny as { dy: number | null }).dy = forra.dy; }
+      bort.push(...andringar);
+    }
     if (ny.typ === 'rundkommentar') bort.push(...alla.filter((p) => p.typ === 'rundkommentar' && p.rundaId === ny.rundaId));
 
     for (const p of bort) await d.lager.ta(p.nyckel);
@@ -217,7 +300,7 @@ export function skapaEgenkontrollKo(d: KoDeps) {
             andrad();
           } else {
             // Fotot kan ha hunnit upp utan att raden skrevs: spara det, så laddas det inte upp igen.
-            const uppe = p.typ === 'foto' && utfall.uppladdad === true;
+            const uppe = (p.typ === 'foto' || p.typ === 'stubbe') && utfall.uppladdad === true;
             await d.lager.put({ ...p, ...(uppe ? { uppladdad: true } : null), forsok: p.forsok + 1, nastaForsok: nu() + backoffMs(p.forsok + 1) } as KoPost);
             blockerade.add(fil);
             andrad();
@@ -277,6 +360,101 @@ export function vantandeObservationer(poster: KoPost[], finns: Set<string>): {
     }));
 }
 
+/**
+ * Observationerna som de ser ut med det som väntar: ändringar (obsandra) läggs på, borttagna (obsbort) visas inte.
+ * Används efter att de väntande NYA observationerna lagts till (vantandeObservationer).
+ */
+export function medVantandeObservationer<T extends { id: string; status: string | null; avvikelse_typ: string | null; kommentar: string | null }>(
+  obs: T[], poster: KoPost[],
+): T[] {
+  const aktiva = poster.filter((p) => !p.fel && (p.typ === 'obsandra' || p.typ === 'obsbort')).sort((a, b) => a.seq - b.seq);
+  if (aktiva.length === 0) return obs;
+  const bort = new Set<string>();
+  const andra = new Map<string, Extract<KoPost, { typ: 'obsandra' }>>();
+  for (const p of aktiva) {
+    if (p.typ === 'obsbort') bort.add(p.punktId);
+    else if (p.typ === 'obsandra') andra.set(p.punktId, p);
+  }
+  return obs
+    .filter((o) => !bort.has(o.id))
+    .map((o) => {
+      const a = andra.get(o.id);
+      return a ? { ...o, status: a.ton, avvikelse_typ: a.obsTyp, kommentar: a.kommentar } : o;
+    });
+}
+
+type ProvytaFalt = {
+  id: string; antal_frisk: number | null; antal_skadad: number | null; stickvagsbredd_m: number | null; stickvagsavstand_m: number | null;
+  grundyta_m2_ha: number | null; markt_i_falt: boolean; noggrannhet_m: number | null; kommentar: string | null; overhoppad: boolean; matt: string | null;
+};
+
+/** Provytorna med mätningar och överhoppningar som väntar — samma fält som servern skriver (sparaProvyta, hoppaOverProvyta). */
+export function medVantandeProvytor<T extends ProvytaFalt>(ytor: T[], poster: KoPost[]): T[] {
+  const aktiva = poster.filter((p) => !p.fel && (p.typ === 'provyta' || p.typ === 'provytahopp')).sort((a, b) => a.seq - b.seq);
+  if (aktiva.length === 0) return ytor;
+  return ytor.map((y) => {
+    let r: T = y;
+    for (const p of aktiva) {
+      if (p.typ === 'provyta' && p.provytaId === y.id) {
+        const m = p.matning;
+        r = {
+          ...r, antal_frisk: m.antalFrisk, antal_skadad: m.antalSkadad, stickvagsbredd_m: m.stickvagsbreddM, stickvagsavstand_m: m.stickvagsavstandM,
+          grundyta_m2_ha: m.grundytaM2Ha, markt_i_falt: m.markessnitslad, noggrannhet_m: m.noggrannhetM, kommentar: tomtEllerNull(m.kommentar),
+          overhoppad: false, matt: p.tid,
+        };
+      } else if (p.typ === 'provytahopp' && p.provytaId === y.id) {
+        r = { ...r, overhoppad: true, kommentar: p.skal, matt: p.tid };
+      }
+    }
+    return r;
+  });
+}
+
+type NoteringFalt = {
+  id: string; egenkontroll_id: string; underlag: string; foto_id: string | null; typ: string; pil: boolean; etikett: string; avsikt: string;
+  koordinater: [number, number][]; etikett_dx: number | null; etikett_dy: number | null; skapad: string;
+};
+
+/**
+ * Noteringarna med det som väntar: nya (inte på servern än) läggs till sist, ändringar läggs på, borttagna visas inte. En ny notering
+ * får formen av en serverrad så kartan och fotoytan ritar den som vilken notering som helst.
+ */
+export function medVantandeNoteringar<T extends NoteringFalt>(nt: T[], poster: KoPost[], rundaId: string): T[] {
+  const aktiva = poster.filter((p) => !p.fel && p.rundaId === rundaId && (p.typ === 'notering' || p.typ === 'noteringandra' || p.typ === 'noteringbort'))
+    .sort((a, b) => a.seq - b.seq);
+  if (aktiva.length === 0) return nt;
+  const finns = new Set(nt.map((n) => n.id));
+  const nya: T[] = aktiva
+    .filter((p): p is Extract<KoPost, { typ: 'notering' }> => p.typ === 'notering' && !finns.has(p.noteringId))
+    .map((p) => ({
+      id: p.noteringId, egenkontroll_id: p.rundaId, underlag: p.fotoId ? 'foto' : 'karta', foto_id: p.fotoId, typ: p.ntyp, pil: p.pil,
+      etikett: p.etikett, avsikt: p.avsikt, koordinater: p.koordinater, etikett_dx: p.dx, etikett_dy: p.dy, skapad: new Date(p.skapad).toISOString(),
+      vantar: true,
+    }) as unknown as T);
+  const bort = new Set(aktiva.filter((p) => p.typ === 'noteringbort').map((p) => (p as { noteringId: string }).noteringId));
+  return [...nt, ...nya]
+    .filter((n) => !bort.has(n.id))
+    .map((n) => {
+      let r = n;
+      for (const p of aktiva) {
+        if (p.typ === 'noteringandra' && p.noteringId === n.id) {
+          r = { ...r, etikett: p.etikett, avsikt: p.avsikt, ...(p.dx != null && p.dy != null ? { etikett_dx: p.dx, etikett_dy: p.dy } : null) };
+        }
+      }
+      return r;
+    });
+}
+
+/** Täckningsgraderna för stubbar som väntar, per punkt i köns ordning. Sidan räknar medelvärdet med sina serverrader. */
+export function vantandeStubbar(poster: KoPost[]): Record<string, number[]> {
+  const m: Record<string, number[]> = {};
+  for (const p of poster.filter((q) => !q.fel && q.typ === 'stubbe').sort((a, b) => a.seq - b.seq)) {
+    const s = p as Extract<KoPost, { typ: 'stubbe' }>;
+    (m[s.punktId] ??= []).push(s.tackningsgrad);
+  }
+  return m;
+}
+
 /** Rundans egen kommentar som den står i kön (den senaste), eller undefined när ingen väntar. */
 export function vantandeRundKommentar(poster: KoPost[]): string | null | undefined {
   const k = poster.filter((p) => p.typ === 'rundkommentar' && !p.fel).sort((a, b) => a.seq - b.seq).pop();
@@ -288,14 +466,16 @@ export function koLage(poster: KoPost[]): { vantar: number; fotoVantar: number; 
   const v = poster.filter((p) => !p.fel);
   return {
     vantar: v.length,
-    fotoVantar: v.filter((p) => p.typ === 'foto').length,
+    fotoVantar: v.filter((p) => p.typ === 'foto' || p.typ === 'stubbe').length,
     fel: poster.filter((p) => p.fel).map((p) => ({ nyckel: p.nyckel, text: `${KO_ETIKETT[p.typ]}: ${p.fel}` })),
   };
 }
 
 export const KO_ETIKETT: Record<KoTyp, string> = {
   svar: 'Ett svar', angra: 'Ett ångrat svar', avvikelse: 'En avvikelse', kommentar: 'En kommentar', foto: 'Ett foto', rundkommentar: 'Rundans kommentar',
-  observation: 'En observation', notering: 'En notering på ett foto', orsak: 'En orsak',
+  observation: 'En observation', notering: 'En notering', orsak: 'En orsak',
+  obsandra: 'En ändrad observation', obsbort: 'En borttagen observation', provyta: 'En provyta', provytahopp: 'En överhoppad provyta',
+  stubbe: 'En stubbe', noteringandra: 'En ändrad notering', noteringbort: 'En borttagen notering',
 };
 
 /** Raden i rundan när något väntar. null = inget väntar. */
