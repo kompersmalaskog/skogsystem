@@ -2,6 +2,7 @@
 // Hämtfel på Vidas lager → raden syns (och är ett fel, inte "ingen geometri"); lyckad hämtning → raden borta. Samma kedja som sidan: lasVidaLager +
 // useVidaLagerFel + VidaSaknasRad, med fejkad hämtning och fejkad klocka.
 import React, { act, useEffect } from 'react';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { createRoot, type Root } from 'react-dom/client';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -109,7 +110,7 @@ describe('tomt svar utan fel: Vida-trakt vs P-VO', () => {
 });
 
 describe('sidan: kopplingen (källvakt)', () => {
-  const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA;
   it('hämtningen går genom lasVidaLager och fel rapporteras — det gamla "error || !fc" som slog ihop fel och saknas är borta', () => {
     expect(sida).toContain('lasVidaLager(');
     expect(sida).toContain('vidaFel.rapportera(svar.status)');

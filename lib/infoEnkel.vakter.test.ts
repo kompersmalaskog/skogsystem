@@ -1,5 +1,6 @@
 // Källvakter för "ⓘ enkel + påminnelse i ytan" (Martin 2026-10-22). Sidan monteras inte i tester — här läses koden som kopplar ihop reglerna.
 import { describe, expect, it } from 'vitest';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
@@ -8,7 +9,7 @@ import { VIDA_ETIKETT } from './ytaStil';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA;
 const filer = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
   if (n === 'node_modules' || n === '.next') return [];
   const p = join(dir, n);

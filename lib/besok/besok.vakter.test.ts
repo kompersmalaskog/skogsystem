@@ -1,5 +1,6 @@
 // Källvakter för besöksflödet: det som INTE får hända syns inte i ett beteendetest, så det läses ur källan.
 import { describe, expect, it } from 'vitest';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import fs from 'fs';
 import path from 'path';
 import { HYTT_POLL_MS } from './konstanter';
@@ -10,7 +11,7 @@ const server = las('lib/besok/server.ts');
 const middleware = las('middleware.ts');
 const migration = las('supabase/migrations/20261022170000_besok_pa_trakten.sql');
 const klient = las('components/besok/BesokKlient.tsx');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
 
 /** Alla kolumnlistor i .select('…') i en källfil. */
 const selectLista = (src: string) => Array.from(src.matchAll(/\.select\('([^']*)'/g)).map((m) => m[1]);

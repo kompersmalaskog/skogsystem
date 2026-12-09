@@ -1,6 +1,7 @@
 // Källvakter för "Instruktioner till föraren": bara maskinläget, kartkortet orört, inget ljud, en additiv migration.
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'fs';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { join } from 'path';
 
 const rot = join(__dirname, '..', '..');
@@ -18,7 +19,7 @@ function filer(dir: string, ut: string[] = []): string[] {
 }
 
 describe('maskinläget — och bara det', () => {
-  const sida = las('app/planering/page.tsx');
+  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
   it('hooken är aktiv bara i körvy + maskinläge (eller visa-som-maskin)', () => {
     expect(sida).toMatch(/const instruktionerAktiv = korvyActive && \(maskinlage \|\| !!maskinSomParam\);/);
     expect(sida).toMatch(/useInstruktioner\(\{\s*aktiv: instruktionerAktiv,/);
@@ -42,7 +43,7 @@ describe('maskinläget — och bara det', () => {
   it('ingen annan fil än sidan använder hooken', () => {
     const traffar = [...filer(join(rot, 'app')), ...filer(join(rot, 'components')), ...filer(join(rot, 'lib'))]
       .filter((f) => !/\.test\./.test(f))
-      .filter((f) => /import[^;]*useInstruktioner/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /import (?!type)[^;]*useInstruktioner/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(rot.length + 1).replace(/\\/g, '/'));
     expect(traffar).toEqual(['app/planering/page.tsx']);
   });
@@ -55,14 +56,14 @@ describe('kartkortet rörs inte', () => {
     expect(k).not.toMatch(/useInstruktioner|InstruktionKortVy|InstruktionLista/);
   });
   it('sidan markerar "läst" från kartkortet och ⓘ utan att kortet vet om det', () => {
-    const sida = las('app/planering/page.tsx');
+    const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
     expect(sida).toMatch(/traktInfo \? traktKortNyckel : markerMenuOpen != null \? markerNyckel\(markerMenuOpen\) : null/);
     expect(sida).toMatch(/framhavdMarkering \? markerNyckel\(framhavdMarkering\.id\)/);
   });
 });
 
 describe('avläggets vanliga kort och ⓘ i skördarens vy', () => {
-  const sida = las('app/planering/page.tsx');
+  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
   it('Vidas ATGARD på ett avlägg visas som namn i avläggets kort ("Vida: …"), inte som kommentar', () => {
     expect(sida).toContain("namn={traktInfo.kategori === 'punkt' && traktInfo.vidaKommentar ? `${rubrikVisad} · Vida: ${traktInfo.vidaKommentar}` : rubrikVisad}");
     expect(sida).toContain("vidaKommentar={traktInfo.kategori === 'punkt' ? undefined : traktInfo.vidaKommentar}");
