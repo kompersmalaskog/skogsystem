@@ -1,7 +1,7 @@
 // Symbolerna, gränsvärdet, cancerreglerna och platserna — rena regler, testade utan databas.
 import { describe, it, expect } from 'vitest';
 import {
-  arCmr, avsnitt8, byggPlatser, gransvarde, gransvardeText, grupperaPaPlats, piktogram, piktogramBild, platsText, svarUnder,
+  arCmr, avsnitt8, byggPlatser, gransvarde, gransvardeText, grupperaPaPlats, liknande, minaPlatser, minPlats, piktogram, piktogramBild, platsText, svarUnder,
   type Kemikalie, type Plats,
 } from './kemikalier';
 
@@ -110,5 +110,44 @@ describe('platserna', () => {
   it('platstexten är platsernas namn, i platsordning', () => {
     expect(platsText({ platser: ['plats:1', 'maskin:G'] }, PL)).toBe('Giant · LBC Ryd');
     expect(platsText({ platser: [] }, PL)).toBeNull();
+  });
+});
+
+describe('Finns hos mig också', () => {
+  const P = [
+    { nyckel: 'maskin:A', namn: 'Wisent', slag: 'skotare' as const },
+    { nyckel: 'maskin:B', namn: 'Giant', slag: 'skordare' as const },
+    { nyckel: 'plats:1', namn: 'Oskars bil', slag: 'bil' as const, ansvarig: 'o' },
+    { nyckel: 'plats:2', namn: 'Hallen', slag: 'hall' as const, ansvarig: null },
+  ];
+  it('minaPlatser: egna maskiner och bilar där man är ansvarig, den första maskinen först', () => {
+    expect(minaPlatser(P, ['maskin:A', null], 'o').map(p => p.namn)).toEqual(['Wisent', 'Oskars bil']);
+    expect(minaPlatser(P, [null, null], 'x')).toEqual([]);
+    expect(minaPlatser(P, ['maskin:B', 'maskin:A'], null).map(p => p.namn)).toEqual(['Giant', 'Wisent']);
+  });
+  const kk = (id: string, namn: string): Kemikalie => ({ id, namn, varFinns: null, sdbSokvag: null, sdbTid: null, etikettSokvag: null });
+  it('liknande: ord som börjar lika, flest träffar först, inget utan text', () => {
+    const lista = [kk('1', 'Hydraulolja Biohyd 46'), kk('2', 'Kedjeolja'), kk('3', 'Biohyd Mineral'), kk('4', 'Åkerspray')];
+    expect(liknande(lista, '')).toEqual([]);
+    expect(liknande(lista, 'ab')).toEqual([]);
+    expect(liknande(lista, 'biohyd 46 hydraulolja').map(x => x.id)).toEqual(['1', '3']);
+    expect(liknande(lista, 'akerspray').map(x => x.id)).toEqual(['4']);
+    expect(liknande(lista, 'olja').map(x => x.id)).toEqual([]);
+    expect(liknande(lista, 'kedje').map(x => x.id)).toEqual(['2']);
+  });
+});
+
+describe('minPlats', () => {
+  const sb = (svar: { data?: unknown; error?: { code: string } | null }, anrop: unknown[][] = []) =>
+    ({ rpc: async (...a: unknown[]) => { anrop.push(a); return { data: svar.data ?? null, error: svar.error ?? null }; } }) as never;
+  it('anropar den smala funktionen och svarar med platserna', async () => {
+    const anrop: unknown[][] = [];
+    expect(await minPlats(sb({ data: ['maskin:A'] }, anrop), 'x', 'maskin:A', true)).toEqual({ platser: ['maskin:A'] });
+    expect(anrop).toEqual([['am_kemikalie_min_plats', { p_id: 'x', p_plats: 'maskin:A', p_lagg_till: true }]]);
+  });
+  it('fel blir en mening, aldrig tyst', async () => {
+    expect(await minPlats(sb({ error: { code: '42501' } }), 'x', 'p', false)).toEqual({ fel: 'Du kan bara ta bort din egen maskin eller bil.' });
+    expect(await minPlats(sb({ error: { code: 'P0002' } }), 'x', 'p', true)).toEqual({ fel: 'Produkten finns inte längre.' });
+    expect(await minPlats(sb({ error: { code: '500' } }), 'x', 'p', true)).toEqual({ fel: 'Kunde inte spara just nu. Försök igen.' });
   });
 });

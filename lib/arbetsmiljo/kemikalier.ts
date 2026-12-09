@@ -364,7 +364,7 @@ export const CMR_REGEL = 'Cancer- eller fosterskadande. Se om den kan bytas ut. 
 // ---------------------------------------------------------------------------------------------------------------------------
 
 export type PlatsSlag = 'skordare' | 'skotare' | 'lastbil' | 'hall' | 'bil' | 'verkstad' | 'annan';
-export type Plats = { nyckel: string; namn: string; slag: PlatsSlag };
+export type Plats = { nyckel: string; namn: string; slag: PlatsSlag; ansvarig?: string | null };
 
 export const LASTBIL: Plats = { nyckel: 'lastbil', namn: 'Lastbilen', slag: 'lastbil' };
 const SLAG_ORDNING: PlatsSlag[] = ['skordare', 'skotare', 'lastbil', 'hall', 'bil', 'verkstad', 'annan'];
@@ -426,7 +426,7 @@ export function platsText(k: Pick<Kemikalie, 'platser'>, platser: readonly Plats
 }
 
 type MaskinRad = { maskin_id: string; visningsnamn: string | null; maskin_typ: string | null; aktiv_till: string | null };
-type PlatsRad = { id: string; namn: string; typ: string | null; maskin_id: string | null; aktiv: boolean | null };
+type PlatsRad = { id: string; namn: string; typ: string | null; maskin_id: string | null; aktiv: boolean | null; ansvarig_medarbetare_id?: string | null };
 
 /** Bygger platserna ur maskinerna i drift och inventariernas platser. Ren, så den går att pröva. */
 export function byggPlatser(maskiner: readonly MaskinRad[], inv: readonly PlatsRad[], idag: string): Plats[] {
@@ -441,7 +441,7 @@ export function byggPlatser(maskiner: readonly MaskinRad[], inv: readonly PlatsR
   for (const p of inv) {
     if (p.aktiv === false || p.maskin_id) continue;
     const slag: PlatsSlag = p.typ === 'hall' ? 'hall' : p.typ === 'bil' ? 'bil' : p.typ === 'verkstad' ? 'verkstad' : 'annan';
-    ut.push({ nyckel: `plats:${p.id}`, namn: p.namn, slag });
+    ut.push({ nyckel: `plats:${p.id}`, namn: p.namn, slag, ansvarig: p.ansvarig_medarbetare_id ?? null });
   }
   return ordnaPlatser(ut);
 }
@@ -450,8 +450,59 @@ export function byggPlatser(maskiner: readonly MaskinRad[], inv: readonly PlatsR
 export async function hamtaPlatser(sb: SupabaseClient, idag: string): Promise<Plats[] | null> {
   const [m, p] = await Promise.all([
     sb.from('dim_maskin').select('maskin_id, visningsnamn, maskin_typ, aktiv_till'),
-    sb.from('inventarie_plats').select('id, namn, typ, maskin_id, aktiv'),
+    sb.from('inventarie_plats').select('id, namn, typ, maskin_id, aktiv, ansvarig_medarbetare_id'),
   ]);
   if (m.error || p.error) return null;
   return byggPlatser((m.data ?? []) as MaskinRad[], (p.data ?? []) as PlatsRad[], idag);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// "FINNS HOS MIG OCKSÅ" (2026-12-09, Martin). Har arbetsledningen redan lagt in en produkt ska föraren inte lägga in den igen,
+// bara trycka att den finns i hens maskin eller bil också. Förare har ingen allmän ändringsrätt på am_kemikalie, så det går via
+// databasfunktionen am_kemikalie_min_plats, som bara lägger till eller tar bort EN plats (ta bort: bara den egna maskinen/bilen).
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Den inloggades egna platser: de egna maskinerna (enhetens och medarbetarradens) och bilarna där hen är ansvarig.
+ * Den första maskinen står först, sedan platsordningen.
+ */
+export function minaPlatser(platser: readonly Plats[], maskiner: readonly (string | null)[], jag: string | null): Plats[] {
+  const egna = new Set(maskiner.filter((m): m is string => !!m));
+  return ordnaPlatser(platser.filter(p => egna.has(p.nyckel) || (!!jag && p.ansvarig === jag)), maskiner.find(m => !!m) ?? null);
+}
+
+/** Lägger till (eller tar bort) en plats på en produkt. Svarar med produktens nya platser, eller ett fel att visa. */
+export async function minPlats(
+  sb: SupabaseClient, id: string, plats: string, laggTill: boolean,
+): Promise<{ platser: string[] } | { fel: string }> {
+  const { data, error } = await sb.rpc('am_kemikalie_min_plats', { p_id: id, p_plats: plats, p_lagg_till: laggTill });
+  if (error) {
+    if (error.code === '42501') return { fel: 'Du kan bara ta bort din egen maskin eller bil.' };
+    if (error.code === 'P0002') return { fel: 'Produkten finns inte längre.' };
+    return { fel: 'Kunde inte spara just nu. Försök igen.' };
+  }
+  return { platser: Array.isArray(data) ? (data as string[]) : [] };
+}
+
+function ord(s: string): string[] {
+  return s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+}
+
+/**
+ * "Är det den här?" när någon lägger till: produkterna vars namn delar ett ord (minst 3 tecken) med det som skrivits, flest
+ * gemensamma ord först, högst `max`. Inget skrivet = inga förslag (då är listan ovanför svaret).
+ */
+export function liknande(lista: readonly Kemikalie[], namn: string, max = 3): Kemikalie[] {
+  const fraga = ord(namn);
+  if (!fraga.length) return [];
+  return lista
+    .map(k => {
+      const egna = ord(k.namn);
+      const traff = fraga.filter(f => egna.some(e => e.startsWith(f) || f.startsWith(e))).length;
+      return { k, traff };
+    })
+    .filter(x => x.traff > 0)
+    .sort((a, b) => b.traff - a.traff || a.k.namn.localeCompare(b.k.namn, 'sv'))
+    .slice(0, max)
+    .map(x => x.k);
 }

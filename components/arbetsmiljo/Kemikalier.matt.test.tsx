@@ -47,7 +47,8 @@ import { hittaChromium } from '../../lib/testStod/chromium';
 const SKARMAR = [{ w: 360, h: 740 }, { w: 390, h: 844 }, { w: 1280, h: 800 }];
 const CHROMIUM = hittaChromium();
 
-async function htmlFor(klick: string[] = []): Promise<string> {
+async function htmlFor(klick: string[] = [], roll: 'admin' | 'forare' = 'admin'): Promise<string> {
+  JAG.medarbetare.roll = roll;
   document.body.innerHTML = '';
   const c = document.createElement('div'); document.body.appendChild(c);
   const r = createRoot(c);
@@ -79,6 +80,10 @@ describe(`Kemikalier — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen 
       { namn: 'produkt', html: await htmlFor(['[data-kem="a"]']) },
       { namn: 'platser', html: await htmlFor(['[data-kem="a"]', '[data-kem-var]']) },
       { namn: 'ny', html: await htmlFor(['[data-kem-ny]']) },
+      // Föraren (Wisent): "Finns i Wisent också" och de andra platserna bakom ett tryck. Produkten med Wisent: "✓ Finns i Wisent" + Ta bort.
+      { namn: 'forare-lagg', html: await htmlFor(['[data-kem="a"]'], 'forare') },
+      { namn: 'forare-andra', html: await htmlFor(['[data-kem="a"]', '[data-kem-min-annan]'], 'forare') },
+      { namn: 'forare-har', html: await htmlFor(['[data-kem="b"]'], 'forare') },
     ];
     const b = await CHROMIUM!.launch({});
     const skriv = process.env.KEMIKALIER_SKRIV;
@@ -89,7 +94,7 @@ describe(`Kemikalier — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen 
         await p.waitForFunction(() => Array.from(document.images).every(i => i.complete));
         const r = await p.evaluate((min: number) => ({
           sidscroll: document.documentElement.scrollWidth > window.innerWidth,
-          sma: Array.from(document.querySelectorAll('[data-kem], [data-kem-plats], [data-kem-spara], [data-kem-ny], [data-kem-var], [data-kem-spara-platser]'))
+          sma: Array.from(document.querySelectorAll('[data-kem], [data-kem-plats], [data-kem-spara], [data-kem-ny], [data-kem-var], [data-kem-spara-platser], [data-kem-min-lagg], [data-kem-min-bort], [data-kem-min-annan], [data-kem-forslag-rad]'))
             .filter(e => (e as HTMLElement).offsetParent !== null)
             .map(e => ({ t: (e.textContent || '?').trim().slice(0, 24), h: Math.round((e as HTMLElement).getBoundingClientRect().height), w: Math.round((e as HTMLElement).getBoundingClientRect().width) }))
             .filter(x => x.h + 0.5 < min || x.w + 0.5 < min),
@@ -99,6 +104,8 @@ describe(`Kemikalier — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen 
         expect(r.sidscroll, `${v.namn} ${s.w}: sidscroll`).toBe(false);
         expect(r.sma, `${v.namn} ${s.w}: små träffytor ${JSON.stringify(r.sma)}`).toEqual([]);
         expect(r.bilder, `${v.namn} ${s.w}: symboler som inte ritades`).toEqual([]);
+        if (v.namn === 'forare-lagg') expect(await p.locator('[data-kem-min-lagg]').count(), 'förarknappen finns').toBe(1);
+        if (v.namn === 'forare-har') expect(await p.locator('[data-kem-min-bort]').count(), 'Ta bort finns').toBe(1);
         if (v.namn !== 'ny') expect(r.antalSymboler, `${v.namn}: symboler`).toBeGreaterThan(0);
         if (skriv) { fs.mkdirSync(skriv, { recursive: true }); await p.screenshot({ path: path.join(skriv, `${v.namn}-${s.w}.png`), fullPage: v.namn === 'lista' }); }
         await p.close();
