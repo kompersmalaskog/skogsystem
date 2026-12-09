@@ -2,10 +2,11 @@
 // KÄLLVAKTER för "Nytt från …" (Martin 2026-11-24): sidans inkoppling får inte glida. Raden bara i körvyn, planeringsvyn orörd, vem som sparar stämplas, kommentarerna går på realtime
 // med reserv, korten under flyttas ned, och migrationen finns (skriven, körs av Claude i chatten).
 import fs from 'node:fs';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { describe, expect, it } from 'vitest';
 
 const las = (f: string) => fs.readFileSync(f, 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
 
 describe('Nytt från — inkopplingen i sidan', () => {
   it('raden visas bara i körvyn och hooken är aktiv bara där', () => {

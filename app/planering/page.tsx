@@ -4,7 +4,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
 import { medAbortRetry } from '@/lib/supabaseRetry'
-import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning, markeringarSaknasText } from '@/lib/hamtning'
+import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning } from '@/lib/hamtning'
 import { lasStruket, vaxlaStruken, giltigVidaText, type Struken } from '@/lib/vidaStruket'
 import { LjudSpelare } from '@/components/LjudSpelare'
 import { gpsGuardAccepts, haversineMeters } from '@/lib/gps-guard'
@@ -17,7 +17,6 @@ import { sparaHyttsparSession, type HyttsparRefs } from '@/lib/hyttsparSpara'
 import { larmpunkterUr, valjLarmpunkt, larmVisning, POS_FARSK_MS, type Larmpunkt } from '@/lib/larmpunkter'
 import { fragaOm, punktNyckel as larmPunktNyckel } from '@/lib/larmKontroll'
 import { useLarmKontroll } from '@/lib/hooks/useLarmKontroll'
-import LarmKontrollKort from '@/components/planering/LarmKontrollKort'
 import { useGpsSaknasLang } from '@/lib/hooks/useGpsSaknasLang'
 import { hallSkarmenVakenIWebblasare } from '@/lib/skarmVaken'
 import { signeraKartfil } from '@/lib/kartfiler'
@@ -46,7 +45,6 @@ import { forvalVidPos } from '../../lib/avvikelse'
 import { AVVIKELSE_LAGER, ritaAvvikelser } from '../../lib/avvikelseKarta'
 import { planerarRiskRad } from '../../components/planering/Risker'
 import { type BesokPlanerareProps } from '../../components/besok/BesokPlanerare'
-import BesokKortHytt from '../../components/besok/BesokKortHytt'
 import { useBesokHytt } from '../../lib/hooks/useBesokHytt'
 import { useHyttNotiser, useHyttNotiserPa } from '../../lib/hooks/useHyttNotiser'
 import { farorUrLarm, omradeUrKort } from '../../lib/hytt/notiser'
@@ -86,16 +84,12 @@ import { tmaAttSkriva, tmaBaslinjeFran, tmaVagKolumner, tmaVardenFranRader, type
 import { useKorvyLarm } from '../../lib/hooks/useKorvyLarm'
 import { useInstruktioner } from '../../lib/hooks/useInstruktioner'
 import { avlaggsradLedig, instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
-import RiskKortHytt from '../../components/planering/RiskKortHytt'
-import VaderKortHytt from '../../components/planering/VaderKortHytt'
 import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
 import { PULS_KALLA, pulsData, pulsFas, pulsLagerSpecar, pulsPaint, type Puls } from '../../lib/larm/pulsKarta'
 import { PulsDrivning } from '../../lib/larm/pulsDrivning'
 import { ytaRader } from '../../lib/ytaRader'
 import { rensaVidaNamn, brickaFarg } from '../../lib/ytaNamn'
 import { ytaGeo, ytaKameraPadding, YTA_PULS_MS, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
-import { YtaPaminnelseVy } from '../../components/planering/YtaPaminnelse'
-import { PassageRad } from '../../components/planering/PassageRad'
 import { useFallning } from '../../lib/hooks/useFallning'
 import { FALLNING_M } from '../../lib/larm/fallning'
 import { FALL_KALLA, fallningCirkelPaint, fallningLagerSpecar, fallningOrsakData } from '../../lib/larm/fallningKarta'
@@ -104,18 +98,16 @@ import { RAGANG_KALLOR, ragangKallor, ragangLager, lmGransLager, fastighetsSynli
 import { vidaEtikettPunkter, zonEtikettPunkter } from '../../lib/ytaEtikett'
 import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
-import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
 import { LarmAvstandContext } from '@/lib/larm/avstandSteg'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
-import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX, type LarmFoto } from '../../components/planering/LarmKort'
-import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
-import { LARM_MALBILD_RAD_PX, MalbildBlad, MalbildRad } from '../../components/malbild/Malbild'
+import { type LarmFoto } from '../../components/planering/LarmKort'
+import { GRIND_KORT_HOJD_PX } from '../../components/planering/InstruktionKort'
+import { MalbildRad } from '../../components/malbild/Malbild'
 import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
 import { arForstaLassetPaTrakten } from '../../lib/malbildSett'
 import { malbildNyckel, type Maskinroll } from '../../lib/malbilder'
-import { VidaSaknasRad, VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
-import { NyttFranRad, NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
-import { FaraYtaKant } from '../../components/planering/FaraYtaKant'
+import { VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
+import { NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
 import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren'
 import { andradAvNamn, markeringPlats as nyttMarkeringPlats, NYTT_KAMERA_PADDING, NYTT_PULS_MS, type NyttPost } from '../../lib/nyttFranPlaneraren'
 import { useMaskinKonto } from '@/components/maskinkonto/MaskinKontoProvider'
@@ -200,7 +192,6 @@ import { useMaskinerNu } from '@/lib/hooks/useMaskinerNu'
 import { NedfaldList } from '../../components/planering/NedfaldList'
 import { SkordarForslag } from '../../components/planering/SkordarForslag'
 import HyttNotiserKort from '../../components/planering/HyttNotiserKort'
-import HyttNotisTillat from '../../components/planering/HyttNotisTillat'
 import EnhetMaskinKort from '../../components/planering/EnhetMaskinKort'
 import { maskinVal } from '../../lib/enhetMaskinKort'
 import { hogarSynliga, vaxlaSkotarHogar } from '../../lib/skotarHogar'
@@ -314,6 +305,7 @@ import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
 import { skapaGpsLive } from '@/lib/gpsLive'
+import { KorvyKortOverst, KorvyKortStapel } from '@/components/maskin/KorvyKort'
 import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
@@ -13912,36 +13904,14 @@ export default function PlannerPage() {
         );
       })()}
 
-      {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. === */}
-      {korvyActive && vidaFel.fel && (
-        <VidaSaknasRad top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px)`} />
-      )}
-      {markSaknasVisas && (
-        <VidaSaknasRad
-          text={markeringarSaknasText(markers.length > 0)} testid="markeringar-saknas-rad"
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaRadH}px)`}
-        />
-      )}
-      {korvyActive && nyttFran.rad && (
-        <NyttFranRad
-          text={nyttFran.rad.text} ton={nyttFran.rad.ton} antal={nyttFran.rad.antal} onTryck={nyttFran.tryck}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px)`}
-        />
-      )}
-      {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
-      {korvyActive && larm.kort && !inst.kort && (   // instruktionen har platsen (larmet är då sett och ingen Fara): larmkortet kommer tillbaka efter dess Sett
-        <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
-          <LarmKortVy
-            kort={larm.kort}
-            fler={larm.fler}
-            riktning={larm.kort.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
-            roll={malbildRoll}
-            onVisaMalbild={setLarmMalbildOppen}
-            foton={larmFotonFor(larm.kort.id)}
-            top={`calc(${larmTopBas} + ${instruktionerAktiv && besokKortSynligt ? besokKortHojd + AVSTAND.s : 0}px)`}
-          />
-        </LarmAvstandContext.Provider>
-      )}
+      {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. ===
+          Raderna överst, fara-ytans kant och det stora larmkortet: components/maskin/KorvyKort (steg 3A, ordagrann flytt). === */}
+      <KorvyKortOverst
+        korvyActive={korvyActive} vidaFel={vidaFel} markSaknasVisas={markSaknasVisas} markers={markers} testlage={testlage} vidaRadH={vidaRadH}
+        radOverstPx={radOverstPx} nyttFran={nyttFran} larm={larm} inst={inst} mini={mini} gps={gps} korvyHeading={korvyHeading} korvyRiktning={korvyRiktning}
+        malbildRoll={malbildRoll} setLarmMalbildOppen={setLarmMalbildOppen} larmFotonFor={larmFotonFor} larmTopBas={larmTopBas}
+        instruktionerAktiv={instruktionerAktiv} besokKortSynligt={besokKortSynligt} besokKortHojd={besokKortHojd}
+      />
       {/* PRODUKTION — namnet i pillen (maskinläget): ringen, klar-dagen, bara det som avviker, Detaljer. */}
       {produktionOppen && produktionKan && valtObjekt && (() => {
         const typ = valtObjekt.typ === 'gallring' ? 'Gallring' : valtObjekt.typ === 'slutavverkning' ? 'Slutavverkning' : (objektHuvudtyp(valtObjekt) ? typLabel(objektHuvudtyp(valtObjekt)) : (valtObjekt.typ || ''));
@@ -13995,100 +13965,18 @@ export default function PlannerPage() {
         <MassaArk rader={massaLangd.rader} fel={massaLangd.fel} idag={massaLangd.idag} jag={massaJag} maskinNamn={massaMaskinNamn}
           onForsok={massaLangd.forsokIgen} onStang={() => setMassaArkOppet(false)} />
       )}
-      {/* BESÖK PÅ TRAKTEN — orange kort högst upp i hytten tills Uppfattat (hooken useBesokHytt). Göms aldrig av ett larm: larmkortet flyttas ner under det. Lossningsflödet går före. */}
-      {instruktionerAktiv && besokKortSynligt && (
-        <BesokKortHytt
-          top={larm.kort ? `calc(${larmTopBas})` : instruktionTop}
-          onHojd={setBesokKortHojd}
-          besok={besokHytt.vantar[0]}
-          fler={besokHytt.vantar.length - 1}
-          sparar={besokHytt.sparar === besokHytt.vantar[0].id}
-          fel={besokHytt.fel}
-          onUppfattat={() => { void besokHytt.kvittera(besokHytt.vantar[0].id); }}
-        />
-      )}
-      {/* RISKERNA PÅ TRAKTEN — tills föraren tryckt "Jag har läst". Larm, lossning och besök går före; instruktionerna väntar på det. */}
-      {riskKortSynligt && riskKortData?.risker && (
-        <RiskKortHytt
-          risker={allvarliga(riskKortData.risker)}
-          top={instruktionTop}
-          sparar={riskKortSparar}
-          fel={riskKortFel}
-          onLast={() => {
-            if (!riskKortData.underlag) return;
-            setRiskKortFel(false); setRiskKortSparar(true);
-            void riskLast.kvittera(riskKortData.underlag, testlage?.maskinId ?? enhetMaskinId ?? null).then((ok) => { setRiskKortSparar(false); setRiskKortFel(!ok); });
-          }}
-        />
-      )}
-      {/* VÄDRET HAR SLAGIT OM — skördaren på morgonen, tills "Sett" eller en kontroll. Larm, lossning, besök och risker går före; instruktionerna väntar på det. */}
-      {vaderKortSynligt && vaderHytt.kort && (
-        <VaderKortHytt kort={vaderHytt.kort} top={instruktionTop} onSett={vaderHytt.sett} />
-      )}
-      {/* TILLÅT NOTISER: en gång vid start i maskinen, bara om Chrome inte frågat. Larm, besök och lossning går före. */}
-      <HyttNotisTillat aktiv={instruktionerAktiv && hyttNotiserPa} dolj={!!larm.kort || besokKortSynligt || lossningVisas || !!inst.kort || riskKortSynligt || vaderKortSynligt} top={instruktionTop} />
-      {korvyActive && inst.kort && (
-        <InstruktionKortVy
-          kort={inst.kort}
-          onSett={inst.settKort}
-          top={instruktionTop}
-        />
-      )}
-      {/* PÅMINNELSEN I YTAN: redan sedd instruktion + inne i ytan → pill (bricka + första punkten) en stund, sedan bara brickan; tryck = hela instruktionen utan Sett. */}
-      {korvyActive && inst.paminnelse && paminnelseOppen !== inst.paminnelse.nyckel && (
-        <YtaPaminnelseVy paminnelse={inst.paminnelse} top={instruktionTop} onTryck={() => setPaminnelseOppen(inst.paminnelse!.nyckel)} />
-      )}
-      {korvyActive && inst.paminnelse && paminnelseOppen === inst.paminnelse.nyckel && (
-        <InstruktionKortVy
-          kort={{ nyckel: inst.paminnelse.nyckel, namn: inst.paminnelse.namn, avlagg: inst.paminnelse.avlagg, instruktioner: inst.paminnelse.instruktioner, fler: 0, bricka: inst.paminnelse.bricka, typ: inst.paminnelse.typ, brickaGrupp: inst.paminnelse.brickaGrupp }}
-          utanSett={{ onStang: () => setPaminnelseOppen(null) }}
-          top={instruktionTop}
-        />
-      )}
-      {/* PASSAGE PÅ PLANERAD VÄG genom en förbjuden yta: inget larmkort, inget ljud, bara raden "Passage genom Hänsyn 6" (lib/larm/passage). Allt annat överst går före. */}
-      {korvyActive && larm.passage && !larm.kort && !inst.kort && !inst.paminnelse && !besokKortSynligt && !riskKortSynligt && !lossningVisas && (
-        <PassageRad passage={larm.passage} top={instruktionTop} />
-      )}
-      {korvyActive && grindKort && (
-        <GrindKortVy
-          kod={grindKort.kod}
-          symbol={<SymbolIkon typ={GRIND_TYP} storlek={52} />}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px + ${!inst.kort && larm.kort?.kommentarer.length ? LARM_KOMMENTAR_RAD_PX : 0}px)`}
-        />
-      )}
-      {larmKontrollSynlig && larmKontrollPunkt && (
-        <LarmKontrollKort
-          key={`${larmKontrollPunkt.lat},${larmKontrollPunkt.lng}`}
-          namn={larmKontrollPunkt.namn}
-          top={instruktionTop}
-          sparar={larmKontroll.sparar}
-          fel={larmKontroll.fel}
-          onJa={() => { void larmKontroll.svara(larmKontrollPunkt, 'ja', null); }}
-          onNej={(t) => { void larmKontroll.svara(larmKontrollPunkt, 'nej', t); }}
-          onInteNu={() => larmKontroll.avfarda(larmKontrollPunkt)}
-        />
-      )}
-      {korvyActive && !skotarKorvy && fgFall && !fall.grupp && !larm.kort && !inst.kort && !grindKort && !riskKortSynligt && (
-        <FastighetsgransKortVy
-          fall={fgFall}
-          gps={gps}
-          hamtaAvstand={() => (korvyActive && !skotarKorvy ? fastighetsFall(gps.pos(), ragang, FASTIGHET_FALL_M + 4)?.avstandM ?? null : null)}
-          onVisa={() => setLarmMalbildOppen('kant')}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px + ${nyttRadH}px)`}
-        />
-      )}
-      {korvyActive && larm.settRad && (
-        <SettRad namn={larm.settRad.namn} farg={larm.settRad.farg} smal={screenSize.width < 640} onSett={larm.kvittera} />
-      )}
-      {larmMalbildOppen && (
-        <MalbildBlad
-          nyckel={larmMalbildOppen}
-          roll={malbildRoll}
-          onStang={() => setLarmMalbildOppen(null)}
-          // "✓ Sett" finns i bladet bara när larmet som bladet öppnades från är det som väntar på kvittering (samma knapp som raden längst ner).
-          onSett={larm.settRad && larm.kort && larm.settRad.id === larm.kort.id && larmMalbild(larm.kort) === larmMalbildOppen ? () => { larm.kvittera(); setLarmMalbildOppen(null); } : undefined}
-        />
-      )}
+      {/* BESÖK, RISKER, VÄDER, TILLÅT NOTISER, INSTRUKTION, PÅMINNELSE I YTAN, PASSAGE, GRIND, LARMPLATS-KONTROLL, FASTIGHETSGRÄNS, "SETT"-RADEN OCH MÅLBLADET —
+          flyttade ordagrant till components/maskin/KorvyKort (steg 3A). Ordningen i DOM är oförändrad. */}
+      <KorvyKortStapel
+        korvyActive={korvyActive} skotarKorvy={skotarKorvy} testlage={testlage} enhetMaskinId={enhetMaskinId} instruktionerAktiv={instruktionerAktiv}
+        hyttNotiserPa={hyttNotiserPa} lossningVisas={lossningVisas} gps={gps} larm={larm} inst={inst} fall={fall} fgFall={fgFall} ragang={ragang}
+        grindKort={grindKort} besokHytt={besokHytt} besokKortSynligt={besokKortSynligt} setBesokKortHojd={setBesokKortHojd} riskLast={riskLast}
+        riskKortData={riskKortData} riskKortSynligt={riskKortSynligt} riskKortSparar={riskKortSparar} riskKortFel={riskKortFel}
+        setRiskKortSparar={setRiskKortSparar} setRiskKortFel={setRiskKortFel} vaderHytt={vaderHytt} vaderKortSynligt={vaderKortSynligt}
+        larmKontroll={larmKontroll} larmKontrollSynlig={larmKontrollSynlig} larmKontrollPunkt={larmKontrollPunkt} paminnelseOppen={paminnelseOppen}
+        setPaminnelseOppen={setPaminnelseOppen} larmMalbildOppen={larmMalbildOppen} setLarmMalbildOppen={setLarmMalbildOppen} malbildRoll={malbildRoll}
+        larmTopBas={larmTopBas} instruktionTop={instruktionTop} radOverstPx={radOverstPx} nyttRadH={nyttRadH} screenSize={screenSize}
+      />
 
 
       {/* STEG 3 (förenklad): "Starta körning"-pill för förare med planerat objekt.
