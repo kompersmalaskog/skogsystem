@@ -36,6 +36,8 @@ targets:
       path: Telefon/Info.plist
       properties:
         CFBundleDisplayName: Skogsystem
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [location]
@@ -64,6 +66,8 @@ targets:
       path: Klocka/Info.plist
       properties:
         CFBundleDisplayName: Skogsystem
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         WKApplication: true
         WKCompanionAppBundleIdentifier: se.kompersmalaskog.skogsystem
         WKRunsIndependentlyOfCompanionApp: true
