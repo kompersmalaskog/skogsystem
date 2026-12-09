@@ -153,8 +153,34 @@ export function mejlLank(namn: string, tillverkare: string | null, avsandare: st
 // — de produkterna ska man titta på särskilt (AFS 2023:10: byt till en ofarligare om det går). Vanliga oljor har inga av dem.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-/** Alla H-koder i texten, utan dubbletter, i nummerordning ("H 350" och "H350i" känns igen; "H360FD" behåller bokstäverna). */
+// BARA AVSNITT 2 (2026-12-09, Martin). Avsnitt 3 listar varje ÄMNE i produkten med ämnets egna koder, och avsnitt 16 skriver ut alla
+// koder i bladet. Läste appen hela bladet stod en märkfärg som "giftig" och "kan ge cancer" fast produkten som helhet inte är klassad så.
+// Avsnitt 2 är produktens egen klassificering. Hittas det inte (bladet är skannat eller har annan uppställning) läses hela bladet som förut
+// — hellre för många faror än för få.
+const AVSNITT_2 = /(?:avsnitt|section|abschnitt|rubrik)?\s*(?<![\d.,])2\s*[:.\-–]?\s*(?:farliga egenskaper|faroidentifiering|identifiering av faror|hazards? identification|identification of the hazards?|hazard identification|mögliche gefahren|gefahrenidentifizierung)/i;
+const AVSNITT_3 = /(?:avsnitt|section|abschnitt|rubrik)?\s*(?<![\d.,])3\s*[:.\-–]?\s*(?:sammansättning|composition|information on ingredients|zusammensetzung)/i;
+
+/** Texten i avsnitt 2, eller null när avsnittet inte går att hitta. */
+export function avsnitt2(text: string): string | null {
+  // En innehållsförteckning ("2 Farliga egenskaper … 3 Sammansättning" på samma rad) är inget avsnitt: prova nästa rubrik.
+  const alla = new RegExp(AVSNITT_2.source, 'gi');
+  for (const start of text.matchAll(alla)) {
+    const efter = text.slice((start.index ?? 0) + start[0].length);
+    const slut = AVSNITT_3.exec(efter);
+    if (!slut) return null;
+    if (slut.index >= AVSNITT_MIN_TECKEN) return efter.slice(0, slut.index);
+  }
+  return null;
+}
+const AVSNITT_MIN_TECKEN = 80;
+
+/** Produktens faroangivelser: koderna i avsnitt 2 (se ovan), annars i hela texten. */
 export function hKoder(text: string): string[] {
+  return allaHKoder(avsnitt2(text) ?? text);
+}
+
+/** Alla H-koder i texten, utan dubbletter, i nummerordning ("H 350" och "H350i" känns igen; "H360FD" behåller bokstäverna). */
+export function allaHKoder(text: string): string[] {
   const ut = new Set<string>();
   for (const m of text.matchAll(/(?<![A-Za-z0-9])(EUH|H)\s?(\d{3})(i|[FfDd]{1,2})?(?![0-9])/g)) {
     if (m[1] === 'EUH') continue;
