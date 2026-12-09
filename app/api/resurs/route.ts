@@ -26,6 +26,7 @@ function defaultKontroller(resurs_id: string, typ: Resurstyp) {
 const SKRIVBARA = [
   "namn", "typ", "regnr", "serienr", "marke", "modell", "arsmodell",
   "avstalld", "matarstallning", "matare_avlast", "anteckning",
+  "har_vinterhjul", "hjul_forvaring",
   "inkopsdatum", "inkopspris",
 ] as const;
 

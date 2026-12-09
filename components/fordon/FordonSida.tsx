@@ -70,7 +70,7 @@ export default function FordonSida({ id, kanRedigera }: { id: string; kanRediger
             <h1 style={{ ...TYP.titel, color: FARG.text, margin: `${AVSTAND.s}px 0 0` }}>{titel}</h1>
             <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>{underrad}</div>
 
-            <Svarsrad rubrik={vy.svar.rubrik} rad={vy.svar.rad} avvikelse={vy.svar.avvikelse} fri />
+            <Svarsrad rubrik={vy.svar.rubrik} rad={vy.svar.rad} avvikelse={vy.svar.avvikelse} varning={vy.korforbud} fri />
 
             {kanRedigera && vy.kontroller.length > 0 && (
               <button type="button" style={{ ...KNAPP.primar, marginBottom: AVSTAND.xl }} data-testid="registrera"

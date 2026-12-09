@@ -14,15 +14,22 @@ import { ArkFel, ValRad } from './delar';
 
 const TYPER: Resurstyp[] = ['bil', 'lastbil', 'slap', 'maskin', 'cistern'];
 
+/** Vinterhjul gäller fordon på hjul som går på väg. En maskin eller tank har inga. */
+const HJUL_TYPER: readonly Resurstyp[] = ['bil', 'lastbil', 'slap'];
+
 type Varden = {
   namn: string; typ: Resurstyp | null; regnr: string; marke: string; modell: string; arsmodell: string;
+  /** null = ej angivet. Aldrig "nej" för ett fordon ingen svarat om. */
+  harVinterhjul: boolean | null; hjulForvaring: string;
   anteckning: string; inkopspris: string; inkopsdatum: string;
 };
 
 function franResurs(r: Resurs | null): Varden {
   return {
     namn: r?.namn ?? '', typ: r?.typ ?? null, regnr: r?.regnr ?? '', marke: r?.marke ?? '', modell: r?.modell ?? '',
-    arsmodell: r?.arsmodell != null ? String(r.arsmodell) : '', anteckning: r?.anteckning ?? '',
+    arsmodell: r?.arsmodell != null ? String(r.arsmodell) : '',
+    harVinterhjul: r?.har_vinterhjul ?? null, hjulForvaring: r?.hjul_forvaring ?? '',
+    anteckning: r?.anteckning ?? '',
     inkopspris: r?.inkopspris != null ? String(r.inkopspris) : '', inkopsdatum: r?.inkopsdatum ?? '',
   };
 }
@@ -48,6 +55,7 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
   const satt = <K extends keyof Varden>(k: K, varde: Varden[K]) => setV(prev => ({ ...prev, [k]: varde }));
   const andrat = JSON.stringify(v) !== JSON.stringify(start);
   const kanSpara = !!v.namn.trim() && !!v.typ && andrat && !sparar;
+  const harHjul = !!v.typ && HJUL_TYPER.includes(v.typ);
 
   async function spara() {
     if (!kanSpara) return;
@@ -61,6 +69,10 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
       anteckning: v.anteckning.trim() || null,
     };
     if (!befintlig) payload.typ = v.typ;
+    if (harHjul) {
+      payload.har_vinterhjul = v.harVinterhjul;
+      payload.hjul_forvaring = v.hjulForvaring.trim() || null;
+    }
     if (arAdmin) {
       payload.inkopspris = heltal(v.inkopspris);
       payload.inkopsdatum = v.inkopsdatum || null;
@@ -137,8 +149,20 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
         <Falt etikett="Märke" value={v.marke} onChange={x => satt('marke', x)} name="marke" />
         <Falt etikett="Modell" value={v.modell} onChange={x => satt('modell', x)} name="modell" />
         <Falt etikett="Årsmodell" value={v.arsmodell} onChange={x => satt('arsmodell', x)} inputMode="numeric" name="arsmodell" />
+        {harHjul && (
+          <Falt etikett="Var står vinterhjulen?" value={v.hjulForvaring} onChange={x => satt('hjulForvaring', x)} placeholder="Maskinhallen, hylla 2" name="hjul_forvaring" />
+        )}
         <Falt etikett="Anteckning" value={v.anteckning} onChange={x => satt('anteckning', x)} name="anteckning" />
       </Sektion>
+
+      {harHjul && (
+        <Sektion rubrik="Vinterhjul · valfritt" kort={false} not="Inget valt betyder att det inte är angivet. Tryck på det valda igen för att ta bort svaret.">
+          <ValRad titel="Ja" vald={v.harVinterhjul === true} onTryck={() => satt('harVinterhjul', v.harVinterhjul === true ? null : true)}
+            attr={{ 'data-vinterhjul': 'ja' }} />
+          <ValRad titel="Nej" vald={v.harVinterhjul === false} onTryck={() => satt('harVinterhjul', v.harVinterhjul === false ? null : false)}
+            sista attr={{ 'data-vinterhjul': 'nej' }} />
+        </Sektion>
+      )}
 
       {arAdmin && (
         <Sektion rubrik="Ekonomi · bara admin" kort={false}>
