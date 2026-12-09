@@ -45,14 +45,25 @@ describe('POST /api/resurs — besiktning', () => {
     expect(db.resursInsert).toHaveLength(0);
   });
 
-  it('ett datum blir nasta_forfall på besiktningen — och bara på den', async () => {
+  it('ett datum blir nasta_forfall på besiktningen — och besiktningen är då den enda kontrollen', async () => {
     const res = await anropa({ namn: 'Volvo', typ: 'lastbil', besiktning_forfall: '2027-03-31' });
     expect(res.status).toBe(200);
     expect(besiktning().nasta_forfall).toBe('2027-03-31');
     expect(besiktning().intervall_manader).toBe(12);
-    const andra = db.kontrollInsert.filter(k => k.typ !== 'besiktning');
-    expect(andra.length).toBeGreaterThan(0);
-    expect(andra.every(k => !('nasta_forfall' in k))).toBe(true);
+    expect(db.kontrollInsert.map(k => k.typ)).toEqual(['besiktning']);
+  });
+
+  it.each(['bil', 'lastbil', 'slap'])('%s får varken försäkring eller brandskydd — bara tomma rader som döljer besiktningar som saknar datum', async (typ) => {
+    await anropa({ namn: 'X', typ, besiktning_vet_inte: true });
+    expect(db.kontrollInsert.map(k => k.typ)).toEqual(['besiktning']);
+  });
+
+  it('maskin får bara brandskydd, tank bara cisternkontroll och brandskydd — aldrig försäkring', async () => {
+    await anropa({ namn: 'Wisent', typ: 'maskin' });
+    expect(db.kontrollInsert.map(k => k.typ)).toEqual(['brandskydd']);
+    db.kontrollInsert = [];
+    await anropa({ namn: 'Tanken', typ: 'cistern' });
+    expect(db.kontrollInsert.map(k => k.typ).sort()).toEqual(['brandskydd', 'cisternkontroll']);
   });
 
   it('"vet inte": besiktningen skapas utan datum (= "Datum saknas")', async () => {

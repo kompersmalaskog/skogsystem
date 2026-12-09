@@ -90,7 +90,7 @@ export default function FordonLista({ kanRedigera }: { kanRedigera: boolean }) {
               <Svarsrad rubrik={vy.svar.rubrik}
                 rad={vy.antalFordon === 0
                   ? (kanRedigera
-                    ? 'Lägg till bilar, släp, maskiner och tankar så räknar appen ned till besiktning och försäkring.'
+                    ? 'Lägg till bilar, släp, maskiner och tankar så räknar appen ned till besiktning.'
                     : 'Arbetsledningen lägger in fordonen.')
                   : vy.svar.rad}
                 fri />

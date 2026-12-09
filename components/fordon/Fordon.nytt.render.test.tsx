@@ -18,21 +18,32 @@ function k(id: string, typ: string, nasta_forfall: string | null) {
 const RESURSER = [
   { id: 'volvo', namn: 'Volvo FH', typ: 'lastbil', regnr: 'ABC123', marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
     har_vinterhjul: null, hjul_forvaring: 'Maskinhallen', kontroll: [k('k1', 'besiktning', '2026-10-25')] },
+  // Står som "Datum saknas": ingen att räkna fram ett datum ur. Ändra fordon frågar efter datumet.
+  { id: 'saknas', namn: 'Hilux', typ: 'bil', regnr: 'XYZ789', marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
+    har_vinterhjul: null, hjul_forvaring: null, kontroll: [k('k20', 'besiktning', null)] },
+  { id: 'saknasslap', namn: 'Kilafors', typ: 'slap', regnr: null, marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
+    kontroll: [k('k21', 'besiktning', null)] },
+  // Gammal försäkringsrad (försäkring är borta ur Fordon): visas varken i listan eller på fordonet.
+  { id: 'gammal', namn: 'Gamla Scania', typ: 'lastbil', regnr: 'OLD111', marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
+    kontroll: [k('k30', 'besiktning', '2027-06-01'), k('k31', 'forsakring', '2026-01-01')] },
   { id: 'wisent', namn: 'Wisent', typ: 'maskin', regnr: null, marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null, kontroll: [] },
 ];
 
 let anrop: { url: string; metod: string; body: any }[] = [];
+let kontrollSvar: { data: any; status: number } = { data: { ok: true, kontroll: {} }, status: 200 };
 const svara = (data: any, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) } as Response);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 6, 12, 0, 0));
   anrop = [];
+  kontrollSvar = { data: { ok: true, kontroll: {} }, status: 200 };
   (globalThis as any).fetch = vi.fn((url: string, init?: RequestInit) => {
     const metod = init?.method ?? 'GET';
     anrop.push({ url, metod, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (url === '/api/resurs' && metod === 'GET') return svara({ ok: true, resurs: RESURSER });
     const m = url.match(/^\/api\/resurs\/(\w+)$/);
     if (m) return svara({ ok: true, resurs: RESURSER.find(r => r.id === m[1]) });
+    if (url.startsWith('/api/kontroll/')) return svara(kontrollSvar.data, kontrollSvar.status);
     if (url.startsWith('/api/handelse?')) return svara({ ok: true, forslag: [], handelser: [] });
     return svara({ ok: false, error: 'okänd' }, 404);
   });
@@ -234,5 +245,90 @@ describe('Vinterhjul och förvaring syns på fordonssidan', () => {
     await montera(<FordonSida id="wisent" kanRedigera={false} />);
     expect(container.querySelector('[data-vinterhjul-rad]')).toBeNull();
     expect(text()).not.toContain('Vinterhjul');
+  });
+});
+
+describe('Ändra fordon: besiktningen kan fyllas i senare', () => {
+  const oppnaAndra = async (id: string) => {
+    await montera(<FordonSida id={id} kanRedigera />);
+    await klicka(container.querySelector('[data-testid="andra-fordon"]'));
+  };
+  const patchar = (prefix: string) => anrop.filter(a => a.metod === 'PATCH' && a.url.startsWith(prefix));
+
+  it.each(['saknas', 'saknasslap'])('%s: fältet finns, med samma hjälptext, men utan "Vet inte" (det är ju vad det redan är)', async (id) => {
+    await oppnaAndra(id);
+    const falt = document.querySelector('input[name="besiktning"]') as HTMLInputElement;
+    expect(falt).not.toBeNull();
+    expect(falt.type).toBe('date');
+    expect(falt.value).toBe('');
+    expect(document.body.textContent).toContain('Sms:a bes.REGNR till 71640 om du inte vet datumet.');
+    expect(document.querySelector('[data-besiktning-vet-inte]')).toBeNull();
+  });
+
+  it('ett datum sparas på besiktningskontrollen — och fordonet skrivs inte om när bara datumet ändrats', async () => {
+    await oppnaAndra('saknas');
+    expect(sparaKnapp().disabled).toBe(true);
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2027-03-31');
+    expect(sparaKnapp().disabled).toBe(false);
+    await klicka(sparaKnapp());
+    const kp = patchar('/api/kontroll/');
+    expect(kp).toHaveLength(1);
+    expect(kp[0].url).toBe('/api/kontroll/k20');
+    expect(kp[0].body).toEqual({ nasta_forfall: '2027-03-31' });
+    expect(patchar('/api/resurs/')).toHaveLength(0);
+  });
+
+  it('samma validering som när fordonet läggs in: en tangentbordsmiss sparas inte', async () => {
+    await oppnaAndra('saknas');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2099-01-01');
+    await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, 'Hilux 2');
+    expect(sparaKnapp().disabled).toBe(true);
+    expect(document.body.textContent).toContain('Datumet stämmer inte');
+  });
+
+  it('bara namnet ändrat och datumet tomt: fordonet sparas, besiktningen rörs inte (Spara blockeras inte)', async () => {
+    await oppnaAndra('saknas');
+    await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, 'Hilux 2');
+    expect(sparaKnapp().disabled).toBe(false);
+    await klicka(sparaKnapp());
+    expect(patchar('/api/resurs/')).toHaveLength(1);
+    expect(patchar('/api/kontroll/')).toHaveLength(0);
+  });
+
+  it('namn och datum ändrade: båda sparas', async () => {
+    await oppnaAndra('saknas');
+    await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, 'Hilux 2');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2027-03-31');
+    await klicka(sparaKnapp());
+    expect(patchar('/api/resurs/')).toHaveLength(1);
+    expect(patchar('/api/kontroll/')).toHaveLength(1);
+  });
+
+  it('misslyckas datumet står felet kvar i arket — inget påstås vara sparat', async () => {
+    kontrollSvar = { data: { ok: false, error: 'Datumet räknas fram' }, status: 409 };
+    await oppnaAndra('saknas');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2027-03-31');
+    await klicka(sparaKnapp());
+    expect(document.body.textContent).toContain('Besiktningsdatumet kunde inte sparas');
+    expect(document.querySelector('[data-testid="spara-fordon"]')).not.toBeNull();
+  });
+
+  it('ett fordon som redan har ett datum frågas inte, och en maskin har ingen besiktning', async () => {
+    await oppnaAndra('volvo');
+    expect(document.querySelector('input[name="besiktning"]')).toBeNull();
+    act(() => root.unmount()); container.remove();
+    await oppnaAndra('wisent');
+    expect(document.querySelector('input[name="besiktning"]')).toBeNull();
+  });
+});
+
+describe('Försäkring finns inte i Fordon', () => {
+  it('en gammal försäkringsrad visas varken på fordonet eller i listan', async () => {
+    await montera(<FordonSida id="gammal" kanRedigera />);
+    expect(text()).not.toContain('Försäkring');
+    expect(container.querySelectorAll('[data-kontrollrad]')).toHaveLength(1);
+    act(() => root.unmount()); container.remove();
+    await montera(<FordonLista kanRedigera />);
+    expect(text()).not.toContain('Försäkring');
   });
 });

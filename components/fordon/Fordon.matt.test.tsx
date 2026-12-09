@@ -36,13 +36,13 @@ function k(id: string, typ: string, nasta_forfall: string | null, extra: Record<
 // Längsta namnen först — de som krockar med statusen till höger.
 const RESURSER = [
   { id: 'volvo', namn: 'Volvo FH16 med kran och vagn', typ: 'lastbil', regnr: 'ABC123', marke: 'Volvo', modell: 'FH16 750', arsmodell: 2016, matarstallning: null, anteckning: null, inkopspris: 1450000, inkopsdatum: '2016-04-01',
-    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'forsakring', '2026-11-20')] },
+    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'brandskydd', '2026-11-20')] },
   { id: 'pickup', namn: 'Hilux', typ: 'bil', regnr: 'XYZ789', marke: 'Toyota', modell: 'Hilux', arsmodell: 2021, matarstallning: null, anteckning: null,
-    kontroll: [k('k5', 'besiktning', '2027-03-02'), k('k6', 'forsakring', '2027-01-15')] },
+    kontroll: [k('k5', 'besiktning', '2027-03-02'), k('k6', 'brandskydd', '2027-01-15')] },
   { id: 'slap', namn: 'Kilafors maskinsläp', typ: 'slap', regnr: 'GHI789', marke: 'Kilafors', modell: null, arsmodell: 2014, matarstallning: null, anteckning: null,
-    kontroll: [k('k3', 'besiktning', '2027-05-14'), k('k7', 'forsakring', '2026-11-30')] },
+    kontroll: [k('k3', 'besiktning', '2027-05-14'), k('k7', 'brandskydd', '2026-11-30')] },
   { id: 'giant', namn: 'Scorpion Giant', typ: 'maskin', regnr: null, marke: 'Ponsse', modell: 'Scorpion Giant 8W', arsmodell: 2020, matarstallning: null, anteckning: null,
-    kontroll: [k('k8', 'brandskydd', '2027-02-01'), k('k10', 'forsakring', null)] },
+    kontroll: [k('k8', 'brandskydd', '2027-02-01')] },
   { id: 'tank', namn: 'Dieseltanken vid hallen', typ: 'cistern', regnr: null, marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
     kontroll: [k('k4', 'cisternkontroll', null, { intervall_manader: null }), k('k11', 'brandskydd', '2027-06-01')] },
 ];

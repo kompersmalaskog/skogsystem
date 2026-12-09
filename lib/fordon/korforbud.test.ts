@@ -37,8 +37,8 @@ describe('Körförbud — bara en besiktning vars datum passerat', () => {
     expect(byggFordonVy(r).korforbud).toBeNull();
   });
 
-  it('en försenad försäkring eller brandkontroll är inget körförbud', () => {
-    const r = fordon('Volvo FH', [k('1', 'forsakring', '2026-10-01'), k('2', 'brandskydd', '2026-10-01')]);
+  it('en försenad brandkontroll är inget körförbud', () => {
+    const r = fordon('Volvo FH', [k('2', 'brandskydd', '2026-10-01')]);
     expect(byggListVy([r]).forsenade.every(p => !p.korforbud)).toBe(true);
     expect(byggFordonVy(r).korforbud).toBeNull();
     expect(arKorforbud('forsakring', 'forsenad', -30)).toBe(false);
@@ -50,10 +50,10 @@ describe('Körförbud — bara en besiktning vars datum passerat', () => {
     expect(arKorforbud('besiktning', 'saknar', null)).toBe(false);
   });
 
-  it('körförbudet står utskrivet även när en försäkring är mest försenad', () => {
-    const r = fordon('Volvo FH', [k('1', 'besiktning', '2026-11-01'), k('2', 'forsakring', '2026-09-01')]);
+  it('körförbudet står utskrivet även när en brandkontroll är mest försenad', () => {
+    const r = fordon('Volvo FH', [k('1', 'besiktning', '2026-11-01'), k('2', 'brandskydd', '2026-09-01')]);
     const vy = byggFordonVy(r);
-    expect(vy.svar.rubrik).toBe('Försäkring är försenad');
+    expect(vy.svar.rubrik).toBe('Brandskydd är försenad');
     expect(vy.korforbud).toBe('Körförbud sedan 5 dagar – besiktningen har gått ut');
   });
 });

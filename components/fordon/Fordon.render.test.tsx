@@ -22,7 +22,7 @@ function k(id: string, typ: string, nasta_forfall: string | null, extra: Record<
 }
 const RESURSER = [
   { id: 'volvo', namn: 'Volvo FH', typ: 'lastbil', regnr: 'ABC123', marke: 'Volvo', modell: 'FH16', arsmodell: 2016, matarstallning: 412000, anteckning: null,
-    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'forsakring', '2026-11-20'), k('k9', 'service', '2026-01-01')] },
+    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'brandskydd', '2026-11-20'), k('k9', 'service', '2026-01-01')] },
   { id: 'slap', namn: 'Kilafors', typ: 'slap', regnr: 'GHI789', marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
     kontroll: [k('k3', 'besiktning', '2027-05-14')] },
   { id: 'tank', namn: 'Dieseltanken', typ: 'cistern', regnr: null, marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,

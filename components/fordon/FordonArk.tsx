@@ -10,8 +10,8 @@ import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, INAKTIV, KNAPP, TYP } from '@/lib/design/tokens';
 import type { Resurstyp } from '@/lib/kontrolltyper';
 import { TYP_LABEL, fordonNamn, type Resurs } from '@/lib/kontroller-format';
-import { giltigtBesiktningsDatum, harHjul as arHjulTyp, kravBesiktning } from '@/lib/fordon/vy';
-import { ArkFel, ValRad, idagLokal } from './delar';
+import { besiktningUtanDatum, giltigtBesiktningsDatum, harHjul as arHjulTyp, kravBesiktning } from '@/lib/fordon/vy';
+import { ArkFel, BesiktningDatum, ValRad, idagLokal } from './delar';
 
 const TYPER: Resurstyp[] = ['bil', 'lastbil', 'slap', 'maskin', 'cistern'];
 
@@ -19,7 +19,7 @@ type Varden = {
   namn: string; typ: Resurstyp | null; regnr: string; marke: string; modell: string; arsmodell: string;
   /** null = ej angivet. Aldrig "nej" för ett fordon ingen svarat om. */
   harVinterhjul: boolean | null; hjulForvaring: string;
-  /** Besiktigas senast (YYYY-MM-DD). Bara när fordonet läggs in — därefter registreras besiktningar. */
+  /** Besiktigas senast (YYYY-MM-DD): när fordonet läggs in, och i Ändra fordon bara om besiktningen står som "Datum saknas". */
   besiktning: string; besiktningVetInte: boolean;
   anteckning: string; inkopspris: string; inkopsdatum: string;
 };
@@ -58,9 +58,13 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
   const harHjul = arHjulTyp(v.typ);
   // Ett nytt fordon på hjul läggs in för besiktningens skull: ett datum, eller ett uttryckligt "vet inte". Aldrig en tyst tom ruta.
   const fragaBesiktning = !befintlig && kravBesiktning(v.typ);
+  // Ett fordon som står som "Datum saknas" kompletteras här — annars går "fyll i senare" inte att infria.
+  const saknadBesiktning = useMemo(() => (befintlig ? besiktningUtanDatum(befintlig) : null), [befintlig]);
+  const visaBesiktning = fragaBesiktning || !!saknadBesiktning;
   const idag = idagLokal();
   const datumOk = giltigtBesiktningsDatum(v.besiktning, idag);
-  const besiktningSvar = !fragaBesiktning || v.besiktningVetInte || datumOk;
+  // Nytt: ett svar krävs. Komplettering: tomt går bra (man ändrar kanske bara namnet), men ett ifyllt datum måste stämma.
+  const besiktningSvar = fragaBesiktning ? (v.besiktningVetInte || datumOk) : (!saknadBesiktning || !v.besiktning || datumOk);
   const kanSpara = !!v.namn.trim() && !!v.typ && andrat && besiktningSvar && !sparar;
 
   async function spara() {
@@ -88,14 +92,31 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
       payload.inkopsdatum = v.inkopsdatum || null;
     }
     try {
-      const res = await fetch(befintlig ? `/api/resurs/${befintlig.id}` : '/api/resurs', {
-        method: befintlig ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json();
-      if (!res.ok || !body.ok) { setFel(`Kunde inte spara: ${body.error || res.status}. Försök igen.`); setSparar(false); return; }
-      onSparad(body.resurs);
+      // Bara besiktningen ändrad → ingen onödig skrivning av själva fordonet.
+      const { besiktning: _b, besiktningVetInte: _v, ...nu } = v;
+      const { besiktning: _b2, besiktningVetInte: _v2, ...fore } = start;
+      const fordonAndrat = !befintlig || JSON.stringify(nu) !== JSON.stringify(fore);
+      let resurs: Resurs | null = befintlig;
+      if (fordonAndrat) {
+        const res = await fetch(befintlig ? `/api/resurs/${befintlig.id}` : '/api/resurs', {
+          method: befintlig ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.ok) { setFel(`Kunde inte spara: ${body.error || res.status}. Försök igen.`); setSparar(false); return; }
+        resurs = body.resurs;
+      }
+      if (saknadBesiktning && v.besiktning) {
+        const kr = await fetch(`/api/kontroll/${saknadBesiktning.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nasta_forfall: v.besiktning }),
+        });
+        const kb = await kr.json().catch(() => ({}));
+        if (!kr.ok || !kb.ok) { setFel(`Besiktningsdatumet kunde inte sparas: ${kb.error || kr.status}. Försök igen.`); setSparar(false); return; }
+      }
+      onSparad(resurs as Resurs);
     } catch {
       setFel('Kunde inte spara. Kontrollera täckningen och försök igen.');
       setSparar(false);
@@ -154,18 +175,17 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
 
       <Falt etikett="Namn" value={v.namn} onChange={x => satt('namn', x)} placeholder="Volvo FH, Kilafors-släpet, Dieseltanken" name="namn" />
 
-      {fragaBesiktning && (
+      {visaBesiktning && (
         <Sektion rubrik="Besiktning" kort={false}>
-          <Falt etikett="Besiktigas senast" value={v.besiktning} typ="date" name="besiktning"
-            onChange={x => setV(prev => ({ ...prev, besiktning: x, besiktningVetInte: false }))}
-            stod={v.besiktning && !datumOk
-              ? 'Datumet stämmer inte. Skriv när fordonet senast ska besiktigas.'
-              : 'Sms:a bes.REGNR till 71640 om du inte vet datumet.'} />
-          <ValRad titel="Vet inte — fyll i senare"
-            under="Fordonet står som ”Datum saknas” tills du registrerar en besiktning."
-            vald={v.besiktningVetInte} sista
-            onTryck={() => setV(prev => ({ ...prev, besiktningVetInte: !prev.besiktningVetInte, besiktning: '' }))}
-            attr={{ 'data-besiktning-vet-inte': 'ja' }} />
+          <BesiktningDatum value={v.besiktning} giltigt={datumOk}
+            onChange={x => setV(prev => ({ ...prev, besiktning: x, besiktningVetInte: false }))} />
+          {fragaBesiktning && (
+            <ValRad titel="Vet inte — fyll i senare"
+              under="Fordonet står som ”Datum saknas” tills du fyller i datumet i Ändra fordon eller registrerar en besiktning."
+              vald={v.besiktningVetInte} sista
+              onTryck={() => setV(prev => ({ ...prev, besiktningVetInte: !prev.besiktningVetInte, besiktning: '' }))}
+              attr={{ 'data-besiktning-vet-inte': 'ja' }} />
+          )}
         </Sektion>
       )}
 
