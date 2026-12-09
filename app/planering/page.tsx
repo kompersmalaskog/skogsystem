@@ -213,10 +213,7 @@ import { avverkadAndel, avverkatHa } from '../../lib/avverkadAreal'
 import { AvverkadYta, AVVERKAT_SKIVA_MS, dagNummer, datumFranDag, type YtaKalla, type SparPunkt } from '../../lib/avverkadYta'
 import { SkivKorare } from '../../lib/avverkadSchema'
 import { beraknaFramsteg, giltigaOmraden, omradeVid, pillRaknare, type Framsteg, type Omrade, type MiljoMarkering, type YtaResultat } from '../../lib/omradeFramsteg'
-import { skordareVy, skotareVy, omradeRader, raknareText } from '../../lib/produktionVy'
-import Produktion from '@/components/planering/Produktion'
 import { useProduktionSiffror } from '@/lib/hooks/useProduktionSiffror'
-import { summera as summeraProduktion, siffraRader, farskText, skotarSiffror, veckansMandag } from '@/lib/produktionSiffror'
 import { hamtaPlusRad, sparaPlusRad, tomtPlusRad, beraknaRad, noteraAnvandning, fastaPost, aterstallDocka, arDockPost, postNyckel, nyckelTillPost, RITA_NAMN, MAT_NAMN, MAX_FASTA, type PlusPost, type PlusRadState } from '../../lib/plusRad'
 import { nyMarkering, angraMarkering, kanPlaceraPaPosition, placeringsFelText, kvittoRubrik, KVITTO_MS } from '../../lib/snabbMarkering'
 import { TELEFON_GPS, cirkelPolygon, osakerhetsText, samlaPosition, type SamlatResultat } from '../../lib/telefonGps'
@@ -306,6 +303,7 @@ import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
 import { skapaGpsLive } from '@/lib/gpsLive'
 import { KorvyKortOverst, KorvyKortStapel } from '@/components/maskin/KorvyKort'
+import { KorvyProduktionArk, KorvyMassaArk } from '@/components/maskin/KorvyArk'
 import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
@@ -344,7 +342,6 @@ import { useBakgrundsNedladdning } from '@/lib/hooks/useBakgrundsNedladdning'
 import { KORVY_BAKGRUND } from '@/lib/kartBas'
 import { useMassaLangd } from '@/lib/hooks/useMassaLangd'
 import { arGallringsskordare, meterText, pillEtikett, pillVarde, valjJag } from '@/lib/massaLangd'
-import MassaArk from '@/components/massaved/MassaArk'
 import { ZONE_LAGER } from '../../lib/karta/zonLager'
 import { openExternal } from '../../lib/karta/extern'
 import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, korvyProximityZoom, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
@@ -13912,59 +13909,17 @@ export default function PlannerPage() {
         malbildRoll={malbildRoll} setLarmMalbildOppen={setLarmMalbildOppen} larmFotonFor={larmFotonFor} larmTopBas={larmTopBas}
         instruktionerAktiv={instruktionerAktiv} besokKortSynligt={besokKortSynligt} besokKortHojd={besokKortHojd}
       />
-      {/* PRODUKTION — namnet i pillen (maskinläget): ringen, klar-dagen, bara det som avviker, Detaljer. */}
-      {produktionOppen && produktionKan && valtObjekt && (() => {
-        const typ = valtObjekt.typ === 'gallring' ? 'Gallring' : valtObjekt.typ === 'slutavverkning' ? 'Slutavverkning' : (objektHuvudtyp(valtObjekt) ? typLabel(objektHuvudtyp(valtObjekt)) : (valtObjekt.typ || ''));
-        const maskin = besokMaskinId ? (massaMaskinNamn[besokMaskinId] || '') : '';
-        const undertitel = [valtObjekt.namn, maskin].filter(Boolean).join(' · ');
-        const stang = () => setProduktionOppen(false);
-        if (skotarLassAktiv && skotarLass.kvar && skotarLass.sammanfattning) {
-          const dag = lokaltDatumStockholm(serverNu());
-          const mid = skotarMaskinId ?? '';
-          const avlaggRader = skotarLass.avlagg
-            .map((a) => ({ a, s: skotatTillAvlagg(skotarLass.lass, a.id) }))
-            .filter((x) => x.s.m3 > 0)
-            .sort((x, y) => y.s.m3 - x.s.m3)
-            .map((x) => ({ id: x.a.id, titel: `Avlägg ${x.a.nummer}`, under: `${x.s.antalLass} lass`, hoger: `${Math.round(x.s.m3).toLocaleString('sv-SE')} m³`, dampad: false }));
-          return <Produktion undertitel={undertitel} vy={skotareVy(skotarLass.kvar, skotarLass.sammanfattning)} onStang={stang}
-            detaljer={{
-              typ: 'skotare',
-              onOppna: () => { setProduktionOppen(false); setSkotarKvarOppet(true); },
-              hurGarDet: { lage: 'ok', idag: skotarSiffror(skotarLass.lass, mid, dag, dag), vecka: skotarSiffror(skotarLass.lass, mid, veckansMandag(dag), dag), not: 'Lassen du registrerat i appen' },
-              avlagg: avlaggRader,
-            }} />;
-        }
-        if (!framsteg) return null;
-        return <Produktion undertitel={undertitel} vy={skordareVy(framsteg, { typ, idag: lokaltDatumStockholm(serverNu()) })} onStang={stang}
-          detaljer={{
-            typ: 'skordare',
-            harNu: omradeNu ? {
-              namn: omradeNu.namn,
-              under: `${omradeNu.gallratHa.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} av ${omradeNu.arealHa.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha ${typ.toLowerCase() === 'gallring' ? 'gallrat' : 'avverkat'}`,
-              hogstubbar: raknareText(omradeNu.hogstubbar),
-              evighetstrad: raknareText(omradeNu.evighetstrad),
-            } : null,
-            omraden: omradeRader(framsteg, omradeNu?.id ?? null),
-            hurGarDet: (() => {
-              const sv = produktionSiffror.svar;
-              if (sv.lage === 'laser') return { lage: 'laser' as const };
-              if (sv.lage === 'fel') return { lage: 'fel' as const, onForsok: produktionSiffror.forsok };
-              const { idag: dag, prod, tid } = sv.data;
-              const prodIdag = prod.filter((r) => r.datum === dag);
-              return {
-                lage: 'ok' as const,
-                idag: siffraRader(summeraProduktion(prodIdag, tid ? tid.filter((r) => r.datum === dag) : null)),
-                vecka: siffraRader(summeraProduktion(prod, tid)),
-                not: farskText(prod),
-              };
-            })(),
-          }} />;
-      })()}
-      {/* MASSAVEDENS LÄNGD — arket bakom "Massa idag 4,5 m" i namnfältet (bara gallringsskördare i maskinläget). */}
-      {massaAktiv && massaArkOppet && (
-        <MassaArk rader={massaLangd.rader} fel={massaLangd.fel} idag={massaLangd.idag} jag={massaJag} maskinNamn={massaMaskinNamn}
-          onForsok={massaLangd.forsokIgen} onStang={() => setMassaArkOppet(false)} />
-      )}
+      {/* PRODUKTION och MASSAVEDENS LÄNGD — arken bakom namnfältet i maskinläget: components/maskin/KorvyArk (steg 3B, ordagrann flytt). */}
+      <KorvyProduktionArk
+        produktionOppen={produktionOppen} produktionKan={produktionKan} valtObjekt={valtObjekt} besokMaskinId={besokMaskinId ?? null}
+        massaMaskinNamn={massaMaskinNamn} skotarLassAktiv={skotarLassAktiv} skotarLass={skotarLass} skotarMaskinId={skotarMaskinId ?? null}
+        framsteg={framsteg} omradeNu={omradeNu} produktionSiffror={produktionSiffror}
+        setProduktionOppen={setProduktionOppen} setSkotarKvarOppet={setSkotarKvarOppet}
+      />
+      <KorvyMassaArk
+        massaAktiv={massaAktiv} massaArkOppet={massaArkOppet} massaLangd={massaLangd} massaJag={massaJag}
+        massaMaskinNamn={massaMaskinNamn} setMassaArkOppet={setMassaArkOppet}
+      />
       {/* BESÖK, RISKER, VÄDER, TILLÅT NOTISER, INSTRUKTION, PÅMINNELSE I YTAN, PASSAGE, GRIND, LARMPLATS-KONTROLL, FASTIGHETSGRÄNS, "SETT"-RADEN OCH MÅLBLADET —
           flyttade ordagrant till components/maskin/KorvyKort (steg 3A). Ordningen i DOM är oförändrad. */}
       <KorvyKortStapel
