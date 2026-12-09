@@ -112,12 +112,45 @@ describe('mejlet till leverantören', () => {
   });
 });
 
-import { faraRad, faror, hKoder } from './kemikalier';
+import { avsnitt2, faraRad, faror, hKoder } from './kemikalier';
 describe('farorna ur bladet', () => {
   it('H-koderna läses ur texten, en gång var, i nummerordning', () => {
     const t = 'AVSNITT 2: H225 Mycket brandfarlig. H 350 Kan orsaka cancer. H340, H304+H336, H360FD. EUH066. H411. H2O 1234 H999';
     expect(hKoder(t)).toEqual(['H225', 'H304', 'H336', 'H340', 'H350', 'H360FD', 'H411']);
     expect(hKoder('Klassificering: H350i')).toEqual(['H350i']);
+  });
+  it('BARA AVSNITT 2: ämnenas koder i avsnitt 3 och listan i avsnitt 16 räknas inte (svenska)', () => {
+    const t = 'AVSNITT 1: Namnet på ämnet/blandningen Märkfärg för träd. ' +
+      'AVSNITT 2: Farliga egenskaper 2.1 Klassificering Aerosol 1; H222, H229. Eye Irrit. 2; H319. 2.2 Märkningsuppgifter Varning. 2.3 Andra faror Inga kända. ' +
+      'AVSNITT 3: Sammansättning/information om beståndsdelar Xylen 1–5 % Acute Tox. 4; H312, H332. Toluen <1 % Repr. 2; H361d. Kobolt Carc. 1B; H350. ' +
+      'AVSNITT 16: Annan information H312 Skadligt vid hudkontakt. H331 Giftigt vid inandning. H350 Kan orsaka cancer.';
+    expect(hKoder(t)).toEqual(['H222', 'H229', 'H319']);
+  });
+  it('engelska och tyska rubriker', () => {
+    const en = 'SECTION 2: Hazards identification 2.1 Classification of the substance or mixture: not classified as hazardous according to Regulation (EC) No 1272/2008. 2.2 Label elements: none. ' +
+      'SECTION 3: Composition/information on ingredients Urea 32.5 % … H314 H400';
+    expect(hKoder(en)).toEqual([]);
+    const de = 'ABSCHNITT 2: Mögliche Gefahren 2.1 Einstufung des Stoffs oder Gemischs Flam. Aerosol 1 H222 H229 STOT SE 3 H336 Aquatic Chronic 2 H411. ' +
+      'ABSCHNITT 3: Zusammensetzung/Angaben zu Bestandteilen n-Hexan H225 H304 H361f H373';
+    expect(hKoder(de)).toEqual(['H222', 'H229', 'H336', 'H411']);
+  });
+  it('gammal uppställning utan ordet "avsnitt"', () => {
+    const t = '1. NAMN 2. FARLIGA EGENSKAPER Produkten är brandfarlig. Klassificering: Flam. Liq. 3; H226. Asp. Tox. 1; H304. 3. SAMMANSÄTTNING/INFORMATION OM BESTÅNDSDELAR Nafta H225 H350';
+    expect(hKoder(t)).toEqual(['H226', 'H304']);
+  });
+  it('en innehållsförteckning hoppas över', () => {
+    const t = 'Innehåll: 1 Namn 2 Farliga egenskaper 3 Sammansättning 4 Första hjälpen. ' +
+      'AVSNITT 2: Farliga egenskaper 2.1 Klassificering Skin Sens. 1; H317. Aquatic Chronic 3; H412. Ytterligare text om märkningen. ' +
+      'AVSNITT 3: Sammansättning H331 H350';
+    expect(hKoder(t)).toEqual(['H317', 'H412']);
+  });
+  it('hittas inte avsnitt 2 läses hela bladet, som förut (hellre för många faror än för få)', () => {
+    expect(avsnitt2('Skannat blad utan rubriker H225 H350')).toBeNull();
+    expect(hKoder('Skannat blad utan rubriker H225 H350')).toEqual(['H225', 'H350']);
+    expect(hKoder('AVSNITT 2: Farliga egenskaper H225 men avsnitt 3 saknas H350')).toEqual(['H225', 'H350']);
+  });
+  it('"2.3" och "se avsnitt 2" är ingen rubrik', () => {
+    expect(avsnitt2('2.3 Andra faror och 12.3 sammansättning')).toBeNull();
   });
   it('bensin: cancer först, sedan brandfarlig och miljö', () => {
     const f = faror(['H225', 'H304', 'H340', 'H350', 'H411']);
