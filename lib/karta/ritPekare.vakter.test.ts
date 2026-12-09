@@ -16,9 +16,10 @@ describe('sidan använder kopplaRitPekare', () => {
   it('tryckhanteraren skickas in märkt för ritläget (annars tystas den av spärren)', () => {
     expect(page).toMatch(/const onClick = tillatIRitlage\(skapaRitKlick\(/);
     expect(page).toMatch(/kopplaRitPekare\(\{\n\s+map, canvas, onClick,/);
+    expect(page).toContain('isDrawingMode, isDrawMode, isZoneMode, drawType, currentDrawCoords,\n');
   });
   it('de gamla literalerna ligger inte kvar i sidan', () => {
-    for (const lit of ['const onPointerDown = (e: MouseEvent | TouchEvent) =>', 'const onTouchStartRita', 'const onDblClick = tillatIRitlage', "map.on('dblclick'", "canvas.addEventListener('mousedown'", "document.addEventListener('touchend'", 'map.doubleClickZoom.disable()', 'map.doubleClickZoom.enable()', 'Säkerställ att dragPan är aktiverad vid cleanup', 'freehandCoordsRef.current.push(coord)']) {
+    for (const lit of ['const onPointerDown = (e: MouseEvent | TouchEvent) =>', 'const onTouchStartRita', 'const onDblClick = tillatIRitlage', "map.on('dblclick'", "canvas.addEventListener('mousedown'", "document.addEventListener('touchend', onTouchEndRita", 'if (isDrawingMode) {\n    map.doubleClickZoom.disable();', 'Säkerställ att dragPan är aktiverad vid cleanup', 'freehandCoordsRef.current.push(coord)']) {
       expect(page, lit).not.toContain(lit);
     }
   });

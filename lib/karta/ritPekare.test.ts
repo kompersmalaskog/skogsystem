@@ -189,6 +189,50 @@ describe('släpp', () => {
   });
 });
 
+describe('släpp – kantfall som mutationskontrollen kräver', () => {
+  it('autostängning kräver minst tre förenklade punkter (två räcker inte)', () => {
+    const { canvas, dokument, anrop } = bygg({ isDrawMode: false, isZoneMode: true, drawType: null, simplifyCoords: () => [[14.1, 56.1], [14.1005, 56.1005]] });
+    canvas.skicka('mousedown', mus(100, 100));
+    dokument.skicka('mousemove', rörelse(120, 100));
+    dokument.skicka('mouseup', mus(101, 101));
+    expect(anrop.some((a) => a[0] === 'zon')).toBe(false);
+    expect(anrop.some((a) => a[0] === 'paus' && a[1] === true)).toBe(true);
+  });
+  it('tryck nära första punkten stänger en yta med minst tre punkter, och en linje stängs aldrig', () => {
+    const punkter: [number, number][] = [[14.1, 56.1], [14.14, 56.1], [14.14, 56.14]];
+    const yta = bygg({ isDrawMode: false, isZoneMode: true, drawType: null, currentDrawCoords: punkter });
+    yta.canvas.skicka('mousedown', mus(110, 120));
+    yta.dokument.skicka('mouseup', mus(110, 120));
+    const zon = yta.anrop.find((a) => a[0] === 'zon');
+    expect(zon).toBeTruthy();
+    expect(zon![1][zon![1].length - 1]).toEqual(punkter[0]);
+    const linje = bygg({ currentDrawCoords: punkter });
+    linje.canvas.skicka('mousedown', mus(110, 120));
+    linje.dokument.skicka('mouseup', mus(110, 120));
+    expect(linje.anrop.some((a) => a[0] === 'linje' || a[0] === 'zon')).toBe(false);
+  });
+  it('tryck med färre än tre punkter stänger aldrig, även nära första punkten', () => {
+    const { canvas, dokument, anrop } = bygg({ isDrawMode: false, isZoneMode: true, drawType: null, currentDrawCoords: [[14.1, 56.1], [14.14, 56.1]] });
+    canvas.skicka('mousedown', mus(110, 120));
+    dokument.skicka('mouseup', mus(110, 120));
+    expect(anrop.some((a) => a[0] === 'zon')).toBe(false);
+  });
+  it('emulerad mus strax efter touch släpps inte igenom vid släpp', () => {
+    const { dokument, anrop, h } = bygg({ currentDrawCoords: [] });
+    h.freehandCoordsRef.current = [[14.1, 56.1]];
+    h.senasteTouchRef.current = Date.now();
+    dokument.skicka('mouseup', mus(100, 100));
+    expect(anrop.map((a) => a[0])).not.toContain('ritar');
+  });
+  it('touchend sätter touch-tidsstämpeln (annars passerar musen som följer)', () => {
+    const { canvas, dokument, h } = bygg();
+    canvas.skicka('touchstart', { touches: [{ clientX: 100, clientY: 100 }] });
+    h.senasteTouchRef.current = 0;
+    dokument.skicka('touchend', { changedTouches: [{ clientX: 100, clientY: 100 }], touches: [] });
+    expect(h.senasteTouchRef.current).toBeGreaterThan(0);
+  });
+});
+
 describe('dubbelklick', () => {
   const dbl = (b: ReturnType<typeof bygg>) => { const e = { preventDefault: vi.fn() }; b.kartLyssnare.find((l) => l.typ === 'dblclick')!.fn(e); return e; };
   it('med minst två punkter avslutas linjen exakt som tryckt (inte sluten)', () => {

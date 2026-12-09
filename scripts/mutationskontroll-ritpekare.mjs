@@ -7,10 +7,11 @@ const PEK = "lib/karta/ritPekare.ts";
 const SIDA = "app/planering/page.tsx";
 const TESTER = ["lib/karta/ritPekare.test.ts", "lib/karta/ritPekare.vakter.test.ts", "lib/ritaPunkter.test.ts", "lib/ritlageSparr.vakter.test.ts", "lib/karta/ritning.vakter.test.ts"];
 
+// Medvetet UTELÄMNADE (likvärdiga mutanter, bevisade): (1) 'nedtryck/släpp utanför ritläge' — DOM-lyssnarna registreras bara när isDrawingMode är sant, så vakten i hanteraren är ett dubbelt skydd
+// (registreringen är det som håller, och den har egen mutant). (2) 'tryck nära första punkten stänger inte ytan' — slutaRitning(closed, true) lägger själv till första punkten, så resultatet blir detsamma.
 const M = [
   // ── nedtryck ──
   ["högerklick startar ritning", "if ('button' in e && e.button !== 0) return;", "", PEK],
-  ["nedtryck utanför ritläge startar ritning", "const onPointerDown = (e: MouseEvent | TouchEvent) => {\n    if (!isDrawingMode) return;", "const onPointerDown = (e: MouseEvent | TouchEvent) => {", PEK],
   ["kartdragningen stängs inte under ritning", "map.dragPan.disable();", "", PEK],
   ["ritar-läget sätts inte vid nedtryck", "map.dragPan.disable();\n    setIsDrawing(true);", "map.dragPan.disable();", PEK],
   ["första fingret byts mot musens koordinat", "const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;\n    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;\n\n    freehandStartScreenRef", "const clientX = (e as any).clientX;\n    const clientY = (e as any).clientY;\n\n    freehandStartScreenRef", PEK],
@@ -34,8 +35,6 @@ const M = [
   ["kort tryck lägger inte till punkten", "setCurrentDrawCoords([...currentDrawCoords, lastCoord]);", "", PEK],
   ["dubbelhändelsen ger en andra punkt", "if (arDubbeltryck(senasteTryckRef.current, detta)) return;", "", PEK],
   ["senaste tryck sparas inte", "senasteTryckRef.current = detta;", "", PEK],
-  ["tryck nära första punkten stänger inte ytan", "const closed = [...currentDrawCoords, currentDrawCoords[0]];", "const closed = [...currentDrawCoords];", PEK],
-  ["släpp utanför ritläge räknas", "const onPointerUp = (e: MouseEvent | TouchEvent) => {\n    if (!isDrawingMode) return;", "const onPointerUp = (e: MouseEvent | TouchEvent) => {", PEK],
 
   // ── mus/touch ──
   ["emulerad mus släpps igenom vid nedtryck", "const onMouseDownRita = (e: MouseEvent) => { if (arEmuleradMus(Date.now(), senasteTouchRef.current)) return; onPointerDown(e); };", "const onMouseDownRita = (e: MouseEvent) => { onPointerDown(e); };", PEK],
