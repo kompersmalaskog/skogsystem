@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, existsSync } from 'node:fs';
 import { lagerRang } from './lagerOrdning';
@@ -8,7 +9,7 @@ import { lagerRang } from './lagerOrdning';
 // reglerna i lib/*.test.ts. Det här provet läser källan och låser kopplingarna — bryts något vid en merge eller refaktor larmar det.
 import { RITNING_KALLA } from './testStod/ritningKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + las('../lib/karta/markorLager.ts');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
+const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA;   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd', () => {
   it('den nya pillen ersätter den gamla ENDAST när körvyn är aktiv; planeringens pill är else-grenen', () => {

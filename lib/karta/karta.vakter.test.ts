@@ -33,7 +33,7 @@ describe('EN väg för utsättning av symboler', () => {
     expect(page).toMatch(/const placeraSymbol = [\s\S]{0,1500}const m: any = nySymbolUtsattning\(typ, id, x, y\);/);
   });
   it('allt som sätter ut en symbol går genom placeraSymbol: tryck på kartan, räknare, plusrad, långtryck — och Lossa här-avlägget är det enda undantaget (nyMarkering direkt, känt)', () => {
-    expect(page).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');
+    expect(las('lib/karta/ritKlick.ts')).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');   // tryck på kartan
     expect(page.match(/\bnyMarkering\(/g)).toHaveLength(1);
     expect(page).toMatch(/const skotarSkapaAvlagg = [\s\S]{0,600}nyMarkering\('landing', id, x, y\)/);
   });

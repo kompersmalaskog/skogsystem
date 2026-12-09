@@ -27,7 +27,8 @@ describe('vilka lyssnare som är märkta', () => {
     const traffar = sida.match(/= tillatIRitlage\(/g) ?? [];
     expect(traffar).toHaveLength(5);
     expect(sida).toContain("const onClick = tillatIRitlage((e: any) => {\n      if (langtryckNereRef.current || Date.now() < langtryckSlukTillRef.current) return;");
-    expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      if (larmPlacering) {');
+    expect(sida).toContain('const onClick = tillatIRitlage(skapaRitKlick({');   // ritverktygets klick: hanteraren bor i lib/karta/ritKlick.ts, sidan märker den
+    expect(las('lib/karta/ritKlick.ts')).toContain('if (larmPlacering) {');
     expect(sida).toContain('const onDblClick = tillatIRitlage((e: any) => {');
     expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      const geo = measureGeoRef.current;');
     expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      setRisaTaps(');
@@ -54,7 +55,8 @@ describe('två tryck i stället för drag', () => {
   it('sidan kopplar de två trycken i planeringen (inte körvyn) och avslutar läget när andra trycket är gjort', () => {
     expect(sida).toContain("const tvaSlag = isArrowMode && !korvyActive ? (arrowType === KORUPP_TYP ? 'korupp' : arrowType === TRAD_TYP ? 'trad' : null) : null;");
     expect(sida).toContain('useTvaTryck(mapInstanceRef.current, mapLibreReady, {');
-    expect(sida).toContain("if (isArrowMode && (arrowType === KORUPP_TYP || arrowType === TRAD_TYP)) return;");
+    expect(sida).toContain('tvaTryckTyper: [KORUPP_TYP, TRAD_TYP],');
+    expect(las('lib/karta/ritKlick.ts')).toContain('if (isArrowMode && arrowType && tvaTryckTyper.includes(arrowType)) return;');
     expect(sida).not.toContain('useFallOchKorUpp');
   });
   it('listen längst ner säger vad nästa tryck är: start, slut, stubbe, riktning', () => {

@@ -4,6 +4,7 @@
 //   • Gamla gröna pilar försvinner först när planeraren godkänt förslaget. Körvyns whitelist, klippning på zoom och klickprioritet känner de nya lagren.
 //   • EN ny fast text på kartan: ordet vid kör upp-pilen (skälet). Trädet har ingen text.
 import fs from 'node:fs';
+import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -67,7 +68,8 @@ describe('menyn och kartan känner de nya sorterna', () => {
     expect(sida).toContain("{ id: KORUPP_TYP, name: 'Kör upp och backa', color: FARG.text },");
   });
   it('kör upp och träd sätts med TVÅ tryck (useTvaTryck): ritverktygets eget klick lägger ingen av dem', () => {
-    expect(sida).toContain('if (isArrowMode && (arrowType === KORUPP_TYP || arrowType === TRAD_TYP)) return;');
+    expect(RIT_KLICK_KALLA).toContain('if (isArrowMode && arrowType && tvaTryckTyper.includes(arrowType)) return;');   // hanteraren (lib/karta/ritKlick.ts)
+    expect(sida).toContain('tvaTryckTyper: [KORUPP_TYP, TRAD_TYP],');   // sidan skickar in de två typerna
   });
   it('alla nya lager har prefixet line- (körvyns whitelist), och bilderna/lagren läggs i kartan vid start', () => {
     for (const l of [...korUppLager(), ...tradLager(), ...tvaTryckLager()]) expect(l.id.startsWith('line-'), l.id).toBe(true);
