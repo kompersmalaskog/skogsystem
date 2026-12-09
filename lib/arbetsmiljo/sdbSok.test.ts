@@ -152,9 +152,9 @@ describe('farorna ur bladet', () => {
   it('"2.3" och "se avsnitt 2" är ingen rubrik', () => {
     expect(avsnitt2('2.3 Andra faror och 12.3 sammansättning')).toBeNull();
   });
-  it('bensin: cancer först, sedan brandfarlig och miljö', () => {
+  it('bensin: cancer först, sedan lungorna, brandfarlig och miljö', () => {
     const f = faror(['H225', 'H304', 'H340', 'H350', 'H411']);
-    expect(f.map(x => x.slag)).toEqual(['cancer', 'brand', 'miljo']);
+    expect(f.map(x => x.slag)).toEqual(['cancer', 'lungor', 'brand', 'miljo']);
     expect(f[0].koder).toEqual(['H340', 'H350']);
     expect(faraRad({ hKoder: ['H225', 'H340'] })).toBe('Kan ge cancer eller skada arvsmassan');
   });
@@ -162,5 +162,16 @@ describe('farorna ur bladet', () => {
     expect(faraRad({ hKoder: ['H304', 'H412'] })).toBeNull();
     expect(faraRad({ hKoder: null })).toBeNull();
     expect(faraRad({ hKoder: ['H317', 'H334'] })).toBe('Kan ge allergi');
+  });
+  it('hydraulolja (H304) och spray (H336) står i produkten men är inte allvarliga i listan', () => {
+    expect(faror(['H304']).map(f => [f.slag, f.allvarlig])).toEqual([['lungor', false]]);
+    expect(faror(['H222', 'H336']).map(f => [f.slag, f.allvarlig])).toEqual([['brand', false], ['dasig', false]]);
+    expect(faraRad({ hKoder: ['H304', 'H336'] })).toBeNull();
+  });
+  it('frätande (H314, H318) är allvarligt', () => {
+    expect(faror(['H314']).map(f => [f.slag, f.allvarlig])).toEqual([['fratande', true]]);
+    expect(faror(['H318'])[0].koder).toEqual(['H318']);
+    expect(faraRad({ hKoder: ['H290', 'H314'] })).toBe('Frätande – skadar hud och ögon');
+    expect(faraRad({ hKoder: ['H317', 'H314'] })).toBe('Kan ge allergi · Frätande – skadar hud och ögon');
   });
 });
