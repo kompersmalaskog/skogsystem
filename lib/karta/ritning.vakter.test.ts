@@ -11,7 +11,7 @@ const ritning = readFileSync(join(rot, 'lib/karta/ritning.ts'), 'utf8');
 describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
   it('byggarna och förhandsvisningen kommer från lib/karta/ritning', () => {
     expect(page).toContain("lib/karta/ritning'");
-    for (const namn of ['skapaRitAvslut(', 'nyLinje(', 'nyZon(', 'nyPil(', 'nyGransOmrade(', 'arPolygonRitning(', 'narFirstaPunkten(', 'tomRitForhandsvisning(', 'uppdateraRitForhandsvisning(', 'frihandsForhandsvisning(']) {
+    for (const namn of ['skapaRitAvslut(', 'nyLinje(', 'nyZon(', 'nyGransOmrade(', 'arPolygonRitning(', 'narFirstaPunkten(', 'tomRitForhandsvisning(', 'uppdateraRitForhandsvisning(', 'frihandsForhandsvisning(']) {
       expect(page, namn).toContain(namn);
     }
   });
@@ -42,7 +42,7 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
     expect(page).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
     expect(page).toContain('nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true })');
     expect(page).toContain('nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })');
-    expect(page).toContain('nyPil(Date.now(), arrowType, svgPos, arrowLL)');
+    expect(readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8')).toContain('nyPil(Date.now(), arrowType, svgPos, arrowLL)');
     expect(page).toContain('nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('nyLinje(Date.now(), currentLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('tomRitForhandsvisning(map);');
