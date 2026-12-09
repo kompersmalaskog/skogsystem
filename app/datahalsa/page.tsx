@@ -53,7 +53,7 @@ const PRICK: Record<Besked['niva'], string> = {
 }
 
 const SEKTION_RUBRIK: Record<SektionId, string> = {
-  filer: 'Kommer filerna in?',
+  filer: 'Går filerna in?',
   leverans: 'Skickar maskinerna?',
   importfel: 'Tappades något vid import?',
   invarianter: 'Är datan galen?',
@@ -115,7 +115,7 @@ function Svar({ besked, problem, uppgifter, kontrollerat, onForsokIgen }: {
 function FilerKort({ d }: { d: Datahalsa }) {
   const live = importLiveVy((d.status.data ?? []).find((r) => r.id === IMPORT_LIVE) ?? null, Date.now())
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.filer}>
+    <Sektion rubrik={SEKTION_RUBRIK.filer} not="Molnet tar emot varje fil som maskinerna skickar. Har en fil inte gått in i appen efter två timmar blir det rött.">
       {d.status.laddar ? <Laser /> : d.status.fel || d.status.tabellSaknas ? <KundeInteLasa fel={d.status.fel ?? 'Statusraderna saknas'} /> : (
         <Rad titel="Importen just nu" attr={{ 'data-rad': 'import-live' }}
           under={<>{live.rader.map((r) => <div key={r} style={{ overflowWrap: 'anywhere' }}>{r}</div>)}{live.kontrollerad && <div>{live.kontrollerad}</div>}</>}

@@ -178,7 +178,7 @@ export function useDatahalsa(): Datahalsa {
     let avbruten = false
     const fran7d = new Date(Date.now() - FEL_NU_DYGN * 86400_000).toISOString()
 
-    // ── 1. Kommer filerna in? (meta_importerade_filer) ──
+    // ── 1. Går filerna in? (meta_importerade_filer) ──
     // Filloggen de senaste sju dygnen läses HEL (alla statusar): den är underlaget för läkt-regeln
     // (en senare fil i samma serie som gick in OK). Äldre fel läses bara som historik.
     ;(async () => {

@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
+import { GOR_VANTAR_PA_DATORN, KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
 import type { FilIn, ImportFelIn } from './lakt'
 import type { StatusRad } from './status'
 
@@ -82,6 +82,13 @@ describe('import_live', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { status: 'LARM', larmAntal: 1, sammanfattning: 'Inga filer alls har kommit in i dag. Kolla importdatorn.' }) } }))
     expect(r.problem).toHaveLength(1)
     expect(r.problem[0].gor).toBeNull()
+  })
+  it('filer som ligger i molnet men inte gått in: säg att datorn ska startas', () => {
+    const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { status: 'LARM', larmAntal: 1,
+      sammanfattning: '3 filer väntar på importdatorn sedan kl 06:27\nLarmet startade 2026-12-09 08:30' }) } }))
+    expect(r.problem.map((p) => p.text)).toEqual(['3 filer väntar på importdatorn sedan kl 06:27'])
+    expect(r.problem[0].gor).toBe(GOR_VANTAR_PA_DATORN)
+    expect(r.problem[0].sektion).toBe('filer')
   })
   it('kontrollen har stannat (äldre än 45 min): aldrig "Allt fungerar"', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { kordTid: '2026-11-25T18:00:00Z' }) } }))
