@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-async function htmlFor(el: JSX.Element, klickaPa?: string): Promise<string> {
+async function htmlFor(el: JSX.Element, klickaPa?: string | string[]): Promise<string> {
   document.body.innerHTML = '';
   const c = document.createElement('div');
   document.body.appendChild(c);
@@ -72,8 +72,8 @@ async function htmlFor(el: JSX.Element, klickaPa?: string): Promise<string> {
   for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); });
   // Talet räknar upp på 400 ms (useRaknaUpp) — vänta in det, annars fotograferas 0.
   await act(async () => { await new Promise(r => setTimeout(r, 700)); });
-  if (klickaPa) {
-    await act(async () => { (document.querySelector(klickaPa) as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  for (const sel of [klickaPa ?? []].flat()) {
+    await act(async () => { (document.querySelector(sel) as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); });
   }
   const h = document.body.innerHTML;
@@ -95,6 +95,8 @@ describe(`Fordon — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chro
       { namn: 'fordon', html: await htmlFor(<FordonSida id="volvo" kanRedigera />) },
       { namn: 'registrera', html: await htmlFor(<FordonSida id="tank" kanRedigera />, '[data-testid="registrera"]') },
       { namn: 'nytt', html: await htmlFor(<FordonLista kanRedigera />, '[data-testid="lagg-till-fordon"]') },
+      // Nytt fordon med typ vald: besiktningsfältet, hjälptexten och "Vet inte"-raden (valt) ska också ryms och vara tryckbara.
+      { namn: 'nytt-bil', html: await htmlFor(<FordonLista kanRedigera />, ['[data-testid="lagg-till-fordon"]', '[data-typ="bil"]', '[data-besiktning-vet-inte]']) },
     ];
     const b = await CHROMIUM!.launch({});
     const skriv = process.env.FORDON_SKRIV;
@@ -118,7 +120,7 @@ describe(`Fordon — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chro
           expect(r.utanfor, `${v.namn} ${s.namn}: status utanför`).toEqual([]);
           if (skriv) {
             fs.mkdirSync(skriv, { recursive: true });
-            await p.screenshot({ path: path.join(skriv, `${v.namn}-${s.w}.png`), fullPage: v.namn !== 'registrera' && v.namn !== 'nytt' });
+            await p.screenshot({ path: path.join(skriv, `${v.namn}-${s.w}.png`), fullPage: !['registrera', 'nytt', 'nytt-bil'].includes(v.namn) });
           }
           await p.close();
         }

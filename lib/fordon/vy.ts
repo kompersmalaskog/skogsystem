@@ -6,10 +6,36 @@
 // Status visas alltid som ORD (Försenad, Snart, Datum saknas) — pricken förstärker bara.
 
 import { berakna, laggTillManader, type Kontrollrad } from '@/lib/status';
-import { KONTROLLTYPER, arFordonKontroll, type Kontrolltypnyckel } from '@/lib/kontrolltyper';
+import { KONTROLLTYPER, arFordonKontroll, type Kontrolltypnyckel, type Resurstyp } from '@/lib/kontrolltyper';
 import {
   GRUPPER, fmtDatumKort, fmtDatumLang, fmtRelativDagar, fordonNamn, fordonUnder, type Resurs,
 } from '@/lib/kontroller-format';
+
+/** Fordon på hjul som går på väg: har vinterhjul och en besiktning att hålla reda på. En maskin eller tank har inga. */
+export const HJUL_TYPER: readonly Resurstyp[] = ['bil', 'lastbil', 'slap'];
+
+export function harHjul(typ: Resurstyp | null | undefined): boolean {
+  return !!typ && HJUL_TYPER.includes(typ);
+}
+
+/** Fordon som läggs in med en besiktning — datumet är hela anledningen att fordonet finns i appen. */
+export function kravBesiktning(typ: Resurstyp | null | undefined): boolean {
+  return !!typ && KONTROLLTYPER.besiktning.galler.includes(typ);
+}
+
+const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * "Besiktigas senast": ett riktigt kalenderdatum, inte före år 2000 och högst tre år fram (intervallet är
+ * 12–24 månader — ett datum längre bort är en tangentbordsmiss). Ett passerat datum är OK: då är fordonet
+ * försenat, och det är just det appen ska säga. Server och formulär använder samma regel.
+ */
+export function giltigtBesiktningsDatum(datum: string, idag: string): boolean {
+  if (!ISO_DATUM.test(datum) || !ISO_DATUM.test(idag)) return false;
+  const d = new Date(datum + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== datum) return false;
+  return datum >= '2000-01-01' && datum <= laggTillManader(idag, 36);
+}
 
 export type Ton = 'rod' | 'orange' | 'dampad';
 export type Lage = 'forsenad' | 'snart' | 'ok' | 'saknar';
@@ -168,7 +194,22 @@ export type FordonSvar = { rubrik: string; rad: string | null; avvikelse: boolea
 
 export type KontrollRad = { kontrollId: string; titel: string; under: string; status: { ord: string; ton: Ton } | null };
 
-export function byggFordonVy(r: Resurs): { svar: FordonSvar; kontroller: KontrollRad[]; korforbud: string | null } {
+export type HjulVy = { vinterhjul: string; forvaring: string | null };
+
+/**
+ * Vinterhjul och förvaring, för fordon på hjul. Ett fält man kan fylla i men aldrig läsa är värre än inget fält,
+ * så det som sparas visas — och "Inte angivet" när ingen svarat (aldrig "Nej" för ett fordon ingen frågat om).
+ */
+export function hjulVy(r: Resurs): HjulVy | null {
+  if (!harHjul(r.typ)) return null;
+  const vinterhjul = r.har_vinterhjul === true ? 'Ja' : r.har_vinterhjul === false ? 'Nej' : 'Inte angivet';
+  const text = (r.hjul_forvaring ?? '').trim();
+  // Förvaringen visas när den är skriven, och som "Inte angivet" när hjulen finns men ingen sagt var.
+  const forvaring = text || (r.har_vinterhjul === true ? 'Inte angivet' : null);
+  return { vinterhjul, forvaring };
+}
+
+export function byggFordonVy(r: Resurs): { svar: FordonSvar; kontroller: KontrollRad[]; korforbud: string | null; hjul: HjulVy | null } {
   const punkter = sortera(fordonsKontroller(r).map(k => punktFor(r, k)));
   const forst = punkter[0];
   // Körförbudet står utskrivet även när något annat (en försäkring) är det som är mest försenat.
@@ -195,7 +236,7 @@ export function byggFordonVy(r: Resurs): { svar: FordonSvar; kontroller: Kontrol
     status: p.lage === 'ok' || p.lage === 'saknar' ? null : statusFor(p.lage),
   }));
 
-  return { svar, kontroller, korforbud };
+  return { svar, kontroller, korforbud, hjul: hjulVy(r) };
 }
 
 // ── Registrera ─────────────────────────────────────────────────────────────

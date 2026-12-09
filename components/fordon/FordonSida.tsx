@@ -93,6 +93,16 @@ export default function FordonSida({ id, kanRedigera }: { id: string; kanRediger
               </Sektion>
             )}
 
+            {vy.hjul && (
+              <Sektion rubrik="Vinterhjul">
+                <Rad titel="Vinterhjul" hoger={vy.hjul.vinterhjul} sista={!vy.hjul.forvaring}
+                  attr={{ 'data-vinterhjul-rad': 'status' }} />
+                {vy.hjul.forvaring && (
+                  <Rad titel="Förvaring" hoger={vy.hjul.forvaring} sista attr={{ 'data-vinterhjul-rad': 'forvaring' }} />
+                )}
+              </Sektion>
+            )}
+
             {historik.length > 0 && (
               <Sektion rubrik="Senast gjort">
                 {synlig.map((h, i) => (

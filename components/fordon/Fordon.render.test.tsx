@@ -98,13 +98,16 @@ describe('Listan', () => {
     expect(container.querySelectorAll('[data-fordon]').length).toBe(3);
   });
 
-  it('Lägg till fordon: Spara grå tills typ och namn finns', async () => {
+  it('Lägg till fordon: Spara grå tills typ, namn och besiktningssvar finns', async () => {
     await montera(<FordonLista kanRedigera />);
     await klicka(container.querySelector('[data-testid="lagg-till-fordon"]'));
     const spara = document.querySelector('[data-testid="spara-fordon"]') as HTMLButtonElement;
     expect(spara.disabled).toBe(true);
     await klicka(document.querySelector('[data-typ="slap"]'));
     await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, 'Nya släpet');
+    // Ett släp läggs in för besiktningens skull: utan datum eller ett uttryckligt "vet inte" går det inte att spara.
+    expect((document.querySelector('[data-testid="spara-fordon"]') as HTMLButtonElement).disabled).toBe(true);
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
     expect((document.querySelector('[data-testid="spara-fordon"]') as HTMLButtonElement).disabled).toBe(false);
   });
 

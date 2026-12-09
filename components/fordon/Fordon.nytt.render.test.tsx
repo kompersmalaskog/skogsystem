@@ -130,3 +130,109 @@ describe('Vinterhjul i fordonsarket', () => {
     expect('hjul_forvaring' in patch.body).toBe(false);
   });
 });
+
+// ── Besiktningen när ett fordon läggs in ────────────────────────────────────
+
+async function oppnaNytt(typ: string, namn = 'Nytt fordon') {
+  await montera(<FordonLista kanRedigera />);
+  await klicka(container.querySelector('[data-testid="lagg-till-fordon"]'));
+  await klicka(document.querySelector(`[data-typ="${typ}"]`));
+  await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, namn);
+}
+const sparaKnapp = () => document.querySelector('[data-testid="spara-fordon"]') as HTMLButtonElement;
+const post = () => anrop.find(a => a.metod === 'POST' && a.url === '/api/resurs')!;
+
+describe('Besiktning i formuläret för nytt fordon', () => {
+  it.each(['bil', 'lastbil', 'slap'])('%s: fältet finns, med hjälptexten, och Spara är grå utan svar', async (typ) => {
+    await oppnaNytt(typ);
+    const falt = document.querySelector('input[name="besiktning"]') as HTMLInputElement;
+    expect(falt).not.toBeNull();
+    expect(falt.type).toBe('date');
+    expect(document.body.textContent).toContain('Besiktigas senast');
+    expect(document.body.textContent).toContain('Sms:a bes.REGNR till 71640 om du inte vet datumet.');
+    expect(document.body.textContent).toContain('Vet inte — fyll i senare');
+    expect(sparaKnapp().disabled).toBe(true);
+  });
+
+  it('maskin och tank har ingen besiktning: inget fält, Spara räcker med typ och namn', async () => {
+    for (const typ of ['maskin', 'cistern']) {
+      await oppnaNytt(typ);
+      expect(document.querySelector('input[name="besiktning"]')).toBeNull();
+      expect(document.querySelector('[data-besiktning-vet-inte]')).toBeNull();
+      expect(sparaKnapp().disabled).toBe(false);
+      act(() => root.unmount()); container.remove();
+    }
+  });
+
+  it('ett datum skickas som besiktning_forfall (och inte vet_inte)', async () => {
+    await oppnaNytt('lastbil');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2027-03-31');
+    expect(sparaKnapp().disabled).toBe(false);
+    await klicka(sparaKnapp());
+    expect(post().body.besiktning_forfall).toBe('2027-03-31');
+    expect('besiktning_vet_inte' in post().body).toBe(false);
+  });
+
+  it('"Vet inte" är ett eget val: skickas som besiktning_vet_inte, utan datum, och ett andra tryck tar bort valet', async () => {
+    await oppnaNytt('bil');
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
+    expect(document.querySelector('[data-besiktning-vet-inte]')!.getAttribute('aria-checked')).toBe('true');
+    expect(sparaKnapp().disabled).toBe(false);
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
+    expect(sparaKnapp().disabled).toBe(true);
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
+    await klicka(sparaKnapp());
+    expect(post().body.besiktning_vet_inte).toBe(true);
+    expect('besiktning_forfall' in post().body).toBe(false);
+  });
+
+  it('datum och "Vet inte" utesluter varandra', async () => {
+    await oppnaNytt('slap');
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2027-01-15');
+    expect(document.querySelector('[data-besiktning-vet-inte]')!.getAttribute('aria-checked')).toBe('false');
+    await klicka(document.querySelector('[data-besiktning-vet-inte]'));
+    expect((document.querySelector('input[name="besiktning"]') as HTMLInputElement).value).toBe('');
+  });
+
+  it('ett datum som är en tangentbordsmiss (för långt fram) räknas inte som svar', async () => {
+    await oppnaNytt('bil');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2099-01-01');
+    expect(sparaKnapp().disabled).toBe(true);
+    expect(document.body.textContent).toContain('Datumet stämmer inte');
+  });
+
+  it('ett passerat datum är OK — då är fordonet försenat, och det ska appen säga', async () => {
+    await oppnaNytt('lastbil');
+    await skriv(document.querySelector('input[name="besiktning"]') as HTMLInputElement, '2026-09-01');
+    expect(sparaKnapp().disabled).toBe(false);
+  });
+
+  it('Ändra fordon frågar inte efter besiktning (den registreras, den ändras inte i arket)', async () => {
+    await montera(<FordonSida id="volvo" kanRedigera />);
+    await klicka(container.querySelector('[data-testid="andra-fordon"]'));
+    expect(document.querySelector('input[name="besiktning"]')).toBeNull();
+    await skriv(document.querySelector('input[name="namn"]') as HTMLInputElement, 'Volvo FH 2');
+    await klicka(sparaKnapp());
+    const patch = anrop.find(a => a.metod === 'PATCH')!;
+    expect('besiktning_forfall' in patch.body).toBe(false);
+    expect('besiktning_vet_inte' in patch.body).toBe(false);
+  });
+});
+
+describe('Vinterhjul och förvaring syns på fordonssidan', () => {
+  it('lastbil med förvaring men ingen som svarat på vinterhjul: "Inte angivet", aldrig "Nej"', async () => {
+    await montera(<FordonSida id="volvo" kanRedigera={false} />);
+    const status = container.querySelector('[data-vinterhjul-rad="status"]')!;
+    expect(status.textContent).toContain('Vinterhjul');
+    expect(status.textContent).toContain('Inte angivet');
+    expect(status.textContent).not.toContain('Nej');
+    expect(container.querySelector('[data-vinterhjul-rad="forvaring"]')!.textContent).toContain('Maskinhallen');
+  });
+
+  it('en maskin har ingen vinterhjulssektion', async () => {
+    await montera(<FordonSida id="wisent" kanRedigera={false} />);
+    expect(container.querySelector('[data-vinterhjul-rad]')).toBeNull();
+    expect(text()).not.toContain('Vinterhjul');
+  });
+});

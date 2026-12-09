@@ -10,17 +10,17 @@ import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, INAKTIV, KNAPP, TYP } from '@/lib/design/tokens';
 import type { Resurstyp } from '@/lib/kontrolltyper';
 import { TYP_LABEL, fordonNamn, type Resurs } from '@/lib/kontroller-format';
-import { ArkFel, ValRad } from './delar';
+import { giltigtBesiktningsDatum, harHjul as arHjulTyp, kravBesiktning } from '@/lib/fordon/vy';
+import { ArkFel, ValRad, idagLokal } from './delar';
 
 const TYPER: Resurstyp[] = ['bil', 'lastbil', 'slap', 'maskin', 'cistern'];
-
-/** Vinterhjul gäller fordon på hjul som går på väg. En maskin eller tank har inga. */
-const HJUL_TYPER: readonly Resurstyp[] = ['bil', 'lastbil', 'slap'];
 
 type Varden = {
   namn: string; typ: Resurstyp | null; regnr: string; marke: string; modell: string; arsmodell: string;
   /** null = ej angivet. Aldrig "nej" för ett fordon ingen svarat om. */
   harVinterhjul: boolean | null; hjulForvaring: string;
+  /** Besiktigas senast (YYYY-MM-DD). Bara när fordonet läggs in — därefter registreras besiktningar. */
+  besiktning: string; besiktningVetInte: boolean;
   anteckning: string; inkopspris: string; inkopsdatum: string;
 };
 
@@ -29,6 +29,7 @@ function franResurs(r: Resurs | null): Varden {
     namn: r?.namn ?? '', typ: r?.typ ?? null, regnr: r?.regnr ?? '', marke: r?.marke ?? '', modell: r?.modell ?? '',
     arsmodell: r?.arsmodell != null ? String(r.arsmodell) : '',
     harVinterhjul: r?.har_vinterhjul ?? null, hjulForvaring: r?.hjul_forvaring ?? '',
+    besiktning: '', besiktningVetInte: false,
     anteckning: r?.anteckning ?? '',
     inkopspris: r?.inkopspris != null ? String(r.inkopspris) : '', inkopsdatum: r?.inkopsdatum ?? '',
   };
@@ -54,8 +55,13 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
 
   const satt = <K extends keyof Varden>(k: K, varde: Varden[K]) => setV(prev => ({ ...prev, [k]: varde }));
   const andrat = JSON.stringify(v) !== JSON.stringify(start);
-  const kanSpara = !!v.namn.trim() && !!v.typ && andrat && !sparar;
-  const harHjul = !!v.typ && HJUL_TYPER.includes(v.typ);
+  const harHjul = arHjulTyp(v.typ);
+  // Ett nytt fordon på hjul läggs in för besiktningens skull: ett datum, eller ett uttryckligt "vet inte". Aldrig en tyst tom ruta.
+  const fragaBesiktning = !befintlig && kravBesiktning(v.typ);
+  const idag = idagLokal();
+  const datumOk = giltigtBesiktningsDatum(v.besiktning, idag);
+  const besiktningSvar = !fragaBesiktning || v.besiktningVetInte || datumOk;
+  const kanSpara = !!v.namn.trim() && !!v.typ && andrat && besiktningSvar && !sparar;
 
   async function spara() {
     if (!kanSpara) return;
@@ -69,6 +75,10 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
       anteckning: v.anteckning.trim() || null,
     };
     if (!befintlig) payload.typ = v.typ;
+    if (fragaBesiktning) {
+      if (v.besiktningVetInte) payload.besiktning_vet_inte = true;
+      else payload.besiktning_forfall = v.besiktning;
+    }
     if (harHjul) {
       payload.har_vinterhjul = v.harVinterhjul;
       payload.hjul_forvaring = v.hjulForvaring.trim() || null;
@@ -143,6 +153,21 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
       )}
 
       <Falt etikett="Namn" value={v.namn} onChange={x => satt('namn', x)} placeholder="Volvo FH, Kilafors-släpet, Dieseltanken" name="namn" />
+
+      {fragaBesiktning && (
+        <Sektion rubrik="Besiktning" kort={false}>
+          <Falt etikett="Besiktigas senast" value={v.besiktning} typ="date" name="besiktning"
+            onChange={x => setV(prev => ({ ...prev, besiktning: x, besiktningVetInte: false }))}
+            stod={v.besiktning && !datumOk
+              ? 'Datumet stämmer inte. Skriv när fordonet senast ska besiktigas.'
+              : 'Sms:a bes.REGNR till 71640 om du inte vet datumet.'} />
+          <ValRad titel="Vet inte — fyll i senare"
+            under="Fordonet står som ”Datum saknas” tills du registrerar en besiktning."
+            vald={v.besiktningVetInte} sista
+            onTryck={() => setV(prev => ({ ...prev, besiktningVetInte: !prev.besiktningVetInte, besiktning: '' }))}
+            attr={{ 'data-besiktning-vet-inte': 'ja' }} />
+        </Sektion>
+      )}
 
       <Sektion rubrik="Valfritt" kort={false}>
         <Falt etikett="Regnummer" value={v.regnr} onChange={x => satt('regnr', x.toUpperCase())} placeholder="ABC123" name="regnr" />
