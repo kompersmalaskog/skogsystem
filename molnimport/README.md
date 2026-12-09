@@ -14,8 +14,8 @@ Molnimporten läser nya maskinfiler i OneDrive-mappen `MOM-filer` (Inkommande oc
 
 - **Datorns import går som förut.** Molnet bara läser; det flyttar eller raderar aldrig något i OneDrive.
 - **En fil känns igen på sitt innehåll** (sha256). Samma fil två gånger, eller flyttad av datorn, blir en rad.
-- **Ingen fil tappas.** Bokmärket i OneDrive flyttas först när varje fil i varvet är sparad. Går något fel
-  läses samma ändringar om nästa varv.
+- **Ingen fil tappas.** Bokmärket i OneDrive flyttas först när varje fil i varvet är sparad eller står i väntelistan.
+  Går det inte ens att skriva väntelistan läses samma ändringar om nästa varv.
 - **Första start läser inte historiken.** Den finns redan i databasen via datorns import.
 
 Steg 2 kör den befintliga importkoden mot inkorgen i *provläge* (skriver inget, jämför med datorn). Steg 3 tar över.
@@ -49,4 +49,8 @@ python -m pytest -q molnimport/tests   # testerna
 ## Före första körningen
 
 - Migrationen `supabase/migrations/20261208173000_maskinfil_inkorg.sql` måste vara körd.
-- Projektets **globala** uppladdningsgräns (Supabase → Storage → Settings) måste vara minst 100 MB; HPR-filer kan vara ~60 MB.
+- Migrationen `supabase/migrations/20261209163201_maskinfil_packad_och_vantelista.sql` måste vara körd (körd i prod 9 dec).
+- Filerna sparas **gzip-packade** (`<sha>.<typ>.gz`, kolumnen `packad`). En kumulativ HPR i gallring blir flera
+  hundra MB opackad och fastnade på uppladdningsgränsen 9 dec; packad ryms den. sha256 och storlek är den opackade filens.
+- **Väntelistan** (`maskinfil_kalla_vantar`): en fil som inte går att spara stoppar inte längre de andra. Den provas
+  först i varje varv tills den är sparad, och raden försvinner då. Står en rad kvar länge: läs `senaste_fel`.

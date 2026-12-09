@@ -4,6 +4,7 @@ En fil känns igen på sitt INNEHÅLL (sha256), aldrig på namnet. Samma fil tv�
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import os
 from dataclasses import dataclass
@@ -42,13 +43,28 @@ def sha256_strom(strom: BinaryIO) -> tuple[str, int]:
     return h.hexdigest(), n
 
 
-def lagringssokvag(sha: str, typ: str) -> str:
-    """Bucketens sökväg ur innehållet: 'ab/abcd….hpr'. Samma innehåll → samma sökväg, annat innehåll kan aldrig hamna där."""
+def lagringssokvag(sha: str, typ: str, packad: bool = False) -> str:
+    """Bucketens sökväg ur innehållet: 'ab/abcd….hpr' (packad: 'ab/abcd….hpr.gz').
+    Samma innehåll → samma sökväg, annat innehåll kan aldrig hamna där. sha är alltid den OPACKADE filens."""
     if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
         raise ValueError(f"inte en sha256: {sha!r}")
     if typ not in TILLATNA:
         raise ValueError(f"okänd filtyp: {typ!r}")
-    return f"{sha[:2]}/{sha}.{typ}"
+    return f"{sha[:2]}/{sha}.{typ}" + (".gz" if packad else "")
+
+
+def packa(fran: BinaryIO, till: BinaryIO) -> int:
+    """gzip i block, så att en 300 MB-fil aldrig ligger i minnet. Ger antal byte packat.
+
+    Varför: H8E:s HPR-filer i gallring är kumulativa och växer förbi projektets uppladdningsgräns (9 dec 2026: Gallring
+    Santhe, 21 265 stammar). StanForD är XML och packas ofta tio gånger mindre; filen packas upp orörd, byte för byte."""
+    with gzip.GzipFile(fileobj=till, mode="wb", compresslevel=6, mtime=0) as z:
+        while True:
+            block = fran.read(LASBLOCK)
+            if not block:
+                break
+            z.write(block)
+    return till.tell()
 
 
 @dataclass(frozen=True)

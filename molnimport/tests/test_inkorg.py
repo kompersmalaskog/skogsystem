@@ -23,6 +23,7 @@ def test_sha256_strom_som_hashlib():
 def test_lagringssokvag():
     sha = "ab" + "0" * 62
     assert lagringssokvag(sha, "hpr") == f"ab/{sha}.hpr"
+    assert lagringssokvag(sha, "hpr", packad=True) == f"ab/{sha}.hpr.gz"
     with pytest.raises(ValueError):
         lagringssokvag("../../x", "hpr")
     with pytest.raises(ValueError):
