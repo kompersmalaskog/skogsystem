@@ -15,7 +15,7 @@
 //   LÄSFEL                 alltid ett problem ("Kunde inte kontrollera X"), aldrig "Allt fungerar".
 //
 // Rena funktioner: tiden och alla data kommer in som argument.
-import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, narText, type StatusRad } from './status'
+import { IMPORT_LIVE, MOLNKONTROLLER_GAMLA_TIM, importLiveVy, kontrollRader, kontrollerSenastKord, molnKontrollRader, molnKontrollerSenastKord, narText, type StatusRad } from './status'
 import { maskinProblem, type MaskinLeverans } from './maskiner'
 import { bedomFel, importFelKlass, perSerie, type FelBedomning, type FelSerie, type FilIn, type ImportFelIn } from './lakt'
 
@@ -157,6 +157,29 @@ export function felNu(d: FelNuIn): FelNu {
     }
   }
 
+  // ── Stämmer siffrorna? Molnets kontroller (varje timme, oberoende av importdatorn) ──
+  if (d.status.data && !d.status.fel) {
+    const moln = molnKontrollRader(d.status.data)
+    const molnKord = molnKontrollerSenastKord(d.status.data)
+    if (moln.length === 0 || !molnKord || d.nu - Date.parse(molnKord) > MOLNKONTROLLER_GAMLA_TIM * 3_600_000) {
+      problem.push({
+        id: 'siffror:gamla', sektion: 'invarianter',
+        text: molnKord ? `Siffrorna har inte kontrollerats sedan ${narText(molnKord, d.nu)}` : 'Siffrorna har aldrig kontrollerats i molnet',
+        gor: 'Kontrollen ska gå varje timme i databasen. Står det kvar efter nästa timme behöver den lagas.', lasfel: false,
+      })
+    }
+    for (const k of moln) {
+      if (k.lage === 'larm') {
+        problem.push({ id: `kontroll:${k.id}`, sektion: 'invarianter', text: k.klartext ?? `${k.namn} larmar`, gor: VAD_GOR_KONTROLL[k.id] ?? null, lasfel: false })
+      } else if (k.lage === 'okand') {
+        problem.push({
+          id: `kontroll:${k.id}`, sektion: 'invarianter', text: k.klartext ?? `${k.namn}: kunde inte kontrolleras`,
+          gor: 'Den körs igen om en timme. Står det kvar då är kontrollen trasig och behöver lagas.', lasfel: false,
+        })
+      }
+    }
+  }
+
   // ── Tappades något vid import? (import_fel + filloggen, läkt-regeln) ──
   let importfel: FelNu['importfel'] = null
   if (d.importFel.fel || !d.importFel.data || d.filer.fel || !d.filer.data) {
@@ -178,7 +201,7 @@ export function felNu(d: FelNuIn): FelNu {
     }
   }
 
-  // ── Är datan galen? ──
+  // ── Stämmer siffrorna? Maskintidens invarianter (läses av appen) ──
   if (d.invarianter.fel || !d.invarianter.data) {
     lasfel('invarianter', 'invarianter', 'maskintiden')
   } else {

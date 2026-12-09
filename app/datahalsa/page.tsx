@@ -23,7 +23,7 @@ import Rad from '@/components/design/Rad'
 import Ikon from '@/components/design/Ikon'
 import SkotarLassKort from './SkotarLassKort'
 import { AVSTAND, FARG, FONT, KNAPP, KORT, RADIE, TRAFFYTA, TYP, medSafeBotten, underTopbar } from '@/lib/design/tokens'
-import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, narText } from '@/lib/datahalsa/status'
+import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, molnKontrollRader, molnKontrollerSenastKord, narText, type KontrollVy } from '@/lib/datahalsa/status'
 import { maskinRad } from '@/lib/datahalsa/maskiner'
 import { SEKTIONER, laktText, serieNamn, serieVad, type Problem, type SektionId } from '@/lib/datahalsa/felNu'
 import { useDatahalsa, type Besked, type Datahalsa } from './useDatahalsa'
@@ -56,7 +56,7 @@ const SEKTION_RUBRIK: Record<SektionId, string> = {
   filer: 'Går filerna in?',
   leverans: 'Skickar maskinerna?',
   importfel: 'Tappades något vid import?',
-  invarianter: 'Är datan galen?',
+  invarianter: 'Stämmer siffrorna?',
   kontroller: 'Kontroller på importdatorn',
   koordinat: 'Objekt utan koordinat',
   skotarlass: 'Skotarens lass',
@@ -203,8 +203,16 @@ function ImportfelKort({ d }: { d: Datahalsa }) {
 function InvarianterKort({ d }: { d: Datahalsa }) {
   const inv = d.invarianter.data
   const flytt = inv?.motorUtanArbete ?? []
+  const moln = molnKontrollRader(d.status.data ?? [])
+  const molnKord = narText(molnKontrollerSenastKord(d.status.data ?? []), Date.now())
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.invarianter}>
+    <Sektion rubrik={SEKTION_RUBRIK.invarianter} not="Siffrorna kontrolleras i molnet varje timme, också när importdatorn är av.">
+      {d.status.laddar ? <Laser /> : d.status.fel ? <KundeInteLasa fel={d.status.fel} /> : moln.length === 0 ? null : (
+        <div data-testid="molnkontroller">
+          {moln.map((k) => <KontrollRad key={k.id} k={k} />)}
+          <Rad dampad titel="Senast kontrollerat" hoger={molnKord ?? '—'} />
+        </div>
+      )}
       {d.invarianter.laddar ? <Laser /> : d.invarianter.fel || !inv ? <KundeInteLasa fel={d.invarianter.fel ?? 'Ingen data'} /> : (
         <>
           <Rad titel="Dagar med mer än 24 timmar motortid" hoger={String(inv.over24h.length)} dampad={inv.over24h.length === 0}
@@ -230,6 +238,20 @@ function Detaljer({ rader }: { rader: string[] }) {
   )
 }
 
+function KontrollRad({ k, sista }: { k: KontrollVy; sista?: boolean }) {
+  return (
+    <Rad sista={sista} dampad={k.lage === 'ok'} titel={k.namn}
+      attr={{ 'data-kontroll': k.id, 'data-lage': k.lage }}
+      hoger={k.lage === 'ok' ? 'Inga larm' : k.lage === 'larm' ? (k.larmAntal > 1 ? `${k.larmAntal} larm` : 'Larm') : 'Okänt'}
+      under={k.klartext == null ? undefined : (
+        <>
+          <div>{k.klartext}</div>
+          {k.rader.length > 0 && <Detaljer rader={k.rader} />}
+        </>
+      )} />
+  )
+}
+
 function KontrollerKort({ d }: { d: Datahalsa }) {
   const kontroller = kontrollRader(d.status.data ?? [])
   const korda = narText(kontrollerSenastKord(d.status.data ?? []), Date.now())
@@ -240,17 +262,7 @@ function KontrollerKort({ d }: { d: Datahalsa }) {
       ) : (
         <div data-testid="kontroller">
           <Rad dampad titel="Senast körda" hoger={korda ?? '—'} />
-          {kontroller.map((k, i) => (
-            <Rad key={k.id} sista={i === kontroller.length - 1} dampad={k.lage === 'ok'} titel={k.namn}
-              attr={{ 'data-kontroll': k.id, 'data-lage': k.lage }}
-              hoger={k.lage === 'ok' ? 'Inga larm' : k.lage === 'larm' ? (k.larmAntal > 1 ? `${k.larmAntal} larm` : 'Larm') : 'Okänt'}
-              under={k.klartext == null ? undefined : (
-                <>
-                  <div>{k.klartext}</div>
-                  {k.rader.length > 0 && <Detaljer rader={k.rader} />}
-                </>
-              )} />
-          ))}
+          {kontroller.map((k, i) => <KontrollRad key={k.id} k={k} sista={i === kontroller.length - 1} />)}
         </div>
       )}
     </Sektion>
