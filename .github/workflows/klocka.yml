@@ -80,8 +80,20 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           cd klocka
+          # Mellanslag eller radbrytning som följt med vid inklistringen.
+          ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
           NYCKEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
-          printf '%s' "$ASC_KEY_P8" > "$NYCKEL"
+          # Nyckeln kan ha klistrats in från Anteckningar i Windows: \r, mellanslag eller allt på en rad. Skriv om den till en
+          # ren PEM (base64 mellan BEGIN/END, 64 tecken per rad), annars säger xcodebuild invalidPEMDocument.
+          printf '%s' "$ASC_KEY_P8" | python3 -c '
+          import re, sys, textwrap
+          t = sys.stdin.read()
+          t = re.sub(r"-----(BEGIN|END) [A-Z ]*-----", "", t)
+          b = re.sub(r"[^A-Za-z0-9+/=]", "", t)
+          if len(b) < 100: sys.exit("ASC_KEY_P8 ser inte ut som en nyckel (för kort). Klistra in hela AuthKey-filen.")
+          print("-----BEGIN PRIVATE KEY-----"); print("\n".join(textwrap.wrap(b, 64))); print("-----END PRIVATE KEY-----")
+          ' > "$NYCKEL"
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $NYCKEL -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
