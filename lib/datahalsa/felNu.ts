@@ -136,17 +136,13 @@ export function felNu(d: FelNuIn): FelNu {
       })
     }
     for (const k of kontroller) {
+      // Svaret säger vad som är fel i vanlig svenska och vad man gör. Importdatorns egen text står bara i kortet, bakom "Visa detaljer".
       if (k.lage === 'larm') {
-        const fler = k.rader.length > 1 ? ` (och ${k.rader.length - 1} till)` : ''
-        problem.push({
-          id: `kontroll:${k.id}`, sektion: 'kontroller',
-          text: `${k.namn}: ${k.rader[0] ?? 'larmar'}${fler}`,
-          gor: VAD_GOR_KONTROLL[k.id] ?? null, lasfel: false,
-        })
+        problem.push({ id: `kontroll:${k.id}`, sektion: 'kontroller', text: k.klartext ?? `${k.namn} larmar`, gor: VAD_GOR_KONTROLL[k.id] ?? null, lasfel: false })
       } else if (k.lage === 'okand') {
         problem.push({
-          id: `kontroll:${k.id}`, sektion: 'kontroller', text: `${k.namn}: kunde inte kontrolleras`,
-          gor: 'Körs igen vid nästa kontroll på importdatorn.', lasfel: false,
+          id: `kontroll:${k.id}`, sektion: 'kontroller', text: k.klartext ?? `${k.namn}: kunde inte kontrolleras`,
+          gor: 'Den körs igen vid nästa kontroll (06:30 och 18:30). Står det kvar då är kontrollen trasig och behöver lagas.', lasfel: false,
         })
       }
     }

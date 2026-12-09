@@ -115,32 +115,62 @@ export function importLiveVy(rad: StatusRad | null, nu: number): ImportLiveVy {
 
 // ── Kontrollerna från importdatorn ──
 
-/** Namn i klartext och fast ordning. En rad med okänt id visas sist under sitt id, så en ny kontroll syns utan kodändring. */
-export const KONTROLLER: readonly { id: string; namn: string }[] = [
-  { id: 'fakt_tid_mot_mom', namn: 'Maskintid mot maskinfilerna' },
-  { id: 'stammar_utan_stockar', namn: 'Stammar utan stockar' },
-  { id: 'fakt_sortiment_mot_stock', namn: 'Sortiment mot stockarna' },
-  { id: 'inkommande_ko', namn: 'Kön i Inkommande' },
-  { id: 'parkerade_filer', namn: 'Parkerade filer' },
-  { id: 'deploy_drift', namn: 'Importkoden på datorn' },
+/**
+ * Namn och svar i klartext, fast ordning. `larm` är vad som är fel i vanlig svenska, `okand` vad det betyder att kontrollen inte gick
+ * att köra — raden som står i svaret (Martin 2026-12-09: "så ett barn förstår direkt"). Importdatorns egen text (HTTP 500, git status …)
+ * står aldrig i svaret, bara bakom "Visa detaljer" i kortet. En rad med okänt id visas sist under sitt id, så en ny kontroll syns utan kodändring.
+ */
+export const KONTROLLER: readonly { id: string; namn: string; larm: string; okand: string }[] = [
+  { id: 'fakt_tid_mot_mom', namn: 'Maskintid mot maskinfilerna', larm: 'Maskintiden stämmer inte med maskinfilerna', okand: 'Maskintiden kunde inte jämföras med filerna' },
+  { id: 'stammar_utan_stockar', namn: 'Stammar utan stockar', larm: 'Några stammar saknar stockar', okand: 'Stammarna kunde inte kontrolleras' },
+  { id: 'fakt_sortiment_mot_stock', namn: 'Sortiment mot stockarna', larm: 'Sortimentet stämmer inte med stockarna', okand: 'Sortimentet kunde inte kontrolleras' },
+  { id: 'inkommande_ko', namn: 'Kön i Inkommande', larm: 'Filer har fastnat i kön', okand: 'Kön kunde inte kontrolleras' },
+  { id: 'parkerade_filer', namn: 'Parkerade filer', larm: 'Filer väntar i en parkeringsmapp', okand: 'Parkeringsmapparna kunde inte kontrolleras' },
+  { id: 'deploy_drift', namn: 'Importkoden på datorn', larm: 'Importdatorn kör inte samma kod som appen', okand: 'Importkoden kunde inte kontrolleras' },
 ]
 
 export type KontrollLage = 'ok' | 'larm' | 'okand'
-export type KontrollVy = { id: string; namn: string; lage: KontrollLage; larmAntal: number; rader: string[] }
+export type KontrollVy = {
+  id: string; namn: string; lage: KontrollLage; larmAntal: number
+  /** Vad som är fel i vanlig svenska. null när kontrollen är OK. */
+  klartext: string | null
+  /** Importdatorns egen text, en rad per problem. Bara för "Visa detaljer". */
+  rader: string[]
+}
 
 const kontrollLage = (status: string): KontrollLage => (status === 'OK' ? 'ok' : status === 'LARM' ? 'larm' : 'okand')
+
+/**
+ * En lös fil i drift-katalogen som inte är kod (backup, logg) kör ingenting. gap_check.py filtrerar dem sedan 2026-12-09
+ * (`smutsiga_rader`), men datorn kör den gamla versionen tills deploy_import.ps1 körts — samma regel här, så larmet inte står kvar
+ * i väntan på det. Raden "working tree i drift är smutsigt (?? .env.local.bak-20261203)" räknas bara om någon fil i den är kod
+ * eller en ändrad spårad fil.
+ */
+export function arOfarligSmutsRad(rad: string): boolean {
+  const m = /working tree i drift är smutsigt \(([^)]*)\)/.exec(rad)
+  if (!m) return false
+  const poster = m[1].split(',').map((p) => p.trim()).filter(Boolean)
+  return poster.length > 0 && poster.every((p) => p.startsWith('??') && !/\.(py|ps1|ts|js)"?$/i.test(p.replace(/^\?\?\s*/, '')))
+}
 
 /** Importdatorns kontroller i fast ordning. import_live och den gamla samlingsraden hör inte hit. */
 export function kontrollRader(alla: readonly StatusRad[]): KontrollVy[] {
   const kvar = alla.filter((r) => r.id !== IMPORT_LIVE && r.id !== GAMMAL_SAMLINGSRAD)
   const kanda = KONTROLLER.flatMap((k) => {
     const rad = kvar.find((r) => r.id === k.id)
-    return rad ? [{ rad, namn: k.namn }] : []
+    return rad ? [{ rad, k }] : []
   })
-  const okanda = kvar.filter((r) => !KONTROLLER.some((k) => k.id === r.id)).sort((a, b) => a.id.localeCompare(b.id)).map((rad) => ({ rad, namn: rad.id }))
-  return [...kanda, ...okanda].map(({ rad, namn }) => {
-    const lage = kontrollLage(rad.status)
-    return { id: rad.id, namn, lage, larmAntal: rad.larmAntal, rader: lage === 'ok' ? [] : problemRader(rad.sammanfattning) }
+  const okanda = kvar.filter((r) => !KONTROLLER.some((k) => k.id === r.id)).sort((a, b) => a.id.localeCompare(b.id))
+    .map((rad) => ({ rad, k: { id: rad.id, namn: rad.id, larm: `${rad.id} larmar`, okand: `${rad.id} kunde inte kontrolleras` } }))
+  return [...kanda, ...okanda].map(({ rad, k }) => {
+    let lage = kontrollLage(rad.status)
+    let rader = lage === 'ok' ? [] : problemRader(rad.sammanfattning)
+    let larmAntal = rad.larmAntal
+    if (rad.id === 'deploy_drift' && lage === 'larm') {
+      const kvarRader = rader.filter((r) => !arOfarligSmutsRad(r))
+      if (kvarRader.length === 0) { lage = 'ok'; rader = []; larmAntal = 0 } else { rader = kvarRader; larmAntal = kvarRader.length }
+    }
+    return { id: rad.id, namn: k.namn, lage, larmAntal, klartext: lage === 'larm' ? k.larm : lage === 'okand' ? k.okand : null, rader }
   })
 }
 

@@ -226,6 +226,16 @@ function InvarianterKort({ d }: { d: Datahalsa }) {
   )
 }
 
+/** Importdatorns egen text (HTTP-koder, git status …): finns för den som felsöker, aldrig i förgrunden. */
+function Detaljer({ rader }: { rader: string[] }) {
+  return (
+    <details data-testid="detaljer" style={{ marginTop: AVSTAND.xs }}>
+      <summary style={{ ...TYP.meta, color: FARG.text3, cursor: 'pointer', minHeight: TRAFFYTA.min, display: 'flex', alignItems: 'center' }}>Visa detaljer</summary>
+      {rader.map((r) => <div key={r} style={{ ...TYP.meta, color: FARG.text3, overflowWrap: 'anywhere' }}>{r}</div>)}
+    </details>
+  )
+}
+
 function KontrollerKort({ d }: { d: Datahalsa }) {
   const kontroller = kontrollRader(d.status.data ?? [])
   const korda = narText(kontrollerSenastKord(d.status.data ?? []), Date.now())
@@ -240,7 +250,12 @@ function KontrollerKort({ d }: { d: Datahalsa }) {
             <Rad key={k.id} sista={i === kontroller.length - 1} dampad={k.lage === 'ok'} titel={k.namn}
               attr={{ 'data-kontroll': k.id, 'data-lage': k.lage }}
               hoger={k.lage === 'ok' ? 'Inga larm' : k.lage === 'larm' ? (k.larmAntal > 1 ? `${k.larmAntal} larm` : 'Larm') : 'Okänt'}
-              under={k.rader.length === 0 ? undefined : k.rader.map((r) => <div key={r} style={{ overflowWrap: 'anywhere' }}>{r}</div>)} />
+              under={k.klartext == null ? undefined : (
+                <>
+                  <div>{k.klartext}</div>
+                  {k.rader.length > 0 && <Detaljer rader={k.rader} />}
+                </>
+              )} />
           ))}
         </div>
       )}
@@ -252,14 +267,10 @@ function KoordinatKort({ d }: { d: Datahalsa }) {
   const k = d.koordinatLarm.data
   return (
     <Sektion rubrik={SEKTION_RUBRIK.koordinat} not="Utan koordinat kan vägen till objektet inte räknas, och dagen får 0 km i löneunderlaget.">
-      {d.koordinatLarm.laddar ? <Laser /> : d.koordinatLarm.fel || !k ? <KundeInteLasa fel={d.koordinatLarm.fel ?? 'Ingen data'} /> : k.koordlosa.length === 0 && k.dupTrakt.length === 0 ? (
+      {d.koordinatLarm.laddar ? <Laser /> : d.koordinatLarm.fel || !k ? <KundeInteLasa fel={d.koordinatLarm.fel ?? 'Ingen data'} /> : k.koordlosa.length === 0 ? (
         <Rad sista dampad titel="Alla objekt med arbetsdagar har koordinat" under="De senaste 60 dagarna." />
       ) : (
         <>
-          {k.dupTrakt.map((t) => (
-            <Rad key={`dup-${t.objektnr}`} titel={`Objektnr ${t.objektnr} ligger på flera VO-nummer`}
-              under={t.vo.map((v) => <div key={v.objekt_id}>VO {v.objekt_id} · {v.objektnamn} · {v.harKoord ? 'har koordinat' : 'saknar koordinat'}</div>)} />
-          ))}
           {k.koordlosa.map((x, i) => (
             <Rad key={`${x.medarbetare}-${x.datum}-${x.objekt_id}-${i}`} sista={i === k.koordlosa.length - 1}
               titel={x.objektnamn} under={`${datumKort(x.datum)} · ${x.medarbetare} · VO ${x.objekt_id}`} />
