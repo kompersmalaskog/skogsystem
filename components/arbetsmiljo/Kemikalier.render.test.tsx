@@ -342,14 +342,6 @@ describe('Kemikalier', () => {
     expect(minaAnrop).toEqual([['a', 'plats:p1', true]]);
   });
 
-  it('en bil där föraren är ansvarig är hens egen', async () => {
-    jag = { id: 'f', roll: 'forare', maskin_id: null };
-    platserSvar = [...PLATSER, { nyckel: 'plats:bil', namn: 'Oskars bil', slag: 'bil', ansvarig: 'f' }];
-    await act(async () => { root.render(<Kemikalier />); }); await vanta();
-    await klick('[data-kem="a"]');
-    expect(q('[data-kem-min]')!.textContent).toContain('Finns i Oskars bil också');
-  });
-
   it('går det inte att spara säger det varför', async () => {
     jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
     minSvar = { fel: 'Kunde inte spara just nu. Försök igen.' };

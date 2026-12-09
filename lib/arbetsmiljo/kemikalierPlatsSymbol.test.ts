@@ -77,7 +77,7 @@ describe('platserna', () => {
     { nyckel: 'lastbil', namn: 'Lastbilen', slag: 'lastbil' },
     { nyckel: 'plats:1', namn: 'LBC Ryd', slag: 'verkstad' },
   ];
-  it('bygger platserna: maskiner i drift, lastbilen, inventarieplatser utan maskin; skördare före skotare', () => {
+  it('bygger platserna: maskiner i drift, lastbilen, inventarieplatser utan maskin (inte bilar och verkstäder); skördare före skotare', () => {
     const p = byggPlatser(
       [
         { maskin_id: 'A', visningsnamn: 'Wisent', maskin_typ: 'Forwarder', aktiv_till: null },
@@ -93,7 +93,7 @@ describe('platserna', () => {
       ] as never,
       '2026-12-09',
     );
-    expect(p.map(x => x.namn)).toEqual(['Giant', 'Wisent', 'Lastbilen', 'Maskinhallen', 'LBC Ryd']);
+    expect(p.map(x => x.namn)).toEqual(['Giant', 'Wisent', 'Lastbilen', 'Maskinhallen']); // bil och verkstad finns inte med
   });
   it('grupperar per plats: utan plats först, egen maskin först bland platserna, en produkt under alla sina platser', () => {
     const lista = [k('1', 'Olja', ['maskin:A', 'plats:1']), k('2', 'Fett', null), k('3', 'Spray', ['maskin:G']), k('4', 'Konstig', ['plats:borta'])];
@@ -146,7 +146,7 @@ describe('minPlats', () => {
     expect(anrop).toEqual([['am_kemikalie_min_plats', { p_id: 'x', p_plats: 'maskin:A', p_lagg_till: true }]]);
   });
   it('fel blir en mening, aldrig tyst', async () => {
-    expect(await minPlats(sb({ error: { code: '42501' } }), 'x', 'p', false)).toEqual({ fel: 'Du kan bara ta bort din egen maskin eller bil.' });
+    expect(await minPlats(sb({ error: { code: '42501' } }), 'x', 'p', false)).toEqual({ fel: 'Du kan bara ta bort din egen maskin.' });
     expect(await minPlats(sb({ error: { code: 'P0002' } }), 'x', 'p', true)).toEqual({ fel: 'Produkten finns inte längre.' });
     expect(await minPlats(sb({ error: { code: '500' } }), 'x', 'p', true)).toEqual({ fel: 'Kunde inte spara just nu. Försök igen.' });
   });

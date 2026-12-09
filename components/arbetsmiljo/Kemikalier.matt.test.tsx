@@ -23,9 +23,6 @@ const PLATSER = [
   { nyckel: 'maskin:810E', namn: '810E', slag: 'skotare' },
   { nyckel: 'lastbil', namn: 'Lastbilen', slag: 'lastbil' },
   { nyckel: 'plats:1', namn: 'Maskinhallen', slag: 'hall' },
-  { nyckel: 'plats:2', namn: 'Martins bil', slag: 'bil' },
-  { nyckel: 'plats:3', namn: 'Oskars bil', slag: 'bil' },
-  { nyckel: 'plats:4', namn: 'LBC Ryd', slag: 'verkstad' },
 ];
 vi.mock('@/lib/arbetsmiljo/kemikalier', async (orig) => ({
   ...(await orig<typeof import('@/lib/arbetsmiljo/kemikalier')>()),

@@ -360,7 +360,7 @@ export const CMR_REGEL = 'Cancer- eller fosterskadande. Se om den kan bytas ut. 
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // VAR DEN FINNS (2026-12-09). Platser man trycker på i stället för fri text: maskinerna i drift, lastbilen och inventariernas platser
-// (hall, bilar, verkstad). Nyckeln sparas i am_kemikalie.platser, så ett nytt namn på en maskin följer med av sig självt.
+// (hallen m.fl. — inte bilar och verkstäder, de behövs inte i kemikalielistan). Nyckeln sparas i am_kemikalie.platser, så ett nytt namn på en maskin följer med av sig självt.
 // ---------------------------------------------------------------------------------------------------------------------------
 
 export type PlatsSlag = 'skordare' | 'skotare' | 'lastbil' | 'hall' | 'bil' | 'verkstad' | 'annan';
@@ -440,6 +440,8 @@ export function byggPlatser(maskiner: readonly MaskinRad[], inv: readonly PlatsR
   ut.push(LASTBIL);
   for (const p of inv) {
     if (p.aktiv === false || p.maskin_id) continue;
+    // Bilar och verkstäder finns inte i kemikalielistan (Martin 2026-12-09): de behövs inte.
+    if (p.typ === 'bil' || p.typ === 'verkstad') continue;
     const slag: PlatsSlag = p.typ === 'hall' ? 'hall' : p.typ === 'bil' ? 'bil' : p.typ === 'verkstad' ? 'verkstad' : 'annan';
     ut.push({ nyckel: `plats:${p.id}`, namn: p.namn, slag, ansvarig: p.ansvarig_medarbetare_id ?? null });
   }
@@ -477,7 +479,7 @@ export async function minPlats(
 ): Promise<{ platser: string[] } | { fel: string }> {
   const { data, error } = await sb.rpc('am_kemikalie_min_plats', { p_id: id, p_plats: plats, p_lagg_till: laggTill });
   if (error) {
-    if (error.code === '42501') return { fel: 'Du kan bara ta bort din egen maskin eller bil.' };
+    if (error.code === '42501') return { fel: 'Du kan bara ta bort din egen maskin.' };
     if (error.code === 'P0002') return { fel: 'Produkten finns inte längre.' };
     return { fel: 'Kunde inte spara just nu. Försök igen.' };
   }
