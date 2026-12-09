@@ -109,7 +109,7 @@ def forbered():
         for k in kataloger:
             with open(os.path.join(k, prof["attributes"]["uuid"] + ".mobileprovision"), "wb") as f:
                 f.write(innehall)
-        print(f"{env}={namn}")
+        print(f"{env}='{namn}'")
 
 
 def stada():
