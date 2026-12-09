@@ -12,6 +12,30 @@
 - Markägarrapport-algoritm verifierad mot
   Husjönäs 2026-05-06
 
+## Kemikalier: farorna läses om ur säkerhetsbladen — 2026-12-09
+Efter #1358 (bara avsnitt 2 räknas, frätande/lungorna/dåsig nya faror) tömdes
+`am_kemikalie.h_koder` (satt till null) på de 11 aktiva produkter som har ett
+blad, så att koderna läses om med den nya regeln (admin läser dem i bakgrunden
+när Kemikalier öppnas). Förut gav hela bladet t.ex. AdBlue "frätande" (H314 från
+avsnitt 16). Kört direkt i prod 2026-12-09 kl 20 (`update … returning`, 11 rader).
+
+**Ångra** (de gamla värdena):
+```sql
+update am_kemikalie a set h_koder = v.k from (values
+ ('26590e42-4d04-4036-a086-749465fa6c2a'::uuid, array['H314','H335','H400','H411']),
+ ('7d522576-ba14-46b2-83b8-2b6ac19c0974', array['H222','H225','H229','H304','H315','H336','H361f','H373','H411']),
+ ('5692b989-f2ee-4ddd-8544-19074c8a8f25', array['H226','H302','H314','H319','H331','H351','H361','H373','H400','H410']),
+ ('54132e59-b050-41a5-ad51-b1b0d2b1d7bc', array['H226','H302','H314','H319','H331','H351','H361','H373','H400','H410']),
+ ('6ebbf7e8-d7c2-4029-977a-8058f516422a', array['H220','H222','H225','H229','H280','H319']),
+ ('43b0ae61-2828-4ab7-93f3-07a3fdcb1b9d', array['H220','H222','H229','H302','H304','H317','H319','H360F','H361','H400','H412','H413']),
+ ('68ffd5e4-801a-45b3-8bc8-1da1b73ce1aa', array['H224','H226','H304','H315','H336','H411','H413']),
+ ('de12a7ff-b2eb-49a4-bee2-48e030ef2636', array['H304','H361f','H412']),
+ ('cb6947e1-2bf1-441c-8eb1-d635c7d4ba34', array[]::text[]),
+ ('2af9a7b9-9f81-4241-85cf-ecef1e306e77', array['H224','H226','H304','H315','H336','H411','H413']),
+ ('61a2f587-1020-4e8c-a525-e99da739f4c9', array['H302','H315','H317','H318','H319','H335','H400'])
+) v(id, k) where a.id = v.id;
+```
+
 ## Skotningsrapporten: PDF till Vidas inköpare — 2026-11-25
 **Martin:** "kan vi göra det till pdf så jag kan skicka det till inköparna".
 
