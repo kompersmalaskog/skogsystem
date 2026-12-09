@@ -5,6 +5,7 @@ import path from 'node:path'
 import { beskedAv, felNu } from '@/lib/datahalsa/felNu'
 import type { FilIn, ImportFelIn } from '@/lib/datahalsa/lakt'
 import type { StatusRad } from '@/lib/datahalsa/status'
+import type { MaskinLeverans } from '@/lib/datahalsa/maskiner'
 import type { Datahalsa, InvarianterData, KoordinatLarmData, LeveransRad } from './useDatahalsa'
 
 export const FX = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lib', 'datahalsa', '__fixtures__', 'importfel_prod_2026-11-25.json'), 'utf8')) as {
@@ -31,6 +32,13 @@ export const LEVERANS: LeveransRad[] = [
   { maskinId: 'R64101', namn: 'H8E -23', aktivTill: '2026-03-11', sanderFiler: true, bekraftad: true, senasteData: '2026-03-11', dagarSedan: 259 },
 ]
 
+/** Facit-kvällen 25 nov 21:00: alla har slutat för dagen eller vilar. */
+export const MASKINER: MaskinLeverans[] = [
+  { maskinId: 'A130743', namn: 'Elefant 26', lage: 'vilar', senasteFil: '2026-11-25T10:24:00Z', filerIdag: 0, vanligDag: false, brukarBorja: null, langstaPausDygn: 6, dygnSedan: 0.4 },
+  { maskinId: 'PONS20SDJAA270231', namn: 'Scorpion', lage: 'klar', senasteFil: '2026-11-25T15:40:00Z', filerIdag: 24, vanligDag: true, brukarBorja: '06:25:00', langstaPausDygn: 3, dygnSedan: 0.2 },
+  { maskinId: 'R64428', namn: 'H8E -26', lage: 'klar', senasteFil: '2026-11-25T19:42:00Z', filerIdag: 24, vanligDag: true, brukarBorja: '07:02:00', langstaPausDygn: 2, dygnSedan: 0 },
+]
+
 const INV: InvarianterData = {
   over24h: [], dubbletter: [], tomgangInkonsistenta: 0,
   motorUtanArbete: [{ maskin: 'PONS20SDJAA270231', namn: 'Scorpion', datum: '2026-11-21', objekt: 'x', objektnamn: 'Flyttobjekt', motorSek: 1140, avbrottSek: 0, rastSek: 0 }],
@@ -47,6 +55,7 @@ export type Over = {
   koordinat?: KoordinatLarmData | { fel: string }
   lass?: { antal: number; m3: number } | { fel: string }
   leverans?: LeveransRad[] | { fel: string }
+  maskiner?: MaskinLeverans[] | { fel: string }
   lasOm?: () => void
   lasOmLass?: () => void
 }
@@ -68,6 +77,7 @@ export function byggDatahalsa(o: Over = {}): Datahalsa {
   const koordinatLarm = sek<KoordinatLarmData>(o.koordinat ?? KOORD, laddar)
   const lass = sek<{ antal: number; m3: number }>(o.lass ?? { antal: 0, m3: 0 }, laddar)
   const leverans = sek<LeveransRad[]>(o.leverans ?? LEVERANS, laddar)
+  const maskiner = sek<MaskinLeverans[]>(o.maskiner ?? MASKINER, laddar)
   const gamla = FX.gamlaFilfel.filter((f) => f.importeradTid >= '2026-08-01')
   const filer = {
     laddar, fel: filerRa.fel,
@@ -86,12 +96,13 @@ export function byggDatahalsa(o: Over = {}): Datahalsa {
     koordinat: { fel: koordinatLarm.fel, data: koordinatLarm.data && { koordlosa: koordinatLarm.data.koordlosa.length, dupTrakt: koordinatLarm.data.dupTrakt.length } },
     lass: { fel: lass.fel, data: lass.data },
     leverans: { fel: leverans.fel },
+    maskiner: { fel: maskiner.fel, data: maskiner.data },
     maskinNamn: (id) => namn.get(id.toUpperCase()) ?? id,
   })
   const problem = bedomt?.problem ?? []
   const uppgifter = bedomt?.uppgifter ?? []
   return {
-    filer, leverans, invarianter, importFel, koordinatLarm, lass,
+    filer, leverans, maskiner, invarianter, importFel, koordinatLarm, lass,
     status: { ...status, tabellSaknas: false },
     problem, uppgifter, importfel: bedomt?.importfel ?? null, besked: beskedAv(problem, laddar),
     lasOm: o.lasOm ?? (() => {}), lasOmLass: o.lasOmLass ?? (() => {}),

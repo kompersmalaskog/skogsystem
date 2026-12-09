@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { SKARP_START, franGolv } from '@/lib/skarpStart'
 import { type StatusRad } from '@/lib/datahalsa/status'
+import { franRpc, type MaskinLeverans } from '@/lib/datahalsa/maskiner'
 import { FEL_NU_DYGN, type FilIn, type ImportFelIn } from '@/lib/datahalsa/lakt'
 import { beskedAv, felNu, type FelNu, type Problem } from '@/lib/datahalsa/felNu'
 import { lasObekraftade } from '@/lib/skotarLass/granskaKopplad'
@@ -115,6 +116,8 @@ export type LassData = { antal: number; m3: number }
 export type Datahalsa = {
   filer: Sektion<FilerData>
   leverans: Sektion<LeveransRad[]>
+  /** Skickar maskinerna som de brukar? En rad per maskin ur RPC maskin_leverans (lib/datahalsa/maskiner). */
+  maskiner: Sektion<MaskinLeverans[]>
   invarianter: Sektion<InvarianterData>
   /** Alla statusrader. Vyn delar dem i import_live (överst) och importdatorns kontroller (lib/datahalsa/status). */
   status: Sektion<StatusRad[]> & { tabellSaknas: boolean }
@@ -154,6 +157,7 @@ async function hamtaAlla(tabell: string, kolumner: string): Promise<{ rows: any[
 export function useDatahalsa(): Datahalsa {
   const [filer, setFiler] = useState<Sektion<FilerData>>({ laddar: true, fel: null, data: null })
   const [leverans, setLeverans] = useState<Sektion<LeveransRad[]>>({ laddar: true, fel: null, data: null })
+  const [maskiner, setMaskiner] = useState<Sektion<MaskinLeverans[]>>({ laddar: true, fel: null, data: null })
   const [invarianter, setInvarianter] = useState<Sektion<InvarianterData>>({ laddar: true, fel: null, data: null })
   const [status, setStatus] = useState<Sektion<StatusRad[]> & { tabellSaknas: boolean }>(
     { laddar: true, fel: null, data: null, tabellSaknas: false })
@@ -165,7 +169,7 @@ export function useDatahalsa(): Datahalsa {
   const lasOmLass = useCallback(() => setLassOmgang((n) => n + 1), [])
   const lasOm = useCallback(() => {
     const tom = { laddar: true, fel: null, data: null }
-    setFiler(tom); setLeverans(tom); setInvarianter(tom); setImportFel(tom); setKoordinatLarm(tom); setLass(tom)
+    setFiler(tom); setLeverans(tom); setMaskiner(tom); setInvarianter(tom); setImportFel(tom); setKoordinatLarm(tom); setLass(tom)
     setStatus({ ...tom, tabellSaknas: false })
     setOmgang((n) => n + 1)
   }, [])
@@ -374,6 +378,14 @@ export function useDatahalsa(): Datahalsa {
       setInvarianter({ laddar: false, fel: null, data: { over24h, dubbletter, tomgangInkonsistenta, motorUtanArbete } })
     })()
 
+    // ── Skickar maskinerna? Läget räknas i databasen, mot varje maskins egen rytm. ──
+    ;(async () => {
+      const { data, error } = await supabase.rpc('maskin_leverans')
+      if (avbruten) return
+      if (error) { setMaskiner({ laddar: false, fel: error.message, data: null }); return }
+      setMaskiner({ laddar: false, fel: null, data: ((data ?? []) as any[]).map(franRpc) })
+    })()
+
     // ── 4. Statusraderna (meta_datahalsa_status): import_live + importdatorns kontroller ──
     // Alla rader i EN läsning. Förr lästes bara samlingsraden 'gap_check'; den skrivs
     // inte längre, och kontrollerna har var sin rad.
@@ -552,7 +564,7 @@ export function useDatahalsa(): Datahalsa {
   // ── Beskedet — EN sammanvägning, samma överallt: listan med det som är fel NU
   //    (lib/datahalsa/felNu). Leverans (maskintystnad) är aldrig ett fel: semester
   //    ser ut som fel. Ett läsfel är alltid ett problem, aldrig "Allt fungerar". ──
-  const laddar = filer.laddar || leverans.laddar || invarianter.laddar || status.laddar || importFel.laddar || koordinatLarm.laddar || lass.laddar
+  const laddar = filer.laddar || leverans.laddar || maskiner.laddar || invarianter.laddar || status.laddar || importFel.laddar || koordinatLarm.laddar || lass.laddar
   const maskinNamnMap = useMemo(
     () => new Map((leverans.data ?? []).map((m) => [m.maskinId.toUpperCase(), m.namn])), [leverans.data])
   const bedomt = useMemo(() => laddar ? null : felNu({
@@ -573,11 +585,12 @@ export function useDatahalsa(): Datahalsa {
     },
     lass: { fel: lass.fel, data: lass.data },
     leverans: { fel: leverans.fel },
+    maskiner: { fel: maskiner.fel, data: maskiner.data },
     maskinNamn: (id) => maskinNamnMap.get(id.toUpperCase()) ?? id,
-  }), [laddar, status, filer, importFel, invarianter, koordinatLarm, lass, leverans.fel, maskinNamnMap])
+  }), [laddar, status, filer, importFel, invarianter, koordinatLarm, lass, leverans.fel, maskiner, maskinNamnMap])
   const problem = bedomt?.problem ?? []
   const uppgifter = bedomt?.uppgifter ?? []
   const besked: Besked = beskedAv(problem, laddar)
 
-  return { filer, leverans, invarianter, status, importFel, koordinatLarm, lass, problem, uppgifter, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
+  return { filer, leverans, maskiner, invarianter, status, importFel, koordinatLarm, lass, problem, uppgifter, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
 }
