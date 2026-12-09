@@ -78,9 +78,23 @@ describe('FACIT PROD 2026-11-25: "Allt fungerar"', () => {
     expect(kort()).toEqual(['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass'])
     expect(q('[data-testid="visa-allt"]')!.getAttribute('aria-expanded')).toBe('true')
     expect(harLarmfarg(q('[data-testid="allt"]')!)).toBe(false)
-    // maskinen som varit tyst i tolv dagar är ingen varning, bara en rad
-    expect(q('[data-kort="leverans"]')!.textContent).toContain('Elefant 26')
-    expect(q('[data-kort="leverans"]')!.textContent).toContain('12 dagar sedan')
+    // en maskin som vilar är ingen varning, bara en rad
+    expect(q('[data-maskin="A130743"]')!.textContent).toContain('Vilar i dag')
+    expect(q('[data-maskin="R64428"]')!.textContent).toContain('Klar för dagen · senast 20:42')
+  })
+
+  it('en maskin som är tyst när den borde skicka: problemraden säger vad man gör, och maskinkortet står uppe', () => {
+    vi.setSystemTime(new Date(NU))
+    rita({ maskiner: [
+      { maskinId: 'PONS20SDJAA270231', namn: 'Scorpion', lage: 'tyst', senasteFil: '2026-11-25T08:12:00Z', filerIdag: 9, vanligDag: true, brukarBorja: '06:25:00', langstaPausDygn: 3, dygnSedan: 0.5 },
+      { maskinId: 'A130743', namn: 'Elefant 26', lage: 'vilar', senasteFil: '2026-11-24T10:24:00Z', filerIdag: 0, vanligDag: false, brukarBorja: null, langstaPausDygn: 6, dygnSedan: 1.4 },
+    ] })
+    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
+    const p = q('[data-problem="maskin:PONS20SDJAA270231"]')!
+    expect(p.textContent).toContain('Scorpion har inte skickat sedan 09:12')
+    expect(p.textContent).toContain('Ring föraren')
+    expect(kort()).toEqual(['leverans'])
+    expect(q('[data-maskin="PONS20SDJAA270231"]')!.dataset.lage).toBe('tyst')
   })
 
   it('historiken står bara i den utfällda delen, i ord: de läkta felen och de gamla i filloggen', () => {

@@ -32,6 +32,7 @@ const friskt = (over: Partial<FelNuIn> = {}): FelNuIn => ({
   koordinat: { fel: null, data: { koordlosa: 0, dupTrakt: 0 } },
   lass: { fel: null, data: { antal: 0, m3: 0 } },
   leverans: { fel: null },
+  maskiner: { fel: null, data: [] },
   maskinNamn: (id) => MASKIN[id] ?? id,
   ...over,
 })
@@ -250,5 +251,20 @@ describe('beskedAv och texterna', () => {
     expect(serieVad({ ...s, antalFiler: 3 })).toBe('3 HPR-filer gick inte in helt')
     expect(laktText(s)).toBe('Läkt – nästa fil skrev in allt')
     expect(laktText({ ...s, filtyp: 'MOM' })).toBe('Läkt – en senare fil gick in utan fel')
+  })
+})
+
+describe('skickar maskinerna?', () => {
+  const maskin = (lage: string) => ({ maskinId: 'R64428', namn: 'H8E -26', lage: lage as any, senasteFil: '2026-11-25T11:00:00Z', filerIdag: 8, vanligDag: true, brukarBorja: '07:02:00', langstaPausDygn: 2, dygnSedan: 0.4 })
+  it('bara en TYST maskin är ett fel — vilar, klar och skickar är aldrig det', () => {
+    for (const lage of ['skickar', 'klar', 'inte_borjat', 'vilar', 'ingen_data']) {
+      expect(felNu(friskt({ maskiner: { fel: null, data: [maskin(lage)] } })).problem, lage).toEqual([])
+    }
+    const r = felNu(friskt({ maskiner: { fel: null, data: [maskin('tyst')] } }))
+    expect(r.problem).toEqual([{ id: 'maskin:R64428', sektion: 'leverans', text: 'H8E -26 har inte skickat sedan 12:00', gor: 'Ring föraren. Går maskinen: be hen starta om datorn i hytten.', lasfel: false }])
+  })
+  it('går läget inte att läsa är det ett läsfel, aldrig "Allt fungerar"', () => {
+    const r = felNu(friskt({ maskiner: { fel: 'timeout', data: null } }))
+    expect(r.problem.map((p) => [p.text, p.lasfel])).toEqual([['Kunde inte kontrollera om maskinerna skickar', true]])
   })
 })

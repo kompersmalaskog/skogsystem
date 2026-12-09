@@ -11,11 +11,12 @@
 //   koordinater            ALDRIG ett fel — en UPPGIFT (Martin 2026-12-09, "larma bara när något är trasigt").
 //   obekräftade lass       ALDRIG ett fel — en UPPGIFT.
 //   trakt på flera VO      inget alls: skadan (km 0) fångas redan av koordinatkontrollen, och larmet kunde aldrig gå över.
-//   maskinernas leverans   ALDRIG ett fel (tystnad kan vara semester) — bara om den inte går att läsa.
+//   maskinerna skickar     en maskin som är TYST mot sin egen rytm (lib/datahalsa/maskiner). Helg och vilodagar är aldrig fel.
 //   LÄSFEL                 alltid ett problem ("Kunde inte kontrollera X"), aldrig "Allt fungerar".
 //
 // Rena funktioner: tiden och alla data kommer in som argument.
 import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, narText, type StatusRad } from './status'
+import { maskinProblem, type MaskinLeverans } from './maskiner'
 import { bedomFel, importFelKlass, perSerie, type FelBedomning, type FelSerie, type FilIn, type ImportFelIn } from './lakt'
 
 /** Gap check går 06:30 och 18:30. Tre missade körningar = kontrollerna står still. */
@@ -51,8 +52,10 @@ export type FelNuIn = {
   koordinat: Last<{ koordlosa: number; dupTrakt: number }>
   /** De gamla självbekräftade lassen som ingen granskat. */
   lass: Last<{ antal: number; m3: number }>
-  /** Bara läsbarheten räknas: tystnad är aldrig ett fel. */
+  /** Bara läsbarheten räknas här (senaste DATA per maskin, visas i kortet). */
   leverans: { fel: string | null }
+  /** Skickar maskinerna som de brukar? (RPC maskin_leverans). En maskin som är tyst när den borde skicka är ett fel. */
+  maskiner: Last<MaskinLeverans[]>
   maskinNamn: (maskinId: string) => string
 }
 
@@ -197,7 +200,15 @@ export function felNu(d: FelNuIn): FelNu {
     })
   }
 
-  // ── Maskinernas leverans: bara läsbarheten ──
+  // ── Skickar maskinerna? ──
+  if (d.maskiner.fel || !d.maskiner.data) {
+    lasfel('maskiner', 'leverans', 'om maskinerna skickar')
+  } else {
+    for (const m of d.maskiner.data) {
+      const p = maskinProblem(m, d.nu)
+      if (p) problem.push({ id: `maskin:${m.maskinId}`, sektion: 'leverans', text: p.text, gor: p.gor, lasfel: false })
+    }
+  }
   if (d.leverans.fel) lasfel('leverans', 'leverans', 'maskinernas leverans')
 
   return { problem, uppgifter, importfel }

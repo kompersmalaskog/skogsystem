@@ -24,8 +24,9 @@ import Ikon from '@/components/design/Ikon'
 import SkotarLassKort from './SkotarLassKort'
 import { AVSTAND, FARG, FONT, KNAPP, KORT, RADIE, TRAFFYTA, TYP, medSafeBotten, underTopbar } from '@/lib/design/tokens'
 import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, narText } from '@/lib/datahalsa/status'
+import { maskinRad } from '@/lib/datahalsa/maskiner'
 import { SEKTIONER, laktText, serieNamn, serieVad, type Problem, type SektionId } from '@/lib/datahalsa/felNu'
-import { useDatahalsa, type Besked, type Datahalsa, type LeveransRad } from './useDatahalsa'
+import { useDatahalsa, type Besked, type Datahalsa } from './useDatahalsa'
 
 const MANADER = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 const datumKort = (d: string) => `${Number(d.slice(8, 10))} ${MANADER[Number(d.slice(5, 7)) - 1] ?? ''}`
@@ -51,17 +52,9 @@ const PRICK: Record<Besked['niva'], string> = {
   gron: FARG.gron, rod: FARG.rod, gul: FARG.orange, okant: FARG.text3, laddar: FARG.text3,
 }
 
-/** Leveransen i ord. Aldrig en färg: tystnad kan vara semester och är inget fel. */
-function levText(m: LeveransRad): { text: string; dampad: boolean } {
-  if (m.aktivTill) return { text: `ur drift ${m.aktivTill.slice(0, 10)}`, dampad: true }
-  if (!m.sanderFiler) return { text: 'skickar inga filer', dampad: true }
-  if (m.senasteData == null || m.dagarSedan == null) return { text: 'ingen data än', dampad: true }
-  return { text: m.dagarSedan <= 0 ? 'i dag' : m.dagarSedan === 1 ? 'i går' : `${m.dagarSedan} dagar sedan`, dampad: false }
-}
-
 const SEKTION_RUBRIK: Record<SektionId, string> = {
   filer: 'Kommer filerna in?',
-  leverans: 'Levererar maskinerna?',
+  leverans: 'Skickar maskinerna?',
   importfel: 'Tappades något vid import?',
   invarianter: 'Är datan galen?',
   kontroller: 'Kontroller på importdatorn',
@@ -139,14 +132,15 @@ function FilerKort({ d }: { d: Datahalsa }) {
 }
 
 function LeveransKort({ d }: { d: Datahalsa }) {
-  const rader = d.leverans.data ?? []
+  const rader = d.maskiner.data ?? []
+  const nu = Date.now()
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.leverans} not="Senaste dag med data. Tystnad kan vara semester eller uppehåll och är inget fel.">
-      {d.leverans.laddar ? <Laser /> : d.leverans.fel ? <KundeInteLasa fel={d.leverans.fel} /> : rader.length === 0 ? <Rad sista dampad titel="Inga maskiner" /> : (
+    <Sektion rubrik={SEKTION_RUBRIK.leverans} not="Varje maskin jämförs med hur den brukar skicka de senaste fyra veckorna. Helg och vilodagar är inget fel.">
+      {d.maskiner.laddar ? <Laser /> : d.maskiner.fel ? <KundeInteLasa fel={d.maskiner.fel} /> : rader.length === 0 ? <Rad sista dampad titel="Inga maskiner som skickar filer" /> : (
         rader.map((m, i) => {
-          const l = levText(m)
-          return <Rad key={m.maskinId} sista={i === rader.length - 1} dampad={l.dampad} titel={m.namn}
-            under={m.bekraftad ? undefined : 'Ny maskin – inte bekräftad'} hoger={l.text} />
+          const r = maskinRad(m, nu)
+          return <Rad key={m.maskinId} sista={i === rader.length - 1} dampad={r.dampad} titel={m.namn}
+            attr={{ 'data-maskin': m.maskinId, 'data-lage': m.lage }} under={r.text} />
         })
       )}
     </Sektion>
