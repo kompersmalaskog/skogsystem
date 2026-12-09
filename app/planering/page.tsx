@@ -5018,9 +5018,9 @@ export default function PlannerPage() {
 
     // --- Symbol/pil-placering via MapLibre click ---
     const onClick = tillatIRitlage(skapaRitKlick({
-      larmPlacering, isDrawingMode, selectedSymbol, isArrowMode, arrowType, tvaTryckTyper: [KORUPP_TYP, TRAD_TYP], markers, markerMenuOpen,
-      justEndedDrag, larmPlaceringFromRef, placeraSymbolRef, latLonToSvg, svgToLatLon, saveToHistory, setMarkers,
-      setInfoLarmLat, setInfoLarmLng, setInfoLarmKalla, setLarmPlacering, setTraktOpen, setIsArrowMode, setArrowType, setMarkerMenuOpen,
+      larmPlacering, isDrawingMode, selectedSymbol, isArrowMode, arrowType, tvaTryckTyper: [KORUPP_TYP, TRAD_TYP], markerMenuOpen,
+      justEndedDrag, larmPlaceringFromRef, placeraSymbolRef,
+      setInfoLarmLat, setInfoLarmLng, setInfoLarmKalla, setLarmPlacering, setTraktOpen, setMarkerMenuOpen,
     }));
 
     // Frihand, dubbelklick, dragPan-/dubbelklickszoom-växling och registrering/städning bor i lib/karta/ritPekare.ts.

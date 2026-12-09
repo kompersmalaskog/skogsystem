@@ -25,11 +25,6 @@ const M = [
 
   // ── pil ──
   ["tvåtrycks-pilar sätts även här", "if (isArrowMode && arrowType && tvaTryckTyper.includes(arrowType)) return;", "", KLICK],
-  ["pilen sparar ingen historik (Ångra)", "saveToHistory([...markers]);\n        const arrowLL", "const arrowLL", KLICK],
-  ["pilen byggs med fel typ", "const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL);", "const newArrow = nyPil(Date.now(), 'drivedirection', svgPos, arrowLL);", KLICK],
-  ["pilen läggs först i stället för sist", "setMarkers((prev: any[]) => [...prev, newArrow]);", "setMarkers((prev: any[]) => [newArrow, ...prev]);", KLICK],
-  ["pilläget släpps inte efter pilen", "setIsArrowMode(false);\n        setArrowType(null);", "setArrowType(null);", KLICK],
-  ["pilens typ nollställs inte", "setIsArrowMode(false);\n        setArrowType(null);", "setIsArrowMode(false);", KLICK],
 
   // ── tryck på tom karta ──
   ["menyn stängs trots att ett drag just avslutats", "if (!justEndedDrag.current && markerMenuOpen) {", "if (markerMenuOpen) {", KLICK],

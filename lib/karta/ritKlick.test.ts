@@ -9,14 +9,11 @@ function bygg(over: Partial<RitKlickIn> = {}) {
   const logg = (namn: string) => (...a: any[]) => { anrop.push([namn, ...a]); };
   const h: RitKlickIn = {
     larmPlacering: false, isDrawingMode: false, selectedSymbol: null, isArrowMode: false, arrowType: null,
-    tvaTryckTyper: ['koruppbacka', 'fellingtree'], markers: [{ id: 1 }], markerMenuOpen: null,
+    tvaTryckTyper: ['koruppbacka', 'fellingtree'], markerMenuOpen: null,
     justEndedDrag: { current: false }, larmPlaceringFromRef: { current: 'karta' },
     placeraSymbolRef: { current: (t, la, lo) => { anrop.push(['placera', t, la, lo]); } },
-    latLonToSvg: (la, lo) => ({ x: lo * 10, y: la * 10 }), svgToLatLon: (x, y) => ({ lat: y / 10, lon: x / 10 }),
-    saveToHistory: logg('historik'), setMarkers: (f) => { anrop.push(['setMarkers', f([{ id: 1 }])]); },
     setInfoLarmLat: logg('larmLat'), setInfoLarmLng: logg('larmLng'), setInfoLarmKalla: logg('larmKalla'),
-    setLarmPlacering: logg('larmPlacering'), setTraktOpen: logg('traktOpen'), setIsArrowMode: logg('arrowMode'),
-    setArrowType: logg('arrowType'), setMarkerMenuOpen: logg('menyStang'),
+    setLarmPlacering: logg('larmPlacering'), setTraktOpen: logg('traktOpen'), setMarkerMenuOpen: logg('menyStang'),
     ...over,
   };
   return { h, anrop, klick: skapaRitKlick(h) };
@@ -74,19 +71,16 @@ describe('symbol', () => {
 describe('pil', () => {
   it('de tvåtrycks-typerna (kör upp, fällträd) hanteras inte här', () => {
     for (const t of ['koruppbacka', 'fellingtree']) {
-      const { klick, anrop } = bygg({ isArrowMode: true, arrowType: t });
+      // Med en öppen markörmeny: utan den tidiga returen skulle trycket falla vidare och stänga menyn.
+      const { klick, anrop } = bygg({ isArrowMode: true, arrowType: t, markerMenuOpen: { id: 1 } });
       klick(e());
       expect(anrop, t).toEqual([]);
     }
   });
-  it('en enkel pil byggs av nyPil, sparar historik, läggs sist och läget släpps', () => {
+  it('en pil som inte är en tvåtrycks-typ sätts inte längre med ETT tryck (den enkla pilen är borttagen)', () => {
     const { klick, anrop } = bygg({ isArrowMode: true, arrowType: 'korpil' });
     klick(e(56.5, 14.5));
-    expect(anrop.map((x) => x[0])).toEqual(['historik', 'setMarkers', 'arrowMode', 'arrowType']);
-    const ny = anrop[1][1][1];
-    expect(ny).toMatchObject({ isArrow: true, arrowType: 'korpil', rotation: 0, x: 145, y: 565, lat: 56.5, lng: 14.5 });
-    expect(anrop[2]).toEqual(['arrowMode', false]);
-    expect(anrop[3]).toEqual(['arrowType', null]);
+    expect(anrop).toEqual([]);
   });
   it('en pil i ritläge sätts inte', () => {
     const { klick, anrop } = bygg({ isArrowMode: true, arrowType: 'drivedirection', isDrawingMode: true });
