@@ -1,5 +1,5 @@
 // Scenarier för ritverktygens golden (steg 2B-5). Samma scenarier körs mot ORIGINALKODEN (när golden spelades in) och mot lib/karta/ritning (efter flytten).
-import { nyLinje, nyZon, nyPil, nyGransOmrade, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning, arPolygonRitning } from './ritning';
+import { nyLinje, nyZon, nyGransOmrade, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning, arPolygonRitning } from './ritning';
 
 export const TID = 1_700_000_000_000;
 export const latLonToSvg = (lat: number, lon: number) => ({ x: +(lon * 1000).toFixed(3), y: +(lat * 1000).toFixed(3) });
@@ -24,7 +24,6 @@ export interface Impl {
   gpsLinje(S: any): void;
   gpsYta(S: any): any;
   omrade(S: any): any;
-  pil(S: any): void;
 }
 
 /** Adaptrar för den NYA koden — samma anrop som sidan gör. */
@@ -48,7 +47,6 @@ export const nyImpl: Impl = {
     return nyttOmrade;
   },
   omrade: (S) => nyGransOmrade(Date.now(), S.nummer, S.path),
-  pil: (S) => { const { arrowType, svgPos, arrowLL, ut } = S; const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL); ut.push(newArrow); },
 };
 
 /** Stubbar som loggar varje anrop i ordning — samma för båda implementationerna. */
@@ -121,14 +119,12 @@ export function korScenarier(impl: Impl): Record<string, any> {
     ut.avslut[namn] = logg;
   }
 
-  // ── GPS-inspelning, område, pil ──
+  // ── GPS-inspelning, område ──
   ut.gpsLinje = [];
   for (const [lt, farg] of [['mainRoad', 'red'], ['mainRoad', null], ['sideRoad', 'red'], ['ditch', null]] as [string, string | null][]) {
     const u: any[] = []; impl.gpsLinje({ gpsLineType: lt, currentLineType: lt, gpsPathRef: { current: pathSvg }, gpsFargRef: { current: farg }, ut: u }); ut.gpsLinje.push([lt, farg, u]);
   }
   { const u: any[] = []; const o = impl.gpsYta({ r: { ring: pathSvg }, zt: 'wet', numreringRef: { current: { nastaGransNr: 7 } }, ut: u }); ut.gpsYta = [u, o]; }
   ut.omrade = [impl.omrade({ nummer: 3, path: pathSvg }), impl.omrade({ nummer: undefined, path: [] })];
-  ut.pil = [];
-  for (const t of ['drivedirection', 'fellingdirection', 'ovrig']) { const u: any[] = []; impl.pil({ arrowType: t, svgPos: { x: 12.5, y: 99 }, arrowLL: { lat: 56.2, lon: 15.3 }, ut: u }); ut.pil.push(u); }
   return ut;
 }

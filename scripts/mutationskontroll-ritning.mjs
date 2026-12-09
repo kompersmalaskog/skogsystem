@@ -5,6 +5,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const RIT = "lib/karta/ritning.ts";
 const SIDA = "app/planering/page.tsx";
+const PEKARE = "lib/karta/ritPekare.ts"; // frihandens pekare flyttades hit i steg 2B-6b
 
 const TESTER = ["lib/karta/ritning.golden.test.tsx", "lib/karta/ritning.vakter.test.ts", "lib/gpsSparYta.test.ts", "lib/basvag.test.ts"];
 
@@ -14,8 +15,6 @@ const M = [
   ["GPS-spårade linjer märks inte gpsRecorded", "    isLine: true,\n    ...(opt.gpsRecorded ? { gpsRecorded: true } : {}),\n    ...(lineType", "    isLine: true,\n    ...(lineType", RIT],
   ["gallringens trädslag läggs på alla zoner", "...(zoneType === 'gallring' && opt.gallringTradslag ? { tradslag: opt.gallringTradslag } : {}),", "...(opt.gallringTradslag ? { tradslag: opt.gallringTradslag } : {}),", RIT],
   ["zonen tappar isZone", "    path,\n    isZone: true,", "    path,", RIT],
-  ["pilen får fel startvinkel", "    rotation: 0,\n    angle: 0,\n    isArrow: true,", "    rotation: 0,\n    angle: 90,\n    isArrow: true,", RIT],
-  ["pilens lng och lat byter plats", "    lng: ll.lon,\n    lat: ll.lat,", "    lng: ll.lat,\n    lat: ll.lon,", RIT],
   ["eget område tappar GPS-märket", "...(opt.gpsRecorded ? { gpsRecorded: true } : {}) };", " };", RIT],
   ["eget område sparas som linje", "return { id, isLine: true, lineType: 'boundary', nummer, path,", "return { id, isLine: true, lineType: 'nature', nummer, path,", RIT],
 
@@ -42,11 +41,10 @@ const M = [
 
   // ── sidans koppling ──
   ["sidan ritar förhandsvisningen med fel yttyp", "uppdateraRitForhandsvisning(map, currentDrawCoords, arPolygonRitning(isZoneMode, isDrawMode, drawType));", "uppdateraRitForhandsvisning(map, currentDrawCoords, false);", SIDA],
-  ["sidan stänger aldrig en frihandsyta mot första punkten", "if (narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])) {", "if (false) {", SIDA],
+  ["sidan stänger aldrig en frihandsyta mot första punkten", "if (narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])) {", "if (false) {", PEKARE],
   ["GPS-spårat område sparas utan GPS-märke", "nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true })", "nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring)", SIDA],
   ["GPS-spårad yta sparas utan GPS-märke", "nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })", "nyZon(Date.now(), zt, r.ring)", SIDA],
-  ["pilen byggs med fel typ", "const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL);", "const newArrow = nyPil(Date.now(), 'drivedirection', svgPos, arrowLL);", "lib/karta/ritKlick.ts"],
   ["GPS-spårad basväg sparas utan färg", "nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })", "nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true })", SIDA],
 ];
 
-kor({ filer: [RIT, SIDA, "lib/karta/ritKlick.ts"], tester: TESTER, standardFil: RIT, mutationer: M });
+kor({ filer: [RIT, SIDA, "lib/karta/ritKlick.ts", PEKARE], tester: TESTER, standardFil: RIT, mutationer: M });

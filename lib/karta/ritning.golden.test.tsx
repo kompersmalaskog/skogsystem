@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // GOLDEN för ritverktygen (uppdelningen, steg 2B-5): linje, zon och pil sparar IDENTISK JSON — ritade, ändrade och raderade — i planeringsvyn och maskinvyn.
 //
-// Del 1 (ritning_golden.json): förhandsvisning, frihand, avslut (varje anrop i ordning + objektet som sparas), GPS-inspelning, område och pil. Spelades in ur ORIGINALKODEN
+// Del 1 (ritning_golden.json): förhandsvisning, frihand, avslut (varje anrop i ordning + objektet som sparas), GPS-inspelning och område. Spelades in ur ORIGINALKODEN
 //   (page.tsx ur git, ordagrant instoppad i funktioner) före flytten och körs nu mot lib/karta/ritning med exakt samma scenarier (ritning.indata.ts).
 // Del 2 (ritning_sparat_golden.json): objekten från del 1 går genom den RIKTIGA sparhooken (useMarkeringarSynk) som planerare och som maskinkonto med upplåst förare:
 //   rita → spara, ändra (färg / kommentar / rotation) → spara, radera → grav. Det som skrivs jämförs mot filen; bara författarstämpeln får skilja.
@@ -32,7 +32,7 @@ beforeEach(() => { vi.resetModules(); skrivet.rader.length = 0; document.body.in
 afterEach(async () => { vi.useRealTimers(); for (const r of roter.splice(0)) { try { await act(async () => { r.unmount(); }); } catch { /* */ } } });
 
 describe('ritverktygens rena delar ger exakt det den gamla koden gav', () => {
-  it('förhandsvisning, frihand, avslut (varje anrop i ordning), GPS-inspelning, område och pil — tecken för tecken', () => {
+  it('förhandsvisning, frihand, avslut (varje anrop i ordning), GPS-inspelning och område — tecken för tecken', () => {
     vi.useFakeTimers(); vi.setSystemTime(TID);
     const nu = korScenarier(nyImpl);
     for (const nyckel of Object.keys(golden)) {
@@ -67,7 +67,8 @@ const setMarkersEn = (logg: any[]) => logg.find((x) => x[0] === 'setMarkers')![1
 function verktyg() {
   const linje = setMarkersEn((golden as any).avslut['linje mainRoad röd (koordinater)']);
   const zon = setMarkersEn((golden as any).avslut['zon gallring med trädslag']);
-  const pil = (golden as any).pil[0][0];
+  // En sparad pil (kör upp, fällträd och äldre pilar är pil-markeringar). Den enkla ETT-tryckspilen är borttagen; objektet är det den byggde, så sparvägen prövas som förut.
+  const pil = { id: TID, arrowType: 'drivedirection', x: 12.5, y: 99, lng: 15.3, lat: 56.2, rotation: 0, angle: 0, isArrow: true };
   return {
     linje: { rita: linje, andra: [medBasvagVal(linje, 'blue'), { ...linje, comment: 'Kör inte här i blött' }], id: linje.id },
     zon: { rita: zon, andra: [{ ...zon, comment: 'Lämna kvar' }, { ...zon, tradslag: 'tall' }], id: zon.id },

@@ -27,13 +27,13 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
     expect(page).not.toContain("lineType: 'boundary', nummer");
     expect(page).not.toContain('POLYGON_LINE_TYPES');
     expect(page).not.toMatch(/Math\.sqrt\(dx \* dx \+ dy \* dy\) < 15/);
-    // ritade pilar byggs av nyPil — den enkla pilen (isArrow + arrowType + rotation 0) skrivs inte för hand i ritningen
+    // den enkla ETT-tryckspilen är borttagen (Martins beslut): ingen byggare och inget spår av den i sidan
     expect(page).not.toMatch(/arrowType, x: svgPos\.x/);
+    expect(ritning).not.toContain('nyPil');
   });
   it('byggarna ligger i ritning.ts och sparar samma nycklar som förut', () => {
     expect(ritning).toContain("return { id, isLine: true, lineType: 'boundary', nummer, path,");
     expect(ritning).toContain("...(lineType === 'mainRoad' && opt.farg ? { farg: opt.farg } : {})");
-    expect(ritning).toContain('isArrow: true,');
     expect(ritning).toContain('isZone: true');
   });
   it('sidans anrop är de som golden/originalet bygger på (fel parameter ger fel sparad JSON eller fel förhandsvisning)', () => {
@@ -44,7 +44,7 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
     expect(pekare).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
     expect(page).toContain('nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true })');
     expect(page).toContain('nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })');
-    expect(readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8')).toContain('nyPil(Date.now(), arrowType, svgPos, arrowLL)');
+    expect(readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8')).not.toContain('nyPil');
     expect(page).toContain('nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('nyLinje(Date.now(), currentLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('tomRitForhandsvisning(map);');
