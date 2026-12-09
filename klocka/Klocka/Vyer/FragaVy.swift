@@ -1,4 +1,4 @@
-// "Allt bra?" — kommer bara när föraren varit helt stilla i 3 minuter under vakten. En stor knapp. Efter 1 minut utan svar: larmet.
+// "Allt bra?" — kommer bara när föraren varit helt stilla i 3 minuter under vakten. En stor knapp. Rör sig föraren 10 s räknas det som Allt bra. Efter 1 minut utan tryck eller rörelse: larmet.
 import SwiftUI
 
 struct FragaVy: View {
