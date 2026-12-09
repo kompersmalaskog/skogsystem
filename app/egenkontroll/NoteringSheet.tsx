@@ -16,7 +16,8 @@
 import { useRef, useState } from 'react';
 import Ark from '@/components/design/Ark';
 import { AVSTAND, FARG, INAKTIV, KNAPP, RADIE, TYP, VIKT } from '@/lib/design/tokens';
-import { andraNotering, skapaNotering, type NoteringForskjutning, type NoteringInmatning } from '@/lib/egenkontroll';
+import { noteringAndringForKo, noteringForKo, type NoteringForskjutning, type NoteringInmatning } from '@/lib/egenkontroll';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 import { nyttPunktId } from '@/lib/egenkontrollObservation';
 import {
   AVSIKT_ETIKETT, AVSIKT_STANDARD, NOTERING_ETIKETT_MAX, arTomEtikett, rensaEtikett, type Notering, type NoteringAvsikt, type NoteringVerktyg,
@@ -31,17 +32,26 @@ const fotoInmatning = (fotoId: string, p: FotoPlats): NonNullable<NoteringInmatn
 export type FotoPlats = NoteringForskjutning;
 
 /**
- * Var en notering sparas. Utelämnat = databasen (skapaNotering/andraNotering). Fotoarket innan fotot sparats (rita på fotot direkt) ger
- * utkast i minnet i stället — de läggs i kön när fotot sparas (lib/egenkontrollFotoUtkast.ts).
+ * Var en notering sparas. Utelämnat = KÖN (2026-12-09): noteringen sparas i telefonen först och skickas när nätet finns, med samma
+ * kontroller och samma klämda förskjutning som databasvägen (noteringForKo, noteringAndringForKo). Tom text = borttagen.
+ * Fotoarket innan fotot sparats (rita på fotot direkt) ger utkast i minnet i stället — de läggs i kön när fotot sparas
+ * (lib/egenkontrollFotoUtkast.ts).
  */
 export type NoteringLagring = {
   skapa: (i: NoteringInmatning) => Promise<void> | void;
-  andra: (id: string, nytt: { etikett: string; avsikt: NoteringAvsikt; forskjutning?: NoteringForskjutning }) => Promise<void> | void;
+  andra: (
+    n: Pick<Notering, 'id' | 'egenkontroll_id' | 'foto_id'>,
+    nytt: { etikett: string; avsikt: NoteringAvsikt; forskjutning?: NoteringForskjutning },
+  ) => Promise<void> | void;
 };
 
-export const DATABAS_LAGRING: NoteringLagring = {
-  skapa: async (i) => { await skapaNotering(i); },
-  andra: async (id, nytt) => { await andraNotering(id, nytt); },
+export const KO_LAGRING: NoteringLagring = {
+  skapa: async (i) => { await laggIEgenkontrollKo({ typ: 'notering', rundaId: i.egenkontrollId, ...noteringForKo(i) }); },
+  andra: async (n, nytt) => {
+    const a = noteringAndringForKo(nytt);
+    if (!a) await laggIEgenkontrollKo({ typ: 'noteringbort', rundaId: n.egenkontroll_id, noteringId: n.id, fotoId: n.foto_id });
+    else await laggIEgenkontrollKo({ typ: 'noteringandra', rundaId: n.egenkontroll_id, noteringId: n.id, fotoId: n.foto_id, ...a });
+  },
 };
 
 export type NoteringSheetProps =
@@ -78,7 +88,7 @@ export default function NoteringSheet(props: NoteringSheetProps) {
   const taBort = !arNy && tom;
   const kanKlicka = !sparar && (arNy ? !tom : taBort || (andrad && !tom));
 
-  const lagring = props.lagring ?? DATABAS_LAGRING;
+  const lagring = props.lagring ?? KO_LAGRING;
   const klar = async () => {
     if (!kanKlicka) return;
     setSparar(true);
@@ -93,7 +103,7 @@ export default function NoteringSheet(props: NoteringSheetProps) {
       } else {
         // En ny text är en ny ruta: på ett foto räknas platsen om och klämms mot bilden (samma funktion som renderar).
         const p = props.plats && !arTomEtikett(text) ? props.plats(rensaEtikett(text)) : null;
-        await lagring.andra(props.notering.id, {
+        await lagring.andra(props.notering, {
           etikett: text, avsikt,
           ...(p ? { forskjutning: p } : {}),
         });

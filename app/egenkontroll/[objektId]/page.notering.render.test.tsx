@@ -39,6 +39,7 @@ const hamtaRunda = vi.fn(async () => vyn);
 const hamtaNoteringar = vi.fn(async () => { if (noteringarFel) throw new Error('nat'); return noteringarSvar; });
 const skapaNotering = vi.fn(async (i: any) => ({ ...notering(i.id), etikett: i.etikett, avsikt: i.avsikt }));
 const andraNotering = vi.fn(async (_id: string, _n: any) => null as any);
+const taBortNotering = vi.fn(async (_id: string) => {});
 let kartProps: any = null;
 let rapportModell: any = null;
 let noteringarFel = false;
@@ -58,6 +59,7 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     hamtaNoteringar: () => hamtaNoteringar(),
     skapaNotering: (i: any) => skapaNotering(i),
     andraNotering: (id: string, n: any) => andraNotering(id, n),
+    taBortNotering: (id: string) => taBortNotering(id),
     hamtaKartkommentarer: async () => [],
     hamtaKontextmarkeringar: async () => [],
     hamtaVidaGrans: async () => ({ typ: 'ok' as const, gran: [[56.0, 14.0], [56.1, 14.1]] }),
@@ -100,6 +102,7 @@ vi.mock('../RapportDela', () => ({ default: (p: any) => { rapportModell = p.mode
 vi.mock('../GaTillYta', () => ({ default: () => null }));
 vi.mock('@/components/KartLagerMeny', () => ({ default: () => null }));
 
+import { egenkontrollKoPoster, korEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 import Sida from './page';
 
 let root: Root | null = null;
@@ -313,7 +316,7 @@ describe('Linje och Pil', () => {
 });
 
 describe('formularet sparar inte nagot halvt', () => {
-  it('ett sparfel stanger inte formularet, texten ligger kvar, och Försök igen skriver SAMMA rad (samma id)', async () => {
+  it('UTAN TÄCKNING (kön, 2026-12-09): formuläret stängs, noteringen syns på kartan, och SAMMA rad (samma id) skickas när nätet kommer', async () => {
     skapaNotering.mockRejectedValueOnce(new Error('Nätet föll bort'));
     await montera();
     await klick(knapp('Rita'));
@@ -321,12 +324,15 @@ describe('formularet sparar inte nagot halvt', () => {
     await klick(id('tryck-1'));
     await skriv(textfalt(), 'Stenmur');
     await klick(knapp('Klar'));
-    expect(document.body.textContent).toContain('Nätet föll bort');
-    expect(textfalt().value).toBe('Stenmur');
-    await klick(knapp('Klar'));
-    expect(skapaNotering).toHaveBeenCalledTimes(2);
-    expect(skapaNotering.mock.calls[1][0].id).toBe(skapaNotering.mock.calls[0][0].id);
     expect(textfalt()).toBeNull();
+    expect(skapaNotering).toHaveBeenCalledTimes(1);
+    const nid = skapaNotering.mock.calls[0][0].id;
+    expect(document.querySelector(`[data-testid="karta-not-${nid}"]`)).not.toBeNull();
+    expect((await egenkontrollKoPoster()).map((p) => [p.typ, p.fel])).toEqual([['notering', null]]);
+    await act(async () => { await korEgenkontrollKo(true); });
+    expect(skapaNotering).toHaveBeenCalledTimes(2);
+    expect(skapaNotering.mock.calls[1][0].id).toBe(nid);
+    expect(await egenkontrollKoPoster()).toEqual([]);
   });
 });
 
@@ -345,7 +351,7 @@ describe('att ändra en notering', () => {
     expect(andraNotering).toHaveBeenCalledWith('n1', { etikett: 'Stenmur, 3 m bred', avsikt: 'blev' });
   });
 
-  it('TOM TEXT: knappen heter "Ta bort" och går till andraNotering med tom text (som gör en DELETE) — inget felmeddelande', async () => {
+  it('TOM TEXT: knappen heter "Ta bort" och tar bort noteringen (via kön) — inget felmeddelande', async () => {
     await montera();
     await klick(id('karta-not-n1'));
     await skriv(textfalt(), '');
@@ -353,9 +359,8 @@ describe('att ändra en notering', () => {
     const ta = knapp('Ta bort');
     expect(ta.disabled).toBe(false);
     await klick(ta);
-    expect(andraNotering).toHaveBeenCalledTimes(1);
-    expect(andraNotering.mock.calls[0][0]).toBe('n1');
-    expect(andraNotering.mock.calls[0][1].etikett).toBe('');
+    expect(taBortNotering).toHaveBeenCalledWith('n1');
+    expect(andraNotering).not.toHaveBeenCalled();
     expect(skapaNotering).not.toHaveBeenCalled();
     expect(textfalt()).toBeNull();
   });

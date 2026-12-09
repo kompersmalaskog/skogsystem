@@ -10,10 +10,10 @@
 // Stubbhojd / Hansyn / Annat - de galler at bada hallen), foto (obligatoriskt vid Avvikelse),
 // kommentar (valfri). POSITIONEN ar ett kvitto, aldrig inmatning: den togs nar man tryckte.
 //
-// SPARORDNINGEN AR POANGEN, som i avvikelsen: bilden laddas upp FORST, raden skrivs DAREFTER
-// (CHECK:en kraver position, ton och typ), fotoraden SIST. Misslyckas ett steg stangs formularet
-// ALDRIG - det man fyllt i ligger kvar, och "Forsok igen" fortsatter dar det tog stopp i stallet for
-// att ladda upp bilden eller skriva raden en gang till. I skogen ar tackningen borta ofta.
+// SPARAS I TELEFONEN FORST (2026-12-09, som svaren och Foto-knappen): observationen, en andring och
+// en borttagning laggs i egenkontrollens ko (lib/egenkontrollKo.ts) och skickas nar natet finns. Arket
+// stangs direkt - utan tackning ar det inget fel. Ordningen pa servern ar kons: raden forst, fotot sedan
+// (ett foto vars rad inte finns an forsoker igen). Bara om TELEFONEN inte kan spara ligger arket kvar.
 //
 // BORTTAGNING ar en bekraftelse INUTI arket (aldrig confirm(), aldrig en dialog ovanpa arket).
 
@@ -21,13 +21,8 @@ import { useEffect, useRef, useState } from 'react';
 import Ark from '@/components/design/Ark';
 import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, INAKTIV, KNAPP, RADIE, TNUM, TYP, VIKT } from '@/lib/design/tokens';
-import {
-  andraObservation,
-  laggTillFoto,
-  skapaObservation,
-  taBortObservation,
-  type EgenkontrollPunkt,
-} from '@/lib/egenkontroll';
+import type { EgenkontrollPunkt } from '@/lib/egenkontroll';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 import {
   OBSERVATION_TON,
   OBSERVATION_TONER,
@@ -42,7 +37,7 @@ import {
   type ObservationTyp,
 } from '@/lib/egenkontrollObservation';
 import { positionSkalText } from '@/lib/egenkontrollFlode';
-import { byggSokvag, komprimeraBild, laddaUppFoto } from '@/lib/egenkontrollfoto';
+import { byggSokvag, komprimeraBild } from '@/lib/egenkontrollfoto';
 import { OBSERVATION_TON_FARG } from '@/lib/observationIkon';
 import type { LevandePosition } from './useMinPosition';
 
@@ -92,8 +87,6 @@ export default function ObservationSheet({
   const [tarBort, setTarBort] = useState(false);
   const [bekrafta, setBekrafta] = useState(false);
   const [fel, setFel] = useState<string | null>(null);
-  /** Misslyckade forsok - "Spara utan foto" visas forst efter ett omforsok, och aldrig vid en avvikelse. */
-  const [misslyckanden, setMisslyckanden] = useState(0);
 
   // POSITIONEN: den som togs vid trycket; saknades den, den forsta duglig fix som kommer. Sedan fast -
   // kvittot far inte flytta sig under en medan man skriver.
@@ -106,12 +99,8 @@ export default function ObservationSheet({
   }, [arNy, fast, pos.position]);
 
   const filRef = useRef<HTMLInputElement>(null);
-  // Ett id for hela forsoket: bildens sokvag bar det, och ett omforsok far inte skapa en ny rad.
+  // Observationens id: bildens sokvag bar det, och fotot hanger pa raden med samma id.
   const idRef = useRef<string>(observation?.id ?? nyttPunktId());
-  // Vad som redan ar gjort - sa "Forsok igen" fortsatter dar det tog stopp.
-  const steg = useRef<{ sokvag: string | null; radenKlar: boolean; fotoradKlar: boolean; borttagen: boolean }>({
-    sokvag: null, radenKlar: false, fotoradKlar: false, borttagen: false,
-  });
 
   // Objekt-URL:en ateranvands tills bilden byts, annars lacker den.
   useEffect(() => {
@@ -128,8 +117,6 @@ export default function ObservationSheet({
     setFel(null);
     try {
       setBild(await komprimeraBild(fil));
-      // En ny bild ar en ny fil: den som kanske redan laddats upp i ett misslyckat forsok galler inte langre.
-      if (!steg.current.fotoradKlar) steg.current.sokvag = null;
     } catch (err) {
       setFel(err instanceof Error ? err.message : 'Bilden kunde inte behandlas.');
     }
@@ -145,56 +132,36 @@ export default function ObservationSheet({
     !!bild;
   const kanSpara = krav.kan && andrad && !sparar && !tarBort;
 
-  /** utanFoto = besiktarens val efter att uppladdningen strulat; bara for ton som inte kraver bild. */
-  const spara = async (utanFoto: boolean) => {
+  const spara = async () => {
     if (!ton || !typ) return;
     setSparar(true);
     setFel(null);
     try {
       const id = idRef.current;
-
-      // 1. BILDEN FORST. Raden skrivs inte forran sokvagen finns.
-      if (bild && !utanFoto && !steg.current.sokvag) {
-        const sokvag = byggSokvag(egenkontrollId, id);
-        await laddaUppFoto(sokvag, bild);
-        steg.current.sokvag = sokvag;
+      const tid = new Date().toISOString();
+      if (arNy) {
+        if (!fast) throw new Error('Positionen saknas — hämta den innan du sparar.');
+        await laggIEgenkontrollKo({
+          typ: 'observation', rundaId: egenkontrollId, punktId: id, ton, obsTyp: typ, kommentar, lat: fast.lat, lng: fast.lng, tid,
+        });
+      } else if (
+        ton !== (observation?.status ?? null) || typ !== (observation?.avvikelse_typ ?? null) ||
+        kommentar.trim() !== (observation?.kommentar ?? '').trim()
+      ) {
+        await laggIEgenkontrollKo({ typ: 'obsandra', rundaId: egenkontrollId, punktId: id, ton, obsTyp: typ, kommentar });
       }
-      const sokvag = utanFoto ? null : steg.current.sokvag;
-
-      // 2. Raden.
-      if (!steg.current.radenKlar) {
-        if (arNy) {
-          if (!fast) throw new Error('Positionen saknas — hämta den innan du sparar.');
-          await skapaObservation({
-            id, egenkontrollId, ton, typ, kommentar, lat: fast.lat, lng: fast.lng, harFoto: !!sokvag,
-          });
-        } else {
-          await andraObservation(id, { ton, typ, kommentar, antalFoton: fotoUrler.length + (sokvag ? 1 : 0) });
-        }
-        steg.current.radenKlar = true;
+      if (bild) {
+        await laggIEgenkontrollKo({
+          typ: 'foto', rundaId: egenkontrollId, punktId: id, fotoId: crypto.randomUUID(), sokvag: byggSokvag(egenkontrollId, id),
+          buf: await bild.arrayBuffer(), mime: 'image/jpeg',
+          lat: arNy ? fast?.lat ?? null : observation?.lat ?? null, lng: arNy ? fast?.lng ?? null : observation?.lng ?? null,
+          tagen: tid, uppladdad: false,
+        });
       }
-
-      // 3. Fotoraden SIST.
-      if (sokvag && !steg.current.fotoradKlar) {
-        try {
-          await laggTillFoto({
-            egenkontrollId, punktId: id, sokvag,
-            lat: arNy ? fast?.lat ?? null : observation?.lat ?? null,
-            lng: arNy ? fast?.lng ?? null : observation?.lng ?? null,
-          });
-        } catch (err) {
-          // Raden finns redan. Sag det rakt ut - "Forsok igen" skriver bara fotoraden.
-          const orsak = err instanceof Error ? err.message : 'okänt fel';
-          throw new Error(`Observationen är sparad, men bilden kunde inte läggas till: ${orsak}`);
-        }
-        steg.current.fotoradKlar = true;
-      }
-
       onSparad();
     } catch (err) {
-      // Formularet stangs INTE. Allt inmatat ligger kvar.
-      setMisslyckanden((n) => n + 1);
-      setFel(err instanceof Error ? err.message : 'Kunde inte spara.');
+      // Bara om telefonen inte kan spara. Formularet stangs INTE - allt inmatat ligger kvar.
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
     } finally {
       setSparar(false);
     }
@@ -205,25 +172,20 @@ export default function ObservationSheet({
     setTarBort(true);
     setFel(null);
     try {
-      await taBortObservation(observation.id);
-      steg.current.borttagen = true;
+      await laggIEgenkontrollKo({ typ: 'obsbort', rundaId: egenkontrollId, punktId: observation.id });
       onSparad();
     } catch (err) {
-      setFel(err instanceof Error ? err.message : 'Kunde inte ta bort observationen.');
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
       setBekrafta(false);
     } finally {
       setTarBort(false);
     }
   };
 
-  /** Stang. Har raden hunnit skrivas men inte resten laser sidan om - annars saknas observationen i listan. */
   const stang = () => {
     if (sparar || tarBort) return;
-    if (steg.current.radenKlar || steg.current.borttagen) onSparad();
-    else onStang();
+    onStang();
   };
-
-  const visaSparaUtanFoto = misslyckanden >= 2 && !!bild && ton !== 'avvikelse' && !steg.current.radenKlar;
 
   return (
     <Ark
@@ -235,17 +197,12 @@ export default function ObservationSheet({
             <p style={{ margin: 0, ...TYP.meta, color: FARG.text2 }}>{krav.saknas}</p>
           )}
           <button
-            onClick={() => spara(false)}
+            onClick={() => spara()}
             disabled={!kanSpara}
             style={{ ...KNAPP.primar, ...(kanSpara ? {} : INAKTIV) }}
           >
-            {sparar ? 'Sparar…' : fel ? 'Försök igen' : arNy ? 'Spara observationen' : 'Spara ändringen'}
+            {sparar ? 'Sparar…' : arNy ? 'Spara observationen' : 'Spara ändringen'}
           </button>
-          {visaSparaUtanFoto && (
-            <button onClick={() => spara(true)} disabled={sparar} style={KNAPP.sekundar}>
-              Spara utan foto
-            </button>
-          )}
         </>
       }
     >

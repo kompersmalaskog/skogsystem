@@ -26,7 +26,7 @@ import {
   FOTO_ETIKETT_PAD_EM, FOTO_ETIKETT_RADHOJD_EM, FOTO_FORM, fotoKoordinaterGiltiga, fotoRitningTillKoordinater, ledarlinje, pilspets,
   planeraFotoEtiketter, skarmEtikettAndel, skarmEtikettPx, tryckTillUV, type FotoNoteringForm, type PlaceradFotoEtikett,
 } from '@/lib/egenkontrollFotoEtikett';
-import NoteringSheet, { DATABAS_LAGRING, type FotoPlats, type NoteringLagring } from './NoteringSheet';
+import NoteringSheet, { KO_LAGRING, type FotoPlats, type NoteringLagring } from './NoteringSheet';
 import RitaRad from './RitaRad';
 
 export type FotoNoteringYtaProps = {
@@ -69,7 +69,7 @@ function passa(box: Mal, nat: Mal): { x: number; y: number; b: number; h: number
   return { x: (box.w - b) / 2, y: (box.h - h) / 2, b, h };
 }
 
-export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, noteringar, noteringarFel = false, last, onStang, onAndrad, lagring = DATABAS_LAGRING, klarText, startText }: FotoNoteringYtaProps) {
+export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, noteringar, noteringarFel = false, last, onStang, onAndrad, lagring = KO_LAGRING, klarText, startText }: FotoNoteringYtaProps) {
   const [index, setIndex] = useState(Math.max(0, Math.min(start, foton.length - 1)));
   const [box, setBox] = useState<Mal | null>(null);
   const [nat, setNat] = useState<Record<string, Mal>>({});
@@ -208,7 +208,7 @@ export default function FotoNoteringYta({ egenkontrollId, foton, start, rubrik, 
     setSparar(true);
     setFel(null);
     try {
-      await lagring.andra(n.id, { etikett: n.etikett, avsikt: n.avsikt, forskjutning: { u: p.ankare.x, v: p.ankare.y / bildHojd, bildHojd, dx: k.dx, dy: k.dy, ruta: p.ruta } });
+      await lagring.andra(n, { etikett: n.etikett, avsikt: n.avsikt, forskjutning: { u: p.ankare.x, v: p.ankare.y / bildHojd, bildHojd, dx: k.dx, dy: k.dy, ruta: p.ruta } });
       await onAndrad();
     } catch (err) {
       setFel(err instanceof Error ? err.message : 'Etiketten gick inte att flytta.');

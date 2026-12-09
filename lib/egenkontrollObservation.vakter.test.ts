@@ -40,6 +40,8 @@ describe('ingen laser egenkontroll_punkt forbi lib/egenkontroll.ts', () => {
     for (const k of kedjor) {
       // Undantaget: fotoflödets observation skapas av kön (INSERT med appens id, en rad, alltid kalla 'observation').
       if (/\.insert\(/.test(k)) { expect(k).toMatch(/kalla:\s*'observation'/); expect(k).not.toMatch(/\.(update|delete|upsert)\(/); continue; }
+      // Och en borttagen observation (2026-12-09): DELETE bara på EN rad som ÄR en observation - aldrig en planpunkt.
+      if (/\.delete\(/.test(k)) { expect(k).toMatch(/\.eq\(\s*'id'/); expect(k).toMatch(/\.eq\(\s*'kalla',\s*'observation'\s*\)/); continue; }
       expect(k).toMatch(/\.update\(/);
       expect(k).toMatch(/\.eq\(\s*'id'/);
     }
