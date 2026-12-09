@@ -221,7 +221,15 @@ export default function MaskinRisker() {
               {arAdmin && l !== 'godkand' && (
                 <div data-testid="mr-lage" style={{ ...TYP.text, color: FARG.orange, marginBottom: AVSTAND.l }}>{LAGE_TEXT[l]}</div>
               )}
-              <RiskLista risker={arAdmin ? risker : allvarligaForst(risker)}
+              {arAdmin && risker.some(r => r.auto) && (
+                <div data-testid="mr-auto" style={{ marginBottom: AVSTAND.xl }}>
+                  <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>FRÅN SÄKERHETSBLADEN</div>
+                  <RiskLista risker={risker.filter(r => r.auto)} />
+                  <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.s }}>Räknas ur bladen i Kemikalier. En ny produkt kommer med av sig själv.</div>
+                </div>
+              )}
+              {arAdmin && risker.some(r => r.auto) && <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>NÄR NI ARBETAR</div>}
+              <RiskLista risker={arAdmin ? risker.filter(r => !r.auto) : allvarligaForst(risker)}
                 onAllvarlig={arAdmin && mindreKolumnFinns && !sparar ? (r, ja) => spara(valt, sattAllvarlig(b, r.nyckel, ja)) : undefined}
                 hoger={arAdmin ? (r) => (
                 <button type="button" data-testid={`mr-bort-${r.nyckel}`} disabled={sparar} onClick={() => spara(valt, taBort(b, r.nyckel))}
