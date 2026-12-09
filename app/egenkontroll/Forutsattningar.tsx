@@ -21,6 +21,8 @@ import { T } from '@/lib/listTema';
 import { DAGAR_FORE, type VaderSnapshot } from '@/lib/egenkontrollvader';
 import type { MaskinSnapshot } from '@/lib/egenkontroll';
 
+import KorningArk from './KorningArk';
+import { AVSTAND, TRAFFYTA, TYP } from '@/lib/design/tokens';
 import { bandText, grader, kallaText, mm, period, saknasKort, saknasLangt } from '@/lib/egenkontrollForutsattningar';
 
 function Rubrik({ children }: { children: React.ReactNode }) {
@@ -182,7 +184,10 @@ export default function Forutsattningar({
   /** true = dokumentet: alltid utfallt, ingen knapp, ingen ihagkomst. */
   kompakt,
   kordaMaskiner,
+  objektId,
 }: {
+  /** Ger raden "Så kördes trakten" (skiss tavla 4). Bara i rundvyn, aldrig i dokumentet. */
+  objektId?: string;
   /** Maskinerna som körde här enligt körspåret ("Giant 19–20 nov"). */
   kordaMaskiner?: KordRad[];
   vader: VaderSnapshot | null;
@@ -195,6 +200,7 @@ export default function Forutsattningar({
   // runda pa samma objekt borjar utfalld igen.
   const nyckel = `egenkontroll_forutsattningar_${rundaId}`;
   const [oppen, setOppen] = useState(true);
+  const [visaKorning, setVisaKorning] = useState(false);
 
   // Lases i en effekt, inte i useState-initieraren: servern har ingen
   // localStorage och ett annat startvarde dar ger hydreringsvarning.
@@ -259,6 +265,22 @@ export default function Forutsattningar({
       </button>
 
       {oppen && <Innehall vader={vader} maskiner={maskiner} korda={kordaMaskiner} />}
+      {oppen && objektId && (
+        <button
+          onClick={() => setVisaKorning(true)}
+          data-testid="sa-kordes-trakten"
+          style={{
+            display: 'flex', alignItems: 'center', gap: AVSTAND.s, width: '100%', minHeight: TRAFFYTA.min,
+            marginTop: AVSTAND.s, padding: 0, border: 'none', borderTop: `0.5px solid ${T.sep}`,
+            background: 'transparent', color: T.t1, fontFamily: T.ff, ...TYP.text, textAlign: 'left',
+          }}
+        >
+          <span style={{ flex: 1 }}>Så kördes trakten</span>
+          <span style={{ ...TYP.meta, color: T.t2 }}>dag för dag</span>
+          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 22, color: T.t2 }}>chevron_right</span>
+        </button>
+      )}
+      {visaKorning && objektId && <KorningArk objektId={objektId} vader={vader} onStang={() => setVisaKorning(false)} />}
     </div>
   );
 }

@@ -1198,7 +1198,7 @@ export default function EgenkontrollRundaPage() {
 
       {/* Forutsattningarna ses en gang och scrollas bort - aldrig nere vid svarsknapparna (se filhuvudet i Forutsattningar.tsx). */}
       {!gaTill && (
-        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} kordaMaskiner={maskinRader(vy.maskinerPaTrakten)} />
+        <Forutsattningar vader={vy.egenkontroll.vader} maskiner={vy.egenkontroll.maskiner} rundaId={vy.egenkontroll.id} kordaMaskiner={maskinRader(vy.maskinerPaTrakten)} objektId={objektId} />
       )}
 
       {/* RUNDANS KOMMENTAR: texten syns, ett tryck oppnar arket. En klar runda visar den skrivskyddad (ingen text = ingen rad). */}
