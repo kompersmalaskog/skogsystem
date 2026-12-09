@@ -79,6 +79,8 @@ export const VYER: Vy[] = [
   { id: 'atgarder', namn: 'Åtgärder', href: '/atgarder', ikon: 'build', grupp: 'maskiner', bara: 'admin', aven: 'skyddsombud', marke: 'atgarder', del: 'arbetsmiljo', sokord: ['arbetsmiljö', 'skyddsrond', 'fel', 'stopp', 'maskinkoll'] },
   // Om något händer: 112, larmplatsen, tre steg per situation, rapportera tillbud. Står också fast under sökfältet på startsidan.
   { id: 'om-nagot-hander', namn: 'Om något händer', href: '/om-nagot-hander', ikon: 'emergency', grupp: 'maskiner', del: 'arbetsmiljo', sokord: ['112', 'olycka', 'tillbud', 'brand', 'skada', 'nödnummer', 'larm', 'första hjälpen', 'kraftledning', 'instruktion', 'så gör vi', 'hydraulslang', 'slang', 'trailer', 'lasta', 'bärga', 'bärgning', 'motorsåg', 'svetsa', 'brant'] },
+  // Säker hemkomst: vem är ute nu, larmet när någon inte kommit hem, och kopplingen av Apple Watch-appen (klocka/).
+  { id: 'hemkomst', namn: 'Säker hemkomst', href: '/hemkomst', ikon: 'home', grupp: 'maskiner', sokord: ['hemkomst', 'ensamarbete', 'klocka', 'apple watch', 'larm', 'hemma', 'ute'] },
   // Riskbedömning per maskintyp (AFS 2023:1): admin godkänner varje år, föraren läser riskerna för sin maskin.
   { id: 'riskbedomning', namn: 'Riskbedömning', href: '/riskbedomning', ikon: 'health_and_safety', grupp: 'maskiner', del: 'arbetsmiljo', sokord: ['risk', 'risker', 'arbetsmiljö', 'säkerhet', 'motorsåg'] },
   // Skyddsronden: arbetsledningen och skyddsombudet en gång om året (AFS 2023:1). Brister blir åtgärder.

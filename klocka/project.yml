@@ -1,0 +1,83 @@
+# Säker hemkomst — iPhone-appen (Telefon/) med Apple Watch-appen (Klocka/) inbäddad. Delad kod i Delat/.
+# Genereras med XcodeGen:  brew install xcodegen && cd klocka && xcodegen generate && open Hemkomst.xcodeproj
+# Byggs i molnet av .github/workflows/klocka.yml (Martin har Windows). Servern: app/api/hemkomst/* i Skogsystem.
+#
+#  iPhone:  märker när föraren kommer hem (zon runt hembasen) och när hen går från maskinen (zon runt maskinen), startar klockans vakt.
+#  Klockan: Jag går ut (dagar utan maskin), Motorsåg / Farligt jobb, och vakten — tyst så länge föraren rör sig, frågar "Allt bra?"
+#           efter 3 minuter helt stilla och larmar själv om ingen svarar. Vakten kör som ett träningspass (HealthKit) för att få
+#           köra i bakgrunden.
+name: Hemkomst
+options:
+  bundleIdPrefix: se.kompersmalaskog
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${HEMKOMST_TEAM_ID}
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Hemkomst:
+    type: application
+    platform: iOS
+    sources:
+      - Delat
+      - Telefon
+    dependencies:
+      - target: HemkomstKlocka
+    entitlements:
+      path: Telefon/Hemkomst.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    info:
+      path: Telefon/Info.plist
+      properties:
+        CFBundleDisplayName: Skogsystem
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [location]
+        NSLocationWhenInUseUsageDescription: "Appen märker när du kommer hem och när du går från maskinen, så att ingen behöver trycka."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Välj Alltid: då märker appen när du kommer hem och när du går från maskinen, också när den är stängd."
+        NSMotionUsageDescription: "Appen märker när du åker bil, så att du inte larmas medan du kör hem."
+        NSHealthShareUsageDescription: "Används för att starta klockans vakt när du går från maskinen."
+        NSHealthUpdateUsageDescription: "Används för att starta klockans vakt när du går från maskinen."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.skogsystem
+        PRODUCT_NAME: Hemkomst
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  HemkomstKlocka:
+    type: application
+    platform: watchOS
+    sources:
+      - Delat
+      - Klocka
+    entitlements:
+      path: Klocka/HemkomstKlocka.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    info:
+      path: Klocka/Info.plist
+      properties:
+        CFBundleDisplayName: Skogsystem
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: se.kompersmalaskog.skogsystem
+        WKRunsIndependentlyOfCompanionApp: true
+        WKBackgroundModes: [workout-processing]
+        NSLocationWhenInUseUsageDescription: "Positionen skickas med larmet, så att den som får det vet var du är."
+        NSHealthShareUsageDescription: "Vakten körs som ett träningspass så att klockan kan känna efter rörelse medan du jobbar."
+        NSHealthUpdateUsageDescription: "Vakten körs som ett träningspass så att klockan kan känna efter rörelse medan du jobbar."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.kompersmalaskog.skogsystem.watchkitapp
+        PRODUCT_NAME: HemkomstKlocka
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
