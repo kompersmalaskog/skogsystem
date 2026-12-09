@@ -12,7 +12,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { extractText, getDocumentProxy } from 'unpdf';
-import { hKoder } from './kemikalier';
+import { gransvarde, hKoder } from './kemikalier';
 
 /** Etiketten läses och bladet söks med en snabb modell; går den inte att nå provas nästa. Ändras med KEMIKALIE_MODELL. */
 export const MODELLER = ['claude-sonnet-5-5', 'claude-sonnet-4-5', 'claude-sonnet-4-20250514'] as const;
@@ -209,7 +209,7 @@ export async function pdfText(b: Uint8Array): Promise<string> {
   } catch { return ''; }
 }
 
-export type Fynd = { pdf: Uint8Array; url: string; namnStammer: boolean; koder: string[] };
+export type Fynd = { pdf: Uint8Array; url: string; namnStammer: boolean; koder: string[]; gransvarde: boolean | null };
 
 /** Första länken som är en riktig PDF och ett säkerhetsdatablad. En där namnet syns går före en där det inte gör det. */
 export async function valjBlad(urler: readonly string[], namn: string, hamta: Hamta = fetch, las: (b: Uint8Array) => Promise<string> = pdfText): Promise<Fynd | null> {
@@ -220,8 +220,8 @@ export async function valjBlad(urler: readonly string[], namn: string, hamta: Ha
     const text = await las(pdf);
     const k = kontrolleraText(text, namn);
     if (!k.arSdb) continue;
-    if (k.namnStammer) return { pdf, url: u, namnStammer: true, koder: hKoder(text) };
-    reserv ??= { pdf, url: u, namnStammer: false, koder: hKoder(text) };
+    if (k.namnStammer) return { pdf, url: u, namnStammer: true, koder: hKoder(text), gransvarde: gransvarde(text) };
+    reserv ??= { pdf, url: u, namnStammer: false, koder: hKoder(text), gransvarde: gransvarde(text) };
   }
   return reserv;
 }
