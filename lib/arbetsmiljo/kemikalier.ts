@@ -214,7 +214,7 @@ export function allaHKoder(text: string): string[] {
   return [...ut].sort((a, b) => a.localeCompare(b, 'sv', { numeric: true }));
 }
 
-export type FaraSlag = 'cancer' | 'allergi' | 'gift' | 'brand' | 'miljo';
+export type FaraSlag = 'cancer' | 'allergi' | 'gift' | 'fratande' | 'lungor' | 'brand' | 'dasig' | 'miljo';
 export type Fara = { slag: FaraSlag; titel: string; gora: string; allvarlig: boolean; koder: string[] };
 
 const FAROR: ReadonlyArray<{ slag: FaraSlag; titel: string; gora: string; allvarlig: boolean; test: (nr: number) => boolean }> = [
@@ -224,8 +224,17 @@ const FAROR: ReadonlyArray<{ slag: FaraSlag; titel: string; gora: string; allvar
     test: n => n === 317 || n === 334 },
   { slag: 'gift', titel: 'Giftig', gora: 'Läs säkerhetsbladet innan du använder den.', allvarlig: true,
     test: n => [300, 301, 310, 311, 330, 331, 370, 372].includes(n) },
+  // FRÄTANDE, LUNGOR, DÅSIG (2026-12-09). Utan dem stod bensinen och dieseln utan något om att de är farliga att få i lungorna,
+  // och sprayer utan något om ångorna. H304 och H336 är inte allvarliga i listan: nästan varje olja har H304, och en orange rad på
+  // varje olja vore brus. De står i produkten och i riskbedömningen.
+  { slag: 'fratande', titel: 'Frätande – skadar hud och ögon', gora: 'Skyddsglasögon och handskar. Ha vatten nära till hands att skölja med.', allvarlig: true,
+    test: n => n === 314 || n === 318 },
+  { slag: 'lungor', titel: 'Farlig om den sväljs och kommer ner i lungorna', gora: 'Sug aldrig upp bränsle eller olja med munnen. Har någon svalt den: framkalla inte kräkning, ring 112.', allvarlig: false,
+    test: n => n === 304 },
   { slag: 'brand', titel: 'Brandfarlig', gora: 'Ingen gnista eller öppen eld i närheten.', allvarlig: false,
     test: n => n >= 220 && n <= 228 },
+  { slag: 'dasig', titel: 'Ångorna kan göra dig dåsig', gora: 'Använd den utomhus eller med dörren öppen.', allvarlig: false,
+    test: n => n === 336 },
   { slag: 'miljo', titel: 'Farlig för vatten och fisk', gora: 'Spill i marken ska tas upp.', allvarlig: false,
     test: n => n === 400 || n === 410 || n === 411 },
 ];
