@@ -150,16 +150,22 @@ describe('ett fel som INTE läkt står i svaret', () => {
     vi.setSystemTime(new Date(NU))
     rita({ status: STATUS.map((r) => (r.id === 'parkerade_filer' ? { ...r, status: 'LARM', larmAntal: 1, sammanfattning: 'LARM OIMPORTERADE FILER i _vanta_stor_hpr: 5 st' } : r)) })
     expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
-    expect(q('[data-problem="kontroll:parkerade_filer"]')!.textContent).toContain('Parkerade filer: OIMPORTERADE FILER i _vanta_stor_hpr: 5 st')
+    expect(q('[data-problem="kontroll:parkerade_filer"]')!.textContent).toContain('Filer väntar i en parkeringsmapp')
+    // Importdatorns egen text står inte i svaret, bara bakom "Visa detaljer" i kortet.
+    expect(q('[data-testid="svar"]')!.textContent).not.toContain('OIMPORTERADE')
     expect(kort()).toEqual(['kontroller'])
-    expect(q('[data-kontroll="parkerade_filer"]')!.dataset.lage).toBe('larm')
+    const rad = q('[data-kontroll="parkerade_filer"]')!
+    expect(rad.dataset.lage).toBe('larm')
+    expect(rad.querySelector('[data-testid="detaljer"]')!.textContent).toContain('OIMPORTERADE FILER i _vanta_stor_hpr: 5 st')
   })
 
-  it('obekräftade lass: problemraden, och lasskortet står uppe så de går att granska', () => {
+  it('obekräftade lass: ingen röd prick, "1 sak att göra nedan", och lasskortet står uppe så de går att granska', () => {
     vi.setSystemTime(new Date(NU))
     rita({ lass: { antal: 19, m3: 380 } })
-    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
-    expect(q('[data-problem="lass:obekraftade"]')!.textContent).toContain('19 lass väntar på granskning')
+    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('Allt fungerar')
+    expect(q('[data-testid="svar"]')!.dataset.niva).toBe('gron')
+    expect(q('[data-problem="lass:obekraftade"]')).toBeNull()
+    expect(q('[data-testid="svar-uppgifter"]')!.textContent).toBe('1 sak att göra nedan')
     expect(kort()).toEqual(['skotarlass'])
   })
 })

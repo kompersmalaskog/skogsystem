@@ -8,8 +8,9 @@
 //   import_fel + filloggen ett fel tills det LÄKT (lib/datahalsa/lakt). Avvisade dubbletter är aldrig fel.
 //   kontrollerna           en kontroll som larmar eller inte gick att köra, eller att de inte körts på KONTROLLER_GAMLA_TIM timmar.
 //   invarianterna          bara när något finns (mer än 24 h motortid, dubbletter, tomgång som inte går ihop).
-//   koordinater            bara när något finns.
-//   obekräftade lass       bara när något finns.
+//   koordinater            ALDRIG ett fel — en UPPGIFT (Martin 2026-12-09, "larma bara när något är trasigt").
+//   obekräftade lass       ALDRIG ett fel — en UPPGIFT.
+//   trakt på flera VO      inget alls: skadan (km 0) fångas redan av koordinatkontrollen, och larmet kunde aldrig gå över.
 //   maskinernas leverans   ALDRIG ett fel (tystnad kan vara semester) — bara om den inte går att läsa.
 //   LÄSFEL                 alltid ett problem ("Kunde inte kontrollera X"), aldrig "Allt fungerar".
 //
@@ -57,6 +58,8 @@ export type FelNuIn = {
 
 export type FelNu = {
   problem: Problem[]
+  /** Saker någon ska GÖRA men som inte är trasiga (dagar utan koordinat, lass att granska). Räknas aldrig i beskedet eller pricken. */
+  uppgifter: Problem[]
   /** Importfelen bedömda — null när underlaget inte gick att läsa. */
   importfel: (FelBedomning & { nuSerier: FelSerie[]; laktaSerier: FelSerie[]; gamlaSerier: FelSerie[]; ofarliga: number }) | null
 }
@@ -93,6 +96,7 @@ export function laktText(s: FelSerie): string {
 
 export function felNu(d: FelNuIn): FelNu {
   const problem: Problem[] = []
+  const uppgifter: Problem[] = []
   const lasfel = (id: string, sektion: SektionId, vad: string) =>
     problem.push({ id: `las:${id}`, sektion, text: `Kunde inte kontrollera ${vad}`, gor: null, lasfel: true })
 
@@ -132,17 +136,13 @@ export function felNu(d: FelNuIn): FelNu {
       })
     }
     for (const k of kontroller) {
+      // Svaret säger vad som är fel i vanlig svenska och vad man gör. Importdatorns egen text står bara i kortet, bakom "Visa detaljer".
       if (k.lage === 'larm') {
-        const fler = k.rader.length > 1 ? ` (och ${k.rader.length - 1} till)` : ''
-        problem.push({
-          id: `kontroll:${k.id}`, sektion: 'kontroller',
-          text: `${k.namn}: ${k.rader[0] ?? 'larmar'}${fler}`,
-          gor: VAD_GOR_KONTROLL[k.id] ?? null, lasfel: false,
-        })
+        problem.push({ id: `kontroll:${k.id}`, sektion: 'kontroller', text: k.klartext ?? `${k.namn} larmar`, gor: VAD_GOR_KONTROLL[k.id] ?? null, lasfel: false })
       } else if (k.lage === 'okand') {
         problem.push({
-          id: `kontroll:${k.id}`, sektion: 'kontroller', text: `${k.namn}: kunde inte kontrolleras`,
-          gor: 'Körs igen vid nästa kontroll på importdatorn.', lasfel: false,
+          id: `kontroll:${k.id}`, sektion: 'kontroller', text: k.klartext ?? `${k.namn}: kunde inte kontrolleras`,
+          gor: 'Den körs igen vid nästa kontroll (06:30 och 18:30). Står det kvar då är kontrollen trasig och behöver lagas.', lasfel: false,
         })
       }
     }
@@ -179,30 +179,28 @@ export function felNu(d: FelNuIn): FelNu {
     if (i.tomgang > 0) problem.push({ id: 'inv:tomgang', sektion: 'invarianter', text: `${pl(i.tomgang, 'rad', 'rader')} där tomgången inte går ihop med motortiden`, gor: 'Raderna behöver räknas om på importdatorn.', lasfel: false })
   }
 
-  // ── Objekt utan koordinat ──
+  // ── Uppgifter: syns som Att göra, aldrig som fel. Ett läsfel är fortfarande ett problem (aldrig tyst). ──
   if (d.koordinat.fel || !d.koordinat.data) {
     lasfel('koordinat', 'koordinat', 'objektens koordinater')
-  } else {
-    const k = d.koordinat.data
-    if (k.koordlosa > 0) problem.push({ id: 'koord:losa', sektion: 'koordinat', text: `${pl(k.koordlosa, 'arbetsdag', 'arbetsdagar')} på objekt utan koordinat — km blir 0 i lönen`, gor: 'Lägg in koordinat på objektet. Se dagarna nedan.', lasfel: false })
-    if (k.dupTrakt > 0) problem.push({ id: 'koord:dup', sektion: 'koordinat', text: `${pl(k.dupTrakt, 'trakt', 'trakter')} ligger på flera VO-nummer`, gor: 'Koordinaten kan tappas när numret byts. Se trakterna nedan.', lasfel: false })
+  } else if (d.koordinat.data.koordlosa > 0) {
+    const n = d.koordinat.data.koordlosa
+    uppgifter.push({ id: 'koord:losa', sektion: 'koordinat', text: `${pl(n, 'arbetsdag', 'arbetsdagar')} saknar koordinat`, gor: 'Lägg in koordinat på objektet, annars blir km 0 i lönen.', lasfel: false })
   }
 
-  // ── Obekräftade lass ──
   if (d.lass.fel || !d.lass.data) {
     lasfel('lass', 'skotarlass', 'skotarens lass')
   } else if (d.lass.data.antal > 0) {
-    problem.push({
+    uppgifter.push({
       id: 'lass:obekraftade', sektion: 'skotarlass',
-      text: `${pl(d.lass.data.antal, 'lass', 'lass')} väntar på granskning — ${d.lass.data.m3} m³ räknas inte som skotat`,
-      gor: 'Bekräfta, slå ihop eller stryk dem nedan.', lasfel: false,
+      text: `${pl(d.lass.data.antal, 'lass', 'lass')} att granska`,
+      gor: `Bekräfta, slå ihop eller stryk dem. Tills dess räknas ${d.lass.data.m3} m³ inte som skotat.`, lasfel: false,
     })
   }
 
   // ── Maskinernas leverans: bara läsbarheten ──
   if (d.leverans.fel) lasfel('leverans', 'leverans', 'maskinernas leverans')
 
-  return { problem, importfel }
+  return { problem, uppgifter, importfel }
 }
 
 export type BeskedNiva = 'laddar' | 'gron' | 'gul' | 'rod' | 'okant'

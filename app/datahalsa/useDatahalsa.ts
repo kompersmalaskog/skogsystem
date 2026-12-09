@@ -123,6 +123,8 @@ export type Datahalsa = {
   lass: Sektion<LassData>
   /** Det som är fel just nu, en rad per problem — samma lista som beskedet räknar. */
   problem: Problem[]
+  /** Det någon ska göra men som inte är trasigt (koordinater, lass att granska). Aldrig i beskedet eller pricken. */
+  uppgifter: Problem[]
   /** Importfelen bedömda med läkt-regeln (null medan det laddar eller när underlaget inte gick att läsa). */
   importfel: FelNu['importfel']
   besked: Besked
@@ -574,7 +576,8 @@ export function useDatahalsa(): Datahalsa {
     maskinNamn: (id) => maskinNamnMap.get(id.toUpperCase()) ?? id,
   }), [laddar, status, filer, importFel, invarianter, koordinatLarm, lass, leverans.fel, maskinNamnMap])
   const problem = bedomt?.problem ?? []
+  const uppgifter = bedomt?.uppgifter ?? []
   const besked: Besked = beskedAv(problem, laddar)
 
-  return { filer, leverans, invarianter, status, importFel, koordinatLarm, lass, problem, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
+  return { filer, leverans, invarianter, status, importFel, koordinatLarm, lass, problem, uppgifter, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
 }

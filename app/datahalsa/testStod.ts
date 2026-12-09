@@ -89,10 +89,11 @@ export function byggDatahalsa(o: Over = {}): Datahalsa {
     maskinNamn: (id) => namn.get(id.toUpperCase()) ?? id,
   })
   const problem = bedomt?.problem ?? []
+  const uppgifter = bedomt?.uppgifter ?? []
   return {
     filer, leverans, invarianter, importFel, koordinatLarm, lass,
     status: { ...status, tabellSaknas: false },
-    problem, importfel: bedomt?.importfel ?? null, besked: beskedAv(problem, laddar),
+    problem, uppgifter, importfel: bedomt?.importfel ?? null, besked: beskedAv(problem, laddar),
     lasOm: o.lasOm ?? (() => {}), lasOmLass: o.lasOmLass ?? (() => {}),
   }
 }
