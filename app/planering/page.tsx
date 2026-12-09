@@ -361,7 +361,8 @@ import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/k
 import { harXY } from '../../lib/karta/typer'
 import { laggTillKartaGrund } from '../../lib/karta/kartaGrund'
 import { byggKartaStil } from '../../lib/karta/kartaStil'
-import { arPolygonRitning, narFirstaPunkten, nyGransOmrade, nyLinje, nyPil, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning } from '../../lib/karta/ritning'
+import { arPolygonRitning, narFirstaPunkten, nyGransOmrade, nyLinje, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning } from '../../lib/karta/ritning'
+import { skapaRitKlick } from '../../lib/karta/ritKlick'
 import { byggMarkorFeatures, markersLayerSpec, markersPrickSpec, markersHitSpec, markersKorvyLabelSpec } from '../../lib/karta/markorLager'
 import { MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
 import { vinnandeKategoriForKarta } from '../../lib/karta/klickKarta'
@@ -5015,49 +5016,11 @@ export default function PlannerPage() {
     }
 
     // --- Symbol/pil-placering via MapLibre click ---
-    const onClick = tillatIRitlage((e: any) => {
-      if (larmPlacering) {
-        const { lat, lng } = e.lngLat;
-        setInfoLarmLat(lat.toFixed(6));
-        setInfoLarmLng(lng.toFixed(6));
-        setInfoLarmKalla('egen');
-        setLarmPlacering(false);
-        // Startades flytten från kartan? Stanna kvar där så man ser märket flytta.
-        if (larmPlaceringFromRef.current === 'trakt') setTraktOpen(true);
-        if (navigator.vibrate) navigator.vibrate(30);
-        return;
-      }
-      if (!isDrawingMode && (selectedSymbol || (isArrowMode && arrowType))) {
-        const lngLat = e.lngLat;
-        const svgPos = latLonToSvg(lngLat.lat, lngLat.lng);
-
-        if (selectedSymbol) {
-          // EN väg för all symbolplacering (körvyns räknare, plusraden, långtryck, tryck på kartan): placeraSymbol i handlers-blocket.
-          // Den lägger markören där trycket träffade (exakt — inget förskjutet över fingret), ger kvitto i körvyn / antal-frågan i planeringen.
-          placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);
-          return;
-        }
-
-        if (isArrowMode && (arrowType === KORUPP_TYP || arrowType === TRAD_TYP)) return;   // kör upp och fällträd sätts med TVÅ tryck (useTvaTryck): start och slut
-        if (isArrowMode && arrowType) {
-          saveToHistory([...markers]);
-          const arrowLL = svgToLatLon(svgPos.x, svgPos.y);
-          const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL);   // geo sparas direkt (nya pilar) — x/y behålls för bakåtkomp.
-          setMarkers((prev: any[]) => [...prev, newArrow]);
-          setIsArrowMode(false);
-          setArrowType(null);
-          return;
-        }
-      }
-
-      if (!isDrawingMode) {
-        if (!justEndedDrag.current && markerMenuOpen) {
-          setMarkerMenuOpen(null);
-        }
-        return;
-      }
-      // Klick-till-punkt hanteras inte här längre — hanteras i onPointerUp som fallback
-    });
+    const onClick = tillatIRitlage(skapaRitKlick({
+      larmPlacering, isDrawingMode, selectedSymbol, isArrowMode, arrowType, tvaTryckTyper: [KORUPP_TYP, TRAD_TYP], markers, markerMenuOpen,
+      justEndedDrag, larmPlaceringFromRef, placeraSymbolRef, latLonToSvg, svgToLatLon, saveToHistory, setMarkers,
+      setInfoLarmLat, setInfoLarmLng, setInfoLarmKalla, setLarmPlacering, setTraktOpen, setIsArrowMode, setArrowType, setMarkerMenuOpen,
+    }));
 
     // --- Freehand drawing via DOM events ---
     let lastScreenX = 0;
