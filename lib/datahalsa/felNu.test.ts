@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GOR_VANTAR_PA_DATORN, KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
 import type { FilIn, ImportFelIn } from './lakt'
-import type { StatusRad } from './status'
+import { MOLNKONTROLLER, MOLNKONTROLLER_GAMLA_TIM, type StatusRad } from './status'
 
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '__fixtures__', 'importfel_prod_2026-11-25.json'), 'utf8')) as {
   nu: string; fel: ImportFelIn[]; filer: FilIn[]
@@ -111,7 +111,9 @@ describe('kontrollerna på importdatorn', () => {
   it('en kontroll som inte gick att köra är ett problem', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('stammar_utan_stockar', { status: 'OKÄND', sammanfattning: 'RPC gav timeout' }) } }))
     expect(r.problem.map((p) => p.text)).toEqual(['Stammarna kunde inte kontrolleras'])
-    expect(r.problem[0].gor).toMatch(/körs igen vid nästa kontroll/)
+    // Stammarna kontrolleras i molnet varje timme: de hör till "Stämmer siffrorna?".
+    expect(r.problem[0].gor).toMatch(/körs igen om en timme/)
+    expect(r.problem[0].sektion).toBe('invarianter')
     // Importdatorns egen text står aldrig i svaret.
     expect(JSON.stringify(r.problem)).not.toMatch(/RPC|timeout/)
   })
@@ -131,12 +133,30 @@ describe('kontrollerna på importdatorn', () => {
     expect(felNu(friskt({ status: { fel: null, data: avvik } })).problem.map((p) => p.gor)).toEqual(['Kör deploy_import.ps1 på importdatorn.'])
   })
   it(`inte körda på ${KONTROLLER_GAMLA_TIM} timmar: ett problem, också när raderna säger OK`, () => {
-    const gamla = STATUS.map((r) => (r.id === 'import_live' ? r : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
+    const gamla = STATUS.map((r) => (r.id === 'import_live' || MOLNKONTROLLER.includes(r.id) ? r : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
     const r = felNu(friskt({ status: { fel: null, data: gamla } }))
     expect(r.problem.map((p) => p.text)).toEqual(['Kontrollerna på importdatorn har inte körts sedan 22 nov 20:02'])
     // precis innanför gränsen: inget problem
-    const farska = STATUS.map((x) => (x.id === 'import_live' ? x : { ...x, kordTid: new Date(NU - (KONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() }))
+    const farska = STATUS.map((x) => (x.id === 'import_live' || MOLNKONTROLLER.includes(x.id) ? x : { ...x, kordTid: new Date(NU - (KONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() }))
     expect(felNu(friskt({ status: { fel: null, data: farska } })).problem).toEqual([])
+  })
+  it('molnets kontroller räknas inte som att importdatorn har kört', () => {
+    // Datorn av sedan 22 nov, molnet körde nyss: datorn är fortfarande ett problem.
+    const data = STATUS.map((r) => (r.id === 'import_live' ? r : MOLNKONTROLLER.includes(r.id) ? { ...r, kordTid: new Date(NU - 60_000).toISOString() } : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
+    expect(felNu(friskt({ status: { fel: null, data } })).problem.map((p) => p.id)).toEqual(['kontroller:gamla'])
+  })
+  it(`molnets kontroller som inte körts på ${MOLNKONTROLLER_GAMLA_TIM} timmar: "Siffrorna har inte kontrollerats"`, () => {
+    const data = STATUS.map((r) => (MOLNKONTROLLER.includes(r.id) ? { ...r, kordTid: new Date(NU - (MOLNKONTROLLER_GAMLA_TIM * 3_600_000 + 60_000)).toISOString() } : r))
+    const r = felNu(friskt({ status: { fel: null, data } }))
+    expect(r.problem.map((p) => p.id)).toEqual(['siffror:gamla'])
+    expect(r.problem[0].text).toMatch(/^Siffrorna har inte kontrollerats sedan /)
+    expect(r.problem[0].sektion).toBe('invarianter')
+    const innanfor = STATUS.map((x) => (MOLNKONTROLLER.includes(x.id) ? { ...x, kordTid: new Date(NU - (MOLNKONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() } : x))
+    expect(felNu(friskt({ status: { fel: null, data: innanfor } })).problem).toEqual([])
+  })
+  it('molnet larmar: sortimentet hamnar under "Stämmer siffrorna?" med vad man gör', () => {
+    const r = felNu(friskt({ status: { fel: null, data: medStatus('fakt_sortiment_mot_stock', { status: 'LARM', larmAntal: 1, sammanfattning: 'FAKT_SORTIMENT MOT STOCK 123 X: …' }) } }))
+    expect(r.problem).toMatchObject([{ id: 'kontroll:fakt_sortiment_mot_stock', sektion: 'invarianter', text: 'Sortimentet stämmer inte med stockarna', gor: 'Sortimentet för objektet behöver byggas om.' }])
   })
   it('den gamla samlingsraden gap_check är aldrig ett problem', () => {
     const med = [...STATUS, { id: 'gap_check', kordTid: '2026-11-25T09:33:20Z', status: 'LARM', larmAntal: 101, sammanfattning: 'LARM gammalt' }]

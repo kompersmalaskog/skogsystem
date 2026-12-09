@@ -153,8 +153,30 @@ export function arOfarligSmutsRad(rad: string): boolean {
   return poster.length > 0 && poster.every((p) => p.startsWith('??') && !/\.(py|ps1|ts|js)"?$/i.test(p.replace(/^\?\?\s*/, '')))
 }
 
-/** Importdatorns kontroller i fast ordning. import_live och den gamla samlingsraden hör inte hit. */
+/**
+ * Kontroller som molnet kör (pg_cron datahalsa_siffror_kontroll, varje timme, migration 20261209102106).
+ * De hör till "Stämmer siffrorna?", inte till importdatorns kort, och räknas inte när vi frågar om datorn har kört.
+ */
+export const MOLNKONTROLLER: readonly string[] = ['stammar_utan_stockar', 'fakt_sortiment_mot_stock']
+/** Molnet kör varje timme. Tre missade körningar = kontrollen står still. */
+export const MOLNKONTROLLER_GAMLA_TIM = 3
+
+/** Molnets kontroller, i fast ordning. */
+export function molnKontrollRader(alla: readonly StatusRad[]): KontrollVy[] {
+  return kontrollVyer(alla.filter((r) => MOLNKONTROLLER.includes(r.id)))
+}
+
+/** Senaste körningen bland molnets kontroller. */
+export function molnKontrollerSenastKord(alla: readonly StatusRad[]): string | null {
+  return senastKord(alla.filter((r) => MOLNKONTROLLER.includes(r.id)))
+}
+
+/** Importdatorns kontroller i fast ordning. import_live, den gamla samlingsraden och molnets kontroller hör inte hit. */
 export function kontrollRader(alla: readonly StatusRad[]): KontrollVy[] {
+  return kontrollVyer(alla.filter((r) => !MOLNKONTROLLER.includes(r.id)))
+}
+
+function kontrollVyer(alla: readonly StatusRad[]): KontrollVy[] {
   const kvar = alla.filter((r) => r.id !== IMPORT_LIVE && r.id !== GAMMAL_SAMLINGSRAD)
   const kanda = KONTROLLER.flatMap((k) => {
     const rad = kvar.find((r) => r.id === k.id)
@@ -176,6 +198,10 @@ export function kontrollRader(alla: readonly StatusRad[]): KontrollVy[] {
 
 /** Senaste körningen bland importdatorns kontroller (de skrivs i samma körning). */
 export function kontrollerSenastKord(alla: readonly StatusRad[]): string | null {
+  return senastKord(alla.filter((r) => !MOLNKONTROLLER.includes(r.id)))
+}
+
+function senastKord(alla: readonly StatusRad[]): string | null {
   let bast: string | null = null
   for (const r of alla) {
     if (r.id === IMPORT_LIVE || r.id === GAMMAL_SAMLINGSRAD || !r.kordTid) continue

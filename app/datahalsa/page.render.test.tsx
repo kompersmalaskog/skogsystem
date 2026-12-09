@@ -115,7 +115,9 @@ describe('FACIT PROD 2026-11-25: "Allt fungerar"', () => {
     rita()
     tryck(q('[data-testid="visa-allt"]')!)
     const rader = qa('[data-kontroll]')
-    expect(rader.map((r) => r.dataset.kontroll)).toEqual(['fakt_tid_mot_mom', 'stammar_utan_stockar', 'fakt_sortiment_mot_stock', 'inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    expect(rader.map((r) => r.dataset.kontroll)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock', 'fakt_tid_mot_mom', 'inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    // Stammarna och sortimentet står i "Stämmer siffrorna?" (molnet), resten i importdatorns kort.
+    expect(qa('[data-testid="molnkontroller"] [data-kontroll]').map((r) => r.dataset.kontroll)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock'])
     expect(rader.every((r) => r.dataset.lage === 'ok' && /Inga larm/.test(r.textContent ?? ''))).toBe(true)
   })
 
