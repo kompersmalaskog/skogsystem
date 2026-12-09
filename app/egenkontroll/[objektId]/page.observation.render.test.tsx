@@ -212,8 +212,8 @@ describe('raknarna: observationer ar tillagg, inte punkter', () => {
     await montera();
     await klick(knapp(/^Avsluta rundan/));
     const dialog = document.querySelector('[role=dialog][aria-label="Avsluta rundan"]')!;
-    expect(dialog.textContent).toMatch(/Punkter\s*2/);
-    expect(dialog.textContent).toMatch(/Observationer\s*2/);
+    expect(dialog.textContent).toContain('alla 2 punkter bedömda');
+    expect(dialog.textContent).toContain('2 observationer · räknas inte i talen');
   });
 });
 
