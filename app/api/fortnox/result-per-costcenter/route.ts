@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
 
     // ── Mappning + costcenters ──
     const supabase = serverSupabase();
-    const [mapRes, maskinRes, ccRes, syncRes] = await Promise.all([
+    const [mapRes, maskinRes, ccRes, syncRes, senastRes] = await Promise.all([
       // MED giltighetsdatum — koder återanvänds mellan maskiner över tid
       // (M12: R64101 → R64428 vid 2026-03-12). Radens datum avgör ägaren.
       supabase.from("maskin_kostnadsstalle").select("maskin_id, kostnadsstalle_kod, giltig_fran, giltig_till"),
@@ -85,6 +85,19 @@ export async function GET(req: NextRequest) {
         }
       })(),
       supabase.from("fortnox_sync_state").select("*").eq("id", 1).maybeSingle(),
+      // Datakoll: senaste bokförda dag per serie, oavsett vald period — svarar
+      // på "ligger bokföringen efter?" (lib/ekonomi/datakoll.ts). Fortnox
+      // standardserier: B kundfakturor, D leverantörsfakturor, L lön.
+      Promise.all(["B", "D", "L"].map(async serie => {
+        const { data, error } = await supabase
+          .from("fortnox_voucher_rows")
+          .select("transaction_date")
+          .eq("voucher_series", serie)
+          .order("transaction_date", { ascending: false })
+          .limit(1);
+        // Läsfel → null med flagga, aldrig ett påhittat datum.
+        return { serie, datum: error ? null : (data?.[0]?.transaction_date ?? null), fel: !!error };
+      })),
     ]);
     const mappningar: KostnadsstalleRad[] = mapRes.data || [];
     const maskinMap: Record<string, any> = {};
@@ -287,6 +300,12 @@ export async function GET(req: NextRequest) {
       period: { fromdate, todate },
       antal_rader_i_period: rader.length,
       max_transaction_date: maxTransaktionsdatum || null,
+      // null när en serie inte gick att läsa — vyn visar då ingen datakoll alls.
+      senast_bokfort: senastRes.some(s => s.fel) ? null : {
+        kund: senastRes.find(s => s.serie === "B")?.datum ?? null,
+        leverantor: senastRes.find(s => s.serie === "D")?.datum ?? null,
+        lon: senastRes.find(s => s.serie === "L")?.datum ?? null,
+      },
       kvartalsserie,
       rorelse,
       kostnadsstallen: costCenters.map(c => ({ kod: c.Code, namn: c.Description, aktiv: c.Active })),

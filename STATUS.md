@@ -12,6 +12,11 @@
 - Markägarrapport-algoritm verifierad mot
   Husjönäs 2026-05-06
 
+## Ekonomi → Resultat: datakoll — 2026-12-11
+**Byggt (gren `ekonomi-datakoll`):** under Intäkt/Kostnad på `/ekonomi/resultat` står svaret "N saker gör siffrorna osäkra" (eller "Siffrorna är aktuella") och en rad per sak: senast bokförd lön (serie L), leverantörsfaktura (D), kundfaktura (B), och andelen intäkt utan kostnadsställe. Ren regel i `lib/ekonomi/datakoll.ts` (`GAMMAL_DAGAR` = 35, `UTAN_KS_GRANS` = 10 %), datumen ur `fortnox_voucher_rows` via `senast_bokfort` i `/api/fortnox/result-per-costcenter`. Visas bara när perioden pågår; läsfel = ingen datakoll, aldrig "aktuellt". Ingen migration, inget skrivs till Fortnox.
+**Facit prod 2026-12-11:** lön 18 sep (84 dagar), leverantörsfakturor 30 okt, kundfakturor 26 okt, 31 % av intäkten (4,27 Mkr) utan kostnadsställe → 4 saker. Test: `lib/ekonomi/datakoll.test.ts`.
+**Inte provat:** vyn inloggad mot riktig data (ingen inloggning i byggmiljön).
+
 ## Skotningsrapporten: PDF till Vidas inköpare — 2026-11-25
 **Martin:** "kan vi göra det till pdf så jag kan skicka det till inköparna".
 

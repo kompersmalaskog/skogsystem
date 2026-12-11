@@ -31,6 +31,9 @@ import {
   Laddar, FelRuta, Tomt, MAXBREDD_BRED,
 } from '../delade/mall';
 import { rubrikCell, talCell, gridRad } from '../delade/tabell';
+import Rad from '@/components/design/Rad';
+import { byggDatakoll, type SenastBokfort } from '@/lib/ekonomi/datakoll';
+import { svenskIdag } from '@/lib/massaLangd';
 import { vardeminskningPeriod, type MaskinVardeminskning } from '@/lib/ekonomi/vardeminskning';
 import { FARG, TYP, TNUM, VIKT, AVSTAND, RADIE, KNAPP, TRAFFYTA } from '@/lib/design/tokens';
 
@@ -184,6 +187,7 @@ export default function ResultatClient() {
   const [antalRader, setAntalRader] = useState(0);   // ärligt tomt: 0 bokförda rader ≠ 0 kr vinst
   const [serie, setSerie] = useState<Kvartal[]>([]); // årets kvartal — trendgrafen
   const [maxDatum, setMaxDatum] = useState<string | null>(null); // sista bokförda dag i ÅRET
+  const [senastBokfort, setSenastBokfort] = useState<SenastBokfort | null>(null); // datakollen: senaste bokförda dag per serie
   // Jämförelsen mot i fjol: periodens rörelsemått i år + fjolårets för
   // SAMMA månadsintervall. null = kunde inte hämtas eller inget att
   // jämföra; fjolAntalRader 0 = året är inte inläst i underlaget (visas
@@ -236,13 +240,14 @@ export default function ResultatClient() {
       const body = await r.json();
       if (!r.ok || !body.ok) {
         setMaskiner([]); setForetagetTotalt(null); setUtanKost(null); setOvriga([]);
-        setAntalRader(0); setSerie([]); setMaxDatum(null); setFjol(null); setIArRorelse(null);
+        setAntalRader(0); setSerie([]); setMaxDatum(null); setFjol(null); setIArRorelse(null); setSenastBokfort(null);
         setError(body.meddelande || `HTTP ${r.status}`);
         return;
       }
       setMaskiner(body.maskiner || []);
       setForetagetTotalt(body.foretaget_totalt || null);
       setUtanKost(body.utan_kostnadsstalle || null);
+      setSenastBokfort(body.senast_bokfort || null);
       setOvriga(body.ovriga_kostnadsstallen || []);
       setAntalRader(Number(body.antal_rader_i_period) || 0);
       setIArRorelse(body.rorelse || null);
@@ -296,6 +301,12 @@ export default function ResultatClient() {
   // API-totalen används aldrig direkt i någon visad summa.
   const tabell = maskinTabell(maskiner, ovriga, utanKost);
   const visadIntakt = tabell.summa.intakt;
+  // Datakollen gäller perioden som pågår — en avslutad period är inte "efter".
+  // Saknas datumen (läsfel) visas ingen datakoll, aldrig ett påhittat "aktuellt".
+  const idag = svenskIdag();
+  const datakoll = senastBokfort && periodSlut >= idag
+    ? byggDatakoll({ idag, senast: senastBokfort, intakter: visadIntakt, intakterUtanKs: Math.round(utanKost?.intakter || 0) })
+    : null;
   const visadKostTotal = tabell.summa.kostnad;
   const visatResultat = tabell.summa.resultat;
 
@@ -424,6 +435,21 @@ export default function ResultatClient() {
               <div style={{ ...TYP.rubrik, ...TNUM, marginTop: AVSTAND.xs }}>{formatKr(visadKostTotal)}</div>
             </div>
           </div>
+
+          {/* DATAKOLL — går talen ovan att lita på? Svaret är rubriken; en rad per
+              sak, och det som är fel säger i orange vad man gör (lib/ekonomi/datakoll.ts). */}
+          {datakoll && (
+            <div data-datakoll>
+              <SektionsTitel>{datakoll.svar}</SektionsTitel>
+              <Lista>
+                {datakoll.rader.map((r, i) => (
+                  <Rad key={r.nyckel} titel={r.titel} hoger={r.varde}
+                    under={<span style={{ color: r.problem ? FARG.orange : FARG.text2 }}>{r.under}</span>}
+                    sista={i === datakoll.rader.length - 1} attr={{ 'data-datakoll-rad': r.nyckel }} />
+                ))}
+              </Lista>
+            </div>
+          )}
 
           {/* MOT I FJOL — ÄPPLEN MOT ÄPPLEN: alltid samma månadsintervall
               båda åren (kapat vid senaste bokförda månaden i år), aldrig
