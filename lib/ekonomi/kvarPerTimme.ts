@@ -75,6 +75,30 @@ export function beraknaSatser(
   };
 }
 
+/**
+ * EN lön per förartimme för alla förare: all förarlön på maskinernas
+ * kostnadsställen delad med alla förartimmar MÅNADEN INNAN, t.o.m. sista
+ * månaden med lön bokförd. Per maskin gick det inte: H8E -23 och -26 delar
+ * kostnadsställe (M12), så aprils lön för marsjobbet på -23 hamnade på -26
+ * (937 kr/h), och en maskin som börjar mitt i perioden (EK26) fick en enda
+ * månad att räkna på. Förarna har samma avtal, så en sats är ärligare.
+ */
+export function lonPerForartimmeGemensam(
+  lonPerManad: Record<string, number>[],
+  forartimPerManad: Record<string, number>[],
+): number | null {
+  const lon: Record<string, number> = {};
+  for (const m of lonPerManad) for (const [ym, v] of Object.entries(m)) lon[ym] = (lon[ym] || 0) + (v || 0);
+  const manader = Object.keys(lon).filter(ym => lon[ym] > 0).sort();
+  if (!manader.length) return null;
+  const forsta = foregaendeManad(manader[0]);
+  const sista = manader[manader.length - 1];
+  let l = 0, h = 0;
+  for (const ym of manader) l += lon[ym];
+  for (const m of forartimPerManad) for (const [ym, t] of Object.entries(m)) if (ym >= forsta && ym < sista) h += t || 0;
+  return h > 0 ? l / h : null;
+}
+
 /** Dieselpris kr/l: bokförd diesel (56xx) på maskinernas kostnadsställen / deras liter, samma månader. */
 export function dieselKrPerLiter(
   maskiner: { perManad: Record<string, ManadEkonomi>; literPerManad: Record<string, number> }[],

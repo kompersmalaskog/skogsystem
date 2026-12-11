@@ -16,7 +16,7 @@ import { fetchAllRows } from '@/lib/ekonomi/period';
 import { hamtaKordIn } from '@/lib/ekonomi/kordIn';
 import { SektionsTitel, Lista, ListRad, EnhetsFot } from '../delade/mall';
 import {
-  byggKvarPerTimme, beraknaSatser, dieselKrPerLiter,
+  byggKvarPerTimme, beraknaSatser, dieselKrPerLiter, lonPerForartimmeGemensam,
   type KvarIn, type KvarRad, type Del, type ManadEkonomi, type KvarResultat,
 } from '@/lib/ekonomi/kvarPerTimme';
 import type { MaskinVardeminskning } from '@/lib/ekonomi/vardeminskning';
@@ -34,7 +34,7 @@ const kr = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLoca
 const tim = (h: number) => `${Math.round(h).toLocaleString('sv-SE')} h`;
 
 const KOSTNADER: [Exclude<Del, 'intakt'>, string, string][] = [
-  ['lon', 'Förarlön', 'förarens timmar × lön per timme ur Fortnox'],
+  ['lon', 'Förarlön', 'förarens timmar × snittlön per förartimme ur Fortnox'],
   ['diesel', 'Diesel', 'maskinens liter × dieselpriset ur Fortnox'],
   ['drift', 'Reparationer och service', 'maskinens snitt per timme ur Fortnox'],
   ['vardeminskning', 'Värdeminskning', 'kalkyl'],
@@ -82,6 +82,10 @@ async function hamtaUnderlag(maskiner: ArsMaskin[], start: string, end: string, 
   for (const m of kordIn.maskiner) intakt[m.maskin_id] = m.intakt;
 
   const diesel = dieselKrPerLiter(maskiner.map(m => ({ perManad: m.per_manad || {}, literPerManad: per[m.maskin_id]?.liter || {} })));
+  const lonSats = lonPerForartimmeGemensam(
+    maskiner.map(m => Object.fromEntries(Object.entries(m.per_manad || {}).map(([ym, e]) => [ym, e.kostnader.loner]))),
+    Object.values(per).map(u => u.forartim),
+  );
   const ar_ = maskiner.map((m): KvarIn => {
     const u = per[m.maskin_id];
     return {
@@ -92,7 +96,7 @@ async function hamtaUnderlag(maskiner: ArsMaskin[], start: string, end: string, 
       g15: u?.period.g15 || 0,
       liter: u?.period.liter || 0,
       forartimmar: u?.period.forartim || 0,
-      satser: beraknaSatser(m.per_manad || {}, u?.g15 || {}, u?.forartim || {}),
+      satser: { ...beraknaSatser(m.per_manad || {}, u?.g15 || {}, u?.forartim || {}), lonPerForartimme: lonSats },
       vardeminskning: m.vardeminskning_grund || {},
     };
   });

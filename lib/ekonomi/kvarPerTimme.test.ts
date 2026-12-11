@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { byggKvarPerTimme, beraknaSatser, dieselKrPerLiter, type KvarIn, type ManadEkonomi } from './kvarPerTimme';
+import { byggKvarPerTimme, beraknaSatser, lonPerForartimmeGemensam, dieselKrPerLiter, type KvarIn, type ManadEkonomi } from './kvarPerTimme';
 
 // toLocaleString('sv-SE') ger hårt mellanslag mellan tusental.
 const mellan = (s: string | null) => s?.replace(/ /g, ' ') ?? null;
@@ -122,5 +122,19 @@ describe('byggKvarPerTimme', () => {
     expect(mellan(per.W.skal)).toBe('Lägre intäkt per timme än Elefant: 1 050 kr mot 1 900 kr');
     expect(per.E.skal).toBeNull();
     expect(per.G.skal).toBeNull();
+  });
+});
+
+describe('lonPerForartimmeGemensam', () => {
+  it('delar all lön med alla förartimmar månaden innan, över maskinerna', () => {
+    // -23 körde i mars, lönen för det bokades i april på kostnadsstället som nu är -26
+    const sats = lonPerForartimmeGemensam(
+      [{ '2026-04': 120_000 }, { '2026-05': 80_000 }],
+      [{ '2026-03': 150 }, { '2026-03': 150, '2026-04': 200, '2026-05': 999 }],
+    );
+    expect(sats).toBe(400); // 200 000 / 500; maj-timmarna har ingen lön bokförd än
+  });
+  it('null när ingen lön är bokförd', () => {
+    expect(lonPerForartimmeGemensam([{}], [{ '2026-01': 10 }])).toBeNull();
   });
 });
