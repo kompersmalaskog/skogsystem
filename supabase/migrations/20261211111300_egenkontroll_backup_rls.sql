@@ -2,7 +2,7 @@
 -- publika anon-nyckel kunde vem som helst läsa dem (Supabase-advisorn
 -- "rls_disabled_in_public"). Samma regel som övriga backup-tabeller:
 -- policyn backup_admin_only = bara admin. Service-rollen påverkas inte.
--- Martin 2026-12-11: "kör på det".
+-- Martin 2026-12-11: "kör på det". Körd i prod 2026-12-11 (version 20261211111300).
 do $$
 declare t text;
 begin
