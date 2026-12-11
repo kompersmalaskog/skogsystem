@@ -22,6 +22,8 @@ export type DatakollIn = {
   intakterUtanKs: number;
   /** Ej bokförda leverantörsfakturor (lib/ekonomi/levEjBokford). null/utelämnad = inte synkad: ingen rad, aldrig "0". */
   levEjBokford?: { antal: number; kr: number; storst: { namn: string; kr: number } | null } | null;
+  /** Intäkt som saknar kostnadsställe i Fortnox men som appen satt på maskin (lib/ekonomi/fordelning). Sägs alltid — det är en rättelse i appen, inte i bokföringen. */
+  fordelatIAppen?: number | null;
 };
 
 export type DatakollRad = { nyckel: string; titel: string; varde: string; under: string; problem: boolean };
@@ -83,9 +85,12 @@ export function byggDatakoll(d: DatakollIn): Datakoll {
     nyckel: 'utan_ks',
     titel: 'Intäkt utan maskin',
     varde: `${andel} %`,
-    under: utanProblem
+    under: (utanProblem
       ? `${Math.round(d.intakterUtanKs).toLocaleString('sv-SE')} kr saknar kostnadsställe — sätt maskin på fakturorna`
-      : 'Nästan allt har en maskin',
+      : 'Nästan allt har en maskin')
+      + (d.fordelatIAppen && d.fordelatIAppen > 0
+        ? `. ${Math.round(d.fordelatIAppen).toLocaleString('sv-SE')} kr är satt på maskin här i appen, inte i Fortnox`
+        : ''),
     problem: utanProblem,
   });
 
