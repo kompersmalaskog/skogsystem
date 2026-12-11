@@ -36,6 +36,7 @@ import { byggDatakoll, type SenastBokfort } from '@/lib/ekonomi/datakoll';
 import type { LevEjBokford } from '@/lib/ekonomi/levEjBokford';
 import { svenskIdag } from '@/lib/massaLangd';
 import { vardeminskningPeriod, type MaskinVardeminskning } from '@/lib/ekonomi/vardeminskning';
+import KvarPerTimme, { type ArsMaskin } from './KvarPerTimme';
 import { FARG, TYP, TNUM, VIKT, AVSTAND, RADIE, KNAPP, TRAFFYTA } from '@/lib/design/tokens';
 
 type Kostnader = { drivmedel: number; drift_service: number; loner: number; avskrivning: number; ovrigt: number; total: number };
@@ -203,6 +204,9 @@ export default function ResultatClient() {
   // värdeminskningen. null = kunde inte läsas (ärligt: ingen värdeminskning
   // visas då, aldrig en gissad nolla).
   const [g15PerMaskin, setG15PerMaskin] = useState<Record<string, number> | null>(null);
+  // Hela årets maskiner med bokfört per månad — satserna (kr/l, kr per
+  // förartimme, reparationer per timme) i "kvar per körd timme".
+  const [arsMaskiner, setArsMaskiner] = useState<ArsMaskin[]>([]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -261,6 +265,7 @@ export default function ResultatClient() {
       const arBody = arSamma ? body : (rAr && rAr.ok ? await rAr.json() : null);
       const maxD: string | null = arBody?.ok ? (arBody.max_transaction_date || null) : null;
       setSerie(arBody?.ok ? (arBody.kvartalsserie || []) : []);
+      setArsMaskiner(arBody?.ok ? (arBody.maskiner || []).filter((m: any) => m.ok) : []);
       setMaxDatum(maxD);
 
       // Mot i fjol: hämta SAMMA månadsintervall året innan (kapat vid
@@ -549,6 +554,11 @@ export default function ResultatClient() {
               </Lista>
             </>
           )}
+
+          {/* Kvar per körd timme — där det går bäst och sämst (Martin
+              2026-12-11). Alla dagar maskinen körde: intäkt ur appen,
+              satserna ur Fortnox (lib/ekonomi/kvarPerTimme.ts). */}
+          <KvarPerTimme maskiner={arsMaskiner} start={periodStart} end={periodSlut} ar={visatAr} />
 
           {/* Trend per kvartal — intäkt mot kostnad. Kvartal stabilare än
               månad när bokföringen landar i klumpar. Tomt kvartal = streck
