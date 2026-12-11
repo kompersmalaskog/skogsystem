@@ -36,13 +36,13 @@ function k(id: string, typ: string, nasta_forfall: string | null, extra: Record<
 // Längsta namnen först — de som krockar med statusen till höger.
 const RESURSER = [
   { id: 'volvo', namn: 'Volvo FH16 med kran och vagn', typ: 'lastbil', regnr: 'ABC123', marke: 'Volvo', modell: 'FH16 750', arsmodell: 2016, matarstallning: null, anteckning: null, inkopspris: 1450000, inkopsdatum: '2016-04-01',
-    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'forsakring', '2026-11-20')] },
+    kontroll: [k('k1', 'besiktning', '2026-10-25'), k('k2', 'brandskydd', '2026-11-20')] },
   { id: 'pickup', namn: 'Hilux', typ: 'bil', regnr: 'XYZ789', marke: 'Toyota', modell: 'Hilux', arsmodell: 2021, matarstallning: null, anteckning: null,
-    kontroll: [k('k5', 'besiktning', '2027-03-02'), k('k6', 'forsakring', '2027-01-15')] },
+    kontroll: [k('k5', 'besiktning', '2027-03-02'), k('k6', 'brandskydd', '2027-01-15')] },
   { id: 'slap', namn: 'Kilafors maskinsläp', typ: 'slap', regnr: 'GHI789', marke: 'Kilafors', modell: null, arsmodell: 2014, matarstallning: null, anteckning: null,
-    kontroll: [k('k3', 'besiktning', '2027-05-14'), k('k7', 'forsakring', '2026-11-30')] },
+    kontroll: [k('k3', 'besiktning', '2027-05-14'), k('k7', 'brandskydd', '2026-11-30')] },
   { id: 'giant', namn: 'Scorpion Giant', typ: 'maskin', regnr: null, marke: 'Ponsse', modell: 'Scorpion Giant 8W', arsmodell: 2020, matarstallning: null, anteckning: null,
-    kontroll: [k('k8', 'brandskydd', '2027-02-01'), k('k10', 'forsakring', null)] },
+    kontroll: [k('k8', 'brandskydd', '2027-02-01')] },
   { id: 'tank', namn: 'Dieseltanken vid hallen', typ: 'cistern', regnr: null, marke: null, modell: null, arsmodell: null, matarstallning: null, anteckning: null,
     kontroll: [k('k4', 'cisternkontroll', null, { intervall_manader: null }), k('k11', 'brandskydd', '2027-06-01')] },
 ];
@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-async function htmlFor(el: JSX.Element, klickaPa?: string): Promise<string> {
+async function htmlFor(el: JSX.Element, klickaPa?: string | string[]): Promise<string> {
   document.body.innerHTML = '';
   const c = document.createElement('div');
   document.body.appendChild(c);
@@ -72,8 +72,8 @@ async function htmlFor(el: JSX.Element, klickaPa?: string): Promise<string> {
   for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); });
   // Talet räknar upp på 400 ms (useRaknaUpp) — vänta in det, annars fotograferas 0.
   await act(async () => { await new Promise(r => setTimeout(r, 700)); });
-  if (klickaPa) {
-    await act(async () => { (document.querySelector(klickaPa) as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  for (const sel of [klickaPa ?? []].flat()) {
+    await act(async () => { (document.querySelector(sel) as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); });
   }
   const h = document.body.innerHTML;
@@ -95,6 +95,8 @@ describe(`Fordon — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chro
       { namn: 'fordon', html: await htmlFor(<FordonSida id="volvo" kanRedigera />) },
       { namn: 'registrera', html: await htmlFor(<FordonSida id="tank" kanRedigera />, '[data-testid="registrera"]') },
       { namn: 'nytt', html: await htmlFor(<FordonLista kanRedigera />, '[data-testid="lagg-till-fordon"]') },
+      // Nytt fordon med typ vald: besiktningsfältet, hjälptexten och "Vet inte"-raden (valt) ska också ryms och vara tryckbara.
+      { namn: 'nytt-bil', html: await htmlFor(<FordonLista kanRedigera />, ['[data-testid="lagg-till-fordon"]', '[data-typ="bil"]', '[data-besiktning-vet-inte]']) },
     ];
     const b = await CHROMIUM!.launch({});
     const skriv = process.env.FORDON_SKRIV;
@@ -118,7 +120,7 @@ describe(`Fordon — ${CHROMIUM ? 'mätt i Chromium' : 'HOPPAD ÖVER: ingen Chro
           expect(r.utanfor, `${v.namn} ${s.namn}: status utanför`).toEqual([]);
           if (skriv) {
             fs.mkdirSync(skriv, { recursive: true });
-            await p.screenshot({ path: path.join(skriv, `${v.namn}-${s.w}.png`), fullPage: v.namn !== 'registrera' && v.namn !== 'nytt' });
+            await p.screenshot({ path: path.join(skriv, `${v.namn}-${s.w}.png`), fullPage: !['registrera', 'nytt', 'nytt-bil'].includes(v.namn) });
           }
           await p.close();
         }

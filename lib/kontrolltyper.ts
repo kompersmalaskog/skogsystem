@@ -67,7 +67,11 @@ export const KONTROLLTYPER: Record<Kontrolltypnyckel, Kontrolltyp> = {
  * Service finns kvar som typ för gamla rader men visas inte, räknas inte och skapas inte för nya fordon
  * (maskinernas service bor i /maskin-service).
  */
-export const FORDON_KONTROLLER: readonly Kontrolltypnyckel[] = ['besiktning', 'forsakring', 'brandskydd', 'cisternkontroll'];
+// Försäkring är borta ur Fordon (2026-12-09): ett rullande avtal kräver ingen åtgärd, och en tom rad per fordon
+// döljer de besiktningar som verkligen saknar datum. Typen finns kvar för gamla rader och för databasens CHECK,
+// men skapas inte, visas inte och räknas inte (som service). Brandskydd gäller bara maskin och tank (`galler`),
+// aldrig bil, lastbil eller släp.
+export const FORDON_KONTROLLER: readonly Kontrolltypnyckel[] = ['besiktning', 'brandskydd', 'cisternkontroll'];
 
 export function arFordonKontroll(typ: string): typ is Kontrolltypnyckel {
   return (FORDON_KONTROLLER as readonly string[]).includes(typ);

@@ -39,6 +39,10 @@
       "schedule": "0 5 * * *"
     },
     {
+      "path": "/api/avtal/notify-pamin",
+      "schedule": "10 5 * * *"
+    },
+    {
       "path": "/api/grot/paminnelse",
       "schedule": "0 5 * * *"
     },

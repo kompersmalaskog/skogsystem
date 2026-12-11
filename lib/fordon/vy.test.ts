@@ -18,12 +18,21 @@ function fordon(id: string, namn: string, typ: Resurs['typ'], kontroll: any[], e
 }
 
 describe('Fordon — vilka kontroller som hör hit', () => {
-  it('service visas aldrig, och skapas inte för nya fordon', () => {
-    const r = fordon('a', 'Volvo', 'bil', [k('1', 'besiktning', '2027-01-01'), k('2', 'service', '2026-11-01')]);
+  it('service och försäkring visas aldrig, och skapas inte för nya fordon', () => {
+    const r = fordon('a', 'Volvo', 'bil', [k('1', 'besiktning', '2027-01-01'), k('2', 'service', '2026-11-01'), k('3', 'forsakring', '2026-11-01')]);
     expect(fordonsKontroller(r).map(x => x.typ)).toEqual(['besiktning']);
-    expect(kontrolltyperForResurs('bil').map(x => x.nyckel)).toEqual(['besiktning', 'forsakring']);
-    expect(kontrolltyperForResurs('maskin').map(x => x.nyckel)).toEqual(['brandskydd', 'forsakring']);
+    expect(byggListVy([r]).forsenade).toEqual([]);
+  });
+
+  it('nya fordon får bara de kontroller som gäller dem: hjulfordon bara besiktning, aldrig försäkring eller brandskydd', () => {
+    for (const typ of ['bil', 'lastbil', 'slap'] as const) {
+      expect(kontrolltyperForResurs(typ).map(x => x.nyckel), typ).toEqual(['besiktning']);
+    }
+    expect(kontrolltyperForResurs('maskin').map(x => x.nyckel)).toEqual(['brandskydd']);
     expect(kontrolltyperForResurs('cistern').map(x => x.nyckel)).toEqual(['cisternkontroll', 'brandskydd']);
+    for (const typ of ['bil', 'lastbil', 'slap', 'maskin', 'cistern'] as const) {
+      expect(kontrolltyperForResurs(typ).map(x => x.nyckel), typ).not.toContain('forsakring');
+    }
   });
 
   it('en avstängd kontroll räknas inte', () => {
@@ -34,7 +43,7 @@ describe('Fordon — vilka kontroller som hör hit', () => {
 
 describe('Listan', () => {
   const lista = [
-    fordon('a', 'Volvo FH', 'lastbil', [k('1', 'besiktning', '2026-10-25'), k('2', 'forsakring', '2026-11-20')]),
+    fordon('a', 'Volvo FH', 'lastbil', [k('1', 'besiktning', '2026-10-25'), k('2', 'brandskydd', '2026-11-20')]),
     fordon('b', 'Kilafors', 'slap', [k('3', 'besiktning', '2027-05-14')]),
     fordon('c', 'Dieseltanken', 'cistern', [k('4', 'cisternkontroll', null)]),
   ];
@@ -62,7 +71,7 @@ describe('Listan', () => {
   });
 
   it('bara snart: talet är snart', () => {
-    const vy = byggListVy([fordon('a', 'Volvo', 'bil', [k('1', 'forsakring', '2026-11-20')])]);
+    const vy = byggListVy([fordon('a', 'Volvo', 'maskin', [k('1', 'brandskydd', '2026-11-20')])]);
     expect(vy.svar).toEqual({ slag: 'tal', tal: 1, text: 'snart dags', rad: null });
   });
 
@@ -75,15 +84,15 @@ describe('Listan', () => {
 
 describe('Ett fordon', () => {
   it('försenad kontroll är svaret, i ord', () => {
-    const vy = byggFordonVy(fordon('a', 'Volvo', 'bil', [k('1', 'besiktning', '2026-10-25'), k('2', 'forsakring', '2027-01-01')]));
+    const vy = byggFordonVy(fordon('a', 'Volvo', 'bil', [k('1', 'besiktning', '2026-10-25'), k('2', 'brandskydd', '2027-01-01')]));
     expect(vy.svar).toEqual({ rubrik: 'Besiktning är försenad', rad: 'Skulle gjorts 25 oktober 2026', avvikelse: true });
-    expect(vy.kontroller.map(x => x.titel)).toEqual(['Besiktning', 'Försäkring']);
+    expect(vy.kontroller.map(x => x.titel)).toEqual(['Besiktning', 'Brandskydd']);
     expect(vy.kontroller[0].under).toBe('25 oktober 2026 · 12 dagar sen');
   });
 
-  it('snart: "Försäkring om 14 dagar"', () => {
-    const vy = byggFordonVy(fordon('a', 'Volvo', 'bil', [k('1', 'forsakring', '2026-11-20')]));
-    expect(vy.svar.rubrik).toBe('Försäkring om 14 dagar');
+  it('snart: "Brandskydd om 14 dagar"', () => {
+    const vy = byggFordonVy(fordon('a', 'Wisent', 'maskin', [k('1', 'brandskydd', '2026-11-20')]));
+    expect(vy.svar.rubrik).toBe('Brandskydd om 14 dagar');
     expect(vy.kontroller[0].status).toEqual({ ord: 'Snart', ton: 'orange' });
   });
 });

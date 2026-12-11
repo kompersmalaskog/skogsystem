@@ -10,19 +10,27 @@ import Sektion from '@/components/design/Sektion';
 import { AVSTAND, FARG, INAKTIV, KNAPP, TYP } from '@/lib/design/tokens';
 import type { Resurstyp } from '@/lib/kontrolltyper';
 import { TYP_LABEL, fordonNamn, type Resurs } from '@/lib/kontroller-format';
-import { ArkFel, ValRad } from './delar';
+import { besiktningUtanDatum, giltigtBesiktningsDatum, harHjul as arHjulTyp, kravBesiktning } from '@/lib/fordon/vy';
+import { ArkFel, BesiktningDatum, ValRad, idagLokal } from './delar';
 
 const TYPER: Resurstyp[] = ['bil', 'lastbil', 'slap', 'maskin', 'cistern'];
 
 type Varden = {
   namn: string; typ: Resurstyp | null; regnr: string; marke: string; modell: string; arsmodell: string;
+  /** null = ej angivet. Aldrig "nej" för ett fordon ingen svarat om. */
+  harVinterhjul: boolean | null; hjulForvaring: string;
+  /** Besiktigas senast (YYYY-MM-DD): när fordonet läggs in, och i Ändra fordon bara om besiktningen står som "Datum saknas". */
+  besiktning: string; besiktningVetInte: boolean;
   anteckning: string; inkopspris: string; inkopsdatum: string;
 };
 
 function franResurs(r: Resurs | null): Varden {
   return {
     namn: r?.namn ?? '', typ: r?.typ ?? null, regnr: r?.regnr ?? '', marke: r?.marke ?? '', modell: r?.modell ?? '',
-    arsmodell: r?.arsmodell != null ? String(r.arsmodell) : '', anteckning: r?.anteckning ?? '',
+    arsmodell: r?.arsmodell != null ? String(r.arsmodell) : '',
+    harVinterhjul: r?.har_vinterhjul ?? null, hjulForvaring: r?.hjul_forvaring ?? '',
+    besiktning: '', besiktningVetInte: false,
+    anteckning: r?.anteckning ?? '',
     inkopspris: r?.inkopspris != null ? String(r.inkopspris) : '', inkopsdatum: r?.inkopsdatum ?? '',
   };
 }
@@ -47,7 +55,17 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
 
   const satt = <K extends keyof Varden>(k: K, varde: Varden[K]) => setV(prev => ({ ...prev, [k]: varde }));
   const andrat = JSON.stringify(v) !== JSON.stringify(start);
-  const kanSpara = !!v.namn.trim() && !!v.typ && andrat && !sparar;
+  const harHjul = arHjulTyp(v.typ);
+  // Ett nytt fordon på hjul läggs in för besiktningens skull: ett datum, eller ett uttryckligt "vet inte". Aldrig en tyst tom ruta.
+  const fragaBesiktning = !befintlig && kravBesiktning(v.typ);
+  // Ett fordon som står som "Datum saknas" kompletteras här — annars går "fyll i senare" inte att infria.
+  const saknadBesiktning = useMemo(() => (befintlig ? besiktningUtanDatum(befintlig) : null), [befintlig]);
+  const visaBesiktning = fragaBesiktning || !!saknadBesiktning;
+  const idag = idagLokal();
+  const datumOk = giltigtBesiktningsDatum(v.besiktning, idag);
+  // Nytt: ett svar krävs. Komplettering: tomt går bra (man ändrar kanske bara namnet), men ett ifyllt datum måste stämma.
+  const besiktningSvar = fragaBesiktning ? (v.besiktningVetInte || datumOk) : (!saknadBesiktning || !v.besiktning || datumOk);
+  const kanSpara = !!v.namn.trim() && !!v.typ && andrat && besiktningSvar && !sparar;
 
   async function spara() {
     if (!kanSpara) return;
@@ -61,19 +79,44 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
       anteckning: v.anteckning.trim() || null,
     };
     if (!befintlig) payload.typ = v.typ;
+    if (fragaBesiktning) {
+      if (v.besiktningVetInte) payload.besiktning_vet_inte = true;
+      else payload.besiktning_forfall = v.besiktning;
+    }
+    if (harHjul) {
+      payload.har_vinterhjul = v.harVinterhjul;
+      payload.hjul_forvaring = v.hjulForvaring.trim() || null;
+    }
     if (arAdmin) {
       payload.inkopspris = heltal(v.inkopspris);
       payload.inkopsdatum = v.inkopsdatum || null;
     }
     try {
-      const res = await fetch(befintlig ? `/api/resurs/${befintlig.id}` : '/api/resurs', {
-        method: befintlig ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json();
-      if (!res.ok || !body.ok) { setFel(`Kunde inte spara: ${body.error || res.status}. Försök igen.`); setSparar(false); return; }
-      onSparad(body.resurs);
+      // Bara besiktningen ändrad → ingen onödig skrivning av själva fordonet.
+      const { besiktning: _b, besiktningVetInte: _v, ...nu } = v;
+      const { besiktning: _b2, besiktningVetInte: _v2, ...fore } = start;
+      const fordonAndrat = !befintlig || JSON.stringify(nu) !== JSON.stringify(fore);
+      let resurs: Resurs | null = befintlig;
+      if (fordonAndrat) {
+        const res = await fetch(befintlig ? `/api/resurs/${befintlig.id}` : '/api/resurs', {
+          method: befintlig ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.ok) { setFel(`Kunde inte spara: ${body.error || res.status}. Försök igen.`); setSparar(false); return; }
+        resurs = body.resurs;
+      }
+      if (saknadBesiktning && v.besiktning) {
+        const kr = await fetch(`/api/kontroll/${saknadBesiktning.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nasta_forfall: v.besiktning }),
+        });
+        const kb = await kr.json().catch(() => ({}));
+        if (!kr.ok || !kb.ok) { setFel(`Besiktningsdatumet kunde inte sparas: ${kb.error || kr.status}. Försök igen.`); setSparar(false); return; }
+      }
+      onSparad(resurs as Resurs);
     } catch {
       setFel('Kunde inte spara. Kontrollera täckningen och försök igen.');
       setSparar(false);
@@ -132,13 +175,39 @@ export default function FordonArk({ befintlig, arAdmin, onStang, onSparad, onBor
 
       <Falt etikett="Namn" value={v.namn} onChange={x => satt('namn', x)} placeholder="Volvo FH, Kilafors-släpet, Dieseltanken" name="namn" />
 
+      {visaBesiktning && (
+        <Sektion rubrik="Besiktning" kort={false}>
+          <BesiktningDatum value={v.besiktning} giltigt={datumOk}
+            onChange={x => setV(prev => ({ ...prev, besiktning: x, besiktningVetInte: false }))} />
+          {fragaBesiktning && (
+            <ValRad titel="Vet inte — fyll i senare"
+              under="Fordonet står som ”Datum saknas” tills du fyller i datumet i Ändra fordon eller registrerar en besiktning."
+              vald={v.besiktningVetInte} sista
+              onTryck={() => setV(prev => ({ ...prev, besiktningVetInte: !prev.besiktningVetInte, besiktning: '' }))}
+              attr={{ 'data-besiktning-vet-inte': 'ja' }} />
+          )}
+        </Sektion>
+      )}
+
       <Sektion rubrik="Valfritt" kort={false}>
         <Falt etikett="Regnummer" value={v.regnr} onChange={x => satt('regnr', x.toUpperCase())} placeholder="ABC123" name="regnr" />
         <Falt etikett="Märke" value={v.marke} onChange={x => satt('marke', x)} name="marke" />
         <Falt etikett="Modell" value={v.modell} onChange={x => satt('modell', x)} name="modell" />
         <Falt etikett="Årsmodell" value={v.arsmodell} onChange={x => satt('arsmodell', x)} inputMode="numeric" name="arsmodell" />
+        {harHjul && (
+          <Falt etikett="Var står vinterhjulen?" value={v.hjulForvaring} onChange={x => satt('hjulForvaring', x)} placeholder="Maskinhallen, hylla 2" name="hjul_forvaring" />
+        )}
         <Falt etikett="Anteckning" value={v.anteckning} onChange={x => satt('anteckning', x)} name="anteckning" />
       </Sektion>
+
+      {harHjul && (
+        <Sektion rubrik="Vinterhjul · valfritt" kort={false} not="Inget valt betyder att det inte är angivet. Tryck på det valda igen för att ta bort svaret.">
+          <ValRad titel="Ja" vald={v.harVinterhjul === true} onTryck={() => satt('harVinterhjul', v.harVinterhjul === true ? null : true)}
+            attr={{ 'data-vinterhjul': 'ja' }} />
+          <ValRad titel="Nej" vald={v.harVinterhjul === false} onTryck={() => satt('harVinterhjul', v.harVinterhjul === false ? null : false)}
+            sista attr={{ 'data-vinterhjul': 'nej' }} />
+        </Sektion>
+      )}
 
       {arAdmin && (
         <Sektion rubrik="Ekonomi · bara admin" kort={false}>

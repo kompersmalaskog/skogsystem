@@ -50,6 +50,7 @@ export const EKONOMIFALT = ['inkopsdatum', 'inkopspris'] as const;
 const RESURS_ALLA = [
   'id', 'namn', 'typ', 'regnr', 'serienr', 'marke', 'modell', 'arsmodell',
   'avstalld', 'matarstallning', 'matare_avlast', 'anteckning', 'aktiv',
+  'har_vinterhjul', 'hjul_forvaring',
   'skapad', 'uppdaterad',
   'inkopsdatum', 'inkopspris', // ekonomi — sist
 ] as const;

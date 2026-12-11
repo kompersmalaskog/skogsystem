@@ -14,8 +14,8 @@ import Svarsrad from '@/components/design/Svarsrad';
 import Tillstand from '@/components/design/Tillstand';
 import { useRaknaUpp } from '@/lib/design/raknaUpp';
 import { AVSTAND, FARG, KNAPP, TYP } from '@/lib/design/tokens';
-import { fmtDatumKort, type Resurs } from '@/lib/kontroller-format';
-import { byggListVy, statusFor, tidText, type Punkt } from '@/lib/fordon/vy';
+import type { Resurs } from '@/lib/kontroller-format';
+import { byggListVy, listUnder, statusFor, type Punkt } from '@/lib/fordon/vy';
 import FordonArk from './FordonArk';
 import { FelLage, FordonVy, Laddar, StatusOrd } from './delar';
 
@@ -29,7 +29,7 @@ function PunktRad({ p, sista, visaStatus }: { p: Punkt; sista: boolean; visaStat
   return (
     <Rad
       titel={p.fordon}
-      under={p.lage === 'ok' ? `${p.kontroll} · ${fmtDatumKort(p.forfall!)}` : p.lage === 'saknar' ? p.kontroll : `${p.kontroll} · ${tidText(p)}`}
+      under={listUnder(p)}
       hoger={status ? <StatusOrd ord={status.ord} ton={status.ton} /> : undefined}
       href={`/kontroller/${p.resursId}`}
       sista={sista}
@@ -81,6 +81,7 @@ export default function FordonLista({ kanRedigera }: { kanRedigera: boolean }) {
           <Tillstand nyckel={vy.svar.slag}>
             {vy.svar.slag === 'tal' ? (
               <div style={{ margin: `${AVSTAND.s}px 0 ${AVSTAND.xl}px` }} data-testid="fordon-tal">
+                <div style={{ ...TYP.micro, color: FARG.text2, marginBottom: AVSTAND.s }}>Att göra</div>
                 <div style={{ ...TYP.tal, color: FARG.text }}>{visatTal}</div>
                 <div style={{ ...TYP.text, color: FARG.text2, marginTop: AVSTAND.xs }}>{vy.svar.text}</div>
                 {vy.svar.rad && <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>{vy.svar.rad}</div>}
@@ -89,7 +90,7 @@ export default function FordonLista({ kanRedigera }: { kanRedigera: boolean }) {
               <Svarsrad rubrik={vy.svar.rubrik}
                 rad={vy.antalFordon === 0
                   ? (kanRedigera
-                    ? 'Lägg till bilar, släp, maskiner och tankar så räknar appen ned till besiktning och försäkring.'
+                    ? 'Lägg till bilar, släp, maskiner och tankar så räknar appen ned till besiktning.'
                     : 'Arbetsledningen lägger in fordonen.')
                   : vy.svar.rad}
                 fri />
