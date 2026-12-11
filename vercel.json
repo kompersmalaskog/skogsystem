@@ -23,6 +23,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/fortnox/sync-supplier-invoices",
+      "schedule": "30 3 * * *"
+    },
+    {
       "path": "/api/import-trakt/stada",
       "schedule": "0 4 * * *"
     },

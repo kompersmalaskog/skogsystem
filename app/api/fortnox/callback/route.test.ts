@@ -8,6 +8,12 @@ vi.mock("@/lib/lonesystem/server", () => ({
   fortnoxRedirectUri: vi.fn(() => "https://app.example/api/fortnox/callback"),
 }));
 
+// Återhoppet kräver admin (adminvakt.test.ts prövar nekandet); här är man admin.
+vi.mock("@/lib/auth/server", () => ({
+  ADMIN_ROLLER: ["admin"],
+  kravRoll: vi.fn(async () => ({ ok: true, session: { user: { id: "u", email: "a@b" }, medarbetareId: "m", roll: "admin" } })),
+}));
+
 import { GET } from "./route";
 
 const anrop = (q: string, cookie?: string) =>
