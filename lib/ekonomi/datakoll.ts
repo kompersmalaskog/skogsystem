@@ -20,6 +20,8 @@ export type DatakollIn = {
   /** Periodens intäkt totalt och den del som saknar kostnadsställe (kr, positiva). */
   intakter: number;
   intakterUtanKs: number;
+  /** Ej bokförda leverantörsfakturor (lib/ekonomi/levEjBokford). null/utelämnad = inte synkad: ingen rad, aldrig "0". */
+  levEjBokford?: { antal: number; kr: number; storst: { namn: string; kr: number } | null } | null;
 };
 
 export type DatakollRad = { nyckel: string; titel: string; varde: string; under: string; problem: boolean };
@@ -57,6 +59,22 @@ export function byggDatakoll(d: DatakollIn): Datakoll {
     bokfortRad('leverantor', 'Leverantörsfakturor', d.senast.leverantor, d.idag),
     bokfortRad('kund', 'Kundfakturor', d.senast.kund, d.idag),
   ];
+
+  // Fakturor som ligger i Fortnox men inte är bokförda: kostnaden finns men räknas inte än.
+  // Står direkt under leverantörsfakturornas datum — de två svarar på samma fråga.
+  if (d.levEjBokford) {
+    const l = d.levEjBokford;
+    const kr = (n: number) => `${Math.round(n).toLocaleString('sv-SE')} kr`;
+    rader.splice(2, 0, {
+      nyckel: 'lev_ej_bokford',
+      titel: 'Fakturor som väntar på bokföring',
+      varde: `${l.antal} st`,
+      under: l.antal === 0
+        ? 'Inga'
+        : `${kr(l.kr)} kostnad räknas inte än${l.storst ? `, mest ${l.storst.namn} ${kr(l.storst.kr)}` : ''} — bokför dem`,
+      problem: l.antal > 0,
+    });
+  }
 
   // Andelen avrundas EN gång och samma tal styr både texten och bedömningen.
   const andel = d.intakter > 0 ? Math.round((d.intakterUtanKs / d.intakter) * 100) : 0;

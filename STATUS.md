@@ -16,6 +16,7 @@
 **Byggt (gren `ekonomi-datakoll`):** under Intäkt/Kostnad på `/ekonomi/resultat` står svaret "N saker gör siffrorna osäkra" (eller "Siffrorna är aktuella") och en rad per sak: senast bokförd lön (serie L), leverantörsfaktura (D), kundfaktura (B), och andelen intäkt utan kostnadsställe. Ren regel i `lib/ekonomi/datakoll.ts` (`GAMMAL_DAGAR` = 35, `UTAN_KS_GRANS` = 10 %), datumen ur `fortnox_voucher_rows` via `senast_bokfort` i `/api/fortnox/result-per-costcenter`. Visas bara när perioden pågår; läsfel = ingen datakoll, aldrig "aktuellt". Ingen migration, inget skrivs till Fortnox.
 **Facit prod 2026-12-11:** lön 18 sep (84 dagar), leverantörsfakturor 30 okt, kundfakturor 26 okt, 31 % av intäkten (4,27 Mkr) utan kostnadsställe → 4 saker. Test: `lib/ekonomi/datakoll.test.ts`.
 **Inte provat:** vyn inloggad mot riktig data (ingen inloggning i byggmiljön).
+**Del 2 (gren `fortnox-leverantorsfakturor`):** raden "Fakturor som väntar på bokföring" — Fortnox EJ BOKFÖRDA leverantörsfakturor, synkade nattligen 03:30 (`/api/fortnox/sync-supplier-invoices`) som ögonblicksbild till `fortnox_lev_faktura_rader` (migration `20261211110000_fortnox_lev_faktura_rader.sql`, **ej körd**). Räknas aldrig in i de bokförda talen. Kräver scopen `supplierinvoice` → deploya, kör migrationen, re-auktorisera Fortnox. Facit Fortnox 2026-12-11: 16 fakturor, 316 846 kr inkl. moms.
 
 ## Skotningsrapporten: PDF till Vidas inköpare — 2026-11-25
 **Martin:** "kan vi göra det till pdf så jag kan skicka det till inköparna".

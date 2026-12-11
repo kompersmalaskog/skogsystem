@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getFortnoxClient, serverSupabase } from "@/lib/lonesystem/server";
 import { maskinForKostnadsstalleEntydig, type KostnadsstalleRad } from "@/lib/ekonomi/kostnadsstalle";
+import { levEjBokford, type LevFakturaRad } from "@/lib/ekonomi/levEjBokford";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -295,12 +296,33 @@ export async function GET(req: NextRequest) {
     });
     ovrigaKostnadsstallen.sort((a, b) => (b.intakter + b.kostnader.total) - (a.intakter + a.kostnader.total));
 
+    // 5) Ej bokförda leverantörsfakturor — EGEN rad i datakollen, räknas aldrig
+    //    in i de bokförda talen ovan. Bara när synken lyckats (lev_last_status
+    //    'ok'): saknad scope, fel eller en migration som inte körts ger null,
+    //    och då visar vyn ingen rad — aldrig "0 fakturor".
+    let levEj: ReturnType<typeof levEjBokford> | null = null;
+    if (sync?.lev_last_status === "ok" && sync?.lev_synk_id) {
+      const { data: levRader, error: levErr } = await supabase
+        .from("fortnox_lev_faktura_rader")
+        .select("given_number, leverantor, fakturadatum, account, debit, credit, costcenter")
+        .eq("synk_id", sync.lev_synk_id)
+        .limit(5000);
+      if (!levErr) {
+        const namn: Record<string, string> = {};
+        for (const [id, m] of Object.entries(maskinMap)) {
+          namn[id] = (m?.visningsnamn && String(m.visningsnamn).trim()) || m?.modell || id;
+        }
+        levEj = levEjBokford((levRader || []) as LevFakturaRad[], mappningar, namn);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       period: { fromdate, todate },
       antal_rader_i_period: rader.length,
       max_transaction_date: maxTransaktionsdatum || null,
       // null när en serie inte gick att läsa — vyn visar då ingen datakoll alls.
+      lev_ej_bokford: levEj,
       senast_bokfort: senastRes.some(s => s.fel) ? null : {
         kund: senastRes.find(s => s.serie === "B")?.datum ?? null,
         leverantor: senastRes.find(s => s.serie === "D")?.datum ?? null,

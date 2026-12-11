@@ -33,6 +33,7 @@ import {
 import { rubrikCell, talCell, gridRad } from '../delade/tabell';
 import Rad from '@/components/design/Rad';
 import { byggDatakoll, type SenastBokfort } from '@/lib/ekonomi/datakoll';
+import type { LevEjBokford } from '@/lib/ekonomi/levEjBokford';
 import { svenskIdag } from '@/lib/massaLangd';
 import { vardeminskningPeriod, type MaskinVardeminskning } from '@/lib/ekonomi/vardeminskning';
 import { FARG, TYP, TNUM, VIKT, AVSTAND, RADIE, KNAPP, TRAFFYTA } from '@/lib/design/tokens';
@@ -188,6 +189,7 @@ export default function ResultatClient() {
   const [serie, setSerie] = useState<Kvartal[]>([]); // årets kvartal — trendgrafen
   const [maxDatum, setMaxDatum] = useState<string | null>(null); // sista bokförda dag i ÅRET
   const [senastBokfort, setSenastBokfort] = useState<SenastBokfort | null>(null); // datakollen: senaste bokförda dag per serie
+  const [levEj, setLevEj] = useState<LevEjBokford | null>(null); // datakollen: ej bokförda leverantörsfakturor
   // Jämförelsen mot i fjol: periodens rörelsemått i år + fjolårets för
   // SAMMA månadsintervall. null = kunde inte hämtas eller inget att
   // jämföra; fjolAntalRader 0 = året är inte inläst i underlaget (visas
@@ -240,7 +242,7 @@ export default function ResultatClient() {
       const body = await r.json();
       if (!r.ok || !body.ok) {
         setMaskiner([]); setForetagetTotalt(null); setUtanKost(null); setOvriga([]);
-        setAntalRader(0); setSerie([]); setMaxDatum(null); setFjol(null); setIArRorelse(null); setSenastBokfort(null);
+        setAntalRader(0); setSerie([]); setMaxDatum(null); setFjol(null); setIArRorelse(null); setSenastBokfort(null); setLevEj(null);
         setError(body.meddelande || `HTTP ${r.status}`);
         return;
       }
@@ -248,6 +250,7 @@ export default function ResultatClient() {
       setForetagetTotalt(body.foretaget_totalt || null);
       setUtanKost(body.utan_kostnadsstalle || null);
       setSenastBokfort(body.senast_bokfort || null);
+      setLevEj(body.lev_ej_bokford || null);
       setOvriga(body.ovriga_kostnadsstallen || []);
       setAntalRader(Number(body.antal_rader_i_period) || 0);
       setIArRorelse(body.rorelse || null);
@@ -305,7 +308,8 @@ export default function ResultatClient() {
   // Saknas datumen (läsfel) visas ingen datakoll, aldrig ett påhittat "aktuellt".
   const idag = svenskIdag();
   const datakoll = senastBokfort && periodSlut >= idag
-    ? byggDatakoll({ idag, senast: senastBokfort, intakter: visadIntakt, intakterUtanKs: Math.round(utanKost?.intakter || 0) })
+    ? byggDatakoll({ idag, senast: senastBokfort, intakter: visadIntakt, intakterUtanKs: Math.round(utanKost?.intakter || 0),
+        levEjBokford: levEj ? { antal: levEj.antal, kr: levEj.kr, storst: levEj.perMaskin[0] ? { namn: levEj.perMaskin[0].namn, kr: levEj.perMaskin[0].kr } : null } : null })
     : null;
   const visadKostTotal = tabell.summa.kostnad;
   const visatResultat = tabell.summa.resultat;
