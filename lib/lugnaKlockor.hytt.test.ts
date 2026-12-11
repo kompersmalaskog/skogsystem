@@ -158,8 +158,7 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
     const lo = Math.min(...m.filter((x) => !Number.isNaN(x))), hi = Math.max(...m.filter((x) => !Number.isNaN(x)));
     return { k: m.map((x) => (x - lo) / (hi - lo || 1)), omfang: hi - lo };
   };
-  // TILLFÄLLIGT (CI-bevis): fem körningar i rad. Tas bort i nästa commit.
-  it('andningen följer samma period och ytterlägen, och skrivningarna till kartan går från 80 till 20 per period (två omgångar per period)', { repeats: 4, timeout: 120000 }, async () => {
+  it('andningen följer samma period och ytterlägen, och skrivningarna till kartan går från 80 till 20 per period (två omgångar per period)', async () => {
     const gammal = await mat('gammal'), ny = await mat('ny');
     const g = kurva(gammal.prov), n = kurva(ny.prov);
     // bästa tidsförskjutning (den gamla har ~0,2 s eftersläpning av sina 300 ms-övergångar) — kurvorna ska ändå ligga nära varandra
@@ -182,5 +181,5 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
     expect(n.omfang / g.omfang, 'samma ytterlägen (omfånget i röd kanal)').toBeGreaterThan(0.8);
     expect(n.omfang / g.omfang).toBeLessThan(1.25);
     expect(basta, 'samma form på andningen (cubic in-out mot cosinus, efter bästa tidsförskjutning)').toBeLessThan(0.3);
-  });
+  }, 120000);
 });
