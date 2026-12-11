@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeFortnoxCode } from "@/lib/lonesystem/fortnox";
 import { säkraKopplingFinns, sparaTokens, fortnoxRedirectUri } from "@/lib/lonesystem/server";
+import { kravRoll, ADMIN_ROLLER } from "@/lib/auth/server";
 
 /**
  * OAuth callback från Fortnox.
@@ -17,6 +18,13 @@ export async function GET(req: NextRequest) {
   // Kvittot ritas av Lön → Lönesystem, så återhoppet landar där och inte på Översikt.
   const adminUrl = (msg: string, ok = false) =>
     `${url.origin}/admin?flik=lon&underflik=system&${ok ? "lonesystem_ok=1" : `lonesystem_fel=${encodeURIComponent(msg)}`}`;
+
+  // Bara admin får spara nycklar (samma vakt som /api/fortnox/auth). Koden byts
+  // aldrig mot tokens för någon annan.
+  const vakt = await kravRoll(ADMIN_ROLLER);
+  if (!vakt.ok) {
+    return NextResponse.redirect(adminUrl("Bara admin kan koppla Fortnox."));
+  }
 
   if (errorParam) {
     return NextResponse.redirect(adminUrl(errorDesc || errorParam));
