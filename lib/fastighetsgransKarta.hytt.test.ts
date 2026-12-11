@@ -23,6 +23,7 @@ import { RAGANG_LAGER_ORDNING, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRA
 import zlib from 'node:zlib';
 import { hittaChromium, KARTA_ARGS } from './testStod/chromium';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
 
 const chromium = () => hittaChromium(KARTA_ARGS);
 // FASTIGHET_UTAN_CHROMIUM=1: bara källvakterna (mutationskontrollen kör dem snabbt, Chromium-mätningarna för sig).
@@ -398,7 +399,7 @@ describe.skipIf(!CHROMIUM)('Lantmäteriets gräns i SAMMA stil — vit kärna me
 
 // -- källvakter: sidan ritar rågången och etiketterna med de delade specarna --------------------------------------------------------------------
 describe('page.tsx ritar rågången med de delade specarna', () => {
-  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_KARTLAGER_KALLA);
+  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA);
   const mapLayersKalla = fs.readFileSync(path.join(process.cwd(), 'lib/mapLayers.ts'), 'utf8');
   it('rågångens källor och lager skapas ur lib/fastighetsgransKarta, nedtoningen UNDER första vektorlagret, resten före traktgränsen', () => {
     expect(sida).toMatch(/for \(const \[id, spec\] of ragangKallor\(\)\) map\.addSource\(id, spec as any\)/);

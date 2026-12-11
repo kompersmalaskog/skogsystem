@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as karta from './fallningKarta';
+import { KORVY_LARMKARTA_KALLA } from '../testStod/korvyLarmKartaKalla';
 import { avstandTillYtaM } from './geo';
 import { bedomFallning, fallningKandidater, FALLNING_M, NEUTRAL, type FallningKandidat } from './fallning';
 import { FARG_FARA, FARG_KULTUR, FARG_NATUR, FALLNING_SYMBOL, FALLNING_VIDA, GRUPPER } from './grupper';
@@ -188,7 +189,7 @@ describe('bedomFallning (rena regler)', () => {
   it('kantfall: exakt 30 m räknas', () => expect(bedomFallning([k('a', 'natur', 30)]).grupp).toBe('natur'));
 });
 
-const page = readFileSync('app/planering/page.tsx', 'utf8');
+const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_LARMKARTA_KALLA;
 describe('fällningscirkeln i sidan', () => {
   it('bara skördaren: hooken är avstängd i skotarläget och effekten ritar inget där', () => {
     expect(page).toContain('aktiv: korvyActive && !skotarKorvy,');
