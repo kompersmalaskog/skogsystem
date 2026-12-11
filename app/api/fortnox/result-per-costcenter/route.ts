@@ -257,27 +257,6 @@ export async function GET(req: NextRequest) {
       const lista = (koderPerMaskin[m.maskin_id] = koderPerMaskin[m.maskin_id] || []);
       if (!lista.includes(m.kostnadsstalle_kod)) lista.push(m.kostnadsstalle_kod);
     }
-    // Per maskin och MÅNAD (YYYY-MM) — underlaget för "kvar per körd timme"
-    // (lib/ekonomi/kvarPerTimme.ts), som bara räknar månader där både
-    // fakturor och lön är bokförda. Samma rader och samma gruppering som
-    // maskinens summa, bara uppdelade på radens månad.
-    const perManadKonto: Record<string, Record<string, Record<string, number>>> = {};
-    for (const r of rader) {
-      const maskinId = maskinForRad(r);
-      if (!maskinId || !r.account) continue;
-      const manad = r.transaction_date.slice(0, 7);
-      const m = ((perManadKonto[maskinId] ||= {})[manad] ||= {});
-      m[r.account] = (m[r.account] || 0) + (r.debit - r.credit);
-    }
-    const perManadForMaskin = (maskinId: string) => {
-      const ut: Record<string, { intakter: number; kostnader: ReturnType<typeof grupperaKonto>["kostnader"] }> = {};
-      for (const [manad, konton] of Object.entries(perManadKonto[maskinId] || {})) {
-        const g = grupperaKonto(Object.entries(konton).map(([account, sum]) => ({ account, sum })));
-        ut[manad] = { intakter: g.intakter, kostnader: g.kostnader };
-      }
-      return ut;
-    };
-
     const maskiner: any[] = [];
     for (const [maskinId, koder] of Object.entries(koderPerMaskin)) {
       const kontoRader = aggrPerKonto(r => maskinForRad(r) === maskinId);
@@ -305,7 +284,6 @@ export async function GET(req: NextRequest) {
         ok: true,
         ...grupp,
         konton: kontoRader,
-        per_manad: perManadForMaskin(maskinId),
       });
     }
     maskiner.sort((a, b) => String(a.maskin_namn).localeCompare(String(b.maskin_namn), 'sv'));
