@@ -87,6 +87,7 @@ describe('spärrlistan', () => {
       maskin_flytt_rattning: 'admin-RLS', skotar_lass_granskning: 'admin-RLS', tma_assessments: 'planering', bestallningar: 'beställd volym per bolag (helikopter), inga kronor',
       utbildning_status: 'vy med security_invoker — följer underliggande spärr', maskin_position: 'maskinens position', objekt_priser: 'spärrad',
       fortnox_lev_faktura_rader: 'admin-RLS + egen restrictive maskinkonto_nekar i sin migration (20261211110000)',
+      fortnox_kostnadsstalle_fordelning: 'admin-RLS + egen restrictive maskinkonto_nekar i sin migration (20261211170000)',
     }
     const spar = new Set(iMigrationen)
     const oklara = misstankta.filter(t => !spar.has(t) && !(t in undantag) && !/^(backup_|_backup|hist_|maskin_kod|forare_maskinkod|maskin_upplasning|maskin_konto)/.test(t))
