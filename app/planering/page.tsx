@@ -85,16 +85,15 @@ import { useKorvyLarm } from '../../lib/hooks/useKorvyLarm'
 import { useInstruktioner } from '../../lib/hooks/useInstruktioner'
 import { instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
 import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
-import { PULS_KALLA, pulsData, pulsFas, pulsLagerSpecar, pulsPaint, type Puls } from '../../lib/larm/pulsKarta'
-import { PulsDrivning } from '../../lib/larm/pulsDrivning'
+import { PULS_KALLA, pulsLagerSpecar, type Puls } from '../../lib/larm/pulsKarta'
 import { ytaRader } from '../../lib/ytaRader'
 import { rensaVidaNamn, brickaFarg } from '../../lib/ytaNamn'
 import { ytaGeo, ytaKameraPadding, YTA_PULS_MS, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
 import { useFallning } from '../../lib/hooks/useFallning'
 import { FALLNING_M } from '../../lib/larm/fallning'
-import { FALL_KALLA, fallningCirkelPaint, fallningLagerSpecar, fallningOrsakData } from '../../lib/larm/fallningKarta'
+import { FALL_KALLA, fallningLagerSpecar } from '../../lib/larm/fallningKarta'
 import { byggRagang, fastighetsFall, gransVidTryck, gransRubrik, FASTIGHET_KORT_MENING, FASTIGHET_FALL_M, type RagangModell } from '../../lib/fastighetsgrans'
-import { RAGANG_KALLOR, ragangKallor, ragangLager, lmGransLager, fastighetsSynlighet, tillampaFastighetsSynlighet, fastighetsCirkelPaint, forstaVektorLagerId, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRANS_KANT_FARG } from '../../lib/fastighetsgransKarta'
+import { RAGANG_KALLOR, ragangKallor, ragangLager, lmGransLager, fastighetsSynlighet, tillampaFastighetsSynlighet, forstaVektorLagerId, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRANS_KANT_FARG } from '../../lib/fastighetsgransKarta'
 import { vidaEtikettPunkter, zonEtikettPunkter } from '../../lib/ytaEtikett'
 import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
@@ -152,7 +151,7 @@ import { vinnandeKategoriNara, narmasteTraff, ragangToleransM, stapelOrdning, st
 import { medAreal } from '../../lib/traktAreal'
 import { skaVisaInstallera, erStandalone } from '../../lib/installPrompt'
 import { valjKorvyHeading } from '../../lib/korvyHeading'
-import { MASKIN_PIL_BILD, MASKIN_PIL_BILD_GRA, MASKIN_PIL_BILD_ORANGE, maskinPilLage, MASKIN_PIL_PIXELRATIO, MASKIN_PIL_PX, MASKIN_PIL_UTTRYCK, maskinPilFarg, maskinPilSvg } from '../../lib/maskinPil'
+import { MASKIN_PIL_BILD, MASKIN_PIL_BILD_GRA, MASKIN_PIL_BILD_ORANGE, MASKIN_PIL_PIXELRATIO, MASKIN_PIL_PX, MASKIN_PIL_UTTRYCK, maskinPilFarg, maskinPilSvg } from '../../lib/maskinPil'
 import { TOM_KURS, foljTid, kartRiktning, stegaKurs, type KursLage } from '../../lib/korvyKurs'
 import { kompletteraNamn } from '../../lib/medarbetarNamn'
 import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/enhetMaskin'
@@ -167,6 +166,7 @@ import { KARTLAGEN, kartaBearing, type Kartlage } from '../../lib/korvyKartlage'
 import { useHandRotation } from '../../lib/hooks/useHandRotation'
 import { KartKompass } from '../../components/planering/KartKompass'
 import { useKorvySkyddslager } from '../../lib/hooks/useKorvySkyddslager'
+import { useKorvyLarmKarta } from '../../lib/hooks/useKorvyLarmKarta'
 import { useKorvyIkonerOchWhitelist, useKorvySkyddDefer, usePlanSparLager, useKorvyLagerSynlighet, useKorvyEtiketter } from '../../lib/hooks/useKorvyKartlager'
 import { useKorvyKlar } from '../../lib/hooks/useKorvyKlar'
 import { dampadOpacitet, kanDampas } from '../../lib/korvyKlar'
@@ -8965,100 +8965,7 @@ export default function PlannerPage() {
 
   useKorvyLagerSynlighet({ mapInstanceRef, mapLibreReady, korvyActive, skotarKorvy, korvyBasKarta, overlays });
 
-  // === KÖRVY: fällningscirkeln (30 m runt skördaren) — syns BARA när något skyddsvärt eller en fastighetsgräns ligger inom 30 m, i gruppens färg ===
-  // Skotarläget har ingen cirkel. Orsaken (objektet som ger färgen) lyser upp i larm-fall-lagren. Tyst: inget ljud, inget kort.
-  useGpsEffekt(gps, mt('fallning', () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const pos = gps.pos() as any;
-    try {
-      // CIRKELN SYNS BARA NÄR DEN GÄLLER (Martin 2026-11-16): något skyddsvärt (fara, kultur, natur) eller en fastighetsgräns inom 30 m.
-      // Förut låg den alltid kvar, svag och vit – en cirkel som alltid är där slutar man se. Bara skördaren (skotaren har ingen).
-      const visa = korvyActive && !skotarKorvy && pos && pos.lat != null && pos.lon != null && (!!fall.grupp || !!fgFall);
-      const src = map.getSource('gps-radie-source') as any;
-      if (src) {
-        src.setData(visa
-          ? { type: 'FeatureCollection', features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: circlePolygon(pos.lat, pos.lon, FALLNING_M, 48) } }] }
-          : { type: 'FeatureCollection', features: [] });
-      }
-      if (map.getLayer('gps-radie-line')) {
-        for (const [k, v] of Object.entries(!fall.grupp && fgFall ? fastighetsCirkelPaint(!!visa) : fallningCirkelPaint(fall, !!visa))) map.setPaintProperty('gps-radie-line', k, v);
-      }
-      const fsrc = map.getSource(FALL_KALLA) as any;
-      if (fsrc) fsrc.setData(fallningOrsakData(fall, !!visa));
-    } catch (e) { console.error('[Körvy] fällningscirkel update:', e); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [korvyActive, skotarKorvy, mapLibreReady, fall, fgFall]);
-
-  // === KÖRVY: larmets ringar på kartan (gruppens färg) ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const src = map.getSource('larm-ring-source') as any;
-    if (!src) return;
-    try {
-      src.setData({
-        type: 'FeatureCollection',
-        features: korvyActive
-          ? larm.ringar.filter((r) => r.geometri).map((r) => ({ type: 'Feature' as const, properties: { id: r.id, farg: r.farg, steg: r.steg, grupp: r.grupp, roll: r.roll }, geometry: r.geometri as any }))
-          : [],
-      });
-    } catch (e) { console.error('[Körvy] larm-ring update:', e); }
-  }, [larm.ringar, korvyActive, mapLibreReady]);
-
-  // === KÖRVY: pulsen på det stora larmets objekt. Datan (geometrin) skrivs när den ändrats; andningen sköts av kartans övergångar (lib/larm/pulsDrivning: två skrivningar per period, ingen klocka). ===
-  const pulsNu = korvyActive ? (larm.puls ?? ytaPuls) : null;
-  const pulsSkrivenRef = useRef<{ src: any; sig: string } | null>(null);
-  useGpsEffekt(gps, () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const src = map.getSource(PULS_KALLA) as any;
-    if (!src) return;
-    const pos = gps.pos();
-    // En linje klipps till sträckan närmast maskinen (ändras med positionen); en yta eller punkt är densamma — den skrivs inte om vid varje position.
-    const data = pulsData(pulsNu, pos);
-    const sig = JSON.stringify(data);
-    const senast = pulsSkrivenRef.current;
-    if (senast && senast.src === src && senast.sig === sig) return;
-    try { src.setData(data); pulsSkrivenRef.current = { src, sig }; } catch (e) { console.error('[Körvy] larm-puls update:', e); }
-  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady]);
-  const pulsPa = !!pulsNu;
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !pulsPa) return;
-    const minskad = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (minskad) {   // stilla på mitten (som förut: pulsFas ger 0,5)
-      for (const [lager, egenskaper] of Object.entries(pulsPaint(pulsFas(Date.now(), true)))) {
-        if (!map.getLayer(lager)) continue;
-        for (const [k, v] of Object.entries(egenskaper)) { try { map.setPaintProperty(lager, k, v); } catch { /* lagret kan vara på väg bort */ } }
-      }
-      return;
-    }
-    const drivning = new PulsDrivning(map as any);
-    drivning.start();
-    return () => drivning.stop();
-  }, [pulsPa, mapLibreReady]);
-
-  // === KÖRVY: uppdatera maskin-source (Point + heading) vid varje tick ===
-  useGpsEffekt(gps, mt('maskinPunkt', () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !korvyActive) return;
-    const pos = gps.pos() as any;
-    if (!pos || pos.lat == null || pos.lon == null) return;
-    try {
-      const src = map.getSource('maskin-source') as any;
-      if (!src) return;
-      src.setData({
-        type: 'FeatureCollection',
-        features: [{
-          type: 'Feature' as const,
-          properties: { heading: liveKorvyHeading(), lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gps.noggrannhet() }) },
-          geometry: { type: 'Point' as const, coordinates: [pos.lon, pos.lat] },
-        }],
-      });
-    } catch (e) { console.error('[Körvy] maskin-source update:', e); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [korvyActive, mapLibreReady, gpsFixFarsk, testlage, gpsKallaTyp, serialGpsAktiv, maskinlage, kartlageEff, kartRoterar, deviceHeading]);
+  useKorvyLarmKarta({ mapInstanceRef, mapLibreReady, gps, korvyActive, skotarKorvy, fall, fgFall, larm, ytaPuls, circlePolygon, liveKorvyHeading, gpsFixFarsk, testlage, gpsKallaTyp, serialGpsAktiv, maskinlage, kartlageEff, kartRoterar, deviceHeading });
 
   // BATTERI: gps-halons puls-rAF-loop BORTTAGEN. Den körde alltid (båda vyer, gejtad bara på
   // mapLibreReady) och tvingade MapLibre-repaint 30 ggr/sek KONTINUERLIGT — även i stilla

@@ -4,9 +4,10 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
 
 const las = (f: string) => fs.readFileSync(f, 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KORVY_KARTLAGER_KALLA;
+const sida = las('app/planering/page.tsx') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA;
 
 describe('körspårens tjocklek', () => {
   it('bara förarens körvy får en tjocklek — sidan skickar null utanför', () => {
