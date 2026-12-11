@@ -10,6 +10,7 @@ import path from 'path';
 
 const las = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 const page = las('app/planering/page.tsx');
+const lada = las('components/maskin/MaskinLada.tsx');   // steg 3D: lådans JSX bor här
 const vakt = las('components/AppStartVakt.tsx');
 const layout = las('components/AppRamverk.tsx');   // rotlayoutens ramverk (app/layout.tsx renderar <AppRamverk>)
 
@@ -45,7 +46,8 @@ describe('hem-knappen i maskinläge öppnar maskinlådan; Byt objekt i lådan g�
     expect(page).toMatch(/<Link href="\/" aria-label="Hem"/);
   });
   it('lådan visas bara i maskinläge och dess Byt objekt kör tillObjektlistan', () => {
-    expect(page).toMatch(/\{maskinlage && \(maskinMenyOppen \|\| maskinMenyBegard\) && \(\s*<MaskinMeny[\s\S]*?onBytObjekt=\{tillObjektlistan\}/);
+    expect(lada).toMatch(/\{maskinlage && \(maskinMenyOppen \|\| maskinMenyBegard\) && \(\s*<MaskinMeny[\s\S]*?onBytObjekt=\{tillObjektlistan\}/);
+    expect(page).toMatch(/<MaskinLada[\s\S]*?tillObjektlistan=\{tillObjektlistan\}/);
   });
   it('tillObjektlistan stänger körvyn och nollar roll + objekt (som "Annat objekt")', () => {
     const m = /const tillObjektlistan = useCallback\(\(\) => \{([\s\S]*?)\}, \[\]\);/.exec(page);
