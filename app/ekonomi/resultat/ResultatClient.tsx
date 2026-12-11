@@ -36,6 +36,8 @@ import { byggDatakoll, type SenastBokfort } from '@/lib/ekonomi/datakoll';
 import type { LevEjBokford } from '@/lib/ekonomi/levEjBokford';
 import { svenskIdag } from '@/lib/massaLangd';
 import { vardeminskningPeriod, type MaskinVardeminskning } from '@/lib/ekonomi/vardeminskning';
+import KvarPerTimme from './KvarPerTimme';
+import type { ManadEkonomi } from '@/lib/ekonomi/kvarPerTimme';
 import { FARG, TYP, TNUM, VIKT, AVSTAND, RADIE, KNAPP, TRAFFYTA } from '@/lib/design/tokens';
 
 type Kostnader = { drivmedel: number; drift_service: number; loner: number; avskrivning: number; ovrigt: number; total: number };
@@ -52,6 +54,7 @@ type MaskinResult = {
   kostnader?: Kostnader;
   resultat?: number;
   vardeminskning_grund?: MaskinVardeminskning;  // rådata — helpern räknar
+  per_manad?: Record<string, ManadEkonomi>;     // bokfört per YYYY-MM (kvar per timme)
 };
 
 type Sammanfattning = { ok: boolean; intakter: number; kostnader: Kostnader; resultat: number };
@@ -203,6 +206,9 @@ export default function ResultatClient() {
   // värdeminskningen. null = kunde inte läsas (ärligt: ingen värdeminskning
   // visas då, aldrig en gissad nolla).
   const [g15PerMaskin, setG15PerMaskin] = useState<Record<string, number> | null>(null);
+  // Samma timmar per maskin och månad (YYYY-MM) — "kvar per körd timme"
+  // räknar bara månader där intäkt och lön är bokförda.
+  const [g15PerManad, setG15PerManad] = useState<Record<string, Record<string, number>> | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -223,23 +229,28 @@ export default function ResultatClient() {
           try {
             const rows = await fetchAllRows((from, to) =>
               supabase.from('fakt_tid')
-                .select('maskin_id, processing_sek, terrain_sek, other_work_sek')
+                .select('maskin_id, datum, processing_sek, terrain_sek, other_work_sek')
                 .gte('datum', start).lte('datum', end)
                 .order('id')  // unik tiebreaker — .range() kräver total ordning
                 .range(from, to)
             );
             const agg: Record<string, number> = {};
+            const perManad: Record<string, Record<string, number>> = {};
             for (const rad of rows) {
-              agg[rad.maskin_id] = (agg[rad.maskin_id] || 0)
-                + g15Sek(rad.processing_sek, rad.terrain_sek, rad.other_work_sek) / 3600;
+              const h = g15Sek(rad.processing_sek, rad.terrain_sek, rad.other_work_sek) / 3600;
+              agg[rad.maskin_id] = (agg[rad.maskin_id] || 0) + h;
+              const m = (perManad[rad.maskin_id] ||= {});
+              const manad = String(rad.datum).slice(0, 7);
+              m[manad] = (m[manad] || 0) + h;
             }
-            return agg;
+            return { agg, perManad };
           } catch {
             return null;
           }
         })(),
       ]);
-      setG15PerMaskin(g15Res);
+      setG15PerMaskin(g15Res?.agg ?? null);
+      setG15PerManad(g15Res?.perManad ?? null);
       const body = await r.json();
       if (!r.ok || !body.ok) {
         setMaskiner([]); setForetagetTotalt(null); setUtanKost(null); setOvriga([]);
@@ -548,6 +559,23 @@ export default function ResultatClient() {
                 </div>
               </Lista>
             </>
+          )}
+
+          {/* Kvar per körd timme — där det går bäst och sämst (Martin
+              2026-12-11). Räknas bara på månader där både fakturor och lön
+              är bokförda (lib/ekonomi/kvarPerTimme.ts). */}
+          {g15PerManad && (
+            <KvarPerTimme
+              ar={visatAr}
+              maskiner={maskiner.filter(m => m.ok).map(m => ({
+                maskin_id: m.maskin_id,
+                namn: m.maskin_namn,
+                typ: m.maskin_typ,
+                perManad: m.per_manad || {},
+                g15PerManad: g15PerManad[m.maskin_id] || {},
+                vardeminskning: m.vardeminskning_grund || {},
+              }))}
+            />
           )}
 
           {/* Trend per kvartal — intäkt mot kostnad. Kvartal stabilare än
