@@ -2,8 +2,9 @@
 // med kartan, så utropstecknet i Varning låg på sidan. Källvakt — själva MapLibre-beteendet är kartans eget.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
-const page = readFileSync('app/planering/page.tsx', 'utf8');
+const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;
 
 describe('markers-layer: raka symboler', () => {
   it("pitch och rotation är 'viewport' också i körvyn", () => {

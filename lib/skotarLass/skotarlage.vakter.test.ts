@@ -4,10 +4,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { KORVY_LASS_KALLA } from '@/lib/testStod/korvyLassKalla';
+import { KORVY_KARTLAGER_KALLA } from '../testStod/korvyKartlagerKalla';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KORVY_LASS_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
 // Migrationen är körd i prod i tio delar (+ sex delar 6a–6f för Färdigskotad med Opti) (Supabase-MCP:n hänger på stora funktionstexter): alla skotar_lass_*-filer i ordning.
 const migrationer = (): string => readdirSync(join(rot, 'supabase/migrations')).filter((f) => /^\d+_skotar_lass_.*\.sql$/.test(f)).sort().map((f) => las(`supabase/migrations/${f}`)).join('\n');
 

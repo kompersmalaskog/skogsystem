@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { LAGER_UTAN_RAD, lagerUtanDubbletter, wmsLayerGroups } from './mapLayers'
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 // Lager-menyn (Martin 2026-11-12, Oskars maskin): "det var flera lager som var samma".
 const OVERLAY = ['vidaKartbild', 'hansyn', 'traktNyckelbiotop', 'korFara', 'sks_markfuktighet', 'fastighetsgrans', 'hydrografi']
@@ -28,7 +29,7 @@ describe('Lager-menyn: varje lager står en gång', () => {
 })
 
 describe('sidans koppling', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8')
+  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA
   it('Overlay-listan har inte kvar wetlands, och menyn byggs med lagerUtanDubbletter', () => {
     expect(sida).not.toMatch(/id: 'wetlands', name:/)
     expect(sida).toMatch(/lagerUtanDubbletter\(grp\.layers, overlayLista\.map/)

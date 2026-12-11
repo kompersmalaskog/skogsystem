@@ -8,8 +8,9 @@ import { lagerRang } from './lagerOrdning';
 // planering/page.tsx är 23 000 rader och körs inte i enhetstester; beteendet är provat i den riktiga sidan (testsele, se PR) och
 // reglerna i lib/*.test.ts. Det här provet läser källan och låser kopplingarna — bryts något vid en merge eller refaktor larmar det.
 import { RITNING_KALLA } from './testStod/ritningKalla';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA;   // markeringarnas lager och features bor i markorLager (steg 2B-3)
+const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA;   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd', () => {
   it('den nya pillen ersätter den gamla ENDAST när körvyn är aktiv; planeringens pill är else-grenen', () => {
