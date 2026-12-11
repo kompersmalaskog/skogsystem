@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { FARG } from './design/tokens';
 import * as kartKlart from './kartKlart';
 import { INGA_YTOR, KLART_FARG, KLART_LINJE_OPACITET, skotadeYtor } from './kartKlart';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 const lasa = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
@@ -56,7 +57,7 @@ describe('utseendet', () => {
 });
 
 describe('page.tsx — klart-kopplingen', () => {
-  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
   it('lagren för skotad yta finns, ligger under zonerna och står i körvyns KEEP_PREFIX (prefixet klart-)', () => {
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeGreaterThan(0);
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeLessThan(sida.indexOf("id: 'zone-fill', type: 'fill'"));

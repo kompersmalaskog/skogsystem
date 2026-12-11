@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PLANSPAR_LAGER, PLANSPAR_NYCKEL, planSparPa, vaxlaPlanSpar } from './planSparLager';
 import { DEFAULT_MAP_LAYERS, lasSparadeLager } from './hooks/useMapLayers';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 describe('planSparLager', () => {
   it('på från start, också utan sparad nyckel', () => {
@@ -27,7 +28,7 @@ describe('planSparLager', () => {
 });
 
 describe('page.tsx — spåren styrs av lagret', () => {
-  const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;
   it('synligheten läser lagret per roll', () => {
     expect(sida).toContain('planSparPa(overlays, roll)');
     expect(sida).toContain(`(overlays as any)[PLANSPAR_NYCKEL.skordare]`);

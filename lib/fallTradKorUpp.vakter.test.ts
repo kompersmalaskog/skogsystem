@@ -13,10 +13,11 @@ import { KLICK_LAGER } from './klickPrioritet';
 import { korUppLager } from './korUpp';
 import { tradLager } from './fallTrad';
 import { tvaTryckLager } from './tvaTryck';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 const rot = process.cwd();
 const las = (p: string) => fs.readFileSync(path.join(rot, p), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
 
 describe('lagring: ingen migration', () => {
   it('både trädet och kör upp-pilen är pil-markeringar: getMarkerTyp ger "pil" för allt med isArrow, och ingen annan typ skickas till databasen', () => {

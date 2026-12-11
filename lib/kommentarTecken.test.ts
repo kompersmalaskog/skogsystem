@@ -5,6 +5,7 @@ import { bubblaFarg, kommentarTecken, linjeMitt, teckenFriLager, teckenHornLager
 import { FARG } from './design/tokens';
 import { KLICK_LAGER, kategoriForLager, valjKlickKategori } from './klickPrioritet';
 import { linjeGeometriNyckel } from './vidaNycklar';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 describe('kommentar-tecknet', () => {
   it('pratbubbla för text, kamera för foto, båda för båda, inget annars', () => {
@@ -47,7 +48,7 @@ describe('kommentar-tecknet', () => {
     expect(JSON.stringify(teckenHornLager(0.5))).toContain('"!=",["get","prick"],true');
   });
   it('sidan lägger tecknet i hörnet på symbolerna och följer symbolens storlek', () => {
-    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA);
     expect(sida).toContain('map.addLayer(teckenHornLager(');
     expect(sida).toContain("map.setLayoutProperty(TECKEN_HORN_LAGER, 'icon-size'");
     expect(sida).toContain('src.setData(teckenPunkter({');
