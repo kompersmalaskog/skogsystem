@@ -83,7 +83,7 @@ import { brandAttSkriva, brandKolumnerFranVarden, brandVardenFranRader, type Bra
 import { tmaAttSkriva, tmaBaslinjeFran, tmaVagKolumner, tmaVardenFranRader, type TmaBaslinje, type TmaDbRad } from '../../lib/tmaSpar'
 import { useKorvyLarm } from '../../lib/hooks/useKorvyLarm'
 import { useInstruktioner } from '../../lib/hooks/useInstruktioner'
-import { avlaggsradLedig, instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
+import { instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
 import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
 import { PULS_KALLA, pulsData, pulsFas, pulsLagerSpecar, pulsPaint, type Puls } from '../../lib/larm/pulsKarta'
 import { PulsDrivning } from '../../lib/larm/pulsDrivning'
@@ -103,8 +103,6 @@ import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
 import { type LarmFoto } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX } from '../../components/planering/InstruktionKort'
 import { MalbildRad } from '../../components/malbild/Malbild'
-import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
-import { arForstaLassetPaTrakten } from '../../lib/malbildSett'
 import { malbildNyckel, type Maskinroll } from '../../lib/malbilder'
 import { VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
 import { NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
@@ -274,21 +272,15 @@ import { KorordningPanel, type KorRad } from '../../components/planering/Korordn
 import { UTANFOR_TON_FARG, UTANFOR_TON_OPACITET, UTANFOR_TON_PA, tonPaint, UTANFOR_TON_LAGER, UTANFOR_TON_KALLA, INGEN_TON, byggTonYta, traktPolygoner, tonPolygonerMedEgna } from '../../lib/traktTon'
 import { PLANSPAR_LAGER, PLANSPAR_NYCKEL, planSparPa, vaxlaPlanSpar } from '../../lib/planSparLager'
 import { KLART_FARG, KLART_YTA_KANT_BREDD, KLART_YTA_KANT_OPACITET, KLART_KALLA, KLART_KANT_LAGER, INGA_YTOR, skotadeYtor } from '../../lib/kartKlart'
-import { egnaNummer, nastaEgnaNummer, visaNummer as visaAvlaggNummer } from '../../lib/skotarLass/avlagg'
+import { egnaNummer, visaNummer as visaAvlaggNummer } from '../../lib/skotarLass/avlagg'
 import { skotatTillAvlagg } from '../../lib/skotarLass/avlaggStat'
 import { avlaggFeatures, laggTillAvlaggslager, taBortAvlaggslager } from '../../lib/skotarLass/avlaggKarta'
-import { farduskotatKontroll } from '../../lib/skotarLass/kvar'
 import type { VagLinje } from '../../lib/skotarLass/spar'
 import type { Lass } from '../../lib/skotarLass/typer'
 import { lasLassServer } from '../../lib/skotarLass/lasServer'
-import { NyttAvlaggKort } from '../../components/planering/skotar/NyttAvlaggKort'
-import { AndraLassArk } from '../../components/planering/skotar/AndraLassArk'
-import { KvarArk } from '../../components/planering/skotar/KvarArk'
-import { LossaKnapp } from '../../components/planering/skotar/LossaKnapp'
 import { kalUtPunkt, nastaTestAvlagg } from '../../lib/skotarLass/testStall'
 import { MorgonKortVy, VaderLista } from '../../components/planering/skotar/VaderMorgon'
 import { AvlaggSkotatSektion } from '../../components/planering/skotar/AvlaggSkotatSektion'
-import { FardigskotadKort } from '../../components/planering/skotar/FardigskotadKort'
 import { filtreraHyttsparRad, hyttsparInsertRad, kanLoggaHyttspar, type HyttsparCtx } from '../../lib/hyttsparNyckel'
 import { skapaJobb, narmasteVirkesobjekt, ytaKontextIds, avstandText as startaJobbAvstandText } from '../../lib/startaJobb'
 import { lasBesked } from '../../lib/startaJobbOverlamning'
@@ -303,6 +295,7 @@ import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
 import { skapaGpsLive } from '@/lib/gpsLive'
 import { KorvyKortOverst, KorvyKortStapel } from '@/components/maskin/KorvyKort'
+import { KorvyLass } from '@/components/maskin/KorvyLass'
 import { KorvyProduktionArk, KorvyMassaArk } from '@/components/maskin/KorvyArk'
 import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
@@ -13844,62 +13837,11 @@ export default function PlannerPage() {
              Krymper/försvinner vid Sett/passerad. Faror: blink + skärmkant-glöd + tre pip. RÖR EJ skotarkörvyn. === */}
       {/* ═══ SKOTARLÄGE: lassrapportering. Allt nedan finns bara för skotare med vald maskin (skotarLassAktiv) — skördarvyn och planeringen rörs inte. ═══ */}
       {skotarKorvy && skotarVader.kort && <MorgonKortVy kort={skotarVader.kort} onOk={skotarVader.stangKort} />}
-      {skotarLassAktiv && (() => {
-        const sl = skotarLass;
-        const andraLass = sl.andraLass;   // utkastet eller det sparade lass som lasskortet visar
-        const dagens = sl.idag.lass;   // den egna maskinens lass i dag (kvar och Trakten: skotat X av Y gäller hela trakten)
-        return (
-          <>
-            {/* Målbilden för avlägget: en rad BREDVID registreringen. Den visas FÖRE första lasset — när maskinen kommer in i ett avläggs zon (samma 50 m som knappen "Lossa") och trakten
-                inte har något lass än — och bara när inget lasskort eller annat ark ligger nertill. Lasskortet vinner alltid platsen; första gången det öppnas förbrukar det målbilden på trakten. */}
-            <AvlaggForstaLasset
-              objektId={valtObjekt?.id ?? ''} roll="skotare"
-              kortVisas={!!sl.andra}
-              ledigt={avlaggsradLedig({ ledigtUtanInstruktion: !sl.andra && !sl.nyttAvlagg && !skotarKvarOppet && !skotarFardigOppet, instruktionVantar: inst.vantar })}
-              forstaLasset={!!valtObjekt?.id && !!skotarMaskinId && arForstaLassetPaTrakten(sl.lass, '', valtObjekt.id, skotarMaskinId)}
-              gps={gps}
-              avlagg={sl.avlagg}
-            />
-            {!sl.andra && sl.nyttAvlagg && (
-              <NyttAvlaggKort fraga={sl.nyttAvlagg} nummer={nastaEgnaNummer(sl.avlagg)} onSvar={sl.svaraNyttAvlagg} />
-            )}
-            {/* APPEN FRÅGAR ALDRIG: ett lass börjar bara med ett tryck. Knappen "Lossa · Avlägg 2" syns bara medan maskinen står i ett avläggs zon och försvinner när den kört därifrån.
-                Där inget avlägg finns: + › Registrera lass. */}
-            {sl.lossaKnapp && !sl.andra && !sl.nyttAvlagg && !skotarKvarOppet && !skotarFardigOppet && (
-              <LossaKnapp avlagg={sl.lossaKnapp} val={sl.lossaVal} vidTryck={sl.lossaVidAvlagg} />
-            )}
-            {sl.andra && andraLass && (
-              <AndraLassArk
-                lass={andraLass} delNr={sl.andra.delNr} utkast={sl.utkast?.id === andraLass.id} avlagg={sl.avlagg} valbara={sl.valbara} alla={sl.allaSortiment} onLasOm={sl.lasOmSortiment}
-                onRad={(rad, delta) => sl.andraRad(sl.andra!.delNr, rad, delta)}
-                onAvlagg={(a) => sl.valjAvlagg(andraLass.id, sl.andra!.delNr, a)}
-                onBreddat={(b) => sl.valjBreddat(andraLass.id, b)}
-                onKlar={() => sl.stangAndra(true)}
-                onAvbryt={sl.avbrytAndra}
-                onTaBort={() => sl.strykLass(andraLass.id)}
-              />
-            )}
-            {skotarKvarOppet && sl.kvar && sl.sammanfattning && (
-              <KvarArk
-                kvar={sl.kvar} sammanfattning={sl.sammanfattning} dagens={dagens} idagText={sl.idag.text} vantande={sl.vantande}
-                onLass={(l) => { setSkotarKvarOppet(false); sl.oppnaAndra(l.id); }}
-                onLaggTill={() => { setSkotarKvarOppet(false); sl.laggTillLass(); }}
-                onStang={() => setSkotarKvarOppet(false)}
-              />
-            )}
-            {skotarFardigOppet && (
-              <FardigskotadKort
-                kontroll={sl.kvar ? farduskotatKontroll(sl.kvar) : null}
-                ingetSkordat={sl.ingetSkordat}
-                klar={!!(sl.avslut || sl.skotningAvslutad)}
-                onKarta={() => setSkotarFardigOppet(false)}
-                onBekrafta={() => { void sl.fardigskotad(); }}
-                onAvbryt={() => setSkotarFardigOppet(false)}
-              />
-            )}
-          </>
-        );
-      })()}
+      <KorvyLass
+        skotarLassAktiv={skotarLassAktiv} skotarLass={skotarLass} valtObjekt={valtObjekt} skotarMaskinId={skotarMaskinId ?? null}
+        skotarKvarOppet={skotarKvarOppet} skotarFardigOppet={skotarFardigOppet} inst={inst} gps={gps}
+        setSkotarKvarOppet={setSkotarKvarOppet} setSkotarFardigOppet={setSkotarFardigOppet}
+      />
 
       {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. ===
           Raderna överst, fara-ytans kant och det stora larmkortet: components/maskin/KorvyKort (steg 3A, ordagrann flytt). === */}

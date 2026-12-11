@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
+import { KORVY_LASS_KALLA } from '@/lib/testStod/korvyLassKalla';
 import { join } from 'path';
 
 const rot = join(__dirname, '..', '..');
@@ -19,7 +20,7 @@ function filer(dir: string, ut: string[] = []): string[] {
 }
 
 describe('maskinläget — och bara det', () => {
-  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
+  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
   it('hooken är aktiv bara i körvy + maskinläge (eller visa-som-maskin)', () => {
     expect(sida).toMatch(/const instruktionerAktiv = korvyActive && \(maskinlage \|\| !!maskinSomParam\);/);
     expect(sida).toMatch(/useInstruktioner\(\{\s*aktiv: instruktionerAktiv,/);
@@ -56,14 +57,14 @@ describe('kartkortet rörs inte', () => {
     expect(k).not.toMatch(/useInstruktioner|InstruktionKortVy|InstruktionLista/);
   });
   it('sidan markerar "läst" från kartkortet och ⓘ utan att kortet vet om det', () => {
-    const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
+    const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
     expect(sida).toMatch(/traktInfo \? traktKortNyckel : markerMenuOpen != null \? markerNyckel\(markerMenuOpen\) : null/);
     expect(sida).toMatch(/framhavdMarkering \? markerNyckel\(framhavdMarkering\.id\)/);
   });
 });
 
 describe('avläggets vanliga kort och ⓘ i skördarens vy', () => {
-  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
+  const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
   it('Vidas ATGARD på ett avlägg visas som namn i avläggets kort ("Vida: …"), inte som kommentar', () => {
     expect(sida).toContain("namn={traktInfo.kategori === 'punkt' && traktInfo.vidaKommentar ? `${rubrikVisad} · Vida: ${traktInfo.vidaKommentar}` : rubrikVisad}");
     expect(sida).toContain("vidaKommentar={traktInfo.kategori === 'punkt' ? undefined : traktInfo.vidaKommentar}");
