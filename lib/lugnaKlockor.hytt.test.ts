@@ -117,6 +117,8 @@ const EGENSKAPER = Object.values(PULS_YTTERLAGEN).reduce((n, e) => n + Object.ke
 const GAMMAL_SKRIVNINGAR_PER_PERIOD = (PULS_PERIOD_MS / 100) * EGENSKAPER;
 /** Den nya: två omgångar (upp, ner) per period, varje omgång två skrivningar per egenskap. */
 const NY_SKRIVNINGAR_PER_PERIOD = 2 * 2 * EGENSKAPER;
+/** Fönstret kan börja och sluta mitt i en omgång: högst en omgång extra i varje ände. */
+const RANDOMGANGAR_PER_ANDE = 1;
 
 describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-klockan, med en bråkdel av skrivningarna', () => {
   /** Kör pulsen med `sätt` och mäter ytans röda kanal över tid mot klockfasen (Date.now() % period), antal skrivningar och ritade bilder. */
@@ -144,7 +146,7 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
         await new Promise((r) => setTimeout(r, a.sek * 1000));
         const sek = (performance.now() - t0) / 1000;
         if (iv) clearInterval(iv); if (drivning) drivning.stop();
-        return { skrivningar, skrivPerSek: skrivningar / sek, bilderPerSek: bilder / sek, prov };
+        return { skrivningar, sek, skrivPerSek: skrivningar / sek, bilderPerSek: bilder / sek, prov };
       }, { center: lang[10], period: PULS_PERIOD_MS, sek: MAT_SEK, satt });
     } finally { await b.close(); }
   }
@@ -163,11 +165,17 @@ describe.skipIf(!CHROMIUM)('larmpulsen — samma andning som den gamla 100 ms-kl
     let basta = 9, bastaSkift = 0;
     for (let skift = 0; skift < 32; skift++) { let m = 0; for (let i = 0; i < 32; i++) { const a = g.k[i], c = n.k[(i + skift) % 32]; if (!Number.isNaN(a) && !Number.isNaN(c)) m = Math.max(m, Math.abs(a - c)); } if (m < basta) { basta = m; bastaSkift = skift; } }
     if (process.env.LUGNA_DEBUG) console.log(`puls: skrivningar/s gammal ${gammal.skrivPerSek.toFixed(1)} ny ${ny.skrivPerSek.toFixed(1)}; bilder/s gammal ${gammal.bilderPerSek.toFixed(1)} ny ${ny.bilderPerSek.toFixed(1)}; omfång röd gammal ${g.omfang.toFixed(1)} ny ${n.omfang.toFixed(1)}; bästa skift ${bastaSkift * 50} ms, största avvikelse ${basta.toFixed(3)}`);
-    // Skrivningar per period, oberoende av bildtakten. Mätfönstret kan ligga en halv omgång snett mot periodgränsen, därför tillåts en extra omgång över hela fönstret.
-    const nyPerPeriod = ny.skrivningar / PERIODER;
+    // Skrivningar per period, oberoende av bildtakten. Två saker gör att fönstret inte är exakt MAT_SEK och inte börjar på en periodgräns, och båda kan slå fel på en seg CI-maskin
+    // (2026-12-11: 95 skrivningar mot gränsen 90 — 9,5 omgångar där 8 väntades):
+    //   1) mätfönstret är väggklocka. setTimeout och evaluate kan dra över på en delad maskin, så perioderna räknas på FAKTISK mätid (ny.sek), inte på det beställda 6,4 s;
+    //   2) fönstret börjar och slutar mitt i en omgång — upp till EN omgång extra i varje ände (RANDOMGANGAR_PER_ANDE), alltså +2 över hela fönstret.
+    // Den gamla 100 ms-klockan ligger på 80 skrivningar per period, fyra gånger så högt som taket här (≤ 25 per period), så den fångas fortfarande — se också kontrollen mot 40 % nedan.
+    const perioder = ny.sek * 1000 / PULS_PERIOD_MS;
+    const nyPerPeriod = ny.skrivningar / perioder;
     expect(ny.skrivningar, 'pulsen kör (annars mäter testet ingenting)').toBeGreaterThan(PERIODER * EGENSKAPER);
-    expect(ny.skrivningar, `ny: högst två omgångar per period (${NY_SKRIVNINGAR_PER_PERIOD} skrivningar) — fick ${nyPerPeriod.toFixed(1)} per period`)
-      .toBeLessThanOrEqual((2 * PERIODER + 1) * 2 * EGENSKAPER);
+    const tak = (2 * perioder + 2 * RANDOMGANGAR_PER_ANDE) * 2 * EGENSKAPER;
+    expect(ny.skrivningar, `ny: högst två omgångar per period (${NY_SKRIVNINGAR_PER_PERIOD} skrivningar) plus ${RANDOMGANGAR_PER_ANDE} extra i varje ände av fönstret — fick ${ny.skrivningar} på ${ny.sek.toFixed(2)} s (${perioder.toFixed(2)} perioder, ${nyPerPeriod.toFixed(1)} per period)`)
+      .toBeLessThanOrEqual(tak);
     expect(nyPerPeriod, `ny skriver till kartan högst 40 % så ofta som den gamla klockan (${GAMMAL_SKRIVNINGAR_PER_PERIOD} per period)`)
       .toBeLessThan(GAMMAL_SKRIVNINGAR_PER_PERIOD * 0.4);
     expect(n.omfang / g.omfang, 'samma ytterlägen (omfånget i röd kanal)').toBeGreaterThan(0.8);
