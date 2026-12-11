@@ -320,11 +320,11 @@ import { prenumereraMarkeringSynk, antalVantandeMarkeringar, skickaVantandeForst
 import { useMarkeringarSynk } from '@/lib/hooks/useMarkeringarSynk'
 import type { ServerRad } from '@/lib/markeringSynk'
 import MarkeringFoto from './MarkeringFoto'
-import MaskinMeny from '@/components/startsida/MaskinMeny'
+import MaskinLada from '@/components/maskin/MaskinLada'
+import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
 import { createPortal } from 'react-dom'
 import { useMinikarta } from '../../lib/hooks/useMinikarta'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
-import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
 import { optiLokalDag } from '@/lib/optiTid'
@@ -1943,21 +1943,6 @@ export default function PlannerPage() {
       window.history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch { /* */ }
   }, []);
-  // ?maskinmeny=1: Hem från en annan vy (Arbetsrapport m.fl.) på maskindatorn öppnar maskinlådan över kartan. Parametern tas bort direkt.
-  // Begäran läses SYNKRONT vid första renderingen (inte först i en effekt): efter en låsning ska lådan finnas i samma bild som kartan, inte en stund
-  // efteråt (Martin 2026-11-22: ingen helskärm ens en kort stund). Inget renderas av den före maskinläget är känt, så ingen hydreringsskillnad.
-  const [maskinMenyBegard, setMaskinMenyBegard] = useState(() => {
-    try { return typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('maskinmeny') === '1'; } catch { return false; }
-  });
-  useEffect(() => {
-    try {
-      const u = new URL(window.location.href);
-      if (u.searchParams.get('maskinmeny') !== '1') return;
-      setMaskinMenyBegard(true);
-      u.searchParams.delete('maskinmeny');
-      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
-    } catch { /* */ }
-  }, []);
   const valjEnhetMaskin = useCallback((maskinId: string | null) => {
     sattEnhetMaskin(maskinId);
     setEnhetMaskinIdState(maskinId);
@@ -2717,18 +2702,8 @@ export default function PlannerPage() {
     try { sessionStorage.removeItem(FRAGA_HOPPAD_NYCKEL); } catch { /* */ }
     window.location.assign('/planering?valjmaskin=1');
   }, []);
-  // Hem-knappen i maskinläge öppnar maskinlådan (components/startsida/MaskinMeny.tsx) OVANPÅ kartan — appens meny
-  // på maskindatorn, med "Byt objekt" överst. Kartan lämnas aldrig; startsidan nås inte från maskindatorn.
-  const [maskinMenyOppen, setMaskinMenyOppen] = useState(false);
-  useEffect(() => { if (maskinMenyBegard && maskinlage) { setMaskinMenyOppen(true); setMaskinMenyBegard(false); } }, [maskinMenyBegard, maskinlage]);
-  // Maskindatorn minns hur den ser ut (lådan över kartan eller körvyn) så att en låsning efter Arbetsrapport m.fl. kommer tillbaka dit —
-  // lib/maskinkonto/aterstall. Vyn lämnas = inget läge att minnas.
-  useEffect(() => { if (maskinlage) sattPlaneringLage(maskinMenyOppen || maskinMenyBegard); }, [maskinlage, maskinMenyOppen, maskinMenyBegard]);
-  useEffect(() => {
-    const glom = () => sattPlaneringLage(null);
-    window.addEventListener('pagehide', glom);
-    return () => { window.removeEventListener('pagehide', glom); glom(); };
-  }, []);
+  // Maskinlådans tillstånd (öppen, begärd via ?maskinmeny=1, minnet av läget): lib/hooks/useMaskinLada. Själva lådan: components/maskin/MaskinLada.
+  const { maskinMenyOppen, maskinMenyBegard, setMaskinMenyOppen } = useMaskinLada(maskinlage);
   // "Byt objekt" i lådan: tillbaka till objektlistan (förarlistan).
   // Samma stängning som "Annat objekt" på bekräftelsekortet: körvyn av, ingen vald roll, inget valt objekt.
   const tillObjektlistan = useCallback(() => {
@@ -12711,22 +12686,11 @@ export default function PlannerPage() {
         </button>
       )}
 
-      {/* Maskinlådan: hem-knappen i maskinläge. Länkar till /planering stänger bara lådan (Inställningar öppnar arket). */}
-      {maskinlage && (maskinMenyOppen || maskinMenyBegard) && (
-        <MaskinMeny
-          maskinNamn={startMaskinNamn}
-          objektNamn={valtObjekt?.namn ?? null}
-          onBytObjekt={tillObjektlistan}
-          onStang={() => setMaskinMenyOppen(false)}
-          onSammaSida={(href) => { if (href.includes('installningar=1')) { setActiveCategory('settings'); setMenuOpen(true); } }}
-          minikarta={mini.mojlig && korvyActive && valtObjekt ? {
-            oppen: mini.oppen, lage: mini.lage,
-            onOppna: () => { void mini.oppna(); setMaskinMenyOppen(false); },   // oppna() anropas direkt ur trycket (Chrome kräver det)
-            onStang: () => { mini.stang(); },
-            onLage: mini.sattLage,
-          } : undefined}
-        />
-      )}
+      <MaskinLada
+        maskinlage={maskinlage} maskinMenyOppen={maskinMenyOppen} maskinMenyBegard={maskinMenyBegard} startMaskinNamn={startMaskinNamn}
+        valtObjekt={valtObjekt} tillObjektlistan={tillObjektlistan} setMaskinMenyOppen={setMaskinMenyOppen}
+        setActiveCategory={setActiveCategory} setMenuOpen={setMenuOpen} mini={mini} korvyActive={korvyActive}
+      />
 
       {/* === MINIMAL HEADER === */}
       {true && (
