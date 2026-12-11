@@ -73,3 +73,17 @@ describe('byggDatakoll', () => {
     expect(byggDatakoll({ ...PROD, levEjBokford: null }).rader.some(r => r.nyckel === 'lev_ej_bokford')).toBe(false);
   });
 });
+
+describe('datakoll: intäkt satt på maskin i appen', () => {
+  it('sägs på raden "Intäkt utan maskin" — en rättelse i appen, inte i Fortnox', () => {
+    const d = byggDatakoll({ idag: '2026-12-11', senast: { kund: '2026-12-01', leverantor: '2026-12-01', lon: '2026-12-01' },
+      intakter: 10_000_000, intakterUtanKs: 1_940_000, fordelatIAppen: 2_329_590.02 });
+    const r = d.rader.find(x => x.nyckel === 'utan_ks')!;
+    expect(r.under.replace(/\s/g, ' ')).toContain('2 329 590 kr är satt på maskin här i appen, inte i Fortnox');
+  });
+  it('ingen fördelning → ingen extra text', () => {
+    const d = byggDatakoll({ idag: '2026-12-11', senast: { kund: '2026-12-01', leverantor: '2026-12-01', lon: '2026-12-01' },
+      intakter: 100, intakterUtanKs: 0 });
+    expect(d.rader.find(x => x.nyckel === 'utan_ks')!.under).toBe('Nästan allt har en maskin');
+  });
+});

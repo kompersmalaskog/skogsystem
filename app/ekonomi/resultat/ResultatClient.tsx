@@ -190,6 +190,7 @@ export default function ResultatClient() {
   const [maxDatum, setMaxDatum] = useState<string | null>(null); // sista bokförda dag i ÅRET
   const [senastBokfort, setSenastBokfort] = useState<SenastBokfort | null>(null); // datakollen: senaste bokförda dag per serie
   const [levEj, setLevEj] = useState<LevEjBokford | null>(null); // datakollen: ej bokförda leverantörsfakturor
+  const [fordelat, setFordelat] = useState<number | null>(null); // datakollen: intäkt satt på maskin i appen
   // Jämförelsen mot i fjol: periodens rörelsemått i år + fjolårets för
   // SAMMA månadsintervall. null = kunde inte hämtas eller inget att
   // jämföra; fjolAntalRader 0 = året är inte inläst i underlaget (visas
@@ -249,6 +250,7 @@ export default function ResultatClient() {
       setMaskiner(body.maskiner || []);
       setForetagetTotalt(body.foretaget_totalt || null);
       setUtanKost(body.utan_kostnadsstalle || null);
+      setFordelat(body.fordelat_i_appen?.kr ?? null);
       setSenastBokfort(body.senast_bokfort || null);
       setLevEj(body.lev_ej_bokford || null);
       setOvriga(body.ovriga_kostnadsstallen || []);
@@ -309,7 +311,8 @@ export default function ResultatClient() {
   const idag = svenskIdag();
   const datakoll = senastBokfort && periodSlut >= idag
     ? byggDatakoll({ idag, senast: senastBokfort, intakter: visadIntakt, intakterUtanKs: Math.round(utanKost?.intakter || 0),
-        levEjBokford: levEj ? { antal: levEj.antal, kr: levEj.kr, storst: levEj.perMaskin[0] ? { namn: levEj.perMaskin[0].namn, kr: levEj.perMaskin[0].kr } : null } : null })
+        levEjBokford: levEj ? { antal: levEj.antal, kr: levEj.kr, storst: levEj.perMaskin[0] ? { namn: levEj.perMaskin[0].namn, kr: levEj.perMaskin[0].kr } : null } : null,
+        fordelatIAppen: fordelat })
     : null;
   const visadKostTotal = tabell.summa.kostnad;
   const visatResultat = tabell.summa.resultat;

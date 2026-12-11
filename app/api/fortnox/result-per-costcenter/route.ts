@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tillampaFordelning, type Fordelning, type VerRad } from "@/lib/ekonomi/fordelning";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getFortnoxClient, serverSupabase } from "@/lib/lonesystem/server";
@@ -110,13 +111,13 @@ export async function GET(req: NextRequest) {
     // Läs ALLA rader i perioden (oavsett costcenter) — vi behöver helheten
     // för "Företaget totalt" och "Utan kostnadsställe". Paginering för att
     // komma runt Supabase default-limit 1000.
-    type Rad = { account: string; debit: number; credit: number; costcenter: string | null; transaction_date: string };
-    const rader: Rad[] = [];
+    type Rad = VerRad;
+    const lastaRader: Rad[] = [];
     const sidStorlek = 1000;
     for (let offset = 0; ; offset += sidStorlek) {
       const { data, error: err } = await supabase
         .from("fortnox_voucher_rows")
-        .select("account, debit, credit, costcenter, transaction_date")
+        .select("account, debit, credit, costcenter, transaction_date, voucher_series, voucher_number")
         .gte("transaction_date", fromdate)
         .lte("transaction_date", todate)
         .order('id')  // unik tiebreaker — .range() kräver total ordning
@@ -126,16 +127,34 @@ export async function GET(req: NextRequest) {
       }
       if (!data || data.length === 0) break;
       for (const r of data) {
-        rader.push({
+        lastaRader.push({
           account: String(r.account || "").trim(),
           debit: Number(r.debit) || 0,
           credit: Number(r.credit) || 0,
           costcenter: r.costcenter || null,
           transaction_date: String(r.transaction_date || ""),
+          voucher_series: r.voucher_series ?? null,
+          voucher_number: r.voucher_number == null ? null : Number(r.voucher_number),
         });
       }
       if (data.length < sidStorlek) break;
     }
+
+    // Intäkt som saknar kostnadsställe i Fortnox men hör till en känd maskin (Martin 2026-12-11:
+    // "rättar du bara i appen"). Flyttas från "utan" till maskinen — företagets total oförändrad.
+    // Går tabellen inte att läsa (t.ex. migrationen inte körd) räknas allt som förut.
+    const fordRes = await supabase
+      .from("fortnox_kostnadsstalle_fordelning")
+      .select("voucher_series, voucher_number, transaction_date, account, costcenter, belopp")
+      .gte("transaction_date", fromdate)
+      .lte("transaction_date", todate);
+    const fordelningar: Fordelning[] = fordRes.error ? [] : (fordRes.data || []).map((f: any) => ({
+      voucher_series: String(f.voucher_series), voucher_number: Number(f.voucher_number),
+      transaction_date: String(f.transaction_date), account: String(f.account).trim(),
+      costcenter: String(f.costcenter), belopp: Number(f.belopp),
+    }));
+    const ford = tillampaFordelning(lastaRader, fordelningar);
+    const rader: Rad[] = ford.rader;
 
     // Hjälpare: gruppera rader per konto-klass enligt BAS. netto=debit-credit;
     // 3xxx är credit-saldo → intäkter = -netto.
@@ -319,7 +338,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       period: { fromdate, todate },
-      antal_rader_i_period: rader.length,
+      antal_rader_i_period: lastaRader.length,
+      // Satt på maskin i appen, inte i Fortnox. null = tabellen gick inte att läsa.
+      fordelat_i_appen: fordRes.error ? null : {
+        kr: Math.round(ford.flyttatKr * 100) / 100,
+        rader: ford.tillampade,
+        ej_tillampade: ford.ejTillampade,
+      },
       max_transaction_date: maxTransaktionsdatum || null,
       // null när en serie inte gick att läsa — vyn visar då ingen datakoll alls.
       lev_ej_bokford: levEj,
