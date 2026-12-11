@@ -56,4 +56,34 @@ describe('byggDatakoll', () => {
     const d = byggDatakoll({ ...PROD, senast: { ...PROD.senast, lon: '2025-12-19' } });
     expect(d.rader[0].varde).toBe('19 dec 2025');
   });
+
+  it('ej bokförda leverantörsfakturor: egen rad under leverantörsfakturorna, ett problem när de finns', () => {
+    // Facit prod 2026-12-11: 16 ej bokförda fakturor i Fortnox.
+    const d = byggDatakoll({ ...PROD, levEjBokford: { antal: 16, kr: 260_608, storst: { namn: 'Giant', kr: 120_000 } } });
+    expect(d.rader.map(r => r.nyckel)).toEqual(['lon', 'leverantor', 'lev_ej_bokford', 'kund', 'utan_ks']);
+    expect(d.antalProblem).toBe(5);
+    const rad = d.rader[2];
+    expect(rad.varde).toBe('16 st');
+    expect(rad.under.replace(/\s/g, ' ')).toBe('260 608 kr kostnad räknas inte än, mest Giant 120 000 kr — bokför dem');
+  });
+
+  it('inga väntande fakturor är inget problem; ej synkat ger ingen rad alls', () => {
+    const noll = byggDatakoll({ ...PROD, levEjBokford: { antal: 0, kr: 0, storst: null } });
+    expect(noll.rader[2]).toMatchObject({ nyckel: 'lev_ej_bokford', under: 'Inga', problem: false });
+    expect(byggDatakoll({ ...PROD, levEjBokford: null }).rader.some(r => r.nyckel === 'lev_ej_bokford')).toBe(false);
+  });
+});
+
+describe('datakoll: intäkt satt på maskin i appen', () => {
+  it('sägs på raden "Intäkt utan maskin" — en rättelse i appen, inte i Fortnox', () => {
+    const d = byggDatakoll({ idag: '2026-12-11', senast: { kund: '2026-12-01', leverantor: '2026-12-01', lon: '2026-12-01' },
+      intakter: 10_000_000, intakterUtanKs: 1_940_000, fordelatIAppen: 2_329_590.02 });
+    const r = d.rader.find(x => x.nyckel === 'utan_ks')!;
+    expect(r.under.replace(/\s/g, ' ')).toContain('2 329 590 kr är satt på maskin här i appen, inte i Fortnox');
+  });
+  it('ingen fördelning → ingen extra text', () => {
+    const d = byggDatakoll({ idag: '2026-12-11', senast: { kund: '2026-12-01', leverantor: '2026-12-01', lon: '2026-12-01' },
+      intakter: 100, intakterUtanKs: 0 });
+    expect(d.rader.find(x => x.nyckel === 'utan_ks')!.under).toBe('Nästan allt har en maskin');
+  });
 });

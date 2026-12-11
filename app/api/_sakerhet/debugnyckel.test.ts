@@ -29,6 +29,7 @@ import { POST as avtalPamin } from "@/app/api/avtal/notify-pamin/route";
 import { POST as fordonPamin } from "@/app/api/fordon/notify-pamin/route";
 import { POST as syncVouchers } from "@/app/api/fortnox/sync-vouchers/route";
 import { POST as syncInvoices } from "@/app/api/fortnox/sync-invoices/route";
+import { POST as syncLev } from "@/app/api/fortnox/sync-supplier-invoices/route";
 import { GET as kalTradslag } from "@/app/api/kalibrering/tradslag/route";
 import { GET as kalDiagnos } from "@/app/api/kalibrering/diagnos/route";
 import { GET as kalKalender } from "@/app/api/kalibrering/kalender/route";
@@ -51,6 +52,7 @@ const ADMIN_RUTTER: Array<[string, (r: any) => Promise<Response>, string, string
   ["fordon/notify-pamin", fordonPamin as any, "/api/fordon/notify-pamin", "POST"],
   ["fortnox/sync-vouchers", syncVouchers as any, "/api/fortnox/sync-vouchers", "POST"],
   ["fortnox/sync-invoices", syncInvoices as any, "/api/fortnox/sync-invoices", "POST"],
+  ["fortnox/sync-supplier-invoices", syncLev as any, "/api/fortnox/sync-supplier-invoices", "POST"],
 ];
 
 describe.each(ADMIN_RUTTER)("%s: bara admin, aldrig en nyckel i URL:en", (_namn, handler, path, method) => {
