@@ -123,11 +123,45 @@ describe('Avtalspåminnelse', () => {
     expect(h.tabeller.avtal_pamin_skickad).toHaveLength(1);
   });
 
-  it('7 dagar och idag får sina texter; andra dagar ger ingen påminnelse', async () => {
-    h.tabeller.avtal = [avtal('a', '2026-12-16'), avtal('b', '2026-12-09', { kategori: 'leasing', namn: 'Leasing bil' }), avtal('c', '2026-12-20')];
+  it('7 dagar och idag får sina texter', async () => {
+    h.tabeller.avtal = [avtal('a', '2026-12-16'), avtal('b', '2026-12-09', { kategori: 'leasing', namn: 'Leasing bil' })];
     await anropa();
     const titlar = [...new Set(h.skickade.map(s => s.payload.title))].sort();
     expect(titlar).toEqual(['Leasing går ut idag — Leasing bil', 'Telefon om 7 dagar — Telefon Telia']);
+    expect(h.tabeller.avtal_pamin_skickad.map(r => [r.avtal_id, r.dagar_fore]).sort()).toEqual([['a', 7], ['b', 0]]);
+  });
+
+  it('TRÖSKEL: ett avtal inlagt med 27 dagar kvar får sin påminnelse direkt, och bara en gång', async () => {
+    h.tabeller.avtal = [avtal('ny', '2027-01-05')];
+    await anropa();
+    expect(h.skickade[0].payload.title).toBe('Telefon om 27 dagar — Telefon Telia');
+    expect(h.tabeller.avtal_pamin_skickad[0]).toMatchObject({ avtal_id: 'ny', datum: '2027-01-05', dagar_fore: 30 });
+    h.skickade = [];
+    const j = await (await anropa()).json();
+    expect(h.skickade).toHaveLength(0);
+    expect(j.hoppade_antal).toBe(1);
+  });
+
+  it('TRÖSKEL: bara det tätaste steget — 5 dagar kvar ger EN påminnelse (steg 7)', async () => {
+    h.tabeller.avtal = [avtal('nara', '2026-12-14')];
+    await anropa();
+    expect([...new Set(h.skickade.map(s => s.payload.title))]).toEqual(['Telefon om 5 dagar — Telefon Telia']);
+    expect(h.tabeller.avtal_pamin_skickad.map(r => r.dagar_fore)).toEqual([7]);
+  });
+
+  it('TRÖSKEL: trappan går över tid, utgånget avtal påmintes en gång, mer än 30 dagar kvar ger ingen', async () => {
+    h.tabeller.avtal = [avtal('t', '2027-01-08')];
+    await anropa();
+    vi.setSystemTime(new Date('2027-01-02T05:10:00Z'));
+    await anropa();
+    vi.setSystemTime(new Date('2027-01-09T05:10:00Z')); // en dag efter slutdatum, steg 0 aldrig skickat
+    await anropa();
+    await anropa();
+    expect(h.tabeller.avtal_pamin_skickad.map(r => r.dagar_fore)).toEqual([30, 7, 0]);
+    h.tabeller.avtal = [avtal('lang', '2027-02-20')];
+    h.skickade = [];
+    await anropa();
+    expect(h.skickade).toHaveLength(0);
   });
 
   it('ett avstängt avtal ger ingen påminnelse', async () => {

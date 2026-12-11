@@ -3,6 +3,7 @@ import { kravRoll, ADMIN_ROLLER } from "@/lib/auth/server";
 import { createClient } from "@supabase/supabase-js";
 import { KONTROLLTYPER, arFordonKontroll, type Kontrolltypnyckel } from "@/lib/kontrolltyper";
 import { skickaPushTillMedarbetare } from "@/lib/push/skickaTillMedarbetare";
+import { dagarKvar, paminnelseSteg, paminnelseRubrik } from "@/lib/paminnelse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,11 +12,11 @@ export const maxDuration = 60;
 /**
  * POST /api/fordon/notify-pamin
  *
- * Läser nu `kontroll` (#5) i stället för fyra datumkolumner. För varje aktiv
- * kontroll med nasta_forfall 30/7/0 dagar bort (och aktiv resurs), skickar push
- * till alla admin. Dedup via fordon_pamin_skickad(kontroll_id, datum,
- * dagar_fore). Mätarbaserade kontroller (nasta_forfall NULL) hanteras inte här
- * — de har inget datum att schemalägga mot.
+ * Läser `kontroll`. För varje aktiv kontroll (på aktiv resurs) vars nasta_forfall är högst 30/7/0 dagar bort skickas
+ * push till alla admin — TRÖSKEL, inte exakt dag (lib/paminnelse.ts): det tätaste steget som gäller, en gång per
+ * (kontroll, datum, steg) via fordon_pamin_skickad(kontroll_id, datum, dagar_fore). En missad dag eller ett fordon som
+ * läggs in med 27 dagar kvar får alltså sin påminnelse vid nästa körning i stället för att tyst passera. Mätarbaserade
+ * kontroller (nasta_forfall NULL) hanteras inte här — de har inget datum att schemalägga mot.
  *
  * Pushen skickas DIREKT härifrån (lib/push/skickaTillMedarbetare), inte via fetch till /api/notify: den rutten kräver
  * en inloggad admin och middleware släpper bara igenom en bearer, så fetchen fick 401 varje gång och ingen push gick
@@ -34,11 +35,6 @@ export const maxDuration = 60;
 
 function idagStr() {
   return new Date().toISOString().slice(0, 10);
-}
-function addDagar(dagar: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + dagar);
-  return d.toISOString().slice(0, 10);
 }
 
 export async function POST(req: NextRequest) {
@@ -71,12 +67,6 @@ export async function POST(req: NextRequest) {
     .in("roll", ["admin"])
     .eq("aktiv", true);
 
-  const mål = [
-    { dagar: 30, label: "om 30 dagar" },
-    { dagar: 7, label: "om 7 dagar" },
-    { dagar: 0, label: "idag" },
-  ];
-
   const utskick: any[] = [];
   const hoppade: any[] = [];
   const fel: any[] = [];
@@ -90,8 +80,9 @@ export async function POST(req: NextRequest) {
     if (!arFordonKontroll((k as any).typ)) continue;
 
     const datum: string = (k as any).nasta_forfall;
-    const målsDagar = mål.find((m) => addDagar(m.dagar) === datum);
-    if (!målsDagar) continue;
+    const kvar = dagarKvar(datum, idag);
+    const steg = paminnelseSteg(kvar);
+    if (steg === null) continue;
 
     // Dedup på kontroll_id (#5).
     const { data: finnsRedan } = await supabase
@@ -99,42 +90,39 @@ export async function POST(req: NextRequest) {
       .select("id")
       .eq("kontroll_id", (k as any).id)
       .eq("datum", datum)
-      .eq("dagar_fore", målsDagar.dagar)
+      .eq("dagar_fore", steg)
       .maybeSingle();
     if (finnsRedan) {
-      hoppade.push({ kontroll_id: (k as any).id, datum, dagar_fore: målsDagar.dagar });
+      hoppade.push({ kontroll_id: (k as any).id, datum, dagar_fore: steg });
       continue;
     }
 
     const etikett = KONTROLLTYPER[(k as any).typ as Kontrolltypnyckel]?.etikett || (k as any).typ;
     const identifierare = resurs.regnr || resurs.namn;
-    const title =
-      målsDagar.dagar === 0
-        ? `${etikett} går ut idag — ${identifierare}`
-        : `${etikett} ${målsDagar.label} — ${identifierare}`;
+    const title = paminnelseRubrik(etikett, kvar, identifierare);
     const body = `${resurs.namn}${resurs.regnr ? ` (${resurs.regnr})` : ""} · ${datum}`;
 
     let levererad = false;
     for (const m of mottagare || []) {
       try {
-        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/kontroller", tag: `fordon-pamin-${(k as any).id}-${målsDagar.dagar}` });
-        utskick.push({ kontroll_id: (k as any).id, datum, dagar_fore: målsDagar.dagar, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
+        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/kontroller", tag: `fordon-pamin-${(k as any).id}-${steg}` });
+        utskick.push({ kontroll_id: (k as any).id, datum, dagar_fore: steg, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
         if (u.ok) levererad = true;
       } catch (e: any) {
-        fel.push({ kontroll_id: (k as any).id, datum, dagar_fore: målsDagar.dagar, mottagare: m.namn, error: e?.message || String(e) });
+        fel.push({ kontroll_id: (k as any).id, datum, dagar_fore: steg, mottagare: m.namn, error: e?.message || String(e) });
       }
     }
 
     // Bokför bara när någon fick pushen. Annars är påminnelsen inte skickad, och en omkörning samma dag ska få försöka igen.
     if (!levererad) {
-      ejLevererade.push({ kontroll_id: (k as any).id, datum, dagar_fore: målsDagar.dagar });
+      ejLevererade.push({ kontroll_id: (k as any).id, datum, dagar_fore: steg });
       continue;
     }
     await supabase.from("fordon_pamin_skickad").insert({
       kontroll_id: (k as any).id,
       handelse_typ: (k as any).typ,
       datum,
-      dagar_fore: målsDagar.dagar,
+      dagar_fore: steg,
     });
   }
 

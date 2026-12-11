@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { kravRoll, ADMIN_ROLLER } from "@/lib/auth/server";
 import { createClient } from "@supabase/supabase-js";
 import { skickaPushTillMedarbetare } from "@/lib/push/skickaTillMedarbetare";
+import { dagarKvar, paminnelseSteg, paminnelseRubrik } from "@/lib/paminnelse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,9 +11,9 @@ export const maxDuration = 60;
 /**
  * POST /api/avtal/notify-pamin
  *
- * Kollar alla aktiva avtal med slut_datum 30/7/0 dagar bort. För varje
- * match som inte redan notifierats, skickar push till alla admin. Bokför i
- * avtal_pamin_skickad.
+ * Kollar alla aktiva avtal med slut_datum högst 30/7/0 dagar bort — TRÖSKEL, inte exakt dag (lib/paminnelse.ts): det
+ * tätaste steget som gäller, en gång per (avtal, datum, steg). För varje steg som inte redan bokförts skickas push till
+ * alla admin och bokförs i avtal_pamin_skickad. En missad dag hämtas igen vid nästa körning.
  *
  * Schema: Vercel-cron (vercel.json, 05:10 UTC) → Bearer CRON_SECRET, den enda bearer som middleware släpper igenom
  * utan session. Det gamla pg_cron-jobbet avtal-daily-notify skickade aldrig något: vault-secrets avtal_notify_* fanns
@@ -36,11 +37,6 @@ const KATEGORI_LABEL: Record<string, string> = {
 };
 
 function idagStr() { return new Date().toISOString().slice(0, 10); }
-function addDagar(dagar: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + dagar);
-  return d.toISOString().slice(0, 10);
-}
 
 export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization") || "";
@@ -70,39 +66,33 @@ export async function POST(req: NextRequest) {
     .in("roll", ["admin"])
     .eq("aktiv", true);
 
-  const mål = [
-    { dagar: 30, label: "om 30 dagar" },
-    { dagar: 7, label: "om 7 dagar" },
-    { dagar: 0, label: "idag" },
-  ];
-
   const utskick: any[] = [];
   const hoppade: any[] = [];
   const ejLevererade: any[] = [];
+  const idag = idagStr();
 
   for (const a of avtalLista || []) {
     if (!a.slut_datum) continue;
-    const träff = mål.find(m => addDagar(m.dagar) === a.slut_datum);
-    if (!träff) continue;
+    const kvar = dagarKvar(a.slut_datum, idag);
+    const steg = paminnelseSteg(kvar);
+    if (steg === null) continue;
 
     const { data: redan } = await supabase
       .from("avtal_pamin_skickad")
       .select("id")
       .eq("avtal_id", a.id)
       .eq("datum", a.slut_datum)
-      .eq("dagar_fore", träff.dagar)
+      .eq("dagar_fore", steg)
       .maybeSingle();
     if (redan) { hoppade.push({ avtal_id: a.id }); continue; }
 
-    const title = träff.dagar === 0
-      ? `${KATEGORI_LABEL[a.kategori] || 'Avtal'} går ut idag — ${a.namn}`
-      : `${KATEGORI_LABEL[a.kategori] || 'Avtal'} ${träff.label} — ${a.namn}`;
+    const title = paminnelseRubrik(KATEGORI_LABEL[a.kategori] || 'Avtal', kvar, a.namn);
     const body = `${a.leverantor ? a.leverantor + " · " : ""}${a.slut_datum}`;
 
     let levererad = false;
     for (const m of mottagare || []) {
       try {
-        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/avtal", tag: `avtal-pamin-${a.id}-${träff.dagar}` });
+        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/avtal", tag: `avtal-pamin-${a.id}-${steg}` });
         utskick.push({ avtal_id: a.id, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
         if (u.ok) levererad = true;
       } catch (e: any) {
@@ -111,11 +101,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Bokför bara när någon fick pushen. Annars är påminnelsen inte skickad, och en omkörning samma dag ska få försöka igen.
-    if (!levererad) { ejLevererade.push({ avtal_id: a.id, datum: a.slut_datum, dagar_fore: träff.dagar }); continue; }
+    if (!levererad) { ejLevererade.push({ avtal_id: a.id, datum: a.slut_datum, dagar_fore: steg }); continue; }
     await supabase.from("avtal_pamin_skickad").insert({
       avtal_id: a.id,
       datum: a.slut_datum,
-      dagar_fore: träff.dagar,
+      dagar_fore: steg,
     });
   }
 

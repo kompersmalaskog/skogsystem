@@ -125,15 +125,72 @@ describe('Fordonspåminnelse', () => {
     expect(h.tabeller.fordon_pamin_skickad.map(r => r.kontroll_id).sort()).toEqual(['k30', 'k30b']);
   });
 
-  it('7 dagar och idag får sina texter; andra dagar ger ingen påminnelse', async () => {
+  it('7 dagar och idag får sina texter', async () => {
     h.tabeller.kontroll = [
       kontroll('a', 'besiktning', '2026-12-16'),
       kontroll('b', 'besiktning', '2026-12-09'),
-      kontroll('c', 'besiktning', '2026-12-20'),
     ];
     await anropa();
     const titlar = [...new Set(h.skickade.map(s => s.payload.title))].sort();
     expect(titlar).toEqual(['Besiktning går ut idag — ABC123', 'Besiktning om 7 dagar — ABC123']);
+    expect(h.tabeller.fordon_pamin_skickad.map(r => [r.kontroll_id, r.dagar_fore]).sort()).toEqual([['a', 7], ['b', 0]]);
+  });
+
+  it('TRÖSKEL: ett fordon som läggs in med 27 dagar kvar får sin påminnelse direkt, med verkliga dagar i texten', async () => {
+    h.tabeller.kontroll = [kontroll('ny', 'besiktning', '2027-01-05')]; // idag + 27
+    await anropa();
+    expect(h.skickade[0].payload.title).toBe('Besiktning om 27 dagar — ABC123');
+    expect(h.tabeller.fordon_pamin_skickad).toHaveLength(1);
+    expect(h.tabeller.fordon_pamin_skickad[0]).toMatchObject({ kontroll_id: 'ny', datum: '2027-01-05', dagar_fore: 30 });
+  });
+
+  it('TRÖSKEL: en missad dag hämtas igen — dag 30 missades, påminnelsen kommer på dag 28 och bara en gång', async () => {
+    h.tabeller.kontroll = [kontroll('sen', 'besiktning', '2027-01-06')]; // idag + 28, steg 30 aldrig bokfört
+    await anropa();
+    expect(h.skickade.length).toBeGreaterThan(0);
+    h.skickade = [];
+    const j = await (await anropa()).json();
+    expect(h.skickade).toHaveLength(0);
+    expect(j.hoppade_antal).toBe(1);
+  });
+
+  it('TRÖSKEL: bara det tätaste steget per körning — 5 dagar kvar ger EN påminnelse (steg 7), inte också steg 30', async () => {
+    h.tabeller.kontroll = [kontroll('nara', 'besiktning', '2026-12-14')];
+    await anropa();
+    expect([...new Set(h.skickade.map(s => s.payload.title))]).toEqual(['Besiktning om 5 dagar — ABC123']);
+    expect(h.tabeller.fordon_pamin_skickad).toHaveLength(1);
+    expect(h.tabeller.fordon_pamin_skickad[0].dagar_fore).toBe(7);
+  });
+
+  it('TRÖSKEL: trappan går steg för steg över tid med dedup mellan stegen', async () => {
+    h.tabeller.kontroll = [kontroll('t', 'besiktning', '2027-01-08')];
+    await anropa(); // 30 dagar
+    vi.setSystemTime(new Date('2027-01-01T05:00:00Z')); // 7 dagar kvar
+    await anropa();
+    vi.setSystemTime(new Date('2027-01-02T05:00:00Z')); // 6 dagar kvar: inget nytt
+    await anropa();
+    vi.setSystemTime(new Date('2027-01-08T05:00:00Z')); // idag
+    await anropa();
+    expect(h.tabeller.fordon_pamin_skickad.map(r => r.dagar_fore)).toEqual([30, 7, 0]);
+  });
+
+  it('TRÖSKEL: utgånget datum som aldrig påmints ger en påminnelse (en gång) — mer än 30 dagar kvar ger ingen', async () => {
+    h.tabeller.kontroll = [kontroll('gammal', 'besiktning', '2026-12-06'), kontroll('lang', 'besiktning', '2027-01-09')];
+    await anropa();
+    expect([...new Set(h.skickade.map(s => s.payload.title))]).toEqual(['Besiktning gick ut för 3 dagar sedan — ABC123']);
+    expect(h.tabeller.fordon_pamin_skickad.map(r => [r.kontroll_id, r.dagar_fore])).toEqual([['gammal', 0]]);
+    h.skickade = [];
+    await anropa();
+    expect(h.skickade).toHaveLength(0);
+  });
+
+  it('TRÖSKEL: förnyad kontroll (nytt datum) får nya påminnelser', async () => {
+    h.tabeller.kontroll = [kontroll('f', 'besiktning', '2027-01-08')];
+    await anropa();
+    h.tabeller.kontroll[0].nasta_forfall = '2027-12-01';
+    vi.setSystemTime(new Date('2027-11-05T05:00:00Z')); // 26 dagar kvar på nya datumet
+    await anropa();
+    expect(h.tabeller.fordon_pamin_skickad.map(r => r.datum)).toEqual(['2027-01-08', '2027-12-01']);
   });
 
   it('en kontroll på ett inaktivt fordon, och service, ger ingen påminnelse', async () => {
