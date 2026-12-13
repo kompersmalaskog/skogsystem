@@ -41,6 +41,7 @@ import Sektion from '@/components/design/Sektion';
 import Rad from '@/components/design/Rad';
 import Ark from '@/components/design/Ark';
 import Falt from '@/components/design/Falt';
+import OffertDel from './OffertDel';
 import { FARG, TYP, TNUM, AVSTAND, RADIE, KNAPP, TRAFFYTA } from '@/lib/design/tokens';
 
 type AcordRad = {
@@ -523,6 +524,10 @@ export default function PrislistaClient() {
                 : 'Skördare brukar ligga på 300–500, skotare på 250–350.'} />
             {m.vardeminskning_kr_per_g15h === '' && (
               <button type="button" style={{ ...KNAPP.sekundar, marginBottom: AVSTAND.l }} onClick={() => u({ vardeminskning_kr_per_g15h: m.forslagVm })}>Använd förslaget {m.forslagVm}</button>
+            )}
+            {!m.isNew && m.maskin_id && (
+              <OffertDel maskinId={m.maskin_id} vardeNu={m.vardeminskning_kr_per_g15h === '' ? '' : Number(m.vardeminskning_kr_per_g15h)}
+                onAnvand={v => u({ vardeminskning_kr_per_g15h: v })} />
             )}
             <Val titel="ForestLink" under={`+${FORESTLINK_KR_PER_TIM} kr per timme på timpeng`} pa={m.forestlink} onAndra={v => u({ forestlink: v })} />
             <Val titel="Såld" under="En såld maskin räknar ingen värdeminskning framåt" pa={m.sald} onAndra={v => u({ sald: v })} />
