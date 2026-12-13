@@ -27,7 +27,8 @@ describe('källvakter: instrumenteringen sitter kvar', () => {
   it('planeringssidan: renderingar, fixar till sidan, de tunga per-fix-effekterna, spårritningen, avverkat och växer-räknarna', () => {
     expect(page).toMatch(/export default function PlannerPage\(\) \{\n  rakna\('react'\);/);
     expect(page).toContain("rakna('fixSida')");
-    for (const namn of ['hyttspar', 'syncMarkers', 'folj', 'gpsPrick', 'fallning', 'maskinPunkt', 'besokRing']) expect(page, namn).toContain(`useGpsEffekt(gps, mt('${namn}'`);
+    for (const namn of ['hyttspar', 'syncMarkers', 'folj', 'gpsPrick', 'besokRing']) expect(page, namn).toContain(`useGpsEffekt(gps, mt('${namn}'`);
+    for (const namn of ['fallning', 'maskinPunkt']) expect(las('lib/hooks/useKorvyLarmKarta.ts'), namn).toContain(`useGpsEffekt(gps, mt('${namn}'`); // flyttade till hooken i steg 3E-2
     expect(page).toContain("tid('sparKedja'"); expect(page).toContain("tidKlar('sparRitning'"); expect(page).toContain("rakna('sparRitn')");
     expect(page).toContain("tid('avverkat'"); expect(page).toContain("tid('avverkatParse'");
     expect(page).toMatch(/useMattVaxer\(\{[\s\S]*sparPunkter: \(\) => hyttsparPointsRef\.current\.length/);
