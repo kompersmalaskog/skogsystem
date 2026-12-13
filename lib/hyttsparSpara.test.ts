@@ -98,7 +98,8 @@ describe('vanlig sparning', () => {
 describe('källvakt: planeringssidan', () => {
   it('sparar via sparaHyttsparSession och avslutar aldrig spåret en andra gång efter en avbruten start', async () => {
     const { readFileSync } = await import('node:fs')
-    const src = readFileSync('app/planering/page.tsx', 'utf8')
+    const { HYTTSPAR_LOGG_KALLA } = await import('./testStod/hyttsparLoggKalla')
+    const src = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + HYTTSPAR_LOGG_KALLA   // loggningen bor sedan steg 3E-4 i lib/hooks/useHyttsparLogg
     expect(src).toContain('await sparaHyttsparSession(hyttsparRefs,')
     expect(src).not.toMatch(/if \(avbruten\) \{ sparaHyttspar\(true\)/)
     // de asynkrona delarna skriver inte i minnet när loggningen bytts under tiden

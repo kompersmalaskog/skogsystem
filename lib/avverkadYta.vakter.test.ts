@@ -2,10 +2,11 @@
 // inte kommer tillbaka av misstag (H8: 7,6 s per anrop, ~22 s låst per minut).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
 import { Logg, LOGG_MAX, LOGG_NYCKEL } from './minikarta/logg';
 
 const las = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + AVVERKAT_KALLA;   // arealen bor sedan steg 3E-4 i lib/hooks/useAvverkadAreal
 const ram = (start: string, slut: string) => { const a = page.indexOf(start); const b = page.indexOf(slut, a); expect(a).toBeGreaterThan(-1); expect(b).toBeGreaterThan(a); return page.slice(a, b); };
 
 describe('raknaAvverkat räknar inkrementellt', () => {
