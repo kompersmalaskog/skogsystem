@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   rpc: vi.fn(),
   roll: 'admin' as 'admin' | 'forare',
   uppdateringar: [] as { tabell: string; payload: any }[],
+  borttagna: [] as string[],
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -23,19 +24,22 @@ vi.mock('@/lib/supabase', () => ({
     from: (tabell: string) => {
       const filter: ((r: any) => boolean)[] = [];
       let andring: any = null;
+      let tar = false;
+      let rakna = false;
       const svar = () => {
         if (h.fel[tabell]) return { data: null, error: h.fel[tabell] };
         const rader = (h.data[tabell] ?? []).filter((r) => filter.every((f) => f(r)));
         if (andring) { h.uppdateringar.push({ tabell, payload: andring }); for (const r of rader) Object.assign(r, andring); }
-        return { data: rader, error: null };
+        if (tar) { h.borttagna.push(tabell); h.data[tabell] = (h.data[tabell] ?? []).filter((r) => !rader.includes(r)); }
+        return { data: rakna ? null : rader, count: rader.length, error: null };
       };
       const b: any = {
-        select: () => b, order: () => b, limit: () => b, is: () => b, not: () => b,
-        eq: (kol: string, v: any) => { if (andring) filter.push((r) => r[kol] === v); return b; },
+        select: (_k?: string, o?: { head?: boolean }) => { if (o?.head) rakna = true; return b; }, order: () => b, limit: () => b, is: () => b, not: () => b,
+        eq: (kol: string, v: any) => { if (andring || tar || rakna) filter.push((r) => r[kol] === v); return b; },
         or: (uttryck: string) => { if (uttryck.includes('vo_nummer.is.null')) filter.push((r) => !r.vo_nummer); return b; },
         like: (kol: string, m: string) => { const p = m.replace('%', ''); filter.push((r) => String(r[kol] ?? '').startsWith(p)); return b; },
         in: (kol: string, v: any[]) => { filter.push((r) => v.includes(r[kol])); return b; },
-        update: (p: any) => { andring = p; return b; }, insert: () => b,
+        update: (p: any) => { andring = p; return b; }, insert: () => b, delete: () => { tar = true; return b; },
         maybeSingle: () => Promise.resolve({ data: null, error: null }),
         then: (res: any, rej: any) => Promise.resolve(svar()).then(res, rej),
       };
@@ -77,6 +81,7 @@ function prod() {
   h.fel = {};
   h.roll = 'admin';
   h.uppdateringar = [];
+  h.borttagna = [];
 }
 
 let container: HTMLDivElement;
@@ -211,5 +216,43 @@ describe('ändra skotningen på ett jobb (Martin 2026-10-24: Trolleboda är egen
     const rad = q('[data-testid="skotning-rad"]')!;
     expect(rad.textContent).toContain('Vi skotar');
     expect(rad.tagName).not.toBe('BUTTON');
+  });
+});
+
+describe('ta bort ett jobb som startats av misstag (Martin 2026-12-13: Jönsamåla 1:1)', () => {
+  it('admin: jobb utan maskindata går att ta bort, men först efter bekräftelsen', async () => {
+    await montera();
+    await tryck(q('[data-testid="jobb-P-1022"]'));
+    await tryck(q('[data-testid="ta-bort"]'));
+    expect(h.borttagna).toEqual([]);
+    expect(text()).toContain('Det går inte att ångra');
+    await tryck(q('[data-testid="ta-bort-bekrafta"]'));
+    await vanta(() => !q('[data-testid="ta-bort-bekrafta"]'));
+    expect(h.borttagna).toEqual(['objekt']);
+    expect(h.data.objekt.some((o) => o.id === 'o22')).toBe(false);
+    await vanta(() => !q('[data-testid="jobb-P-1022"]'));
+    expect(q('[data-testid="jobb-P-1022"]')).toBeNull();
+  });
+  it('har jobbet markeringar på kartan sägs det, och ingenting tas bort', async () => {
+    h.data.planering_markeringar = [{ objekt_id: 'o22' }, { objekt_id: 'o22' }];
+    await montera();
+    await tryck(q('[data-testid="jobb-P-1022"]'));
+    await tryck(q('[data-testid="ta-bort"]'));
+    await tryck(q('[data-testid="ta-bort-bekrafta"]'));
+    await vanta(() => !!q('[data-testid="ta-bort-fel"]'));
+    expect(q('[data-testid="ta-bort-fel"]')!.textContent).toContain('2 markeringar på kartan');
+    expect(h.borttagna).toEqual([]);
+    expect(h.data.objekt.some((o) => o.id === 'o22')).toBe(true);
+  });
+  it('ett jobb där en maskin skickat data har ingen ta bort-knapp', async () => {
+    await montera();
+    await tryck(q('[data-testid="jobb-P-1026"]'));
+    expect(q('[data-testid="ta-bort"]')).toBeNull();
+  });
+  it('förare: ingen ta bort-knapp', async () => {
+    h.roll = 'forare';
+    await montera();
+    await tryck(q('[data-testid="jobb-P-1022"]'));
+    expect(q('[data-testid="ta-bort"]')).toBeNull();
   });
 });
