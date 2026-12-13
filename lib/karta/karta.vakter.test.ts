@@ -21,8 +21,9 @@ describe('page.tsx har inga egna kopior av det som flyttats till lib/karta', () 
     for (const re of flyttat) expect(page, String(re)).not.toMatch(re);
   });
   it('sidan importerar dem från grunden', () => {
-    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'hyttsparGallring', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`lib/karta/${mod}'`);
+    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`lib/karta/${mod}'`);
     expect(page).toContain("components/karta/ArrowRotationControl'");
+    expect(readFileSync(join(process.cwd(), 'lib/hooks/useHyttsparLogg.ts'), 'utf8')).toContain("lib/karta/hyttsparGallring'");   // hyttspårets loggning bor i hooken sedan steg 3E-4
   });
 });
 

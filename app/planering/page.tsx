@@ -7,13 +7,13 @@ import { medAbortRetry } from '@/lib/supabaseRetry'
 import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning } from '@/lib/hamtning'
 import { lasStruket, vaxlaStruken, giltigVidaText, type Struken } from '@/lib/vidaStruket'
 import { LjudSpelare } from '@/components/LjudSpelare'
-import { gpsGuardAccepts, haversineMeters } from '@/lib/gps-guard'
+import { gpsGuardAccepts } from '@/lib/gps-guard'
 import { avslutaMedPosition, medelAvSenaste } from '@/lib/gpsSparLinje'
 import { OMRADE_SPAR, arYtSparning, slutRing as slutGpsRing, ytaSparId, ytaTypAv } from '@/lib/gpsSparYta'
 import { YtaSparLista } from '@/components/planering/YtaSparLista'
 import { gpsSaknas } from '@/lib/gpsSaknas'
 import { loggaGps } from '@/lib/gpsKalla'
-import { sparaHyttsparSession, type HyttsparRefs } from '@/lib/hyttsparSpara'
+import { type HyttsparRefs } from '@/lib/hyttsparSpara'
 import { larmpunkterUr, valjLarmpunkt, larmVisning, POS_FARSK_MS, type Larmpunkt } from '@/lib/larmpunkter'
 import { fragaOm, punktNyckel as larmPunktNyckel } from '@/lib/larmKontroll'
 import { useLarmKontroll } from '@/lib/hooks/useLarmKontroll'
@@ -208,10 +208,7 @@ import { byggEgenkontroll, type Roll as EkRoll } from '../../lib/vidaEgenkontrol
 import { useEgenkontrollVida } from '../../lib/hooks/useEgenkontrollVida'
 import { egenkontrollRad } from '../../components/planering/EgenkontrollVida'
 import { arCertifierat, miljoKrav, raknaMiljo, kravStatus, planMiljoRader, tolkaAreal, arPrick, arAlltidPrick, PRICK_NAMN, PRICK_LAGER_ID, PRICK_DIAMETER_PX, PRICK_KANT_FARG, prickarSynliga } from '../../lib/miljokrav'
-import { avverkadAndel, avverkatHa } from '../../lib/avverkadAreal'
-import { AvverkadYta, AVVERKAT_SKIVA_MS, dagNummer, datumFranDag, type YtaKalla, type SparPunkt } from '../../lib/avverkadYta'
-import { SkivKorare } from '../../lib/avverkadSchema'
-import { beraknaFramsteg, giltigaOmraden, omradeVid, pillRaknare, type Framsteg, type Omrade, type MiljoMarkering, type YtaResultat } from '../../lib/omradeFramsteg'
+import { omradeVid, pillRaknare, type Omrade, type MiljoMarkering } from '../../lib/omradeFramsteg'
 import { useProduktionSiffror } from '@/lib/hooks/useProduktionSiffror'
 import { hamtaPlusRad, sparaPlusRad, tomtPlusRad, beraknaRad, noteraAnvandning, fastaPost, aterstallDocka, arDockPost, postNyckel, nyckelTillPost, RITA_NAMN, MAT_NAMN, MAX_FASTA, type PlusPost, type PlusRadState } from '../../lib/plusRad'
 import { nyMarkering, angraMarkering, kanPlaceraPaPosition, placeringsFelText, kvittoRubrik, KVITTO_MS } from '../../lib/snabbMarkering'
@@ -281,7 +278,7 @@ import { lasLassServer } from '../../lib/skotarLass/lasServer'
 import { kalUtPunkt, nastaTestAvlagg } from '../../lib/skotarLass/testStall'
 import { MorgonKortVy, VaderLista } from '../../components/planering/skotar/VaderMorgon'
 import { AvlaggSkotatSektion } from '../../components/planering/skotar/AvlaggSkotatSektion'
-import { filtreraHyttsparRad, hyttsparInsertRad, kanLoggaHyttspar, type HyttsparCtx } from '../../lib/hyttsparNyckel'
+import { type HyttsparCtx } from '../../lib/hyttsparNyckel'
 import { skapaJobb, narmasteVirkesobjekt, ytaKontextIds, avstandText as startaJobbAvstandText } from '../../lib/startaJobb'
 import { lasBesked } from '../../lib/startaJobbOverlamning'
 import IngetObjektKort, { type IngetObjektVal } from '../../components/planering/IngetObjektKort'
@@ -299,6 +296,8 @@ import { KorvyLass } from '@/components/maskin/KorvyLass'
 import { KorvyProduktionArk, KorvyMassaArk } from '@/components/maskin/KorvyArk'
 import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
+import { useHyttsparLogg, useHyttsparAckumulering } from '@/lib/hooks/useHyttsparLogg'
+import { useAvverkadAreal } from '@/lib/hooks/useAvverkadAreal'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
 import { FartMatare } from '@/components/planering/FartMatare'
 import { SnitselPanel } from '@/components/planering/SnitselPanel'
@@ -339,7 +338,6 @@ import { ZONE_LAGER } from '../../lib/karta/zonLager'
 import { openExternal } from '../../lib/karta/extern'
 import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, korvyProximityZoom, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
 import { isIOSStandalonePWA, haversineM } from '../../lib/karta/hjalpare'
-import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/karta/hyttsparGallring'
 import { harXY } from '../../lib/karta/typer'
 import { laggTillKartaGrund } from '../../lib/karta/kartaGrund'
 import { byggKartaStil } from '../../lib/karta/kartaStil'
@@ -3207,162 +3205,8 @@ export default function PlannerPage() {
     korvySparTimerRef.current = setTimeout(() => { korvySparTimerRef.current = null; ritaKorvySpar(); }, vanta);
   }, [ritaKorvySpar]);
 
-  // Sparar hyttspår som APPEND: bara punkter sedan senaste LYCKADE skrivning skickas till RPC:n
-  // hyttspar_append (server-side `points || nya` → ingen full omskrivning, O(N) i st.f. O(N²)). En
-  // misslyckad batch avancerar INTE synced → punkterna ligger kvar i minnet och skickas igen nästa tick
-  // (implicit kö). Två klienter som skriver till samma rad appendar var för sig → inga punkter skrivs över.
-  // final=true → status completed (rör INTE points → ingen tung skrivning). Läser bara refs (stabil).
-  const sparaHyttspar = useCallback(async (final: boolean) => {
-    if (testlageAktivRef.current) return;   // TESTLÄGE: logga aldrig hyttspår
-    // lib/hyttsparSpara: ett avslut nollställer SYNKRONT, före anropen mot servern — annars nollställde avslutet av det gamla spåret det nya (objektbyte).
-    await sparaHyttsparSession(hyttsparRefs, supabase as any, final, rdpThin);
-  }, []);
-
-  // DAGSBYTE: en punkt hamnar på ett NYTT lokalt datum (Europe/Stockholm) → försegla gamla raden
-  // (completed, avslutad_at = SISTA giltiga punktens tid, ej now()) och öppna en ny rad för det nya
-  // datumet, som börjar med punkten. Körs ur ackumuleringen; hyttsparSealingRef gejtar async-fönstret.
-  // Utan detta appendar en iPad som står på över natten i DAGAR till samma rad (fältfynd: 310 pkt/4 dygn).
-  const rullaTillNyDag = useCallback(async (nyttDatum: string, avslutadAt: string, forstaPunkt: { lat: number; lng: number; tid: string }) => {
-    const ctx = hyttsparCtxRef.current;
-    const gamlaId = hyttsparRowIdRef.current;
-    if (gamlaId) {
-      // Försegla gamla raden: append ev. osynkade punkter (rör inte hela points) + sätt completed.
-      const raw = hyttsparPointsRef.current;
-      if (raw.length - hyttsparSyncedRef.current > 0) {
-        const osynkade = raw.slice(hyttsparSyncedRef.current);
-        const ankar = hyttsparSyncedRef.current > 0 ? raw[hyttsparSyncedRef.current - 1] : null;
-        const tunnad = ankar ? rdpThin([ankar, ...osynkade], 3).slice(1) : rdpThin(osynkade, 3);
-        if (tunnad.length > 0) { try { await supabase.rpc('hyttspar_append', { p_id: gamlaId, p_punkter: tunnad }); } catch (e) { console.error('[Hyttspår] dagsbyte-append:', e); } }
-      }
-      try { await supabase.from('hyttspar').update({ status: 'completed', avslutad_at: avslutadAt, uppdaterad_at: new Date().toISOString() }).eq('id', gamlaId); }
-      catch (e) { console.error('[Hyttspår] dagsbyte-försegling:', e); }
-    }
-    if (hyttsparCtxRef.current !== ctx) return;   // loggningen byttes medan gamla dagen förseglades
-    if (!ctx) { hyttsparRowIdRef.current = null; hyttsparSyncedRef.current = 0; return; }
-    hyttsparDatumRef.current = nyttDatum;
-    try {
-      const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, nyttDatum).maybeSingle();
-      if (hyttsparCtxRef.current !== ctx) return;
-      if (befintlig) {
-        const bas = Array.isArray(befintlig.points) ? befintlig.points : [];
-        hyttsparRowIdRef.current = befintlig.id;
-        hyttsparPointsRef.current = [...bas, forstaPunkt];
-        hyttsparSyncedRef.current = bas.length;   // basen redan lagrad; forstaPunkt appendas
-        try { await supabase.rpc('hyttspar_append', { p_id: befintlig.id, p_punkter: [forstaPunkt] }); hyttsparSyncedRef.current = hyttsparPointsRef.current.length; } catch (e) { console.error('[Hyttspår] dagsbyte-resume-append:', e); }
-        await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-      } else {
-        hyttsparPointsRef.current = [forstaPunkt];
-        const { data: ny, error } = await supabase.from('hyttspar')
-          .insert(hyttsparInsertRad(ctx, nyttDatum, hyttsparPointsRef.current))
-          .select('id').single();
-        if (hyttsparCtxRef.current !== ctx) return;
-        if (error || !ny) { console.error('[Hyttspår] dagsbyte-insert:', error?.message); hyttsparRowIdRef.current = null; hyttsparSyncedRef.current = 0; return; }
-        hyttsparRowIdRef.current = ny.id;
-        hyttsparSyncedRef.current = 1;   // forstaPunkt lagrad via insert
-      }
-      hyttsparDirtyRef.current = true;
-      uppdateraHyttsparLager();
-    } catch (e) { console.error('[Hyttspår] dagsbyte-undantag:', e); }
-  }, [uppdateraHyttsparLager]);
-
-  // FÖRSTA GPS-punkten: dagens rad saknades vid körvy-öppning → skapa den NU med punkten som första
-  // koordinat (resume om den ändå råkar finnas, annars insert). Så lämnar öppna-och-stäng utan punkter
-  // ingen tom rad. Körs ur ackumuleringen; hyttsparSkaparRef gejtar async-fönstret mot dubbel-insert.
-  const skapaHyttsparRadVidForstaPunkt = useCallback(async (cand: { lat: number; lon: number; ts: number }) => {
-    const ctx = hyttsparCtxRef.current;
-    if (!ctx) return;
-    const datum = lokaltDatumStockholm(cand.ts);
-    const forstaPunkt = { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() };
-    try {
-      const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, datum).maybeSingle();
-      if (hyttsparCtxRef.current !== ctx) return;   // loggningen byttes medan vi frågade (objektbyte): den här punkten hör till det gamla spåret
-      if (befintlig) {
-        const bas = Array.isArray(befintlig.points) ? befintlig.points : [];
-        hyttsparPointsRef.current = [...bas, forstaPunkt];
-        hyttsparRowIdRef.current = befintlig.id;
-        hyttsparSyncedRef.current = bas.length;   // basen redan lagrad; forstaPunkt appendas
-        try { await supabase.rpc('hyttspar_append', { p_id: befintlig.id, p_punkter: [forstaPunkt] }); hyttsparSyncedRef.current = hyttsparPointsRef.current.length; } catch (e) { console.error('[Hyttspår] första-punkt-resume-append:', e); }
-        await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-      } else {
-        hyttsparPointsRef.current = [forstaPunkt];
-        const { data: ny, error } = await supabase.from('hyttspar')
-          .insert(hyttsparInsertRad(ctx, datum, hyttsparPointsRef.current))
-          .select('id').single();
-        if (error || !ny) { console.error('[Hyttspår] första-punkt-insert:', error?.message); return; }
-        if (hyttsparCtxRef.current !== ctx) return;   // bytt under tiden: raden finns på servern, men den nya loggningen får inte peka på den
-        hyttsparRowIdRef.current = ny.id;
-        hyttsparSyncedRef.current = 1;   // forstaPunkt lagrad via insert
-      }
-      hyttsparDatumRef.current = datum;
-      hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-      hyttsparDirtyRef.current = true;
-      uppdateraHyttsparLager();
-    } catch (e) { console.error('[Hyttspår] första-punkt-undantag:', e); }
-  }, [uppdateraHyttsparLager]);
-
-  // Livscykel: starta loggning när körvyn är öppen på ett objekt med känd roll; stoppa på ALLA utvägar
-  // (körvy stängs / objekt byts / unmount = cleanup → completed; telefon låses = pagehide/visibility → spar).
-  // SKYDDSNÄTET: finns inget objekt (maskindatorn står där inget objekt finns och ingen har svarat på "Inget objekt här — Starta jobb?") loggas spåret
-  // ÄNDÅ, med objekt_id = NULL på maskinen (lib/hyttsparNyckel). Det kopplas till ett objekt automatiskt när ett objekts traktgräns täcker det.
-  useEffect(() => {
-    const medObjekt = !!(korvyActive && valtObjekt?.id && hyttRoll);
-    const utanObjekt = !medObjekt && !!utanObjektLogg;
-    if (!medObjekt && !utanObjekt) return;
-    if (testlageAktivRef.current) return;   // TESTLÄGE: ingen hyttspår-rad skapas/återupptas/skrivs
-    let avbruten = false;
-    const objektId: string | null = medObjekt ? (valtObjekt?.id as string) : null;
-    const roll = (medObjekt ? hyttRoll : utanObjektLogg!.roll) as 'skordare' | 'skotare';
-    const datum = lokaltDatumStockholm(serverNu());   // LOKALT datum (Europe/Stockholm), inte UTC-datum — på VERKLIG tid (datorns klocka kan gå fel)
-    // Spåret märks med ENHETENS maskin (maskindatorns val) — auktoritativt. Fallback utan enhetsval
-    // = gamla beteendet (skördarens objekt-maskin, skotare null). Läses direkt ur localStorage så
-    // senaste valet gäller utan att väcka om loggnings-effekten. Tidigare: skotare skrevs alltid null.
-    const maskinId = hyttsparMaskinId(hamtaEnhetMaskin(), roll, (valtObjekt as any)?.maskin_id ?? null);
-    const ctx: HyttsparCtx = { objektId, roll, maskinId };
-    if (!kanLoggaHyttspar(ctx)) return;   // utan objekt är maskinen nyckeln — okänd maskin → inget att logga mot
-    hyttsparDatumRef.current = datum;
-    hyttsparCtxRef.current = ctx;
-    hyttsparInitKlarRef.current = false;   // resume-kollen inte klar än → ackumuleringen väntar med att skapa raden
-    hyttsparSyncedRef.current = 0;          // ren start; sätts till basens längd vid resume
-    (async () => {
-      try {
-        const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, datum).maybeSingle();
-        if (avbruten) return;
-        if (befintlig) {
-          // RESUME: dagens rad finns → återuppta den + ladda dess punkter som bas (annars ritades
-          // eget-spåret bara live från noll). En ny, TOM rad skapas INTE här.
-          hyttsparRowIdRef.current = befintlig.id;
-          hyttsparPointsRef.current = Array.isArray(befintlig.points) ? befintlig.points : [];
-          hyttsparSyncedRef.current = hyttsparPointsRef.current.length;   // hela basen redan lagrad server-side
-          setHyttsparBasVersion(v => v + 1);   // → rit-effekten nedan ritar basen så fort kartlagret är redo
-          await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-        }
-        // Saknas dagens rad skapas INGEN rad vid öppning — den skapas vid FÖRSTA GPS-punkten
-        // (ackumuleringen nedan). Öppna-och-stäng utan punkter lämnar då ingen tom rad.
-        // Stängd/bytt medan raden återupptogs: städningen har redan avslutat spåret. Ett avslut till här kunde nollställa NÄSTA spår (objektbyte).
-        // Radens status sätts tillbaka om vår 'recording' hann skrivas efter städningens 'completed' — och bara om ingen ny loggning tagit över raden.
-        if (avbruten) {
-          if (befintlig && hyttsparRowIdRef.current !== befintlig.id) { try { await supabase.from('hyttspar').update({ status: 'completed', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id); } catch { /* */ } }
-          return;
-        }
-        hyttsparLastFixRef.current = null;
-        hyttsparInitKlarRef.current = true;   // resume-kollen klar → ackumuleringen får skapa raden vid första punkten
-        uppdateraHyttsparLager();
-        hyttsparSaveTimerRef.current = setInterval(() => { sparaHyttspar(false); }, 20000);
-      } catch (e) { console.error('[Hyttspår] start-undantag:', e); }
-    })();
-    const onHide = () => { if (document.visibilityState === 'hidden') sparaHyttspar(false); };
-    const onPageHide = () => sparaHyttspar(false);
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onPageHide);
-    return () => {
-      avbruten = true;
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onPageHide);
-      if (hyttsparSaveTimerRef.current) { clearInterval(hyttsparSaveTimerRef.current); hyttsparSaveTimerRef.current = null; }
-      sparaHyttspar(true);   // körvy stängd / objekt bytt → avsluta dagens spår (resume-bart samma dag)
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, valtObjekt?.id, hyttRoll, utanObjektLogg?.roll]);
+  // Sparning (hyttspar_append), dagsbyte, första punkten och livscykeln — lib/hooks/useHyttsparLogg (steg 3E-4).
+  const { sparaHyttspar, rullaTillNyDag, skapaHyttsparRadVidForstaPunkt } = useHyttsparLogg({ refs: hyttsparRefs, saveTimer: hyttsparSaveTimerRef, sealing: hyttsparSealingRef, skapar: hyttsparSkaparRef, korvyActive, valtObjekt, hyttRoll, utanObjektLogg, testlageAktivRef, uppdateraHyttsparLager, setHyttsparBasVersion });
 
   // Rita det INLADDADE eget-spåret (dagens redan loggade punkter) så fort kartlagret är redo. Behövs
   // för att livscykel-effektens första ritning kan köra INNAN hyttspar-egen-source finns (körvy byter
@@ -3401,57 +3245,8 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, valtObjekt?.id, (valtObjekt as any)?.hor_till_objekt_id, hyttRoll]);
 
-  const hyttsparSistPosRef = useRef<{ lat: number; lon: number } | null>(null);
-  // Ackumulering: varje GPS-fix (gps.pos()) körs genom vakten (#398) → accepterade punkter läggs
-  // till + spåret ritas om. Gejtad på aktiv loggning (rowId satt) → no-op utanför körvy.
-  useGpsEffekt(gps, mt('hyttspar', () => {
-    // Gejt på LOGGNINGSKONTEXT (inte rowId) → första punkten får skapa raden. init-flaggan säkrar att
-    // livscykelns resume-koll är klar först (ingen race mot dess ev. resume). skapar/sealing = async-lås.
-    if (!hyttsparCtxRef.current || !hyttsparInitKlarRef.current || hyttsparSealingRef.current || hyttsparSkaparRef.current) return;
-    const pos = gps.pos() as any;
-    if (!pos || pos.lat == null || pos.lon == null) return;
-    if (pos === hyttsparSistPosRef.current) return;   // samma fix igen (bara noggrannheten/kursen ändrades): ingen dubbelpunkt
-    hyttsparSistPosRef.current = pos;
-    // ts = VERKLIG tid (datorns klocka + uppmätt avvikelse mot servern, lib/serverKlocka): maskindatorns klocka kan gå fel (Giant 2026-10-08, ca 4 min före)
-    // och punktens tid avgör vilken dag/timme spåret hör till. Allt nedströms (glappvakt, dagsbyte, punktens tid-sträng) går via cand.ts.
-    const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };
-    if (!gpsGuardAccepts(cand, hyttsparLastFixRef.current)) return;
-    // AVSLUTS-SKYDD: GPS-vakten släpper in en punkt efter ett långt glapp (stor Δt → låg hastighet,
-    // gps-guard rad 48-49). Men glapp = loggningen tystnade (skärmlås/bakgrund). En punkt som dyker upp
-    // LÅNGT bort efter ett sådant glapp (hemresan) får aldrig ritas in som kontinuerligt arbete →
-    // försegla spåret vid sista giltiga punkten (= arbetsslutet) och kasta hopp-punkten.
-    const last = hyttsparLastFixRef.current;
-    if (last && (cand.ts - last.ts) > HYTTSPAR_MAX_GAP_MS
-             && haversineMeters(last.lat, last.lon, cand.lat, cand.lon) > HYTTSPAR_MAX_RESUME_M) {
-      console.warn('[Hyttspår] långt glapp + hopp → förseglar vid sista giltiga punkten, kastar sen punkt',
-        { gapMin: Math.round((cand.ts - last.ts) / 60000), hoppKm: +(haversineMeters(last.lat, last.lon, cand.lat, cand.lon) / 1000).toFixed(1) });
-      hyttsparSealingRef.current = true;
-      hyttsparLastFixRef.current = null;
-      sparaHyttspar(true).finally(() => { hyttsparSealingRef.current = false; });
-      return;
-    }
-    // DAGSBYTE: punktens LOKALA datum (Europe/Stockholm) skiljer sig från radens → försegla gamla raden
-    // vid sista giltiga punkten och öppna en ny rad för det nya datumet (denna punkt blir dess första).
-    if (hyttsparDatumRef.current && lokaltDatumStockholm(cand.ts) !== hyttsparDatumRef.current) {
-      hyttsparSealingRef.current = true;
-      const avslutadAt = last ? new Date(last.ts).toISOString() : new Date(cand.ts).toISOString();
-      hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-      rullaTillNyDag(lokaltDatumStockholm(cand.ts), avslutadAt, { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() })
-        .finally(() => { hyttsparSealingRef.current = false; });
-      return;
-    }
-    // FÖRSTA GPS-punkten: dagens rad saknades vid öppning → skapa den nu (med punkten), inte vid öppning.
-    if (!hyttsparRowIdRef.current) {
-      hyttsparSkaparRef.current = true;
-      skapaHyttsparRadVidForstaPunkt(cand).finally(() => { hyttsparSkaparRef.current = false; });
-      return;
-    }
-    hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-    hyttsparPointsRef.current = [...hyttsparPointsRef.current, { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() }];
-    hyttsparDirtyRef.current = true;
-    uppdateraHyttsparLager();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
+  // Ackumulering: varje GPS-fix körs genom vakten (lib/hooks/useHyttsparLogg, steg 3E-4).
+  useHyttsparAckumulering({ refs: hyttsparRefs, saveTimer: hyttsparSaveTimerRef, sealing: hyttsparSealingRef, skapar: hyttsparSkaparRef, gps, sparaHyttspar, rullaTillNyDag, skapaHyttsparRadVidForstaPunkt, uppdateraHyttsparLager });
 
   // ═══ AUTOMATISK APP-UPPDATERING ══════════════════════════════════════════════════════════════════
   // Förare trycker inte på "Ladda om"-rutan (Stefans iPad körde samma kod en vecka). När en ny version
@@ -3606,19 +3401,6 @@ export default function PlannerPage() {
   const borttagenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [figur, setFigur] = useState<{ yta: boolean } | null>(null);   // Mät sträcka/yta + Rita linje/yta i körvyn (samma verktyg)
   const [prickValt, setPrickValt] = useState<{ id: string; typ: string } | null>(null);   // tryckt prick → "vad det är + Ta bort"
-  // Avverkat (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen) — pillens "efter" och objektinfons "Avverkat X av Y ha"
-  const [avverkat, setAvverkat] = useState<{ m2: number; ha: number; andel: number | null; harSpar: boolean } | null>(null);
-  // Skördarens spår per dag ur databasen (RÅDATA, ingen utjämning) — lib/avverkadYta lägger bara till det som är nytt (H8-mätningen 2026-12-03).
-  const skordarSparDagRef = useRef<{ id: string; datum: string; punkter: SparPunkt[] }[]>([]);
-  const avverkatMotorRef = useRef<AvverkadYta | null>(null);
-  const avverkatKorRef = useRef<SkivKorare | null>(null);
-  const avverkatPubRef = useRef<{ a: string; f: string }>({ a: '', f: '' });
-  const [framsteg, setFramsteg] = useState<Framsteg | null>(null);
-  const framstegIndataRef = useRef<{ omraden: Omrade[]; markeringar: MiljoMarkering[]; certifierat: boolean }>({ omraden: [], markeringar: [], certifierat: false });
-  const [skordarSparVersion, setSkordarSparVersion] = useState(0);
-  const traktRingar = useMemo(() => traktgransRingar(traktGeo), [traktGeo]);
-  const avverkatIndataRef = useRef<{ areal: number | null; ringar: [number, number][][]; roll: string | null }>({ areal: null, ringar: [], roll: null });
-  avverkatIndataRef.current = { areal: tolkaAreal(infoAreal) ?? tolkaAreal(valtObjekt?.areal), ringar: traktRingar, roll: hyttRoll ?? null };
 
   // Markeringar jag SJÄLV satt via plusraden/räknarna/långtryck i den här sessionen ger inget proximitetskort — en markering som läggs på maskinens
   // position ligger per definition på 0 m, och kortet "Högstubbe 0 m — Sett" skulle annars täcka just den symbolen. (Efter omladdning varnar de som alla andra.)
@@ -3650,84 +3432,9 @@ export default function PlannerPage() {
   }, [valtObjekt?.id]);
   useEffect(() => { korvyFigurAktivRef.current = figur != null; }, [figur]);
 
-  // Avverkat: räknas INKREMENTELLT (lib/avverkadYta) från skördarens spår (DB för alla dagar + egna live-punkter när den här maskinen ÄR skördaren).
-  // Förut rastrerades ALLA dagars spår om 1 + (områden) + (dagar) gånger vid varje anrop: 7,6 s per anrop på H8 (fart_logg 2026-12-03, ~9 000 punkter, 11 områden,
-  // 20 dagar). Nu läggs bara nya punkter till i ett fast rutnät, i skivor på några ms; resultatet publiceras när allt är målat och bara när något ändrats.
-  const publiceraAvverkat = useCallback(() => {
-    const motor = avverkatMotorRef.current;
-    if (!motor || !motor.klar()) return;
-    const { areal, roll } = avverkatIndataRef.current;
-    const pub = avverkatPubRef.current;
-    const harSpar = motor.harSpar();
-    const m2 = motor.totalM2();
-    const nyttAvverkat = { m2, ha: avverkatHa(m2, areal), andel: harSpar ? avverkadAndel(m2, areal) : null, harSpar };
-    const aKey = `${Math.round(m2)}|${nyttAvverkat.ha}|${nyttAvverkat.andel}|${harSpar}`;
-    if (aKey !== pub.a) { pub.a = aKey; setAvverkat(nyttAvverkat); }
-    // Per område (bara skördaren; samma rådata). Inga områden = ingen grupp i kortet.
-    const fi = framstegIndataRef.current;
-    let fKey = 'null', nyttFramsteg: Framsteg | null = null;
-    if (roll === 'skordare' && fi.omraden.length > 0) {
-      try {
-        const yta: YtaResultat = { harSpar, omradeM2: (id) => motor.omradeM2(id), perDag: motor.perDagHa().map((d) => ({ datum: datumFranDag(d.dag), m3: d.ha })) };
-        const f = beraknaFramsteg({ omraden: fi.omraden, spar: [], idag: lokaltDatumStockholm(serverNu()), markeringar: fi.markeringar, certifierat: fi.certifierat, yta });
-        nyttFramsteg = f;
-        fKey = JSON.stringify([f.arealHa, f.gallratHa, f.tempoHaPerDag, f.klarDatum, f.harSpar, f.omraden.map((o) => [o.id, o.namn, o.arealHa, o.gallratHa, o.klart, o.ring.length, o.ring.reduce((t, q) => t + q[0] + q[1], 0).toFixed(7), o.hogstubbar, o.evighetstrad])]);
-      } catch (e) { console.error('[Framsteg] räknefel:', e); }
-    }
-    if (fKey !== pub.f) { pub.f = fKey; setFramsteg(nyttFramsteg); }
-  }, []);
-  // `orsak` säger VARFÖR räkningen begärdes — räknas i minutraden (avverkatFran_<orsak>) så att det syns vad som startar den (H8: tre anrop per minut, två borde det vara).
-  const raknaAvverkat = useCallback((orsak: string = 'okand') => tid('avverkat', () => {
-    rakna(`avverkatFran_${orsak}`);
-    const { ringar, roll } = avverkatIndataRef.current;
-    const fi = framstegIndataRef.current;
-    const idag = lokaltDatumStockholm(serverNu());
-    if (!avverkatMotorRef.current) avverkatMotorRef.current = new AvverkadYta({ ringar: [], omraden: [] });
-    if (!avverkatKorRef.current) avverkatKorRef.current = new SkivKorare(() => tid('avverkat', () => avverkatMotorRef.current ? avverkatMotorRef.current.arbeta(AVVERKAT_SKIVA_MS) : true), publiceraAvverkat);
-    const motor = avverkatMotorRef.current;
-    const omraden = roll === 'skordare' ? giltigaOmraden(fi.omraden) : [];
-    const kallor: YtaKalla[] = skordarSparDagRef.current.map((d) => ({ id: d.id, dag: dagNummer(d.datum), framsteg: d.datum <= idag, punkter: d.punkter }));
-    if (roll === 'skordare') kallor.push({ id: 'live', dag: dagNummer(idag), framsteg: true, punkter: hyttsparPointsRef.current as SparPunkt[] });
-    motor.mata(kallor, { ringar, omraden: omraden.map((o) => ({ id: o.id, ring: o.ring })) });
-    if (motor.klar() && !avverkatKorRef.current.kaor) publiceraAvverkat();   // inget nytt att måla: bara publicera (billigt, och bara om något ändrats)
-    else avverkatKorRef.current.starta();
-  }), [publiceraAvverkat]);
-  useEffect(() => {
-    skordarSparDagRef.current = [];
-    avverkatKorRef.current?.stoppa(); avverkatKorRef.current = null; avverkatMotorRef.current = null;
-    avverkatPubRef.current = { a: '', f: '' };
-    setAvverkat(null);
-    setFramsteg(null);
-  }, [korvyActive, valtObjekt?.id]);
-  useEffect(() => {
-    if (!(korvyActive && valtObjekt?.id)) return;
-    let avbruten = false;
-    const objektId = valtObjekt.id;
-    const hamta = async () => {
-      try {
-        const { data, error } = await supabase.from('hyttspar').select('points, datum, maskin_id').eq('objekt_id', objektId).eq('roll', 'skordare');
-        if (avbruten) return;
-        if (error) { console.error('[Avverkat] spår-hämtning:', error.message); return; }
-        tid('avverkatParse', () => {   // H8-mätningen: spåren sparas som de är (rådata); lib/avverkadYta lägger bara till det som är nytt
-          const sett = new Map<string, number>();
-          skordarSparDagRef.current = (data || []).map((r: any) => {
-            const datum = String(r.datum ?? '');
-            const bas = `db:${datum}:${r.maskin_id ?? ''}`;
-            const n = sett.get(bas) ?? 0; sett.set(bas, n + 1);   // två rader samma dag och maskin (borde inte finnas) får var sitt id
-            return { id: n === 0 ? bas : `${bas}#${n}`, datum, punkter: (Array.isArray(r.points) ? r.points : []) as SparPunkt[] };
-          }).filter((d) => d.datum);
-        });
-        raknaAvverkat('hamtad');
-      } catch (e) { console.error('[Avverkat] undantag:', e); }
-    };
-    hamta();
-    const hamtaIv = setInterval(hamta, 3 * 60 * 1000);
-    const raknaIv = setInterval(() => raknaAvverkat('intervall'), 30 * 1000);
-    return () => { avbruten = true; clearInterval(hamtaIv); clearInterval(raknaIv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, valtObjekt?.id, skordarSparVersion]);
-  useEffect(() => { if (korvyActive) raknaAvverkat('indata'); }, [korvyActive, infoAreal, traktRingar, valtObjekt?.id, raknaAvverkat]);
-  useEffect(() => { if (traktOversiktOpen && korvyActive) setSkordarSparVersion((v) => v + 1); }, [traktOversiktOpen, korvyActive]);   // färska siffror när objektinfon öppnas
+  const traktRingar = useMemo(() => traktgransRingar(traktGeo), [traktGeo]);
+  // Avverkat + framsteg per område (lib/hooks/useAvverkadAreal, steg 3E-4): räknas inkrementellt ur skördarens spår.
+  const { avverkat, framsteg, framstegIndataRef, raknaAvverkat } = useAvverkadAreal({ korvyActive, valtObjekt, infoAreal, traktRingar, hyttRoll, traktOversiktOpen, hyttsparPointsRef });
 
   // Etiketten i figuren (längd mitt på linjen / area mitt i ytan) — följer punkterna medan man ritar.
   // En bild per text (lib/figurEtikettBild.ts): ritas av samma motor som figurens punkter, så den sitter i figuren även i 3D-terräng.

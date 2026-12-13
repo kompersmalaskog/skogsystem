@@ -9,6 +9,7 @@ import { lagerRang } from './lagerOrdning';
 // reglerna i lib/*.test.ts. Det här provet läser källan och låser kopplingarna — bryts något vid en merge eller refaktor larmar det.
 import { RITNING_KALLA } from './testStod/ritningKalla';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA;   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
@@ -27,10 +28,10 @@ describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd'
     expect(page).toContain("if (!kan.ok) { visaKvitto(placeringsFelText(kan.skal), 'fel'); return; }");
   });
   it('"efter" och objektinfons avverkat räknas ur SAMMA beräkning (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen)', () => {
-    expect(page).toContain(".eq('roll', 'skordare')");
+    expect(AVVERKAT_KALLA).toContain(".eq('roll', 'skordare')");   // flyttade till useAvverkadAreal i steg 3E-4
     // Sedan 2026-12-03 räknas ytan inkrementellt i lib/avverkadYta (samma 10 m buffert, klippt mot traktens ringar): spåren går som rådata till motorn, ringarna som konfiguration.
-    expect(page).toMatch(/motor\.mata\(kallor, \{ ringar,/);
-    expect(page).toContain('const m2 = motor.totalM2();');
+    expect(AVVERKAT_KALLA).toMatch(/motor\.mata\(kallor, \{ ringar,/);
+    expect(AVVERKAT_KALLA).toContain('const m2 = motor.totalM2();');
     expect(page).toContain('status: kravStatus(miljoAntal.hogstubbar, miljoKravVal.hogstubbar, andelAvverkat)');
     expect(page).toContain('miljoKrav(infoAreal || valtObjekt?.areal, valtObjekt?.cert)');
     expect(page).toContain('extraBrickor({ barighet: infoBarighet, terrang: infoTerrang, basvag: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM)) ?? paTrakten.basvagKm, avverkat: avverkatText })');
