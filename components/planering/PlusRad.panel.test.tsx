@@ -2,6 +2,8 @@
 // PLUS-ARKET som panel på bred skärm: skärmens BREDD styr (< 900 px ark nerifrån, ≥ 900 px panel från höger), SAMMA komponent.
 // Verkligt DOM-beteende (jsdom), inte textvakter. "Under 900 px oförändrat" jämförs mot golden-filer som genererades ur MAINS PlusRad/PlusArk
 // (före panelen) med samma testhjälp — HTML:en ska vara bit för bit densamma.
+// UNDANTAG: main_ark_390_lager är regenererad 2026-12-14 när Lager-fliken fick reglagens gemensamma <style> (lib/design/reglage.ts, Firefox);
+// skillnaden mot main är bara den style-taggen.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { readFileSync } from 'node:fs';
