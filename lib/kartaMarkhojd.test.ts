@@ -74,7 +74,7 @@ describe('jamkaMarkhojd', () => {
 describe('markhöjden rättas i alla lägen (källvakt mot planeringssidan)', () => {
   it('effekten som anropar jamkaMarkhojd kräver bara en karta, inte körvyn', async () => {
     const { readFileSync } = await import('node:fs');
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + (await import('./testStod/korvyKameraKalla')).KORVY_KAMERA_KALLA;
     const i = sida.indexOf('jamkaMarkhojd(map)');
     expect(i).toBeGreaterThan(0);
     const fore = sida.slice(sida.lastIndexOf('useEffect(', i), i);
