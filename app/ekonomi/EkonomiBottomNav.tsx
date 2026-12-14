@@ -39,6 +39,7 @@ const HREF: Record<Exclude<Flik, 'mer'>, string> = {
 /** Det som ligger under Mer. */
 export const MER_SIDOR = [
   { href: '/ekonomi/prislista', titel: 'Priser', under: 'Vad vi får betalt per kubik och per timme' },
+  { href: '/ekonomi/prisindex', titel: 'Prisindex', under: 'Skogsmaskinindex och prisjustering mot kund' },
   { href: '/ekonomi/installningar', titel: 'Inställningar', under: 'Kostnadsställen och synk med Fortnox' },
 ] as const;
 
