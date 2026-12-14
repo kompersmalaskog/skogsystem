@@ -224,29 +224,7 @@ export function prisjusteringAllaDokument(avtal: IndexAvtal[], varden: IndexVard
       : { titel: a.namn, text: j.status === 'saknar_bas' ? `Indexvärdet för ${manadText(a.basmanad)} saknas` : 'Inget nytt indexvärde än', status: `${kr(prisIdag(a))} ${a.enhet}`, ton: 'dampad' as const }),
   }];
 
-  for (const p of per) {
-    const f = forklaring(p.serie, p.bas, p.j.nuManad, p.j.forandringProcent, delar);
-    const namn = SERIE_ORD[p.serie] ?? p.serie;
-    if (!f) {
-      sektioner.push({ rubrik: `Vad har blivit dyrare? – ${namn}`, rader: [{ titel: 'Uppdelningen saknas för de här månaderna', ton: 'dampad' }] });
-      continue;
-    }
-    const storst = Math.max(...f.grupper.map(g => Math.abs(g.paverkan)), 0.0001);
-    sektioner.push({
-      rubrik: `Vad har blivit dyrare? – ${namn}`,
-      under: forklaringMening(f),
-      hall: true,
-      rader: [
-        ...f.grupper.map(g => ({
-          titel: g.namn,
-          text: `${g.avHundra} kr av varje 100 kr · har blivit ${g.forandringProcent >= 0 ? `${g.forandringProcent} % dyrare` : `${Math.abs(g.forandringProcent)} % billigare`}`,
-          status: procent1(g.paverkan),
-          stapel: Math.max(0, g.paverkan) / storst,
-        })),
-        { titel: 'Hela priset', status: procent1(f.total) },
-      ],
-    });
-  }
+  for (const p of per) sektioner.push(dyrareSektion(p.serie, p.bas, p.j.nuManad, p.j.forandringProcent, delar));
 
   return {
     titel: 'Prisjustering enligt index',
@@ -261,3 +239,28 @@ export function prisjusteringAllaDokument(avtal: IndexAvtal[], varden: IndexVard
     not: 'Nytt pris = pris i basmånaden × (index nu ÷ index basmånaden). Indexvärdena kommer från Skogsmaskinindex (Skogsentreprenörerna, transportindex.se) och kan kontrolleras där. Justeringen gäller åt båda hållen.',
   };
 }
+
+/** "Vad har blivit dyrare? – skördare": meningen överst och en rad med stapel per kostnad. Delas av timpeng och ackord. */
+export function dyrareSektion(serie: string, basmanad: string, nuManad: string, total: number, delar: IndexDel[]): Dokument['sektioner'][number] {
+  const namn = SERIE_ORD[serie] ?? serie;
+  const rubrik = `Vad har blivit dyrare? – ${namn}`;
+  const f = forklaring(serie, basmanad, nuManad, total, delar);
+  if (!f) return { rubrik, rader: [{ titel: 'Uppdelningen saknas för de här månaderna', ton: 'dampad' }] };
+  const storst = Math.max(...f.grupper.map(g => Math.abs(g.paverkan)), 0.0001);
+  return {
+    rubrik,
+    under: forklaringMening(f),
+    hall: true,
+    rader: [
+      ...f.grupper.map(g => ({
+        titel: g.namn,
+        text: `${g.avHundra} kr av varje 100 kr · har blivit ${g.forandringProcent >= 0 ? `${g.forandringProcent} % dyrare` : `${Math.abs(g.forandringProcent)} % billigare`}`,
+        status: procent1(g.paverkan),
+        stapel: Math.max(0, g.paverkan) / storst,
+      })),
+      { titel: 'Hela priset', status: procent1(f.total) },
+    ],
+  };
+}
+
+export { kr as krText, procent as procentText, SERIE_ORD };
