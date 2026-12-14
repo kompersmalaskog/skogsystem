@@ -3,10 +3,11 @@
 // med reserv, korten under flyttas ned, och migrationen finns (skriven, körs av Claude i chatten).
 import fs from 'node:fs';
 import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
+import { KORVY_KAMERA_KALLA } from '@/lib/testStod/korvyKameraKalla';
 import { describe, expect, it } from 'vitest';
 
 const las = (f: string) => fs.readFileSync(f, 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
+const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_KAMERA_KALLA;
 
 describe('Nytt från — inkopplingen i sidan', () => {
   it('raden visas bara i körvyn och hooken är aktiv bara där', () => {

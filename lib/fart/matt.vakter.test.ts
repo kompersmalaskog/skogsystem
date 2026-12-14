@@ -23,7 +23,7 @@ describe('GPS-hubben räknar varje fix som kommer in (`fixIn`)', () => {
 });
 
 describe('källvakter: instrumenteringen sitter kvar', () => {
-  const page = las('app/planering/page.tsx');
+  const page = las('app/planering/page.tsx') + '\n' + las('lib/hooks/useKorvyKamera.ts');
   it('planeringssidan: renderingar, fixar till sidan, de tunga per-fix-effekterna, spårritningen, avverkat och växer-räknarna', () => {
     expect(page).toMatch(/export default function PlannerPage\(\) \{\n  rakna\('react'\);/);
     expect(page).toContain("rakna('fixSida')");

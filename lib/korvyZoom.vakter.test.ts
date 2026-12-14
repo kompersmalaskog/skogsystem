@@ -2,9 +2,10 @@
 // korvyZoom.hytt.test.ts (riktig Chromium + touch); här låses INKOPPLINGEN så att ingen nollställning av zoomen smyger tillbaka.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { KORVY_KAMERA_KALLA } from './testStod/korvyKameraKalla';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx');
+const page = las('../app/planering/page.tsx') + '\n' + KORVY_KAMERA_KALLA;
 const knapp = las('../components/planering/CentreraKnapp.tsx');
 
 describe('ingen nollställning till standardzoomen kvar i körvyn', () => {
