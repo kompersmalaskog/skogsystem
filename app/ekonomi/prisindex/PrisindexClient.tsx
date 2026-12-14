@@ -15,8 +15,8 @@ import Falt from '@/components/design/Falt';
 import Flikkontroll from '@/components/design/Flikkontroll';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
 import {
-  SERIER, serieNamn, manadText, justering, justeringText, prisjusteringDokument,
-  type IndexAvtal, type IndexVarde,
+  SERIER, serieNamn, manadText, justering, justeringText, prisjusteringAllaDokument,
+  type IndexAvtal, type IndexVarde, type IndexDel,
 } from '@/lib/ekonomi/prisindex';
 import { AVSTAND, FARG, KNAPP, TYP, TNUM, INAKTIV } from '@/lib/design/tokens';
 
@@ -24,8 +24,8 @@ const tal = (s: string) => { const x = s.replace(/\s/g, '').replace(',', '.'); r
 const forstaIManad = (s: string) => (/^\d{4}-\d{2}/.test(s) ? `${s.slice(0, 7)}-01` : null);
 const visaTal = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 2 });
 
-type AvtalUtkast = { id?: string; namn: string; kund: string; serie: string; enhet: string; baspris: string; basmanad: string };
-const NYTT_AVTAL: AvtalUtkast = { namn: '', kund: 'Vida Skog AB', serie: 'T23_skordare', enhet: 'kr per timme', baspris: '', basmanad: '' };
+type AvtalUtkast = { id?: string; namn: string; kund: string; serie: string; enhet: string; baspris: string; basmanad: string; tillagg: string };
+const NYTT_AVTAL: AvtalUtkast = { namn: '', kund: 'Vida Skog AB', serie: 'T23_skordare', enhet: 'kr per timme', baspris: '', basmanad: '', tillagg: '10' };
 
 export default function PrisindexClient() {
   const [avtal, setAvtal] = useState<IndexAvtal[] | null>(null);
@@ -36,26 +36,30 @@ export default function PrisindexClient() {
   const [nyttVarde, setNyttVarde] = useState({ manad: '', varde: '' });
   const [sparar, setSparar] = useState(false);
   const [arkFel, setArkFel] = useState<string | null>(null);
-  const [pdfAvtal, setPdfAvtal] = useState<IndexAvtal | null>(null);
+  const [delar, setDelar] = useState<IndexDel[]>([]);
+  const [visaPdf, setVisaPdf] = useState(false);
 
   const ladda = useCallback(async () => {
-    const [a, v] = await Promise.all([
-      supabase.from('index_avtal').select('id, namn, kund, serie, enhet, baspris, basmanad').eq('aktiv', true).order('namn'),
+    const [a, v, d] = await Promise.all([
+      supabase.from('index_avtal').select('id, namn, kund, serie, enhet, baspris, basmanad, tillagg').eq('aktiv', true).order('namn'),
       supabase.from('index_varde').select('serie, manad, varde').order('manad', { ascending: false }),
+      supabase.from('index_del').select('serie, manad, del, varde, andel'),
     ]);
     if (a.error || v.error) { setFel('Prisindex kunde inte läsas. Ladda om sidan.'); setAvtal([]); return; }
     setFel(null);
     setAvtal((a.data || []) as IndexAvtal[]);
     setVarden(((v.data || []) as IndexVarde[]).map(x => ({ ...x, varde: Number(x.varde) })));
+    // Uppdelningen är ett tillägg: går den inte att läsa står prisjusteringen ändå, med en rad som säger det.
+    setDelar(d.error ? [] : ((d.data || []) as IndexDel[]).map(x => ({ ...x, varde: Number(x.varde), andel: Number(x.andel) })));
   }, []);
   useEffect(() => { ladda(); }, [ladda]);
 
   const sparaAvtal = async () => {
     if (!avtalArk) return;
-    const baspris = tal(avtalArk.baspris), basmanad = forstaIManad(avtalArk.basmanad);
-    if (!avtalArk.namn.trim() || !(baspris && baspris > 0) || !basmanad) { setArkFel('Fyll i namn, baspris och basmånad.'); return; }
+    const baspris = tal(avtalArk.baspris), basmanad = forstaIManad(avtalArk.basmanad), tillagg = tal(avtalArk.tillagg) ?? 0;
+    if (!avtalArk.namn.trim() || !(baspris && baspris > 0) || !basmanad || !(tillagg >= 0)) { setArkFel('Fyll i namn, grundpris och basmånad.'); return; }
     setSparar(true); setArkFel(null);
-    const rad = { namn: avtalArk.namn.trim(), kund: avtalArk.kund.trim() || null, serie: avtalArk.serie, enhet: avtalArk.enhet, baspris, basmanad };
+    const rad = { namn: avtalArk.namn.trim(), kund: avtalArk.kund.trim() || null, serie: avtalArk.serie, enhet: avtalArk.enhet, baspris, basmanad, tillagg };
     const { error } = avtalArk.id
       ? await supabase.from('index_avtal').update(rad).eq('id', avtalArk.id)
       : await supabase.from('index_avtal').insert(rad);
@@ -99,11 +103,22 @@ export default function PrisindexClient() {
               return (
                 <Rad key={a.id} titel={a.namn}
                   under={<span style={{ color: j.status === 'ok' ? FARG.text2 : FARG.orange }}>{justeringText(a, j)}</span>}
-                  onTryck={() => setAvtalArk({ id: a.id, namn: a.namn, kund: a.kund || '', serie: a.serie, enhet: a.enhet, baspris: String(a.baspris).replace('.', ','), basmanad: a.basmanad })} />
+                  onTryck={() => setAvtalArk({ id: a.id, namn: a.namn, kund: a.kund || '', serie: a.serie, enhet: a.enhet, baspris: String(a.baspris).replace('.', ','), basmanad: a.basmanad, tillagg: String(a.tillagg ?? 0).replace('.', ',') })} />
               );
             })}
             <Rad titel="Lägg till avtal" onTryck={() => setAvtalArk(NYTT_AVTAL)} sista />
           </Sektion>
+          {(() => {
+            const kanDela = avtal.some(a => justering(a, varden).status === 'ok');
+            return (<>
+              <button type="button" style={{ ...KNAPP.primar, marginTop: AVSTAND.l, ...(kanDela ? {} : INAKTIV) }} disabled={!kanDela} onClick={() => setVisaPdf(true)}>
+                Dela prisjustering
+              </button>
+              <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.meta, color: FARG.text2 }}>
+                {kanDela ? 'Alla maskiner i ett dokument, med vad som blivit dyrare.' : 'Skriv in indexvärden först.'}
+              </p>
+            </>);
+          })()}
 
           <div style={{ height: AVSTAND.xl }} />
           <Sektion rubrik="Indexvärden" not="Ur prenumerationen på transportindex.se. Nytt värde kommer senast den 5:e varje månad.">
@@ -129,7 +144,6 @@ export default function PrisindexClient() {
             {sparat && j?.status === 'ok' && (<>
               <p style={{ margin: `0 0 ${AVSTAND.xs}px`, ...TYP.meta, color: FARG.text2 }}>Nytt pris från {manadText(j.nuManad)}s index</p>
               <p style={{ margin: `0 0 ${AVSTAND.l}px`, ...TYP.tal, ...TNUM, color: FARG.text }}>{visaTal(j.nyttPris)} <span style={{ ...TYP.text, color: FARG.text2 }}>{sparat.enhet}</span></p>
-              <button type="button" style={{ ...KNAPP.sekundar, marginBottom: AVSTAND.xl }} onClick={() => setPdfAvtal(sparat)}>Dela prisjustering</button>
             </>)}
             <Falt etikett="Namn" value={avtalArk.namn} placeholder="t.ex. H8E timpeng" onChange={v => setAvtalArk({ ...avtalArk, namn: v })} autoFocus={!avtalArk.id} />
             <Falt etikett="Kund" value={avtalArk.kund} onChange={v => setAvtalArk({ ...avtalArk, kund: v })} />
@@ -146,7 +160,10 @@ export default function PrisindexClient() {
                 aktiv={avtalArk.enhet === 'kr per timme' || avtalArk.enhet === 'kr per m³fub' ? avtalArk.enhet as 'kr per timme' | 'kr per m³fub' : null}
                 onVal={id => setAvtalArk({ ...avtalArk, enhet: id })} />
             </div>
-            <Falt etikett="Baspris" inputMode="decimal" enhet={avtalArk.enhet} value={avtalArk.baspris} onChange={v => setAvtalArk({ ...avtalArk, baspris: v })} />
+            <Falt etikett="Grundpris" inputMode="decimal" enhet={avtalArk.enhet} value={avtalArk.baspris} onChange={v => setAvtalArk({ ...avtalArk, baspris: v })}
+              stod="Priset utan tillägg i basmånaden. Det är det här som räknas upp med indexet." />
+            <Falt etikett="Fast tillägg" inputMode="decimal" enhet={avtalArk.enhet} value={avtalArk.tillagg} onChange={v => setAvtalArk({ ...avtalArk, tillagg: v })}
+              stod="ForestLink, 10 kr per timme. Räknas inte upp. 0 om maskinen inte har det." />
             <Falt etikett="Basmånad" typ="date" value={avtalArk.basmanad} onChange={v => setAvtalArk({ ...avtalArk, basmanad: v })}
               stod="Månaden då baspriset gällde. Välj vilken dag som helst i månaden." />
             {arkFel && <p style={{ margin: `0 0 ${AVSTAND.m}px`, ...TYP.meta, color: FARG.orange }}>{arkFel}</p>}
@@ -172,16 +189,16 @@ export default function PrisindexClient() {
         </Ark>
       )}
 
-      {pdfAvtal && (() => {
-        const j = justering(pdfAvtal, varden);
-        if (j.status !== 'ok') return null;
-        const [a, m] = j.nuManad.split('-').map(Number);
-        const giltigFran = manadText(`${m === 12 ? a + 1 : a}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`);
-        const dok = prisjusteringDokument(pdfAvtal, j, `1 ${giltigFran}`);
+      {visaPdf && avtal && (() => {
+        const nu = avtal.map(a => justering(a, varden)).filter(j => j.status === 'ok').map(j => (j as { nuManad: string }).nuManad).sort().pop();
+        if (!nu) return null;
+        const [ar, m] = nu.split('-').map(Number);
+        const giltigFran = `1 ${manadText(`${m === 12 ? ar + 1 : ar}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`)}`;
+        const dok = prisjusteringAllaDokument(avtal, varden, delar, giltigFran);
         return (
           <PdfForhandsvisning
             skapa={async () => { const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf'); return skapaArbetsmiljoPdf(dok); }}
-            filnamn={dok.filnamn} titel={dok.titel} onStang={() => setPdfAvtal(null)} />
+            filnamn={dok.filnamn} titel={dok.titel} onStang={() => setVisaPdf(false)} />
         );
       })()}
     </EkonomiSida>
