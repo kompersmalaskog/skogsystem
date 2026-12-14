@@ -13,8 +13,10 @@ import {
 
 /** bra = grön, brist = orange, dampad = grå, ingen = svart. */
 export type Ton = 'bra' | 'brist' | 'dampad';
-export type DokRad = { titel: string; text?: string; status?: string; ton?: Ton };
-export type DokSektion = { rubrik: string; under?: string; rader: DokRad[] };
+/** stapel = 0–1: en liggande stapel under raden (andel av den största), ritas bara i PDF:en. */
+export type DokRad = { titel: string; text?: string; status?: string; ton?: Ton; stapel?: number };
+/** hall = håll ihop avsnittet på en sida när det ryms (börja på ny sida hellre än att dela det). */
+export type DokSektion = { rubrik: string; under?: string; rader: DokRad[]; hall?: boolean };
 export type Dokument = {
   titel: string;
   /** Filnamn utan ändelse. */
