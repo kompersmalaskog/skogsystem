@@ -21,8 +21,8 @@ import { sammaMur, SAMMA_MUR_TYPER, type MurBit } from '../larm/sammaMur';
 import { laggTill, vyNamn } from '../fart/fartLogg';
 import { lasVisat, sparaVisat, visadeNu, VISAT_EFTER_MS, type VisatKarta } from '../larm/visat';
 import { arFara, type FaraYtaMinne } from '../larm/larm';
-import { larmSynlighet, type SynlighetIn } from '../larm/synlighet';
-import { laggSett, laggVisad, nyttVisatId, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
+import { appSyntesMatt, larmSynlighet, matLarmRitning, type MatDok, type SynlighetIn } from '../larm/synlighet';
+import { laggSett, laggVisad, nyttVisatId, patchaVisad, skickaVisatKo, VISAT_DUBBLETT_MS } from '../larm/visatKo';
 import { mt } from '../fart/matt';
 
 type LL = { lat: number; lon: number };
@@ -63,6 +63,8 @@ export interface KorvyLarmIn {
   maskinId?: string | null;
   /** Minifönstrets läge just nu (sparas på varje visat larm: syntes det för föraren?). Utan den räknas kartan ligga i stora fönstret. */
   synlighet?: () => SynlighetIn;
+  /** Dokumentet där larmet ritas (minifönstrets om kartan ligger där, annars huvudfönstrets): sidan mäter där efter ritningen om larmraden och ramen finns (larm_visat.app_syntes). */
+  matDok?: () => MatDok | null;
 }
 
 export interface KorvyLarmUt {
@@ -84,13 +86,16 @@ export interface KorvyLarmUt {
   faraYtaInne: boolean;
 }
 
+/** Hur länge efter att ett larm visats sidan mäter om raden och ramen ritades (React ska hinna committa) — innan kön skickas. */
+export const MAT_EFTER_MS = 600;
+
 const punkt = (ll: LL): [number, number] => [ll.lon, ll.lat];
 
 /**
  * Larm till den tysta loggen (fart_logg, som GPS-händelserna): 'larm:visat' när ett kort kommer upp och 'larm:sett' när föraren trycker Sett.
  * Så går det att se i efterhand om ett kvitterat larm kom tillbaka (Stefan 2026-11-16: "jag har sett men det kom ändå"). Ett fel här får aldrig röra larmet.
  */
-function loggaLarm(handelse: 'visat' | 'sett', detalj: Record<string, string | number | null>): void {
+function loggaLarm(handelse: 'visat' | 'sett' | 'ritad', detalj: Record<string, string | number | null>): void {
   try { laggTill({ slag: 'anrop', namn: `larm:${handelse}`, ms: 0, vy: typeof window !== 'undefined' ? vyNamn(window.location?.pathname ?? '/') : '/', detalj }); } catch { /* */ }
 }
 
@@ -188,13 +193,22 @@ export function useKorvyLarm(inp: KorvyLarmIn): KorvyLarmUt {
     try {
       const id = nyttVisatId();
       visadIdRef.current.set(kort.id, id);
+      const synl = larmSynlighet(lasMini(i));
       laggVisad({
         id, objekt_id: i.objektId, marker_id: kort.id, forare_id: i.forare.id, forare_namn: i.forare.namn ?? null, maskin_id: i.maskinId ?? null,
         marker_type: ko?.typ ?? kort.typ ?? null, marker_name: kort.namn, grupp: kort.grupp,
         avstand_m: kort.avstandM != null ? Math.round(kort.avstandM) : null, okvitterad: kort.okvitterad, visad_at: new Date(nuMs).toISOString(),
-        ...larmSynlighet(lasMini(i)),
+        ...synl,
       });
-      setTimeout(() => { void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ }); }, 1500);
+      // Mät EFTER att sidan hunnit rita (Martin 2026-12-14): fanns larmraden och ramen i dokumentet där larmet ritas, och syns det dokumentet? Sedan skickas kön.
+      setTimeout(() => {
+        try {
+          const matt = matLarmRitning(i.matDok?.() ?? null, synl.karta_i_mini);
+          patchaVisad(id, { ...matt, app_syntes: appSyntesMatt(synl, matt) });
+          loggaLarm('ritad', { id: kort.id, grupp: kort.grupp, i_mini: synl.karta_i_mini ? 1 : 0, dok_synligt: matt.dokument_synligt == null ? null : matt.dokument_synligt ? 1 : 0, rad: matt.rad_ritad == null ? null : matt.rad_ritad ? 1 : 0, ram: matt.ram_ritad == null ? null : matt.ram_ritad ? 1 : 0 });
+        } catch { /* mätningen får aldrig röra larmet */ }
+        void skickaVisatKo(i.db).catch(() => { /* kön ligger kvar */ });
+      }, MAT_EFTER_MS);
     } catch { /* */ }
   }, []);
 

@@ -322,6 +322,9 @@ import MaskinLada from '@/components/maskin/MaskinLada'
 import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
 import { createPortal } from 'react-dom'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
+import { LarmRam } from '../../components/planering/LarmRam'
+import { larmRamFarg } from '../../lib/larm/ram'
+import type { MatDok } from '../../lib/larm/synlighet'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
 import { optiLokalDag } from '@/lib/optiTid'
@@ -2742,6 +2745,7 @@ export default function PlannerPage() {
   // MINIKARTAN (lib/minikarta): medan det flytande fönstret är öppet ligger kartan i det — maskinen i mitten, platt. Följ-effekterna läser flaggan (padding.top = 0 i stället för 40 %).
   const miniOppenRef = useRef(false);        // KARTAN ligger i minifönstret
   const miniFonsterOppetRef = useRef(false); // minifönstret är öppet (kartan kan ligga i stora fönstret)
+  const miniDokRef = useRef<MatDok | null>(null);   // minifönstrets dokument: larm_visat mäter där om larmraden ritades (app_syntes)
   const dotPadFrac = () => (miniOppenRef.current ? 0 : KORVY_DOT_PAD_FRAC);
 
   // === KART-ORIGO för SVG-markörer (KRITISK SÄKERHET) ===========================================
@@ -7758,6 +7762,7 @@ export default function PlannerPage() {
     ljudCtx: () => korvyAudioCtxRef.current,
     torr: !!testlage,   // testläget skriver inga kvittenser
     synlighet: () => ({ miniOppen: miniFonsterOppetRef.current, kartaIMini: miniOppenRef.current }),   // larm_visat: syntes larmet för föraren?
+    matDok: () => (miniOppenRef.current ? miniDokRef.current : (typeof document !== 'undefined' ? document : null)),   // dokumentet där larmet ritas: mäts efter ritningen
     maskinId: testlage?.maskinId ?? enhetMaskinId,   // sparas på varje visat larm (larm_visat)
   });
   // Vidas objekts stabila nycklar (samma index som larmets `vida:<lager>:<index>`): fotona i larmkortet hämtas under dem.
@@ -7790,6 +7795,7 @@ export default function PlannerPage() {
   });
 
   const { mini, kortPortal } = useMinikartaKoppling({ testlage, enhetMaskinId, maskinSomParam, maskinlage, mapInstanceRef, mapLibreReady, korvyActive, valtObjekt, gps, larm, traktdelDelar, markers, svgToLatLon, aterFoljKarta, setMaskinMenyOppen, stangTraktKort, setMarkerMenuOpen, miniOppenRef, miniFonsterOppetRef, korspTjEff });
+  miniDokRef.current = mini.handtag?.doc ?? null;
 
   // === GPS-PRICK på kartan (Apple Maps-stil) — WebGL circle-layers ===
   // Skapar source/layers vid första GPS-fix om de saknas. Uppdaterar data vid varje
@@ -11717,7 +11723,7 @@ export default function PlannerPage() {
         />, mini.handtag.rad)}
       {mini.kartaIMini && mini.handtag && createPortal(
         <>
-          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
+          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
           {!harGpsPos && <MiniIngenPosition />}
           <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
             <MiniLarm
@@ -11730,6 +11736,8 @@ export default function PlannerPage() {
             />
           </LarmAvstandContext.Provider>
         </>, mini.handtag.over)}
+      {/* LARMRAMEN i minifönstret: en lugn, fast ram runt HELA fönstret (också räknarraden) i larmets färg — fara så länge maskinen är nära, övrigt tills Uppfattat (Martin 2026-12-14). Portalad till fönstrets body. */}
+      {mini.kartaIMini && mini.handtag && (() => { const f = larmRamFarg(korvyActive ? larm.kort : null, !!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id, korvyActive && larm.faraYtaInne); return f ? createPortal(<LarmRam farg={f} />, mini.handtag.doc.body) : null; })()}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
       {mini.mojlig && mini.oppnaIgen && !mini.handtag && korvyActive && valtObjekt && (
         <button type="button" data-testid="oppna-minikartan-igen" className="press-scale glas" onClick={() => { void mini.oppna(); }}

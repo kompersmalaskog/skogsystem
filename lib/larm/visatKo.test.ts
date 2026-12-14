@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { VISAT_KO_NYCKEL, laggSett, laggVisad, lasVisatKo, nollstallKolumnflagga, skickaVisatKo, type Lagring, type VisatRad } from './visatKo';
+import { VISAT_KO_NYCKEL, laggSett, laggVisad, lasVisatKo, nollstallKolumnflagga, patchaVisad, skickaVisatKo, type Lagring, type VisatRad } from './visatKo';
 
 function lagring(): Lagring & { data: Record<string, string> } { const data: Record<string, string> = {}; return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }; }
 const rad = (id: string, extra: Partial<VisatRad> = {}): VisatRad => ({ id, objekt_id: 'o1', marker_id: 'm1', forare_id: 'f1', forare_namn: 'Oskar', maskin_id: 'R64428', marker_type: 'steep', marker_name: 'Brant', grupp: 'fara', avstand_m: 12, okvitterad: true, visad_at: '2026-12-01T07:20:00.000Z', ...extra });
@@ -109,15 +109,39 @@ describe('visade larm: synlighet (syntes larmet för föraren?)', () => {
     const tabell: Record<string, any> = {}; let forsok = 0;
     const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { forsok++; if ('app_syntes' in r) return { error: { code: 'PGRST204' } }; tabell[r.id] = r; return { error: null }; } }) };
     expect(await skickaVisatKo(d, l)).toBe(0);
-    expect(forsok).toBe(2);
+    expect(forsok).toBe(3);   // med allt → utan mätkolumnerna (fortfarande fel) → utan alla
     expect(tabell.a.marker_name).toBe('Brant'); expect('app_syntes' in tabell.a).toBe(false);
+  });
+  it('bara mätkolumnerna saknas (äldre synlighetsmigration körd): app_syntes och resten bevaras, bara de tre nya tas bort', async () => {
+    laggVisad(rad('a', { ...syn, dokument_synligt: true, rad_ritad: true, ram_ritad: false }), l);
+    const tabell: Record<string, any> = {}; let forsok = 0;
+    const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { forsok++; if ('rad_ritad' in r) return { error: { code: 'PGRST204' } }; tabell[r.id] = r; return { error: null }; } }) };
+    expect(await skickaVisatKo(d, l)).toBe(0);
+    expect(forsok).toBe(2);
+    expect(tabell.a.app_syntes).toBe(false); expect(tabell.a.minikarta_oppen).toBe(true);
+    expect('rad_ritad' in tabell.a || 'ram_ritad' in tabell.a || 'dokument_synligt' in tabell.a).toBe(false);
+  });
+  it('patchaVisad lägger mätningen på en visning som väntar i kön, men aldrig på en som redan skickats', async () => {
+    laggVisad(rad('p', { ...syn, app_syntes: null }), l);
+    expect(patchaVisad('p', { rad_ritad: true, app_syntes: true }, l)).toBe(true);
+    expect(lasVisatKo(l)[0].rad).toMatchObject({ rad_ritad: true, app_syntes: true });
+    await skickaVisatKo(db(), l);
+    expect(patchaVisad('p', { rad_ritad: false }, l)).toBe(false);
+    expect(patchaVisad('okand', { rad_ritad: false }, l)).toBe(false);
+  });
+  it('patchaVisad rör inte en rad som redan nått servern men ligger kvar i kön för sitt Sett', async () => {
+    laggVisad(rad('q', syn), l); laggSett('q', '2026-12-14T10:00:00Z', l);
+    const d = { rpc: async () => ({ error: { code: 'ETIMEDOUT' } }), from: () => ({ insert: async () => ({ error: null }) }) };
+    expect(await skickaVisatKo(d, l)).toBe(1);   // raden skickad, Sett väntar
+    expect(patchaVisad('q', { rad_ritad: true }, l)).toBe(false);
+    expect(lasVisatKo(l)[0].rad.rad_ritad).toBeUndefined();
   });
   it('kolumnerna saknas: nästa visning skickas direkt utan dem (ett försök, inte två)', async () => {
     laggVisad(rad('a', syn), l); laggVisad(rad('b', syn), l);
     const sedda: any[] = [];
     const d = { rpc: async () => ({ error: null }), from: () => ({ insert: async (r: any) => { sedda.push(r); return 'app_syntes' in r ? { error: { code: '42703' } } : { error: null }; } }) };
     await skickaVisatKo(d, l);
-    expect(sedda.map((r) => 'app_syntes' in r)).toEqual([true, false, false]);   // a: med → fel → utan; b: direkt utan
+    expect(sedda.map((r) => 'app_syntes' in r)).toEqual([true, true, false, false]);   // a: med → fel → utan mätkolumner (fel) → utan alla; b: direkt utan alla
   });
   it('ett annat fel (inget nät) får inte tolkas som saknade kolumner', async () => {
     laggVisad(rad('a', syn), l);

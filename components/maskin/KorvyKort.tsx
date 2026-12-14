@@ -21,7 +21,8 @@ import { InstruktionKortVy } from '@/components/planering/InstruktionKort';
 import { LARM_MALBILD_RAD_PX, MalbildBlad } from '@/components/malbild/Malbild';
 import { VidaSaknasRad } from '@/components/planering/VidaSaknasRad';
 import { NyttFranRad } from '@/components/planering/NyttFranRad';
-import { FaraYtaKant } from '@/components/planering/FaraYtaKant';
+import { LarmRam } from '@/components/planering/LarmRam';
+import { larmRamFarg } from '@/lib/larm/ram';
 import { GRIND_TYP } from '@/lib/grind';
 import { SymbolIkon } from '@/components/SymbolIkon';
 import { allvarliga, type ForarRisk } from '@/lib/riskbedomning';
@@ -93,7 +94,7 @@ export function KorvyKortOverst({
         top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px)`}
       />
     )}
-    {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
+    {korvyActive && !mini.kartaIMini && (() => { const f = larmRamFarg(larm.kort, !!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id, larm.faraYtaInne); return f ? <LarmRam farg={f} /> : null; })()}   {/* larmramen (Martin 2026-12-14): hela skärmen i larmets färg medan larmet gäller */}
     {korvyActive && larm.kort && !inst.kort && (   // instruktionen har platsen (larmet är då sett och ingen Fara): larmkortet kommer tillbaka efter dess Sett
       <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
         <LarmKortVy
