@@ -45,7 +45,7 @@ natten (pg_cron 01:30 UTC): skugga.natt() = jämför skugga mot public, börja s
 Containern kör båda stegen som två egna processer (`molnimport/start.py`); stannar skuggan påverkar det aldrig
 mottagningen.
 
-**Martin gör en gång:** kör migrationen `20261215190000_skugga_molnimport.sql` (SQL Editor), och lägg till
+**Martin gör en gång:** kör migrationen `20261215190319_skugga_molnimport.sql` (SQL Editor), och lägg till
 `skugga` under *Project Settings → Data API → Exposed schemas*. Utan det väntar skuggan och loggar varför.
 
 Steg 3: när jämförelsen varit lika en vecka, med minst en stor HPR, tar molnet över och datorn står kvar som reserv.

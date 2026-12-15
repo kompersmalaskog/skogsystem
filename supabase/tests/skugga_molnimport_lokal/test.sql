@@ -1,4 +1,4 @@
--- Provar skuggläget (20261215190000_skugga_molnimport.sql) mot en lokal Postgres. Se stub.sql för hur det körs.
+-- Provar skuggläget (20261215190319_skugga_molnimport.sql) mot en lokal Postgres. Se stub.sql för hur det körs.
 -- Faller med ett felmeddelande som säger vilken kontroll som inte höll. Sista raden är "ALLA KONTROLLER OK".
 \set ON_ERROR_STOP 1
 

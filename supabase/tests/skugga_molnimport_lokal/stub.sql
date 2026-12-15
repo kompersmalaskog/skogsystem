@@ -1,6 +1,6 @@
--- Minimal databas för att köra 20261215190000_skugga_molnimport.sql lokalt. Kör (från repo-roten):
+-- Minimal databas för att köra 20261215190319_skugga_molnimport.sql lokalt. Kör (från repo-roten):
 --   createdb sk && psql sk -v ON_ERROR_STOP=1 -f supabase/tests/skugga_molnimport_lokal/stub.sql \
---     -f supabase/migrations/20261215190000_skugga_molnimport.sql -f supabase/tests/skugga_molnimport_lokal/test.sql
+--     -f supabase/migrations/20261215190319_skugga_molnimport.sql -f supabase/tests/skugga_molnimport_lokal/test.sql
 -- Funktionerna och triggrarna är prod-texten (läst 2026-12-15), tabellerna i stub_tabeller.sql.
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
