@@ -43,12 +43,6 @@ describe('en gång per närmande', () => {
     expect(kor([[k('c', 'kultur', 39)], [k('c', 'kultur', 20)], [k('c', 'kultur', 45)], [k('c', 'kultur', 39)]])).toEqual([['c:1'], [], [], []]);
     expect(kor([[k('g', 'grans', 14)], [k('g', 'grans', 5)], [k('g', 'grans', 25)], [k('g', 'grans', 14)], [k('g', 'grans', 35)], [k('g', 'grans', 14)]])).toEqual([['g:1'], [], [], [], [], ['g:1']]);
   });
-  it('bara faran pulserar vidare: faraPagar är sann så länge maskinen är inom 20 m (hysteres 30 m) och aldrig för kultur, hänsyn eller gräns', () => {
-    let s: VarnState = {}; const pagar: boolean[] = [];
-    for (const d of [90, 45, 18, 10, 25, 29, 31, 15, 60]) { const r = stegaVarning(s, [k('a', 'fara', d)]); s = r.state; pagar.push(r.faraPagar); }
-    expect(pagar).toEqual([false, false, true, true, true, true, false, true, false]);
-    expect(stegaVarning({}, [k('c', 'kultur', 5), k('h', 'hansyn', 0), k('g', 'grans', 3)]).faraPagar).toBe(false);
-  });
   it('hänsynsytan varnar bara när man kör in, en gång', () => {
     expect(kor([[k('h', 'hansyn', 30)], [k('h', 'hansyn', 0)], [k('h', 'hansyn', 0)], [k('h', 'hansyn', 20)], [k('h', 'hansyn', 0)]])).toEqual([[], ['h:1'], [], [], ['h:1']]);
   });

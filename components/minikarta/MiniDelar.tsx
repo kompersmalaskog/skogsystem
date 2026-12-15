@@ -2,14 +2,14 @@
 
 // MINIKARTANS delar som ritas i det lilla fönstret (React-portaler in i fönstrets dokument, se lib/minikarta/pipKarta):
 //   • MiniRad       — det enda som inte är karta: Högstubbar och Evighetsträd med räknare. Tryck sätter ut en på maskinens position; kort "Ångra".
-//   • MiniVarning   — fönstrets kant blinkar i färgen för vad det är (fara, kultur, hänsyn, gräns). Inget ljud, ingen ruta över kartan. EN gång per närmande.
+//   • MiniVarning   — fönstrets kant pulserar EN gång i färgen för vad det är (fara 50 m, kultur, hänsyn, gräns). Inget ljud. Inom larmavståndet tar LarmRam över (fast ram, ingen blinkning).
 // Knappen längst till höger på raden växlar var kartan ligger: "Stora kartan" (kartan till stora fönstret, fönstret krymper till raden) och "Visa karta" (tillbaka). Ingen text, bara en ikon.
 // All text och alla färger kommer ur tokens; inget objektnamn, ingen titelrad, inga lagerknappar (det görs i stora kartan).
 
 import React, { useEffect, useState } from 'react';
 import { AVSTAND, FARG, KNAPP, RADIE, TNUM, TYP } from '@/lib/design/tokens';
 import type { RaknareVy } from '@/components/planering/KorvyObjektPill';
-import { VARN_FARG, type VarnHandelse } from '@/lib/minikarta/varning';
+import type { VarnHandelse } from '@/lib/minikarta/varning';
 import type { LarmKort, LarmNasta } from '@/lib/larm/larm';
 import type { Maskinroll } from '@/lib/malbilder';
 import { LarmIkon } from '@/components/SymbolIkon';
@@ -94,15 +94,9 @@ export function MiniRad({ hogstubbar, evighetstrad, ikonHogstubbe, ikonEvighetst
   );
 }
 
-/** Faran: tydlig puls i ca 10 s, därefter en fast röd kant (så länge den är nära). */
-export const FARA_PULS_S = 1.4;
-export const FARA_PULS_ANTAL = 7;
-const FARA_PULS_PX = 7;
-const FARA_KANT_PX = 4;
-
 /** Pulsens utseende efter vikt (Martin 2026-12-01): bara faran tar plats, resten är en mjuk påminnelse. Färgen kommer alltid ur VARN_FARG (= symbolens färg på kartan). */
 const PULS_STIL: Record<VarnHandelse['typ'], { tjock: number; namn: string; tid: number; gange: number; glod?: boolean }> = {
-  fara: { tjock: 3, namn: 'miniPulsDiskret', tid: 3.6, gange: 1 },        // nivå 1 (50 m); nivå 2 är den fortsatta pulsen nedan
+  fara: { tjock: 3, namn: 'miniPulsDiskret', tid: 3.6, gange: 1 },        // nivå 1 (50 m); inom larmavståndet tar LarmRam över (en lugn, fast ram — ingen blinkning)
   kultur: { tjock: 4, namn: 'miniPulsTva', tid: 1.8, gange: 2 },          // två pulser
   hansyn: { tjock: 3, namn: 'miniPulsMjuk', tid: 3.2, gange: 1 },         // en mjuk
   grans: { tjock: 2, namn: 'miniPulsSvag', tid: 3.2, gange: 1 },          // en svag
@@ -110,9 +104,9 @@ const PULS_STIL: Record<VarnHandelse['typ'], { tjock: number; namn: string; tid:
 
 /**
  * Kanten som pulserar. `nyckel` startar om animationen för en ny varning; engångspulserna tar bort sig själva när de är klara (ingen timer).
- * `faraPagar`: en fara inom 20 m — en tydlig röd puls i ca 10 s som sedan lugnar sig till en fast röd kant, kvar tills maskinen passerat.
+ * Inom larmavståndet gäller i stället LarmRam (lib/larm/ram): en fast ram runt fönstret. Faran blinkar inte längre (Martin 2026-12-14).
  */
-export function MiniVarning({ handelse, nyckel, onSlut, faraPagar = false }: { handelse: VarnHandelse | null; nyckel: number; onSlut: () => void; faraPagar?: boolean }) {
+export function MiniVarning({ handelse, nyckel, onSlut }: { handelse: VarnHandelse | null; nyckel: number; onSlut: () => void }) {
   const st = handelse ? PULS_STIL[handelse.typ] : null;
   return (
     <>
@@ -121,24 +115,13 @@ export function MiniVarning({ handelse, nyckel, onSlut, faraPagar = false }: { h
         @keyframes miniPulsTva { 0%,100% { opacity: 0; } 50% { opacity: 0.85; } }
         @keyframes miniPulsMjuk { 0%,100% { opacity: 0; } 50% { opacity: 0.5; } }
         @keyframes miniPulsSvag { 0%,100% { opacity: 0; } 50% { opacity: 0.3; } }
-        @keyframes miniPulsFara { 0%,100% { opacity: 0; } 40% { opacity: 1; } }
         @keyframes miniStillaKant { 0%,85% { opacity: 0.85; } 100% { opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { [data-mini-varning] { animation: miniStillaKant 3s linear 1 forwards !important; } [data-mini-varning-puls] { display: none !important; } }
+        @media (prefers-reduced-motion: reduce) { [data-mini-varning] { animation: miniStillaKant 3s linear 1 forwards !important; } }
       `}</style>
       {handelse && st && (
         <div key={nyckel} data-mini-varning data-typ={handelse.typ} data-niva={handelse.niva} aria-hidden="true" onAnimationEnd={onSlut}
           style={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `${st.tjock}px solid ${handelse.farg}`, borderRadius: 0,
             animation: `${st.namn} ${st.tid}s ease-in-out ${st.gange} forwards`, opacity: 0 }} />
-      )}
-      {faraPagar && (
-        <>
-          {/* Först en tydlig puls i ca 10 s (7 × 1,4 s) som sedan tonar ut, under den en FAST röd kant som ligger kvar så länge maskinen är inom 20 m (Martin 2026-12-01: ingen evig blinkning). */}
-          <div data-mini-varning-pagar data-typ="fara" data-niva={2} aria-hidden="true"
-            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `${FARA_KANT_PX}px solid ${VARN_FARG.fara}`, borderRadius: 0, opacity: 0.9 }} />
-          <div data-mini-varning-puls aria-hidden="true"
-            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', boxSizing: 'border-box', border: `${FARA_PULS_PX}px solid ${VARN_FARG.fara}`, boxShadow: `inset 0 0 26px ${VARN_FARG.fara}`, borderRadius: 0, opacity: 0,
-              animation: `miniPulsFara ${FARA_PULS_S}s ease-in-out ${FARA_PULS_ANTAL} forwards` }} />
-        </>
       )}
     </>
   );

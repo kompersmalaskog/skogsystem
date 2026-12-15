@@ -47,10 +47,9 @@ export const nivaFor = (typ: VarnTyp, d: number): Niva => {
  * Ett steg. `state` = högsta nivå som redan har visats i det här närmandet, per källa. En källa som kommer högre än så ger en händelse (en gång); den får visa sig igen
  * först när maskinen varit bortom `rearm` (hysteres, så GPS-brus vid en gräns inte ger nya varningar). Källor som försvunnit ur listan glöms.
  */
-export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { state: VarnState; handelser: VarnHandelse[]; /** En fara är inom den tydliga nivån (20 m, hysteres 30 m): pulsen fortsätter tills den är passerad. */ faraPagar: boolean } {
+export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { state: VarnState; handelser: VarnHandelse[] } {
   const ny: Record<string, Niva> = {};
   const handelser: VarnHandelse[] = [];
-  let faraPagar = false;
   for (const k of kallor) {
     const t = TROSKLAR[k.typ];
     const sett: Niva = state[k.id] ?? 0;
@@ -63,8 +62,7 @@ export function stegaVarning(state: VarnState, kallor: readonly VarnKalla[]): { 
       handelser.push({ id: k.id, typ: k.typ, niva: n as 1 | 2, farg: VARN_FARG[k.typ], text: k.text ?? null });
     }
     if (nu > 0) ny[k.id] = nu;
-    if (k.typ === 'fara' && nu === 2) faraPagar = true;
   }
   handelser.sort((a, b) => b.niva - a.niva || RANG[a.typ] - RANG[b.typ]);
-  return { state: ny, handelser, faraPagar };
+  return { state: ny, handelser };
 }
