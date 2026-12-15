@@ -158,6 +158,7 @@ do $$
 declare
   t record;
   def text;
+  gammal_sokvag text := current_setting('search_path');
   sakra constant text[] := array[
     'opti_tid_flagga', 'opti_tid_markera_gammal_import', 'detalj_stam_behall_harledd_tidpunkt',
     'dim_objekt_egen_skotning_fran_jobb', 'dim_objekt_rensa_auto_ifyllt', 'satt_uppdaterad_tid',
@@ -190,6 +191,7 @@ begin
     execute format('drop trigger if exists %I on skugga.%I', t.tgname, t.relname);
     execute def;
   end loop;
+  perform set_config('search_path', gammal_sokvag, true);
 end $$;
 
 -- 5) Omgångar, körningar och jämförelser.
