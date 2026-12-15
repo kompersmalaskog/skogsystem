@@ -78,9 +78,23 @@ describe('FACIT PROD 2026-11-25: "Allt fungerar"', () => {
     expect(kort()).toEqual(['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass'])
     expect(q('[data-testid="visa-allt"]')!.getAttribute('aria-expanded')).toBe('true')
     expect(harLarmfarg(q('[data-testid="allt"]')!)).toBe(false)
-    // maskinen som varit tyst i tolv dagar är ingen varning, bara en rad
-    expect(q('[data-kort="leverans"]')!.textContent).toContain('Elefant 26')
-    expect(q('[data-kort="leverans"]')!.textContent).toContain('12 dagar sedan')
+    // en maskin som vilar är ingen varning, bara en rad
+    expect(q('[data-maskin="A130743"]')!.textContent).toContain('Vilar i dag')
+    expect(q('[data-maskin="R64428"]')!.textContent).toContain('Klar för dagen · senast 20:42')
+  })
+
+  it('en maskin som är tyst när den borde skicka: problemraden säger vad man gör, och maskinkortet står uppe', () => {
+    vi.setSystemTime(new Date(NU))
+    rita({ maskiner: [
+      { maskinId: 'PONS20SDJAA270231', namn: 'Scorpion', lage: 'tyst', senasteFil: '2026-11-25T08:12:00Z', filerIdag: 9, vanligDag: true, brukarBorja: '06:25:00', langstaPausDygn: 3, dygnSedan: 0.5 },
+      { maskinId: 'A130743', namn: 'Elefant 26', lage: 'vilar', senasteFil: '2026-11-24T10:24:00Z', filerIdag: 0, vanligDag: false, brukarBorja: null, langstaPausDygn: 6, dygnSedan: 1.4 },
+    ] })
+    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
+    const p = q('[data-problem="maskin:PONS20SDJAA270231"]')!
+    expect(p.textContent).toContain('Scorpion har inte skickat sedan 09:12')
+    expect(p.textContent).toContain('Ring föraren')
+    expect(kort()).toEqual(['leverans'])
+    expect(q('[data-maskin="PONS20SDJAA270231"]')!.dataset.lage).toBe('tyst')
   })
 
   it('historiken står bara i den utfällda delen, i ord: de läkta felen och de gamla i filloggen', () => {
@@ -101,7 +115,9 @@ describe('FACIT PROD 2026-11-25: "Allt fungerar"', () => {
     rita()
     tryck(q('[data-testid="visa-allt"]')!)
     const rader = qa('[data-kontroll]')
-    expect(rader.map((r) => r.dataset.kontroll)).toEqual(['fakt_tid_mot_mom', 'stammar_utan_stockar', 'fakt_sortiment_mot_stock', 'inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    expect(rader.map((r) => r.dataset.kontroll)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock', 'fakt_tid_mot_mom', 'inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    // Stammarna och sortimentet står i "Stämmer siffrorna?" (molnet), resten i importdatorns kort.
+    expect(qa('[data-testid="molnkontroller"] [data-kontroll]').map((r) => r.dataset.kontroll)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock'])
     expect(rader.every((r) => r.dataset.lage === 'ok' && /Inga larm/.test(r.textContent ?? ''))).toBe(true)
   })
 
@@ -150,16 +166,22 @@ describe('ett fel som INTE läkt står i svaret', () => {
     vi.setSystemTime(new Date(NU))
     rita({ status: STATUS.map((r) => (r.id === 'parkerade_filer' ? { ...r, status: 'LARM', larmAntal: 1, sammanfattning: 'LARM OIMPORTERADE FILER i _vanta_stor_hpr: 5 st' } : r)) })
     expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
-    expect(q('[data-problem="kontroll:parkerade_filer"]')!.textContent).toContain('Parkerade filer: OIMPORTERADE FILER i _vanta_stor_hpr: 5 st')
+    expect(q('[data-problem="kontroll:parkerade_filer"]')!.textContent).toContain('Filer väntar i en parkeringsmapp')
+    // Importdatorns egen text står inte i svaret, bara bakom "Visa detaljer" i kortet.
+    expect(q('[data-testid="svar"]')!.textContent).not.toContain('OIMPORTERADE')
     expect(kort()).toEqual(['kontroller'])
-    expect(q('[data-kontroll="parkerade_filer"]')!.dataset.lage).toBe('larm')
+    const rad = q('[data-kontroll="parkerade_filer"]')!
+    expect(rad.dataset.lage).toBe('larm')
+    expect(rad.querySelector('[data-testid="detaljer"]')!.textContent).toContain('OIMPORTERADE FILER i _vanta_stor_hpr: 5 st')
   })
 
-  it('obekräftade lass: problemraden, och lasskortet står uppe så de går att granska', () => {
+  it('obekräftade lass: ingen röd prick, "1 sak att göra nedan", och lasskortet står uppe så de går att granska', () => {
     vi.setSystemTime(new Date(NU))
     rita({ lass: { antal: 19, m3: 380 } })
-    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('1 sak är fel')
-    expect(q('[data-problem="lass:obekraftade"]')!.textContent).toContain('19 lass väntar på granskning')
+    expect(q('[data-testid="svar-rubrik"]')!.textContent).toBe('Allt fungerar')
+    expect(q('[data-testid="svar"]')!.dataset.niva).toBe('gron')
+    expect(q('[data-problem="lass:obekraftade"]')).toBeNull()
+    expect(q('[data-testid="svar-uppgifter"]')!.textContent).toBe('1 sak att göra nedan')
     expect(kort()).toEqual(['skotarlass'])
   })
 })

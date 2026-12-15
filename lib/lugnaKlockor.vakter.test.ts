@@ -2,11 +2,12 @@
 // välmenande ändring sätta tillbaka en setData på en klocka eller en omskrivning av alla linjer vid varje GPS-position, och ingenting annat skulle larma.
 import fs from 'node:fs';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_LARMKARTA_KALLA;
 /** Texten från och med en rubrik till nästa effekt-rubrik/kommentar på kolumn 2 (en effekts hela källa). */
 function effekt(startText: string): string {
   const i = page.indexOf(startText);
@@ -76,8 +77,8 @@ describe('3. larmpulsen: kartans övergångar, ingen klocka', () => {
     expect(blk).toContain('pulsSkrivenRef');
     expect(blk).toMatch(/senast\.sig === sig/);
   });
-  it('andningens klocka startar om bara när en puls börjar eller slutar (inte vid varje position)', () => {
-    expect(blk).toMatch(/\}, \[pulsPa, mapLibreReady\]\)/);
+  it('andningens klocka startar om bara när en puls börjar, slutar eller byter objekt (inte vid varje position)', () => {
+    expect(blk).toMatch(/\}, \[pulsPa, pulsId, mapLibreReady\]\)/);
   });
 });
 

@@ -33,6 +33,22 @@ describe("byggAttGora", () => {
     expect(r).not.toHaveProperty("stammer");
   });
 
+  it("Datahälsans uppgifter (lass att granska, dagar utan koordinat) blir rader som leder till Datahälsa", () => {
+    const i = lugnt();
+    i.datahalsaUppgifter = [
+      { id: "koord:losa", text: "11 arbetsdagar saknar koordinat", gor: "Lägg in koordinat på objektet, annars blir km 0 i lönen." },
+      { id: "lass:obekraftade", text: "19 lass att granska", gor: null },
+    ];
+    const r = byggAttGora(i, "2026-10-07");
+    expect(r.saker.map(s => [s.id, s.rubrik, s.mal])).toEqual([
+      ["datahalsa-koord:losa", "11 arbetsdagar saknar koordinat", { typ: "sida", href: "/datahalsa" }],
+      ["datahalsa-lass:obekraftade", "19 lass att granska", { typ: "sida", href: "/datahalsa" }],
+    ]);
+    expect(r.saker[0].detalj).toBe("Lägg in koordinat på objektet, annars blir km 0 i lönen.");
+    expect(r.saker[1].detalj).toBeUndefined();
+    expect(antalKraver(r.saker)).toBe(2);
+  });
+
   it("en källa som fallerar är en sak, inte en nolla", () => {
     const i = lugnt(); i.vilobrott = { data: null, fel: "timeout" };
     const r = byggAttGora(i, "2026-10-07");

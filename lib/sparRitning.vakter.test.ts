@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { HYTTSPAR_LOGG_KALLA, AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
 
 // Källkodsvakter: planeringssidan (23 000 rader) går inte att montera i vitest. Beteendet är bevisat i sparJamning.test.ts / sparStil.test.ts och i
 // testselens riktiga rendering — de här vakterna larmar om KOPPLINGEN bryts: ritningen ska vara utjämnad, men allt som SPARAS eller RÄKNAS ska
 // vara rådata ("bara ritningen, sparad data oförändrad. Avverkad areal och analyser använder rådata som idag").
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + HYTTSPAR_LOGG_KALLA + '\n' + AVVERKAT_KALLA;
 
 const forekomster = (re: RegExp) => (page.match(re) || []).length;
 

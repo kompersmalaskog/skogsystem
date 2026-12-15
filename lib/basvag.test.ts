@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { RITNING_KALLA } from './testStod/ritningKalla';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BASVAG_FARGER, BASVAG_FARG_UTTRYCK, BASVAG_UTAN_FARG, arBasvagFarg, basvagYta, basvagFargHex, basvagLangdM, basvagNamn, basvagSammanfattning, basvagText } from './basvag';
@@ -96,7 +97,7 @@ describe('listor och teckenförklaring', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', () => {
-  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA);
   const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 
   it('basvägen är EN typ med färgfält: lagren färgas ur `farg`, de gula strecken bara på basväg utan färg, och featuren bär färgen', () => {
@@ -108,9 +109,11 @@ describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', ()
   });
 
   it('rita och spåra: färgen följer med in i linjen (alla fyra ställen där en linje skapas)', () => {
-    expect(page.split("...(drawType === 'mainRoad' && drawFarg ? { farg: drawFarg } : {})").length - 1).toBe(2);
-    expect(page).toContain("...(gpsLineType === 'mainRoad' && gpsFargRef.current ? { farg: gpsFargRef.current } : {})");
-    expect(page).toContain("...(currentLineType === 'mainRoad' && gpsFargRef.current ? { farg: gpsFargRef.current } : {})");
+    // Linjen byggs sedan steg 2B-5 av EN byggare (lib/karta/ritning.ts nyLinje) — färgen läggs bara på basväg, och alla fyra anropsställen skickar färgen.
+    expect(RITNING_KALLA).toContain("...(lineType === 'mainRoad' && opt.farg ? { farg: opt.farg } : {})");
+    expect(RITNING_KALLA.split("{ farg: drawFarg }").length - 1).toBe(2);
+    expect(page).toContain("nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })");
+    expect(page).toContain("nyLinje(Date.now(), currentLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })");
     expect(page).toContain("gpsFargRef.current = lineType === 'mainRoad' ? (farg ?? null) : null;");
   });
 
@@ -147,7 +150,7 @@ describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', ()
     expect(page).toContain("gpsFargRef.current = lineType === 'mainRoad' ? (farg ?? null) : null;");   // andra typer nollställer färgen
     // färgen sätts bara där linjetypen är mainRoad — varje ställe som skriver `farg: …` i en ny linje har villkoret framför sig
     const satter = Array.from(page.matchAll(/\.\.\.\(([^)]*?)\? \{ farg: [^}]*\} : \{\}\)/g)).map((m) => m[1]);
-    expect(satter.length).toBe(6);   // 2 ritade, 2 GPS-spårade, featuren som kartan får (egenskapen farg) och Om traktens lista (#766: "Basväg röd · 640 m")
+    expect(satter.length).toBe(3);   // byggaren nyLinje (de fyra ställen där en linje skapas går via den), featuren som kartan får (egenskapen farg) och Om traktens lista (#766: "Basväg röd · 640 m")
     for (const v of satter) expect(v).toContain("=== 'mainRoad'");
   });
 
@@ -178,7 +181,7 @@ describe('Klar med trakten?: EN rad för basvägarna', () => {
     expect(basvagSammanfattning([NaN, 50])).toBe('2 st');
   });
   it('sidan skickar sammanfattningen ur de ritade basvägarnas längd', () => {
-    const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+    const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA);
     expect(page).toContain('sammanfattning: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM))');
   });
 });

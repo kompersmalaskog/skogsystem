@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { useKorvyLarm, type KorvyLarmIn, type KorvyLarmUt } from './useKorvyLarm';
+import { useKorvyLarm, MAT_EFTER_MS, type KorvyLarmIn, type KorvyLarmUt } from './useKorvyLarm';
 import { arInnePolygon } from '../larm/geo';
 import { gpsMed } from '@/lib/testStod/gpsMed';
 import fixtur from '../__fixtures__/brokamala_viktigt_2026-12-04.json';
@@ -111,10 +111,30 @@ describe('larm_visat sparar om larmet syntes (2026-12-04)', () => {
     expect(ut.kort).not.toBeNull();
     expect((await visad())[0]).toMatchObject({ app_syntes: false, fonster_synligt: false, fonster_aktivt: false, minikarta_oppen: false, karta_i_mini: false });
   });
-  it('kartan i minifönstret: syntes, och att minifönstret var öppet sparas', async () => {
+  const vantaMatning = async () => { await act(async () => { await new Promise((r) => setTimeout(r, MAT_EFTER_MS + 150)); }); };
+  const miniDok = (synlig: string, finns: string[]) => ({ visibilityState: synlig, querySelector: (sel: string) => (finns.some((x) => sel.includes(x)) ? {} : null) });
+  it('kartan i minifönstret, innan sidan mätts: null (okänt) — inte längre ett antaget ja; att minifönstret var öppet sparas', async () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: true, kartaIMini: true }) })); await tom();
-    expect((await visad())[0]).toMatchObject({ app_syntes: true, minikarta_oppen: true, karta_i_mini: true });
+    expect((await visad())[0]).toMatchObject({ app_syntes: null, minikarta_oppen: true, karta_i_mini: true });
+  });
+  it('MÄTT: minifönstret synligt och larmraden i dess DOM → app_syntes sant, och dokumentets läge, raden och ramen sparas', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: true, kartaIMini: true }), matDok: () => miniDok('visible', ['mini-larm-rad', 'data-larm-ram']) })); await tom(); await vantaMatning();
+    expect((await visad())[0]).toMatchObject({ app_syntes: true, dokument_synligt: true, rad_ritad: true, ram_ritad: true, karta_i_mini: true });
+  });
+  it('MÄTT: minifönstret dolt, eller raden ritades aldrig → app_syntes falskt (huvudfönstrets läge ändrar inte det)', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible'); vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: true, kartaIMini: true }), matDok: () => miniDok('hidden', ['mini-larm-rad']) })); await tom(); await vantaMatning();
+    expect((await visad())[0]).toMatchObject({ app_syntes: false, dokument_synligt: false });
+    document.body.innerHTML = ''; localStorage.clear(); act(() => root.unmount());
+    mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: true, kartaIMini: true }), matDok: () => miniDok('visible', []) })); await tom(); await vantaMatning();
+    expect((await visad())[0]).toMatchObject({ app_syntes: false, rad_ritad: false, ram_ritad: false });
+  });
+  it('en matDok som kastar tar aldrig larmet (app_syntes förblir okänt)', async () => {
+    mount(bas({ gps: gpsMed(pos()), markers: [kulturminne], synlighet: () => ({ miniOppen: true, kartaIMini: true }), matDok: () => { throw new Error('nej'); } })); await tom(); await vantaMatning();
+    expect(ut.kort).not.toBeNull();
+    expect((await visad())[0].app_syntes).toBeNull();
   });
   it('fönstret synligt och i fokus: syntes', async () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible'); vi.spyOn(document, 'hasFocus').mockReturnValue(true);

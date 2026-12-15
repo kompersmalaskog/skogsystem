@@ -11,18 +11,18 @@
 // stubbe, och falsk precision ar varre an grov arlighet. Steget gor ocksa att
 // fingret traffar ratt med handske.
 //
-// SPARORDNING som i PR 5: bilden UPP forst, fotoraden och punktens
-// sammanfattning SIST. Misslyckas uppladdningen stangs formularet aldrig.
+// SPARAS I TELEFONEN FORST (2026-12-09): bilden, talet och punktens nya medelvarde laggs i
+// egenkontrollens ko och skickas nar natet finns (lib/egenkontrollKoKopplad, 'stubbe'). Arket stangs direkt.
 
 import { useEffect, useRef, useState } from 'react';
 import { T } from '@/lib/listTema';
 import {
-  sparaStubbe,
   stubbeDom,
   KRAVNIVA_STUBBEHANDLING,
   type EgenkontrollPunkt,
 } from '@/lib/egenkontroll';
-import { komprimeraBild, byggSokvag, laddaUppFoto } from '@/lib/egenkontrollfoto';
+import { komprimeraBild, byggSokvag } from '@/lib/egenkontrollfoto';
+import { laggIEgenkontrollKo } from '@/lib/egenkontrollKoKopplad';
 
 const GUL = '#FFD60A';
 
@@ -72,21 +72,16 @@ export default function StubbeSheet({
     setSparar(true);
     setFel(null);
     try {
-      // 1. BILDEN FORST. byggSokvag ar lasbarande - ror den inte.
-      const sokvag = byggSokvag(egenkontrollId, punkt.id);
-      await laddaUppFoto(sokvag, bild);
-      // 2. Fotoraden med sitt varde, 3. punktens medelvarde.
-      await sparaStubbe({
-        egenkontrollId,
-        punktId: punkt.id,
-        sokvag,
-        tackningsgrad: tackning,
+      await laggIEgenkontrollKo({
+        typ: 'stubbe', rundaId: egenkontrollId, punktId: punkt.id, fotoId: crypto.randomUUID(),
+        sokvag: byggSokvag(egenkontrollId, punkt.id), buf: await bild.arrayBuffer(), mime: 'image/jpeg',
+        tackningsgrad: tackning, lat: null, lng: null, tagen: new Date().toISOString(), uppladdad: false,
       });
       onSparad();
     } catch (err) {
-      // Formularet stangs INTE - bilden och talet ligger kvar.
+      // Bara om telefonen inte kan spara. Formularet stangs INTE - bilden och talet ligger kvar.
       setMisslyckanden((n) => n + 1);
-      setFel(err instanceof Error ? err.message : 'Kunde inte spara.');
+      setFel(`Kunde inte spara i telefonen. ${err instanceof Error ? err.message : ''}`.trim());
     } finally {
       setSparar(false);
     }
@@ -202,8 +197,7 @@ export default function StubbeSheet({
           </button>
           {misslyckanden >= 2 && (
             <div style={{ fontSize: 13, color: T.t2, lineHeight: 1.45 }}>
-              Går det inte igenom nu: stäng och försök igen när du har täckning.
-              En stubbe utan bild sparas inte — bilden är beviset för talet.
+              Telefonen kan inte spara just nu. En stubbe utan bild sparas inte — bilden är beviset för talet.
             </div>
           )}
           <button onClick={onStang} disabled={sparar} style={knapp(false)}>

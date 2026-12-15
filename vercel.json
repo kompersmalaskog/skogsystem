@@ -23,6 +23,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/fortnox/sync-supplier-invoices",
+      "schedule": "30 3 * * *"
+    },
+    {
       "path": "/api/import-trakt/stada",
       "schedule": "0 4 * * *"
     },
@@ -37,6 +41,10 @@
     {
       "path": "/api/fordon/notify-pamin",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/avtal/notify-pamin",
+      "schedule": "10 5 * * *"
     },
     {
       "path": "/api/grot/paminnelse",

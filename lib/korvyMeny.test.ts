@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, existsSync } from 'node:fs';
 import { lagerRang } from './lagerOrdning';
@@ -6,8 +7,12 @@ import { lagerRang } from './lagerOrdning';
 // Vakt mot att körvyns nya meny/snabbtryck (pill, plusrad, placering, prickar, Mät/Rita, kvitto) kopplas bort eller läcker in i planeringsvyn.
 // planering/page.tsx är 23 000 rader och körs inte i enhetstester; beteendet är provat i den riktiga sidan (testsele, se PR) och
 // reglerna i lib/*.test.ts. Det här provet läser källan och låser kopplingarna — bryts något vid en merge eller refaktor larmar det.
+import { RITNING_KALLA } from './testStod/ritningKalla';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
+import { KORVY_KAMERA_KALLA } from './testStod/korvyKameraKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + las('../lib/karta/markorLager.ts');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
+const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA + '\n' + KORVY_KAMERA_KALLA;   // nästa-kön (steg 3E-3) bor i useKorvyKamera; markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd', () => {
   it('den nya pillen ersätter den gamla ENDAST när körvyn är aktiv; planeringens pill är else-grenen', () => {
@@ -24,10 +29,10 @@ describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd'
     expect(page).toContain("if (!kan.ok) { visaKvitto(placeringsFelText(kan.skal), 'fel'); return; }");
   });
   it('"efter" och objektinfons avverkat räknas ur SAMMA beräkning (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen)', () => {
-    expect(page).toContain(".eq('roll', 'skordare')");
+    expect(AVVERKAT_KALLA).toContain(".eq('roll', 'skordare')");   // flyttade till useAvverkadAreal i steg 3E-4
     // Sedan 2026-12-03 räknas ytan inkrementellt i lib/avverkadYta (samma 10 m buffert, klippt mot traktens ringar): spåren går som rådata till motorn, ringarna som konfiguration.
-    expect(page).toMatch(/motor\.mata\(kallor, \{ ringar,/);
-    expect(page).toContain('const m2 = motor.totalM2();');
+    expect(AVVERKAT_KALLA).toMatch(/motor\.mata\(kallor, \{ ringar,/);
+    expect(AVVERKAT_KALLA).toContain('const m2 = motor.totalM2();');
     expect(page).toContain('status: kravStatus(miljoAntal.hogstubbar, miljoKravVal.hogstubbar, andelAvverkat)');
     expect(page).toContain('miljoKrav(infoAreal || valtObjekt?.areal, valtObjekt?.cert)');
     expect(page).toContain('extraBrickor({ barighet: infoBarighet, terrang: infoTerrang, basvag: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM)) ?? paTrakten.basvagKm, avverkat: avverkatText })');
@@ -210,7 +215,8 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
     expect(page).toContain("{ id: 'trail', name: 'Stig/Led',");
     expect(page).toContain("{ id: 'sideRoadRed', name: 'Stickväg Röd', color: LEGEND.fara, striped: false },");   // typen finns kvar (befintliga stickvägar, gallringsverktyget) men står inte i Rita linje
     expect(page).not.toContain("name: 'Stickväg', key: t.id");
-    expect(page).toContain("{ id: Date.now(), isLine: true, lineType: 'boundary', nummer, path }");   // Nytt område
+    expect(page).toContain("nyGransOmrade(Date.now(), nummer, path)");   // Nytt område (objektet byggs i lib/karta/ritning.ts)
+    expect(RITNING_KALLA).toContain("return { id, isLine: true, lineType: 'boundary', nummer, path,");   // Nytt område
   });
   it('etiketten i figuren följer punkterna — en BILD per text i ett symbollager (inte textlager eller HTML-markör)', () => {
     expect(page).toContain("map.getSource('figur-etikett-source')");

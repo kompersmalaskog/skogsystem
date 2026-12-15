@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { NARA_FULL_M, NARA_GOLV, NARA_LANGT_M, narStyrka } from './narStyrka';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 describe('narStyrka — allt syns, det nära starkast', () => {
   it('inom 80 m full styrka, gränsen räknas in', () => {
@@ -22,7 +23,7 @@ describe('narStyrka — allt syns, det nära starkast', () => {
     expect(narStyrka(Number.NaN)).toBe(1);
   });
   it('sidan gömmer ingen symbol för att den ligger långt bort och använder regeln för styrkan', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // features byggs i markorLager (steg 2B-3)
+    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;   // features byggs i markorLager (steg 2B-3)
     expect(sida).not.toMatch(/KORVY_SIGHT_M/);
     expect(sida).toContain('opacity = narStyrka(dist, KORVY_FARO_TYPER.has(String(m.type)) || viktigtNycklar.has(markerNyckel(m.id)));');
     // högstubbe/evighetsträd ritas som små symboler i körvyn, inte som prickar

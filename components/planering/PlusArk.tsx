@@ -25,6 +25,7 @@ import {
   FLIKAR, arAndrad, dragHojd, flyttaPlats, laggTillPlats, ligger, platsUnderFinger, startaRedigering, taBortPlats, valjDetent,
   PANEL_BREDD_PX, type Detent, type FlikId, type PlusLage,
 } from '@/lib/plusArk';
+import { REGLAGE_CSS, REGLAGE_KLASS, reglageProcent, reglageStil } from '@/lib/design/reglage';
 import { MAX_FASTA, nyckelTillPost, postNyckel, type PlusPost } from '@/lib/plusRad';
 
 export interface PlusPostVy {
@@ -479,7 +480,7 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
           <input type="range" aria-label={`${r.namn}: ${rg.vanster} – ${rg.hoger}`} data-testid={`plus-reglage-input-${gid}-${r.id}`}
             min={rg.min} max={rg.max} step={rg.steg} value={rg.varde}
             onChange={(e) => rg.onAndra(Number(e.target.value))}
-            style={{ display: 'block', width: '100%', height: TRAFFYTA.min, margin: 0, accentColor: FARG.text, touchAction: 'pan-y', cursor: 'pointer' }} />
+            className={REGLAGE_KLASS} style={{ display: 'block', width: '100%', height: TRAFFYTA.min, ...reglageStil(reglageProcent(rg.varde, rg.min, rg.max)) }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: AVSTAND.m, ...TYP.meta, color: FARG.text2 }}>
             <span>{rg.vanster}</span><span>{rg.hoger}</span>
           </div>
@@ -497,6 +498,7 @@ export function PlusArk({ data, flik, onFlik, bred: bredProp, lage = 'ark', oppe
 
   const lagerFlik = (
     <div data-testid="plus-ark-lager" style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${bred ? 320 : 280}px, 1fr))`, gap: `${AVSTAND.l}px ${AVSTAND.xl}px`, alignItems: 'start' }}>
+      <style>{REGLAGE_CSS}</style>
       {data.lager.map(grupp)}
     </div>
   );

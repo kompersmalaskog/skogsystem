@@ -10,6 +10,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASVAG_FARG_UTTRYCK, BASVAG_UTAN_FARG, BASVAG_STRECK_DASH, BASVAG_STRECK_LAYOUT, BASVAG_SKEN_ID, basvagSkenLager, forstaVagLagerId, LEGEND } from './kartstil';
 import { hittaChromium, KARTA_ARGS } from './testStod/chromium';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 const chromium = () => hittaChromium(KARTA_ARGS);
 const CHROMIUM = chromium();
@@ -106,7 +107,7 @@ describe.skipIf(!CHROMIUM)('Mätningen har tänder: den FÖRE-rättningen ger fe
 
 // Källvakt: planeringsvyn använder EXAKT de delade specarna (annars mäter testet ovan något sidan inte ritar).
 describe('page.tsx ritar basvägen med de delade specarna', () => {
-  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA);
   it('skenet byggs av basvagSkenLager och läggs UNDER väglagren (beforeId), inte på toppen', () => {
     expect(sida).toMatch(/map\.addLayer\(basvagSkenLager\('lines-source'\),\s*forstaVagLagerId\(/);
     expect(sida).not.toMatch(/'line-color':\s*'#ffd60a'/);

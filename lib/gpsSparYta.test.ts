@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
+import { RITNING_KALLA } from './testStod/ritningKalla';
 import { MIN_YTA_M2, OMRADE_SPAR, arYtSparning, slutRing, ytaSparId, ytaTypAv } from './gpsSparYta';
 
 describe('Spåra en yta med GPS', () => {
@@ -30,10 +31,10 @@ describe('Spåra en yta med GPS', () => {
     expect(r.ok && r.areaM2).toBe(100);
   });
   it('sidan: Spåra med GPS har listan med ytor och Klar sparar ytan eller området', () => {
-    const page = readFileSync('app/planering/page.tsx', 'utf8');
+    const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + RITNING_KALLA;
     expect(page).toMatch(/<YtaSparLista ytor=\{zoneTypes\.filter\(z => z\.id !== 'gallring'\)\}/);
     expect(page).toMatch(/const r = slutGpsRing\(gpsPathRef\.current, scale\)/);
-    expect(page).toMatch(/lineType: 'boundary', nummer: numreringRef\.current\.nastaGransNr, path: r\.ring/);
-    expect(page).toMatch(/zoneType: zt, path: r\.ring, isZone: true/);
+    expect(page).toMatch(/nyGransOmrade\(Date\.now\(\), numreringRef\.current\.nastaGransNr, r\.ring/);
+    expect(page).toMatch(/nyZon\(Date\.now\(\), zt, r\.ring/);
   });
 });

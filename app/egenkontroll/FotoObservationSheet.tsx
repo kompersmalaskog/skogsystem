@@ -39,7 +39,7 @@ const CSS = `
 `;
 
 export default function FotoObservationSheet({
-  bild, egenkontrollId, position, reservPosition = null, onStang, onSparad, kanSkicka = false,
+  bild, egenkontrollId, position, reservPosition = null, onStang, onSparad, kanSkicka = false, startTyp = null,
 }: {
   bild: Blob;
   egenkontrollId: string;
@@ -52,9 +52,11 @@ export default function FotoObservationSheet({
   onSparad: (ton: FotoOmdome, typ: ObservationTyp) => void;
   /** Bara arbetsledningen kan skicka bilden till föraren (servern kräver admin). Utan det visar Sparat bara vem som körde. */
   kanSkicka?: boolean;
+  /** Förvald kategori — avslutsarkets påminnelse om hänsynsbild öppnar med "Natur". Går att byta som vanligt. */
+  startTyp?: ObservationTyp | null;
 }) {
   const [ton, setTon] = useState<FotoOmdome | null>(null);
-  const [typ, setTyp] = useState<ObservationTyp | null>(null);
+  const [typ, setTyp] = useState<ObservationTyp | null>(startTyp);
   const [text, setText] = useState('');
   const [plats, setPlats] = useState<Position | null>(position);
   const [sparar, setSparar] = useState(false);
@@ -77,7 +79,7 @@ export default function FotoObservationSheet({
   const [rita, setRita] = useState(false);
   const lagring: NoteringLagring = useMemo(() => ({
     skapa: (i) => setUtkast((l) => skapaUtkast(l, i)),
-    andra: (id, nytt) => setUtkast((l) => andraUtkast(l, id, nytt)),
+    andra: (n, nytt) => setUtkast((l) => andraUtkast(l, n.id, nytt)),
   }), []);
 
   const url = useMemo(() => URL.createObjectURL(bild), [bild]);

@@ -59,7 +59,12 @@ describe('noteringar: en vag in och ut ur databasen', () => {
     const skrivare = KALLFILER.filter((f) => /etikett_dx\s*[:=]|skriv\.etikett_dx/.test(las(f)) && f !== join('lib', 'egenkontrollNotering.ts'));
     // Utkasten på ett foto som ännu inte sparats (lib/egenkontrollFotoUtkast) är den enda andra platsen: där sätts förskjutningen bara ur
     // klamd(), som anropar klamEtikett. Kön skriver sedan värdet via lib/egenkontroll.ts (skrivKoadFotoNotering).
-    expect(skrivare).toEqual([join('lib', 'egenkontroll.ts'), join('lib', 'egenkontrollFotoUtkast.ts')]);
+    // Kön (lib/egenkontrollKo) visar en väntande notering ovanpå serverns rader: värdet där är postens dx/dy, som redan klämts av
+    // noteringForKo/noteringAndringForKo i lib/egenkontroll.ts. Den skriver aldrig databasen.
+    expect(skrivare).toEqual([join('lib', 'egenkontroll.ts'), join('lib', 'egenkontrollFotoUtkast.ts'), join('lib', 'egenkontrollKo.ts')]);
+    const ko = las('lib/egenkontrollKo.ts');
+    expect(ko).not.toMatch(/\.from\(\s*'/);
+    for (const m of ko.matchAll(/etikett_dx:\s*([^,}]+)/g)) expect(m[1].trim()).toMatch(/^(p\.dx$|number \| null;)/);
     const kalla = las('lib/egenkontroll.ts');
     const i = kalla.indexOf('skriv.etikett_dx');
     expect(kalla.slice(Math.max(0, i - 400), i)).toContain('klamEtikett(');

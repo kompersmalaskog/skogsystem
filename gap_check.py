@@ -313,6 +313,25 @@ def db_day_pt(maskin, dayset):
     return dict(out)
 
 
+def smutsiga_rader(porcelain):
+    """Raderna i `git status --porcelain` som kan ändra vad importen KÖR.
+    En ändrad eller borttagen spårad fil räknas alltid. En ospårad fil räknas
+    bara om den är kod (.py/.ps1/.ts/.js) — Python kan importera en lös .py.
+    En lös backup (`.env.local.bak-20261203`) eller logg kör ingenting: den
+    larmade i en vecka i december 2026 utan att något var fel, och ett larm
+    som tjatar blir ignorerat (Martin 2026-12-09: larma bara när något är fel)."""
+    ut = []
+    for rad in (porcelain or '').splitlines():
+        if not rad.strip():
+            continue
+        if rad.startswith('??'):
+            namn = rad[3:].strip().strip('"')
+            if not namn.lower().endswith(('.py', '.ps1', '.ts', '.js')):
+                continue
+        ut.append(rad.strip())
+    return ut
+
+
 def check_deploy_drift():
     """Deploy-drift: kör DRIFT (DEPLOY_DIR) den importkod som är beslutad
     (origin/main)? Jämför FIL-HASHAR, inte HEAD-sha — main får UI-mergar hela
@@ -352,9 +371,11 @@ def check_deploy_drift():
                         f'är inte den beslutade. Deploya om (deploy_import.ps1).')
     st = _git('status', '--porcelain')
     if st.returncode == 0 and st.stdout.strip():
-        filer = ', '.join(l.strip() for l in st.stdout.strip().splitlines()[:10])
-        larm.append(f'  LARM  DRIFT: working tree i drift är smutsigt ({filer}) — '
-                    f'handpatchar? Deploya om (deploy_import.ps1).')
+        smutsiga = smutsiga_rader(st.stdout)
+        if smutsiga:
+            filer = ', '.join(smutsiga[:10])
+            larm.append(f'  LARM  DRIFT: working tree i drift är smutsigt ({filer}) — '
+                        f'handpatchar? Deploya om (deploy_import.ps1).')
 
     sha = (_git('rev-parse', '--short', 'origin/main').stdout or '?').strip()
     if larm:

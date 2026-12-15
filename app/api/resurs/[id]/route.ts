@@ -23,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 const UPPDATERBARA = [
   "namn", "typ", "regnr", "serienr", "marke", "modell", "arsmodell",
   "avstalld", "matarstallning", "matare_avlast", "anteckning", "aktiv",
+  "har_vinterhjul", "hjul_forvaring",
   "inkopsdatum", "inkopspris",
 ] as const;
 

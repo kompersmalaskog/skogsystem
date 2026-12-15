@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   KORVY_SKYDDSLAGER, SKYDDSLAGER_NYCKEL, hamtaSlackta, skyddslagerNyckel, skyddslagerSynligt, sparaSlackta, tillampaSkyddslager, tolkaSlackta, vaxlaSlackt,
 } from './korvySkyddslager';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 const SJU = ['nyckelbiotoper', 'biotopskydd', 'vattenskydd', 'naturreservat', 'natura2000', 'sumpskog', 'kraftledningar'];
 const GIANT = 'PONS20SDJAA270231';
@@ -108,7 +109,7 @@ describe('tillampaSkyddslager sätter synligheten på kartan', () => {
 });
 
 describe('källvakt: page.tsx tvingar inte längre lagren synliga', () => {
-  const src = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const src = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;
 
   it('konstanten bor i lib, inte i sidan, och ingen loop över den sätter "visible" rakt av', () => {
     expect(src).not.toMatch(/const KORVY_SKYDDSLAGER\s*=/);

@@ -5,6 +5,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import Falt from '@/components/design/Falt';
 import Ikon from '@/components/design/Ikon';
 import Rad from '@/components/design/Rad';
 import {
@@ -99,4 +100,17 @@ export function ArkFel({ fel }: { fel: string | null }) {
 /** Dagens datum i svensk tid (YYYY-MM-DD) — aldrig UTC, annars blir det i går efter midnatt sommartid. */
 export function idagLokal(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+}
+
+/**
+ * "Besiktigas senast" — samma fält och samma validering när fordonet läggs in och när ett fordon som står som
+ * "Datum saknas" kompletteras i Ändra fordon. `giltigt` kommer ur `giltigtBesiktningsDatum` (samma regel som servern).
+ */
+export function BesiktningDatum({ value, onChange, giltigt }: { value: string; onChange: (v: string) => void; giltigt: boolean }) {
+  return (
+    <Falt etikett="Besiktigas senast" value={value} typ="date" name="besiktning" onChange={onChange}
+      stod={value && !giltigt
+        ? 'Datumet stämmer inte. Skriv när fordonet senast ska besiktigas.'
+        : 'Sms:a bes.REGNR till 71640 om du inte vet datumet.'} />
+  );
 }

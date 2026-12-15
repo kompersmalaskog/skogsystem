@@ -22,7 +22,7 @@ vi.mock('maplibre-gl', () => {
     on(ev: string, fn: Function) { (this.handlers[ev] ??= []).push(fn); SKAPANDE.push(['on', ev]); return this; }
     addSource(...a: any[]) { SKAPANDE.push(['addSource', ...JSON.parse(JSON.stringify(a))]); }
     setTerrain(...a: any[]) { SKAPANDE.push(['setTerrain', ...JSON.parse(JSON.stringify(a))]); }
-    getCanvas() { return { width: 800, height: 600 }; }
+    getCanvas() { return { width: 800, height: 600, addEventListener() {}, removeEventListener() {} }; }
     resize() { SKAPANDE.push(['resize']); }
     remove() { SKAPANDE.push(['remove']); }
     addControl() { SKAPANDE.push(['addControl']); }

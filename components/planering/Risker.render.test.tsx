@@ -2,6 +2,7 @@
 // Riskbedömningen renderad på riktigt: planerarens steg i "Klar med trakten?" (med de riktiga funktionerna i lib/riskbedomning som "databas")
 // och förarens väg — raden på ⓘ-kortet, listan och "Jag har läst".
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 
@@ -183,7 +184,7 @@ describe('allvarlig eller mindre allvarlig', () => {
 describe('sidans koppling (källvakt)', () => {
   it('kortet i hytten får bara de allvarliga, och planeraren kan välja allvar', async () => {
     const { readFileSync } = await import('node:fs');
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KORT_KALLA;
     expect(sida).toMatch(/risker=\{allvarliga\(riskKortData\.risker\)\}/);
     expect(sida).toMatch(/allvarliga\(forarRiskNu\.risker\)\.length > 0/);
     expect(sida).toMatch(/onAllvarlig: \(n, ja\) => \{ void klarHook\.spara\(\{ riskbedomning: sattAllvarlig\(/);

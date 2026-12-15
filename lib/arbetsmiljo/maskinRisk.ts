@@ -12,6 +12,7 @@
 // godkännanden och kvitton från före ändringen gäller som förut. Saknas kolumnen läses allt som Allvarligt och valet sparas inte.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CMR_REGEL, arCmr, faror, hamtaKemikalier, type Kemikalie } from './kemikalier';
 
 // 'kemikalier' (2026-11-03) är ingen maskin utan arbetsmomenten med oljor, bränsle, sprayer och avgaser (AFS 2023:10).
 // Den gäller ALLA förare (ALLA_LASER), inte bara de med en viss maskin. Namnet MaskinTyp står kvar (kolumnen heter maskintyp).
@@ -28,7 +29,7 @@ export const TYP_BESTAMD: Record<MaskinTyp, string> = {
   skordare: 'skördaren', skotare: 'skotaren', lastbil: 'lastbilen', motorsag: 'motorsågen', kemikalier: 'oljor och kemikalier',
 };
 
-export type MaskinRisk = { nyckel: string; risk: string; atgard: string; egen: boolean; allvarlig: boolean };
+export type MaskinRisk = { nyckel: string; risk: string; atgard: string; egen: boolean; allvarlig: boolean; auto?: boolean };
 
 const R = (nyckel: string, risk: string, atgard: string) => ({ nyckel, risk, atgard });
 
@@ -95,15 +96,62 @@ export type Bedomning = {
   godkandUnderlag: string | null;
   godkandTid: string | null;
   godkandAv: string | null;
+  /** Bara Oljor och kemikalier: risker appen räknat ut ur säkerhetsbladen (lagras aldrig, räknas vid varje läsning). */
+  auto?: AutoRisk[];
 };
 
 export const TOM: Bedomning = { bort: [], egna: [], mindre: [], godkandUnderlag: null, godkandTid: null, godkandAv: null };
 
-/** Listan som gäller: katalogen utom det som inte gäller, sedan de egna. */
+// ---------------------------------------------------------------------------------------------------------------------------
+// FRÅN SÄKERHETSBLADEN (2026-12-09, Martin: "för grejer som människan ska göra har lätt för att glömmas bort"). Riskbedömningen för
+// Oljor och kemikalier får en rad per FARA som finns bland produkterna — ur H-koderna i bladen (`faror`, samma regel som Kemikalier-
+// vyn) — med produkterna som har den. Raderna lagras aldrig: de räknas om vid varje läsning och ingår i fingeravtrycket, så en ny
+// produkt med en farligare kod gör godkännandet ogiltigt av sig själv och admin får "att godkänna". Admin kan inte ta bort dem eller
+// ändra allvaret: faran står i bladet. En produkt vars blad inte är läst ger raden "Faran är inte känd" — aldrig tystnad.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+export type AutoRisk = { nyckel: string; risk: string; atgard: string; allvarlig: boolean };
+
+export const AUTO_PREFIX = 'auto:';
+
+function namnLista(k: readonly Kemikalie[]): string {
+  return [...new Set(k.map(x => x.namn.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sv')).join(', ');
+}
+
+/** Riskerna ur säkerhetsbladen. Allvarligast först (bladets ordning), okänd fara sist. */
+export function autoRisker(kemikalier: readonly Kemikalie[]): AutoRisk[] {
+  const perSlag = new Map<string, { titel: string; gora: string; allvarlig: boolean; produkter: Kemikalie[] }>();
+  const okanda: Kemikalie[] = [];
+  for (const k of kemikalier) {
+    if (k.hKoder == null) { okanda.push(k); continue; }
+    for (const f of faror(k.hKoder)) {
+      const p = perSlag.get(f.slag) ?? { titel: f.titel, gora: f.gora, allvarlig: f.allvarlig, produkter: [] };
+      p.produkter.push(k);
+      perSlag.set(f.slag, p);
+    }
+  }
+  const ut: AutoRisk[] = [];
+  for (const [slag, p] of perSlag) {
+    const cmr = slag === 'cancer' && p.produkter.some(k => arCmr(k.hKoder));
+    ut.push({ nyckel: `${AUTO_PREFIX}${slag}`, risk: `${p.titel}: ${namnLista(p.produkter)}`, atgard: cmr ? `${p.gora} ${CMR_REGEL}` : p.gora, allvarlig: p.allvarlig });
+  }
+  if (okanda.length > 0) {
+    ut.push({ nyckel: `${AUTO_PREFIX}okand`, risk: `Faran är inte känd: ${namnLista(okanda)}`,
+      atgard: 'Säkerhetsbladet saknas eller är inte läst. Ta fram det innan produkten används.', allvarlig: true });
+  }
+  return ut;
+}
+
+export function arAuto(nyckel: string): boolean {
+  return nyckel.startsWith(AUTO_PREFIX);
+}
+
+/** Listan som gäller: säkerhetsbladens risker (bara kemikalier), katalogen utom det som inte gäller, sedan de egna. */
 export function lista(typ: MaskinTyp, b: Bedomning): MaskinRisk[] {
   const bort = new Set(b.bort);
   const mindre = new Set(b.mindre ?? []);
   return [
+    ...(typ === 'kemikalier' ? (b.auto ?? []).map(a => ({ ...a, egen: false, auto: true })) : []),
     ...KATALOG[typ].filter(r => !bort.has(r.nyckel)).map(r => ({ ...r, egen: false, allvarlig: !mindre.has(r.nyckel) })),
     ...b.egna.map(e => ({ nyckel: `egen:${e.id}`, risk: e.risk, atgard: e.atgard, egen: true, allvarlig: !mindre.has(`egen:${e.id}`) })),
   ];
@@ -143,6 +191,7 @@ export function antalText(n: number): string {
 // ── Ändringar (rena) ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function taBort(b: Bedomning, nyckel: string): Bedomning {
+  if (arAuto(nyckel)) return b;
   if (nyckel.startsWith('egen:')) return { ...b, egna: b.egna.filter(e => `egen:${e.id}` !== nyckel), mindre: (b.mindre ?? []).filter(n => n !== nyckel) };
   return b.bort.includes(nyckel) ? b : { ...b, bort: [...b.bort, nyckel] };
 }
@@ -153,6 +202,7 @@ export function taTillbaka(b: Bedomning, nyckel: string): Bedomning {
 
 /** Allvarlig eller mindre allvarlig, ett tryck. */
 export function sattAllvarlig(b: Bedomning, nyckel: string, allvarlig: boolean): Bedomning {
+  if (arAuto(nyckel)) return b;
   const utan = (b.mindre ?? []).filter(n => n !== nyckel);
   return { ...b, mindre: allvarlig ? utan : [...utan, nyckel] };
 }
@@ -197,8 +247,13 @@ export async function hamtaBedomningar(sb: SupabaseClient): Promise<Record<Maski
     ({ data, error } = await sb.from('am_riskbedomning').select('maskintyp, bort, egna, godkand_underlag, godkand_tid, godkand_av'));
   } else if (!error) mindreKolumnFinns = true;
   if (error || !Array.isArray(data)) return null;
+  // Kemikalierna läses för säkerhetsbladens risker. Ett läsfel är ett läsfel för hela bedömningen: utan dem vore kemikaliernas lista
+  // en annan än den som godkändes, och appen skulle säga "ändrad" om något som inte ändrats.
+  const kemikalier = await hamtaKemikalier(sb);
+  if (!kemikalier) return null;
   const ut = {} as Record<MaskinTyp, Bedomning>;
   for (const t of MASKINTYPER) ut[t] = tolka((data as Rad[]).find(r => r.maskintyp === t));
+  ut.kemikalier = { ...ut.kemikalier, auto: autoRisker(kemikalier) };
   return ut;
 }
 

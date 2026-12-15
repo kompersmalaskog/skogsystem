@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { HYTTSPAR_LOGG_KALLA } from "./testStod/hyttsparLoggKalla";
 import {
   beraknaOffset, synkaKlocka, startaKlockSynk, serverNu, klockaKorr, aterstallKlocka,
   KLOCKA_SYNK_MS, KLOCKA_MAX_RTT_MS, KLOCKA_URL,
@@ -115,12 +116,12 @@ describe("kopplingen: hyttspårets tid, drivern och rutten", () => {
   const kalla = las("./gpsKalla.ts");
 
   it("hyttspårspunktens tid kommer ur serverNu() — inte Date.now() (alla led går via cand.ts)", () => {
-    expect(page).toContain("const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };");
-    expect(page).not.toMatch(/const cand = \{[^}]*ts: Date\.now\(\)/);
-    expect(page.split("hyttsparPointsRef").length).toBeGreaterThan(1);   // sanity: vi läser rätt fil
+    expect(HYTTSPAR_LOGG_KALLA).toContain("const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };");
+    expect(HYTTSPAR_LOGG_KALLA).not.toMatch(/const cand = \{[^}]*ts: Date\.now\(\)/);
+    expect(HYTTSPAR_LOGG_KALLA.split("hyttsparPointsRef").length).toBeGreaterThan(1);   // sanity: vi läser rätt fil
   });
   it("hyttspårets radets datum (skapa/återuppta + dagens-filtret) räknas på verklig tid", () => {
-    expect(page).toContain("const datum = lokaltDatumStockholm(serverNu());");
+    expect(HYTTSPAR_LOGG_KALLA).toContain("const datum = lokaltDatumStockholm(serverNu());");
     expect(page).toContain("idag = lokaltDatumStockholm(serverNu());");
   });
   it("drivern ger nmeaStateTillFix och matNmeaRad den uppmätta klockkorrigeringen, i serial-loopen och i portprovningen", () => {

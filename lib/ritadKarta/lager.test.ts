@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { RITAD_ID, RITAD_KALLA, RITAD_LAGER, RITAD_VEKTOR_LAGER, grundKallor, grundLager, RITAD_DOLJ_FYLLNING, brantLager, blottLager, blottMonsterBild, BLOTT_STRECK, ritadSynlighet } from './lager';
 import { harEgenRegel, lagerRang, RANG } from '../lagerOrdning';
+import { KORVY_KARTLAGER_KALLA } from '../testStod/korvyKartlagerKalla';
 
 describe('ritadSynlighet', () => {
   it('inget syns när Ritad inte är vald', () => {
@@ -53,7 +54,7 @@ describe('lagren', () => {
 });
 
 describe('page.tsx: Ritad är kopplad på ett ställe', () => {
-  const page = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8');
+  const page = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;
   it('raden Ritad finns i Bakgrundskarta och säger vad som syns', () => {
     expect(page).toContain("{ id: 'ritad', name: 'Ritad', desc: mapType === 'ritad' ? ritadStatusText(ritadStatus) : 'Skogen ritad ur laserdatan' },");
     expect(page).toContain("{ id: 'mork', name: 'Mörk', desc: mapType === 'mork' ? ritadStatusText(ritadStatus) :");
@@ -63,7 +64,9 @@ describe('page.tsx: Ritad är kopplad på ett ställe', () => {
     expect(page).not.toMatch(/KEEP_PREFIX = \[[^\]]*'ritad-'/);
   });
   it('hooken anropas efter körvyns whitelist (dess synlighet ska sättas sist)', () => {
-    expect(page.indexOf('useRitadKarta({')).toBeGreaterThan(page.indexOf("if (arRitadKarta(korvyBasKarta))"));
+    // Whitelisten bor sedan steg 3E-1 i useKorvyIkonerOchWhitelist: ordningen är hook-anropens ordning i sidan (page.tsx ensam, inte hookfilens text).
+    const sida = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8');
+    expect(sida.indexOf('useRitadKarta({')).toBeGreaterThan(sida.indexOf('useKorvyIkonerOchWhitelist({'));
   });
 });
 

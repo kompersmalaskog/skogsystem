@@ -5,7 +5,7 @@
 // en post i taget i ordning. Id:t skapas i klienten, så ett omförsök aldrig ger en dubblett (23505 = redan skickad). Ett fel som aldrig blir bättre ger upp posten.
 // Tiden på raden är enhetens (kön kan skickas timmar senare); servern kläms den till [nu − 7 dygn, nu]. Ett fel här får aldrig röra larmet.
 
-import { SYNLIGHET_KOLUMNER, type LarmSynlighet } from './synlighet';
+import { MATT_KOLUMNER, SYNLIGHET_KOLUMNER, type LarmMatt, type LarmSynlighet } from './synlighet';
 
 export const VISAT_KO_NYCKEL = 'larm_visat_ko_v1';
 export const VISAT_KO_MAX = 500;
@@ -15,7 +15,7 @@ export const VISAT_DUBBLETT_MS = 20_000;
 export type VisatRad = {
   id: string; objekt_id: string; marker_id: string; forare_id: string; forare_namn: string | null; maskin_id: string | null;
   marker_type: string | null; marker_name: string | null; grupp: string | null; avstand_m: number | null; okvitterad: boolean; visad_at: string;
-} & Partial<LarmSynlighet>;
+} & Partial<LarmSynlighet> & Partial<LarmMatt>;
 export interface VisatPost { rad: VisatRad; radSkickad: boolean; sett_at: string | null; settSkickad: boolean; forsok: number }
 
 interface Db { from: (tabell: string) => any; rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data?: unknown; error: any }> }
@@ -84,9 +84,22 @@ const arVaranFel = (e: any) => ['42501', '23514', '23503', '22P02', '42703', 'PG
 /** Databasen saknar synlighetskolumnerna (migrationen inte körd än): visningen skickas då utan dem — den får aldrig tappas för det. */
 const arKolumnSaknas = (e: any) => ['PGRST204', '42703'].includes(String(e?.code ?? ''));
 let utanSynlighet = false;
+let utanMatt = false;   // mätkolumnerna (dokument_synligt, rad_ritad, ram_ritad) saknas men de äldre synlighetskolumnerna finns
 /** Bara för tester: glöm att databasen saknade kolumnerna. */
-export function nollstallKolumnflagga(): void { utanSynlighet = false; }
+export function nollstallKolumnflagga(): void { utanSynlighet = false; utanMatt = false; }
 const utanSynlighetKolumner = (rad: VisatRad): VisatRad => { const r: any = { ...rad }; for (const k of SYNLIGHET_KOLUMNER) delete r[k]; return r; };
+const utanMattKolumner = (rad: VisatRad): VisatRad => { const r: any = { ...rad }; for (const k of MATT_KOLUMNER) delete r[k]; return r; };
+const radFor = (rad: VisatRad): VisatRad => (utanSynlighet ? utanSynlighetKolumner(rad) : utanMatt ? utanMattKolumner(rad) : rad);
+
+/** Mätningen efter ritningen: lägger resultatet på en visning som ännu väntar i kön. Redan skickad (eller okänd) visning: ingenting. */
+export function patchaVisad(id: string, patch: Partial<VisatRad>, l: Lagring | null = lagring()): boolean {
+  const ko = lasVisatKo(l);
+  const p = ko.find((x) => x.rad.id === id);
+  if (!p || p.radSkickad) return false;
+  p.rad = { ...p.rad, ...patch };
+  skriv(ko, l);
+  return true;
+}
 
 let pagar = false;
 /** Skickar kön, en post i taget i ordning. Stannar vid första felet som kan bli bättre (inget nät). Returnerar antal kvar. */
@@ -100,8 +113,10 @@ export async function skickaVisatKo(db: Db, l: Lagring | null = lagring()): Prom
       if (!p) return 0;
       let fel: any = null;
       if (!p.radSkickad) {
-        let { error } = await db.from('larm_visat').insert(utanSynlighet ? utanSynlighetKolumner(p.rad) : p.rad);
-        if (error && !utanSynlighet && arKolumnSaknas(error)) { utanSynlighet = true; ({ error } = await db.from('larm_visat').insert(utanSynlighetKolumner(p.rad))); }
+        let { error } = await db.from('larm_visat').insert(radFor(p.rad));
+        // Mätkolumnerna saknas men de äldre finns: ta bara bort de nya. Saknas också de gamla: ta bort alla.
+        if (error && !utanSynlighet && !utanMatt && arKolumnSaknas(error)) { utanMatt = true; ({ error } = await db.from('larm_visat').insert(radFor(p.rad))); }
+        if (error && !utanSynlighet && arKolumnSaknas(error)) { utanSynlighet = true; ({ error } = await db.from('larm_visat').insert(radFor(p.rad))); }
         if (error && !arDubblett(error)) fel = error; else p.radSkickad = true;
       }
       if (!fel && p.sett_at && !p.settSkickad) {

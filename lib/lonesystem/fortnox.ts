@@ -49,7 +49,8 @@ const FORTNOX_API_BASE  = "https://api.fortnox.se/3";
 // den befintliga access_token behåller sina gamla scopes tills dess, och
 // artikelanrop svarar 403. Efter varje utökning av den här raden: deploya
 // först, re-auktorisera sedan.
-const SCOPE = "salary companyinformation customer invoice payment bookkeeping costcenter project article price";
+// + supplierinvoice (2026-12-11): ej bokförda leverantörsfakturor i Ekonomi → Resultat (/api/fortnox/sync-supplier-invoices).
+const SCOPE = "salary companyinformation customer invoice payment bookkeeping costcenter project article price supplierinvoice";
 
 function getCredentials() {
   const clientId = process.env.FORTNOX_CLIENT_ID;

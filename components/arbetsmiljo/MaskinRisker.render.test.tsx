@@ -113,6 +113,18 @@ describe('Riskbedömning per maskintyp', () => {
     expect(q('[data-testid="mr-risk-hogtryck"]')).toBeTruthy();
   });
 
+  it('admin: säkerhetsbladens risker står överst, utan Gäller inte och utan allvarsval', async () => {
+    jag = { ...jag, id: 'martin', roll: 'admin' };
+    bed.kemikalier = { ...bed.kemikalier, auto: [{ nyckel: 'auto:allergi', risk: 'Kan ge allergi: Biohyd 46', atgard: 'Handskar.', allvarlig: true }] };
+    await act(async () => { root.render(<MaskinRisker />); }); await vanta();
+    await act(async () => { q('[data-testid="mr-typ-kemikalier"]')!.click(); });
+    expect(q('[data-testid="mr-auto"]')!.textContent).toContain('FRÅN SÄKERHETSBLADEN');
+    expect(q('[data-testid="mr-auto"] [data-testid="mr-risk-auto:allergi"]')!.textContent).toContain('Biohyd 46');
+    expect(q('[data-testid="mr-bort-auto:allergi"]')).toBeNull();
+    expect(q('[data-testid="mr-allvar-auto:allergi"]')).toBeNull();
+    expect(q('[data-testid="mr-bort-hogtryck"]')).toBeTruthy();
+  });
+
   it('kan bedömningarna inte läsas är det ett fel, aldrig en tom lista', async () => {
     lasOk = false;
     await act(async () => { root.render(<MaskinRisker />); }); await vanta();

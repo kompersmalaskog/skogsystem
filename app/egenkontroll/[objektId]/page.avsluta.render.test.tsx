@@ -244,3 +244,56 @@ describe('bekräftelsen', () => {
     expect(noten()).toBeNull();
   });
 });
+
+describe('tavla 5: avslutsarket säger vad rundan blev innan den låses', () => {
+  const oppna = async () => { await montera(); await klick(avslutaRadKnapp()!); };
+  const evighet = () => rad('ev1', { status: 'ok', grupp: 'Naturvård', punkt_typ: 'eternitytree', rubrik: 'Evighetsträd', besvarad: new Date().toISOString() });
+
+  it('TALEN: Bra, Bättre, Avvikelser — rapportens räkning, observationerna inte med', async () => {
+    const p = alltBesvarat(new Date().toISOString());
+    p[0].status = 'battre';
+    vyn = { ...vyn, punkter: [...p, rad('p1', { status: 'avvikelse', rubrik: 'Stenmur', besvarad: new Date().toISOString() })], observationer: [rad('o1', { kalla: 'observation', del: 'observation', status: 'avvikelse', avvikelse_typ: 'korspar', kommentar: 'Djupt spår' })] };
+    await oppna();
+    const tal = document.querySelector('[data-testid=klar-tal]')!.textContent;
+    expect(tal).toContain(`${p.length - 1}Bra`);
+    expect(tal).toContain('1Bättre');
+    expect(tal).toContain('1Avvikelse');
+    expect(text()).toContain('1 observation · räknas inte i talen');
+    const lista = document.querySelector('[data-testid=klar-inte-bra]')!.textContent!;
+    // avvikelserna först, observationen heter sin typ
+    expect(lista.indexOf('Stenmur')).toBeLessThan(lista.indexOf(utforande()[0].rubrik));
+    expect(lista).toContain('Körspår · avvikelse');
+    expect(lista).toContain('Djupt spår');
+  });
+
+  it('HÄNSYN UTAN BILD: påminnelsen nämner hänsynen, och Foto stänger arket och öppnar kameran', async () => {
+    vyn = { ...vyn, punkter: [...vyn.punkter, evighet()] };
+    const kamera = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    await oppna();
+    const p = document.querySelector('[data-testid=klar-hansyn]')!;
+    expect(p.textContent).toContain('Ingen bild på hänsynen');
+    expect(p.textContent).toContain('Evighetsträd – ta en innan du åker');
+    await klick(document.querySelector('[data-testid=klar-hansyn-foto]')!);
+    expect(dialogen()).toBeNull();
+    expect(kamera).toHaveBeenCalledTimes(1);
+    expect(avslutaRunda).not.toHaveBeenCalled();
+    kamera.mockRestore();
+  });
+
+  it('EN BILD PÅ HÄNSYNEN räcker: ingen påminnelse', async () => {
+    vyn = { ...vyn, punkter: [...vyn.punkter, evighet()] };
+    foton = [fotoRad('f1', 'ev1', 'runda-1/ev1/a.jpg')];
+    await oppna();
+    expect(dialogen()).not.toBeNull();
+    expect(document.querySelector('[data-testid=klar-hansyn]')).toBeNull();
+  });
+
+  it('PÅMINNELSEN SPÄRRAR INTE: Avsluta fungerar ändå', async () => {
+    vyn = { ...vyn, punkter: [...vyn.punkter, evighet()] };
+    await oppna();
+    const avsluta = Array.from(document.querySelectorAll('[role=dialog][aria-label="Avsluta rundan"] button')).find((b) => b.textContent === 'Avsluta rundan')!;
+    await klick(avsluta);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(avslutaRunda).toHaveBeenCalledTimes(1);
+  });
+});
