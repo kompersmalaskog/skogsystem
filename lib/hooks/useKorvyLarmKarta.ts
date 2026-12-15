@@ -9,10 +9,10 @@ import { useGpsEffekt } from './useGpsLive';
 import type { GpsLive } from '../gpsLive';
 import type { KorvyLarmUt } from './useKorvyLarm';
 import type { FallningUtfall } from '@/lib/larm/fallning';
-import { mt } from '@/lib/fart/matt';
+import { mt, rakna, registreraVaxer } from '@/lib/fart/matt';
 import { FALLNING_M } from '@/lib/larm/fallning';
 import { FALL_KALLA, fallningCirkelPaint, fallningOrsakData } from '@/lib/larm/fallningKarta';
-import { PULS_KALLA, pulsData, pulsFas, pulsPaint, type Puls } from '@/lib/larm/pulsKarta';
+import { PULS_KALLA, PULS_MAX_MS, andasNu, markeraAndats, pulsData, pulsFas, pulsPaint, type Puls } from '@/lib/larm/pulsKarta';
 import { PulsDrivning } from '@/lib/larm/pulsDrivning';
 import { fastighetsCirkelPaint } from '@/lib/fastighetsgransKarta';
 import { maskinPilLage } from '@/lib/maskinPil';
@@ -99,21 +99,33 @@ export function useKorvyLarmKarta(p: {
     try { src.setData(data); pulsSkrivenRef.current = { src, sig }; } catch (e) { console.error('[Körvy] larm-puls update:', e); }
   }, [larm.puls, ytaPuls, korvyActive, mapLibreReady]);
   const pulsPa = !!pulsNu;
+  const pulsId = pulsNu?.id ?? null;
+  // Pulsen andas några sekunder per objekt och står sedan stilla på mitten (lib/larm/pulsKarta PULS_MAX_MS) — en puls som aldrig slutar höll kartan i ständig omritning (H8, N Rimshult).
+  // Samma objekt som blir det stora larmets objekt igen inom PULS_OM_MS börjar inte andas om; ett NYTT objekt gör det.
+  const andasMinneRef = useRef(new Map<string, number>());
+  const pulsPaRef = useRef(false);
+  pulsPaRef.current = pulsPa;
+  useEffect(() => registreraVaxer('pulsNu', () => (pulsPaRef.current ? 1 : 0)), []);   // mätningen: fanns ett stort larmobjekt just nu (andades det eller stod det stilla?)
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !pulsPa) return;
+    if (!map || !mapLibreReady || !pulsPa || !pulsId) return;
     const minskad = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (minskad) {   // stilla på mitten (som förut: pulsFas ger 0,5)
+    if (minskad || !andasNu(andasMinneRef.current, pulsId, Date.now())) {   // stilla på mitten (som förut vid minskad rörelse: pulsFas ger 0,5)
       for (const [lager, egenskaper] of Object.entries(pulsPaint(pulsFas(Date.now(), true)))) {
         if (!map.getLayer(lager)) continue;
         for (const [k, v] of Object.entries(egenskaper)) { try { map.setPaintProperty(lager, k, v); } catch { /* lagret kan vara på väg bort */ } }
       }
+      if (!minskad) rakna('pulsStilla');
       return;
     }
-    const drivning = new PulsDrivning(map as any);
+    const drivning = new PulsDrivning(map as any, Date.now, {
+      maxMs: PULS_MAX_MS,
+      vidStart: () => rakna('pulsStart'),
+      vidKlar: (aktivMs, orsak) => { rakna('pulsMs', aktivMs); if (orsak === 'tid') rakna('pulsStilla'); markeraAndats(andasMinneRef.current, pulsId, Date.now(), aktivMs); },
+    });
     drivning.start();
     return () => drivning.stop();
-  }, [pulsPa, mapLibreReady]);
+  }, [pulsPa, pulsId, mapLibreReady]);
 
   // === KÖRVY: uppdatera maskin-source (Point + heading) vid varje tick ===
   useGpsEffekt(gps, mt('maskinPunkt', () => {

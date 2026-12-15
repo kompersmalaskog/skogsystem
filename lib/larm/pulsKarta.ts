@@ -11,6 +11,27 @@ export const PULS_KALLA = 'larm-puls-source';
 /** Linjens pulserande sträcka: så här långt åt varje håll från närmaste punkt. */
 export const PULS_HALV_M = 40;
 export const PULS_PERIOD_MS = 1600;
+/**
+ * Kartans puls andas i NÅGRA SEKUNDER och står sedan still på mitten (Martin 2026-12-15; samma princip som fara-pulsen i minifönstret). Skälet: kartans paint-övergångar får MapLibre att rita
+ * om varje bildruta så länge de pågår — en puls som aldrig slutar håller kartan i ständig omritning. På H8 (N Rimshult gallring, 11–12 dec) hoppade låsningen från 7–9 till 29–36 s/min när en
+ * Varning började larma. Ramen och larmraden står kvar och gör jobbet att synas; pulsen är bara en blinkning som visar VILKET objekt det gäller. Fyra perioder = 6,4 s.
+ */
+export const PULS_MAX_MS = PULS_PERIOD_MS * 4;
+/** Samma objekt får inte börja andas igen inom så här lång tid efter att det senast började (stort kort som växlar A → B → A ska inte ge en ny blinkning varje gång). */
+export const PULS_OM_MS = 60_000;
+
+/** En andning räknas som sedd först efter så här lång tid — en omstart direkt efter start (Reacts dubbelkörning av effekter i utvecklingsläge) ska inte stänga av nästa. */
+export const PULS_SEDD_MS = 1500;
+
+/** Ska ett objekt som just blivit det stora larmets objekt andas? Ja första gången och när det gått `omMs` sedan det senast andades; annars står det stilla. Bara läsning — `markeraAndats` skriver minnet. */
+export function andasNu(minne: Map<string, number>, id: string, nuMs: number, omMs = PULS_OM_MS): boolean {
+  const senast = minne.get(id);
+  return senast == null || nuMs - senast >= omMs;
+}
+/** Skriv ner att objektet andats `aktivMs` och slutade vid `nuMs`; en andning kortare än PULS_SEDD_MS räknas inte (inget minne = nästa gång andas den igen). */
+export function markeraAndats(minne: Map<string, number>, id: string, nuMs: number, aktivMs: number): void {
+  if (aktivMs >= PULS_SEDD_MS) minne.set(id, nuMs);
+}
 
 export type PulsGeometri = { type: 'Point' | 'LineString' | 'MultiLineString' | 'Polygon' | 'MultiPolygon' | 'MultiPoint'; coordinates: any };
 export interface Puls { id: string; farg: string; geometri: PulsGeometri }

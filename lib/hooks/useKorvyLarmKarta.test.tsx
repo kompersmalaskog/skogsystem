@@ -7,7 +7,8 @@ import { act } from 'react';
 import { useKorvyLarmKarta } from './useKorvyLarmKarta';
 import { skapaGpsLive } from '../gpsLive';
 import { NEUTRAL } from '../larm/fallning';
-import { PULS_KALLA, PULS_YTTERLAGEN } from '../larm/pulsKarta';
+import { PULS_KALLA, PULS_MAX_MS, PULS_OM_MS, PULS_PERIOD_MS, PULS_YTTERLAGEN } from '../larm/pulsKarta';
+import { sattMatt, taMinut } from '../fart/matt';
 import { FALL_KALLA } from '../larm/fallningKarta';
 import { fastighetsCirkelPaint } from '@/lib/fastighetsgransKarta';
 
@@ -226,3 +227,70 @@ describe('pulsen på det stora larmets objekt', () => {
     delete (window as any).matchMedia;
   });
 });
+
+describe('pulsen andas några sekunder och står sedan stilla (H8, N Rimshult: en puls som aldrig slutar höll kartan i ständig omritning)', () => {
+  const puls = (id: string) => ({ id, farg: '#f00', geometri: { type: 'Point', coordinates: [14.5, 56.3] } } as any);
+  const mitt = (lager: string, k: string) => { const [lo, hi] = (PULS_YTTERLAGEN as any)[lager][k] as [number, number]; return (lo + hi) / 2; };
+  afterEach(() => { sattMatt(false); });
+
+  it('andas högst PULS_MAX_MS (+ en halvperiod till nästa ytterläge), står sedan på mitten och skriver inget mer till kartan', () => {
+    const karta = fakeKarta(KALLOR, LAGER);
+    montera(useKorvyLarmKarta, bas(karta, { larm: { ringar: [], puls: puls('a') } }));
+    act(() => { vi.advanceTimersByTime(PULS_MAX_MS + PULS_PERIOD_MS); });
+    const klart = karta.anrop.length;
+    expect(klart).toBeGreaterThan(0);
+    for (const lager of PULSLAGER) for (const k of Object.keys((PULS_YTTERLAGEN as any)[lager])) expect(karta.paint.get(lager)![k], `${lager}:${k} står på mitten`).toBe(mitt(lager, k));
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(karta.anrop.length, 'inga skrivningar alls efter att tiden gått ut — ingen övergång, ingen omritning').toBe(klart);
+  });
+
+  it('ett NYTT stort larmobjekt andas igen; samma objekt som kommer tillbaka inom PULS_OM_MS gör det inte, men efter PULS_OM_MS gör det det', () => {
+    const karta = fakeKarta(KALLOR, LAGER);
+    const { byt } = montera(useKorvyLarmKarta, bas(karta, { larm: { ringar: [], puls: puls('a') } }));
+    act(() => { vi.advanceTimersByTime(PULS_MAX_MS + PULS_PERIOD_MS); });
+    const efterA = karta.anrop.length;
+    byt({ larm: { ringar: [], puls: puls('b') } as any });
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(karta.anrop.length, 'b är ett nytt objekt: andas').toBeGreaterThan(efterA + 6);
+    act(() => { vi.advanceTimersByTime(PULS_MAX_MS + PULS_PERIOD_MS); });
+    byt({ larm: { ringar: [], puls: null } as any });
+    const n1 = karta.anrop.length;
+    byt({ larm: { ringar: [], puls: puls('a') } as any });
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(karta.anrop.length - n1, 'a igen inom en minut: bara stilla läge (en skrivning per egenskap), ingen andning').toBeLessThanOrEqual(PULSLAGER.length * 3);
+    byt({ larm: { ringar: [], puls: null } as any });
+    act(() => { vi.advanceTimersByTime(PULS_OM_MS); });
+    const n2 = karta.anrop.length;
+    byt({ larm: { ringar: [], puls: puls('a') } as any });
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(karta.anrop.length - n2, 'a efter en minut: andas igen').toBeGreaterThan(8);
+  });
+
+  it('loggar i mätningen: antal starter, hur länge kartan andades, att den stannade av tiden, och om ett stort larmobjekt fanns (v_pulsNu)', async () => {
+    sattMatt(true);
+    const karta = fakeKarta(KALLOR, LAGER);
+    montera(useKorvyLarmKarta, bas(karta, { larm: { ringar: [], puls: puls('a') } }));
+    act(() => { vi.advanceTimersByTime(PULS_MAX_MS + PULS_PERIOD_MS); });
+    const m = await taMinut();
+    expect(m.n.pulsStart).toBe(1);
+    expect(m.n.pulsStilla).toBe(1);
+    expect(m.n.pulsMs).toBeGreaterThanOrEqual(PULS_MAX_MS);
+    expect(m.n.pulsMs).toBeLessThanOrEqual(PULS_MAX_MS + PULS_PERIOD_MS / 2 + 5);
+    expect(m.vaxer.pulsNu, 'ett stort larmobjekt finns fortfarande (står stilla)').toBe(1);
+  });
+
+  it('stoppas pulsen av att objektet går bort räknas den tid kartan hann andas', async () => {
+    sattMatt(true);
+    const karta = fakeKarta(KALLOR, LAGER);
+    const { byt } = montera(useKorvyLarmKarta, bas(karta, { larm: { ringar: [], puls: puls('a') } }));
+    act(() => { vi.advanceTimersByTime(2500); });
+    byt({ larm: { ringar: [], puls: null } as any });
+    const m = await taMinut();
+    expect(m.n.pulsStart).toBe(1);
+    expect(m.n.pulsStilla ?? 0).toBe(0);
+    expect(m.n.pulsMs).toBeGreaterThanOrEqual(2400);
+    expect(m.n.pulsMs).toBeLessThan(PULS_MAX_MS);
+    expect(m.vaxer.pulsNu).toBe(0);
+  });
+});
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PULS_HALV_M, PULS_PERIOD_MS, PULS_YTTERLAGEN, pulsData, pulsFas, pulsGeometri, pulsLagerSpecar, pulsLeg, pulsPaint } from './pulsKarta';
+import { PULS_HALV_M, PULS_MAX_MS, PULS_OM_MS, PULS_PERIOD_MS, PULS_YTTERLAGEN, andasNu, markeraAndats, pulsData, pulsFas, pulsGeometri, pulsLagerSpecar, pulsLeg, pulsPaint } from './pulsKarta';
 import { PulsDrivning } from './pulsDrivning';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { avstandPunktM } from './geo';
@@ -130,6 +130,54 @@ describe('andningen utan klocka (pulsLeg, PulsDrivning)', () => {
       vi.advanceTimersByTime(PULS_PERIOD_MS * 3);
       expect(skrivningar.length).toBe(0);
     });
+    it('med maxMs andas den högst så länge (till nästa ytterläge), sätter sedan mitten med kartans förvalda övergång och skriver aldrig mer', () => {
+      const { k, skrivningar } = karta();
+      vi.setSystemTime(0);
+      const slut: Array<[number, string]> = []; let start = 0;
+      const d = new PulsDrivning(k, () => Date.now(), { maxMs: PULS_MAX_MS, vidStart: () => { start++; }, vidKlar: (ms, orsak) => slut.push([ms, orsak]) });
+      d.start();
+      expect(start).toBe(1);
+      vi.advanceTimersByTime(PULS_MAX_MS - 1);
+      expect(slut).toEqual([]);
+      vi.advanceTimersByTime(PULS_PERIOD_MS);   // nästa ytterläge ligger högst en halvperiod bort
+      expect(slut.length).toBe(1);
+      expect(slut[0][1]).toBe('tid');
+      expect(slut[0][0]).toBeGreaterThanOrEqual(PULS_MAX_MS);
+      expect(slut[0][0]).toBeLessThanOrEqual(PULS_MAX_MS + PULS_PERIOD_MS / 2);
+      const glod = skrivningar.filter((s) => s.lager === 'larm-puls-glod');
+      const sist = (egenskap: string) => [...glod].reverse().find((s) => s.egenskap === egenskap)!.varde;
+      expect(sist('line-width')).toBe((10 + 22) / 2);
+      expect(sist('line-opacity')).toBeCloseTo((0.2 + 0.6) / 2, 10);
+      expect(sist('line-width-transition')).toEqual({ duration: 300, delay: 0 });
+      const n = skrivningar.length;
+      vi.advanceTimersByTime(PULS_PERIOD_MS * 20);
+      expect(skrivningar.length, 'efter tiden: ingen timer, ingen skrivning, ingen övergång som kan hålla kartan vaken').toBe(n);
+      d.stop();   // stopp efter att den redan slutat meddelar inte "klar" en andra gång
+      expect(slut.length).toBe(1);
+    });
+    it('stop medan den andas meddelar hur länge den andades (orsak stopp)', () => {
+      const { k } = karta();
+      vi.setSystemTime(0);
+      const slut: Array<[number, string]> = [];
+      const d = new PulsDrivning(k, () => Date.now(), { maxMs: PULS_MAX_MS, vidKlar: (ms, orsak) => slut.push([ms, orsak]) });
+      d.start();
+      vi.advanceTimersByTime(2000);
+      d.stop();
+      expect(slut).toEqual([[2000, 'stopp']]);
+      d.stop();
+      expect(slut.length).toBe(1);
+    });
+    it('utan maxMs andas den tills stop (som före 2026-12-15) — den gamla klockan är kvar för dem som vill ha den', () => {
+      const { k, skrivningar } = karta();
+      vi.setSystemTime(0);
+      const d = new PulsDrivning(k, () => Date.now());
+      d.start();
+      vi.advanceTimersByTime(PULS_PERIOD_MS * 30);
+      const n = skrivningar.length;
+      vi.advanceTimersByTime(PULS_PERIOD_MS * 2);
+      expect(skrivningar.length).toBeGreaterThan(n);
+      d.stop();
+    });
     it('lager som inte finns hoppas över och start två gånger startar inte två klockor', () => {
       const { k, skrivningar } = karta(['larm-puls-fill', 'larm-puls-punkt']);
       vi.setSystemTime(0);   // nästa omgång räknas ur klockan: utan fast tid kan två hinna gå i fönstret
@@ -144,3 +192,18 @@ describe('andningen utan klocka (pulsLeg, PulsDrivning)', () => {
     });
   });
 });
+
+describe('andasNu / markeraAndats — samma objekt blinkar inte om och om igen', () => {
+  it('första gången och efter PULS_OM_MS: ja; däremellan nej; en andning kortare än PULS_SEDD_MS räknas inte (Reacts dubbelkörning)', () => {
+    const minne = new Map<string, number>();
+    expect(andasNu(minne, 'a', 1000)).toBe(true);
+    markeraAndats(minne, 'a', 1010, 10);
+    expect(andasNu(minne, 'a', 1020)).toBe(true);
+    markeraAndats(minne, 'a', 6500, 6400);
+    expect(andasNu(minne, 'a', 6600)).toBe(false);
+    expect(andasNu(minne, 'a', 6500 + PULS_OM_MS - 1)).toBe(false);
+    expect(andasNu(minne, 'a', 6500 + PULS_OM_MS)).toBe(true);
+    expect(andasNu(minne, 'b', 6600)).toBe(true);
+  });
+});
+
