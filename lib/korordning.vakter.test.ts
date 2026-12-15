@@ -5,6 +5,7 @@
 //   • ingen ny knapp/ruta på skärmen: ingången är en ruta i Rita & mät, resten är kartan
 import fs from 'node:fs';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { KORORDNING_KARTA_KALLA } from './testStod/korordningKartaKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KOR_SYMBOLLAGER, KOR_SKEN_LAGER, KOR_SIFFRA_LAGER, KOR_KVAR_LAGER, korPunktLager, korSkenLager } from './korordningKarta';
@@ -12,7 +13,7 @@ import { SYMBOL_UNDANTAG } from './symbolZoom';
 import { arVagKlar } from './kartKlart';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORORDNING_KARTA_KALLA;
 const mellan = (s: string, a: string, b: string) => { const i = s.indexOf(a); expect(i, a).toBeGreaterThan(-1); const j = s.indexOf(b, i + a.length); expect(j, b).toBeGreaterThan(-1); return s.slice(i, j); };
 
 describe('lagren', () => {
@@ -37,7 +38,7 @@ describe('sidan', () => {
     expect(sida).toContain("korEgenskap(korvyActive || korStatus.get(String(m.id)) === 'klar' ? korStatus.get(String(m.id)) : undefined)");
   });
   it('en körd väg sparas bara utanför testläget, och aldrig utan att något täckts', () => {
-    const f = mellan(sida, 'Vägen blir grå av sig själv', '// Maskindator-start, löpande position');
+    const f = mellan(sida, 'Vägen blir grå av sig själv', '\n}\n');
     expect(f).toContain('testlageAktivRef.current');
     expect(f).toContain('t.tackt.some(Boolean)');
     expect(f).toContain('saveMarkerToDb(nytt)');
