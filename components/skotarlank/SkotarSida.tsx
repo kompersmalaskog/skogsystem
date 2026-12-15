@@ -38,6 +38,8 @@ import { hallSkarmenVakenIWebblasare } from '@/lib/skarmVaken';
 import { useRitadSkotare } from '@/lib/skotarlank/useRitadSkotare';
 import { telefonText, useSkotarPosition } from '@/lib/skotarlank/useSkotarPosition';
 import { cirkelPolygon } from '@/lib/telefonGps';
+import WebglFelSkarm from '@/components/karta/WebglFelSkarm';
+import { WEBGL_ATERVAND_MS, arWebglFel, loggaWebglFel, webglDetalj, type WebglOrsak } from '@/lib/karta/webglFel';
 
 type Vy = Omit<Data, 'avlagg'> & {
   ok: true;
@@ -174,6 +176,16 @@ export default function SkotarSida({ token }: { token: string }) {
 
   const behallare = useRef<HTMLDivElement>(null);
   const kartaRef = useRef<maplibregl.Map | null>(null);
+  // Maskindatorn (äldre Chrome, delad GPU) kan sakna WebGL eller tappa det — då ska föraren få veta vad man gör, inte se en svart ruta.
+  const [webglFel, setWebglFel] = useState<WebglOrsak | null>(null);
+  const laddaOm = useCallback(() => {
+    const klar = () => { try { window.location.reload(); } catch { /* */ } };
+    try {
+      void import('@/components/FartLoggStartare')
+        .then((m) => Promise.race([m.skickaFart(), new Promise<void>((r) => setTimeout(r, 1500))]))
+        .then(klar, klar);
+    } catch { klar(); }
+  }, []);
   const [kartaKlar, setKartaKlar] = useState(false);
   const kameraSatt = useRef(false);
   const vyRef = useRef<Vy | null>(null);
@@ -331,12 +343,46 @@ export default function SkotarSida({ token }: { token: string }) {
     if (!harData || !behallare.current || kartaRef.current) return;
     const v = vyRef.current;
     const start = v?.mitt ?? { lat: 56.6, lng: 15.0 };
-    const map = new maplibregl.Map({
-      container: behallare.current, style: kartStil(token, lasBas()),
-      center: [start.lng, start.lat], zoom: 14, maxPitch: 0, dragRotate: false, doubleClickZoom: false, attributionControl: { compact: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: behallare.current, style: kartStil(token, lasBas()),
+        center: [start.lng, start.lat], zoom: 14, maxPitch: 0, dragRotate: false, doubleClickZoom: false, attributionControl: { compact: true },
+      });
+    } catch (fel) {
+      // Bara WebGL-felet får en egen skärm; andra fel märks som förut.
+      if (!arWebglFel(fel)) throw fel;
+      console.error('[SkotarSida] WebGL kunde inte startas:', fel);
+      loggaWebglFel('init', 0, webglDetalj(fel));
+      setWebglFel('init');
+      return;
+    }
     try { map.touchZoomRotate.disableRotation(); } catch { /* */ }
     kartaRef.current = map;
+    // Grafiken tappas: MapLibre försöker själv komma tillbaka; efter WEBGL_ATERVAND_MS utan återkomst syns skärmen.
+    let tappadVid = 0;
+    let tappatTimer: ReturnType<typeof setTimeout> | null = null;
+    const webglCanvas = map.getCanvas();
+    const vidTappad = () => {
+      tappadVid = Date.now();
+      loggaWebglFel('forlorad', 0);
+      if (tappatTimer) clearTimeout(tappatTimer);
+      tappatTimer = setTimeout(() => setWebglFel('forlorad'), WEBGL_ATERVAND_MS);
+    };
+    const vidAtervand = () => {
+      if (tappatTimer) { clearTimeout(tappatTimer); tappatTimer = null; }
+      if (tappadVid) loggaWebglFel('atervand', Date.now() - tappadVid);
+      tappadVid = 0;
+      setWebglFel(null);
+    };
+    webglCanvas.addEventListener('webglcontextlost', vidTappad);
+    webglCanvas.addEventListener('webglcontextrestored', vidAtervand);
+    let renderFelLoggat = false;
+    map.on('error', (e: { error?: unknown }) => {
+      if (!arWebglFel(e?.error)) return;
+      if (!renderFelLoggat) { renderFelLoggat = true; loggaWebglFel('render', 0, webglDetalj(e.error)); }
+      setWebglFel((prev) => prev ?? 'render');
+    });
     // 'load' kan utebli tills kartan ritas om (sett i Chromium utan synlig ändring) — vi väcker den några gånger. Görs EN gång.
     let gjort = false;
     const klarGor = async () => { if (gjort) return; gjort = true; await laggTillBilder(map); setKartaKlar(true); };
@@ -416,6 +462,8 @@ export default function SkotarSida({ token }: { token: string }) {
     return () => {
       avbryt(); clearInterval(vackare);
       el.removeEventListener('pointerdown', ned); el.removeEventListener('pointermove', flytt); el.removeEventListener('pointerup', upp); el.removeEventListener('pointercancel', upp); el.removeEventListener('contextmenu', kontext);
+      webglCanvas.removeEventListener('webglcontextlost', vidTappad); webglCanvas.removeEventListener('webglcontextrestored', vidAtervand);
+      if (tappatTimer) clearTimeout(tappatTimer);
       try { map.remove(); } catch { /* */ } kartaRef.current = null; setKartaKlar(false);
     };
   }, [harData, token, laggHorn, borjaRita]);
@@ -587,6 +635,7 @@ export default function SkotarSida({ token }: { token: string }) {
     <main style={{ position: 'fixed', inset: 0, background: FARG.bg, color: FARG.text, fontFamily: 'Inter, -apple-system, system-ui, sans-serif', overflow: 'hidden' }}>
       {/* touch-action: none bara på kartan — på <main> stoppade den all rullning i menyn och arken på pekskärm (Martin 2026-11-12). */}
       <div ref={behallare} style={{ position: 'absolute', inset: 0, touchAction: 'none' }} data-skotar-karta="" data-klar={kartaKlar ? '' : undefined} />
+      {webglFel && <WebglFelSkarm orsak={webglFel} onLaddaOm={laddaOm} />}
 
       {/* Bara när något behöver sägas: annars syns ingenting ovanpå kartan. */}
       {(v.fel.length > 0 || gpsRad) && (
