@@ -63,7 +63,9 @@ describe.skipIf(!CHROMIUM)('pulsen står stilla efter PULS_MAX_MS — kartan slu
     const ny = await mat(true);
     const permin = (r: { bilder: number; sek: number }) => Math.round((r.bilder / r.sek) * 60);
     if (process.env.PULS_DEBUG) console.log(`puls (${FONSTER_SEK} s-fönster, ${LAGER} lager, programvaru-GL): FÖRE (obegränsad) ${gammal.bilder} ritningar = ${permin(gammal)}/min, ${gammal.lang} långa uppgifter (${gammal.langMs} ms); EFTER (${PULS_MAX_MS} ms) ${ny.bilder} ritningar = ${permin(ny)}/min, ${ny.lang} långa uppgifter (${ny.langMs} ms); klar: ${JSON.stringify(ny.klar)}`);
-    expect(gammal.bilder, 'utan gräns ritar kartan om hela tiden (annars mäter testet ingenting)').toBeGreaterThan(FONSTER_SEK * 5);
+    // Tröskeln är låg med flit: CI-maskinen är långsammare än en utvecklingsdator (15 bilder på 4 s där, 34 lokalt). Det som bevisar mätningen är kontrasten mot den begränsade pulsen.
+    expect(gammal.bilder, 'utan gräns ritar kartan om hela tiden (annars mäter testet ingenting)').toBeGreaterThan(FONSTER_SEK * 2);
+    expect(gammal.bilder, 'och klart mer än med gräns').toBeGreaterThan(ny.bilder + FONSTER_SEK);
     expect(ny.klar?.[1], 'tiden gick ut och pulsen stannade av sig själv').toBe('tid');
     expect(ny.bilder, `med gräns är kartan stilla: högst en eftersläpande bild på ${FONSTER_SEK} s (fick ${ny.bilder})`).toBeLessThanOrEqual(2);
     expect(ny.lang, 'inga långa uppgifter när kartan är stilla').toBeLessThanOrEqual(1);
