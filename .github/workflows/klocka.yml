@@ -1,0 +1,165 @@
+# Säker hemkomst — Apple Watch-appen (klocka/). Martin har Windows, så appen byggs här på GitHubs Mac.
+#
+#  bygg       — varje PR som rör klocka/: kompilerar för watchOS-simulatorn utan signering. Rött = Swift-koden bygger inte.
+#  testflight — bara manuellt (Actions → klocka → Run workflow): arkiverar, signerar och laddar upp till TestFlight.
+#               Kräver de här hemligheterna i repots Settings → Secrets → Actions (från App Store Connect → Users and Access → Integrations):
+#                 HEMKOMST_TEAM_ID   Team ID (10 tecken, developer.apple.com → Membership)
+#                 ASC_KEY_ID         nyckelns Key ID
+#                 ASC_ISSUER_ID      Issuer ID
+#                 ASC_KEY_P8         hela innehållet i AuthKey_XXXX.p8
+#               Appen måste först finnas i App Store Connect med bundle-id se.kompersmalaskog.skogsystem (klockappen
+#               se.kompersmalaskog.skogsystem.watchkitapp följer med i samma app).
+name: klocka
+
+on:
+  pull_request:
+    paths:
+      - 'klocka/**'
+      - '.github/workflows/klocka.yml'
+  # Tills arbetsflödet finns på main syns ingen "Run workflow"-knapp. Då startas TestFlight av en push till grenen
+  # med [testflight] i commit-meddelandet.
+  push:
+    branches: [hemkomst-klocka]
+    paths:
+      - 'klocka/**'
+      - '.github/workflows/klocka.yml'
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'Ladda upp till TestFlight'
+        type: boolean
+        default: true
+
+concurrency:
+  group: klocka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bygg:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Välj Xcode 26 eller nyare
+        run: |
+          # App Store tar bara emot byggen gjorda med iOS 26 SDK eller nyare (Xcode 26), från april 2027 iOS 27.
+          ls -d /Applications/Xcode_*.app
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || { echo "::error::Ingen Xcode 26 på maskinen"; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen && cd klocka && xcodegen generate
+      - name: Bygg iPhone-appen med klockappen (simulatorn)
+        run: |
+          cd klocka
+          xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build > bygg.log 2>&1 && status=0 || status=$?
+          # Kompileringsfelen först (med raden efter), sedan slutet av loggen.
+          grep -E -A3 "error:" bygg.log | head -n 120 || true
+          tail -n 40 bygg.log
+          exit $status
+
+  testflight:
+    if: (github.event_name == 'workflow_dispatch' && inputs.testflight) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]'))
+    needs: bygg
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HEMKOMST_TEAM_ID: ${{ secrets.HEMKOMST_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Välj Xcode 26 eller nyare
+        run: |
+          # App Store tar bara emot byggen gjorda med iOS 26 SDK eller nyare (Xcode 26), från april 2027 iOS 27.
+          ls -d /Applications/Xcode_*.app
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || { echo "::error::Ingen Xcode 26 på maskinen"; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
+      - name: Finns hemligheterna?
+        run: |
+          for n in HEMKOMST_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!n}" ]; then echo "::error::Hemligheten $n saknas (se överst i klocka.yml)"; exit 1; fi
+          done
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      - name: Signera, arkivera och ladda upp
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          cd klocka
+          # Mellanslag eller radbrytning som följt med vid inklistringen.
+          export ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          export ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          export ASC_NYCKEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          # Nyckeln kan ha klistrats in från Anteckningar i Windows: \r, mellanslag eller allt på en rad. Skriv om den till en
+          # ren PEM (base64 mellan BEGIN/END, 64 tecken per rad), annars säger xcodebuild invalidPEMDocument.
+          printf '%s' "$ASC_KEY_P8" | python3 -c '
+          import re, sys, textwrap
+          t = sys.stdin.read()
+          t = re.sub(r"-----(BEGIN|END) [A-Z ]*-----", "", t)
+          b = re.sub(r"[^A-Za-z0-9+/=]", "", t)
+          if len(b) < 100: sys.exit("ASC_KEY_P8 ser inte ut som en nyckel (för kort). Klistra in hela AuthKey-filen.")
+          print("-----BEGIN PRIVATE KEY-----"); print("\n".join(textwrap.wrap(b, 64))); print("-----END PRIVATE KEY-----")
+          ' > "$ASC_NYCKEL"
+
+          # Teamet har ingen registrerad iPhone, så Xcodes automatiska signering (som vill ha en utvecklarprofil) går inte.
+          # ci/signering.py skapar ett tillfälligt distributionscertifikat och App Store-profiler; de tas bort i nästa steg.
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install "pyjwt[crypto]"
+          "$RUNNER_TEMP/venv/bin/python" ci/signering.py forbered > "$RUNNER_TEMP/profiler.env"
+          source "$RUNNER_TEMP/profiler.env"
+
+          # Profilen per mål (bara i molnbygget, project.yml i repot är orört).
+          python3 - "$PROFIL_APP" "$PROFIL_KLOCKA" <<'PY'
+          import sys, re
+          s = open("project.yml").read()
+          for bid, namn in (("se.kompersmalaskog.skogsystem\n", sys.argv[1]), ("se.kompersmalaskog.skogsystem.watchkitapp\n", sys.argv[2])):
+              rad = "        PRODUCT_BUNDLE_IDENTIFIER: " + bid
+              assert rad in s, rad
+              s = s.replace(rad, rad + f'        PROVISIONING_PROFILE_SPECIFIER: "{namn}"\n', 1)
+          open("project.yml", "w").write(s)
+          PY
+          brew install xcodegen && xcodegen generate
+
+          xcodebuild -project Hemkomst.xcodeproj -scheme Hemkomst -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
+            DEVELOPMENT_TEAM="$HEMKOMST_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}${{ github.run_attempt }}" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/signering.keychain-db" \
+            archive
+
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$HEMKOMST_TEAM_ID</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>provisioningProfiles</key><dict>
+              <key>se.kompersmalaskog.skogsystem</key><string>$PROFIL_APP</string>
+              <key>se.kompersmalaskog.skogsystem.watchkitapp</key><string>$PROFIL_KLOCKA</string>
+            </dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Hemkomst.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ut" \
+            -authenticationKeyPath "$ASC_NYCKEL" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Ta bort tillfälligt certifikat
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cd klocka
+          export ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          export ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          export ASC_NYCKEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          [ -x "$RUNNER_TEMP/venv/bin/python" ] && [ -f "$ASC_NYCKEL" ] && "$RUNNER_TEMP/venv/bin/python" ci/signering.py stada || true
+          rm -f "$ASC_NYCKEL"

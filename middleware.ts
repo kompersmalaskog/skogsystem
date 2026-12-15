@@ -18,6 +18,8 @@ import { arOffentligSkotarSokvag } from './lib/skotarlank/offentlig';
 //     watchern ERROR, aldrig tyst.
 //   • OAuth-handskakningen (/api/auth/*, /api/fortnox/auth, /api/fortnox/callback)
 //   • /api/version — PWA-versionspoll, körs även utan session
+//   • /api/hemkomst/koppla och /api/hemkomst/pass — Apple Watch-appen (säker hemkomst) har ingen
+//     cookie-session. Rutterna kräver själva en klocktoken (Bearer) resp. en engångskod; lib/hemkomst/klocka.ts.
 // Rollkrav (admin/chef) och "vems data" ligger i rutterna (lib/auth/server.ts) —
 // middleware svarar bara på frågan "finns det en session?".
 // ─────────────────────────────────────────────────────────────
@@ -25,6 +27,9 @@ const API_UTAN_SESSION = new Set<string>([
   '/api/version',
   '/api/fortnox/auth',
   '/api/fortnox/callback',
+  '/api/hemkomst/koppla',
+  '/api/hemkomst/pass',
+  '/api/hemkomst/nod',
 ]);
 
 const AUTH_TIMEOUT_MS = 3000;
