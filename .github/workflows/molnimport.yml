@@ -1,10 +1,12 @@
-# Molnimportens tester (Python). Körs bara när molnimport/ ändras.
+# Molnimportens tester (Python). Körs när molnimport/ eller importen den kör i skuggläget ändras.
 name: molnimport
 
 on:
   pull_request:
     paths:
       - "molnimport/**"
+      - "skogsmaskin_import_version_6.py"
+      - "objekt_koppling.py"
       - ".github/workflows/molnimport.yml"
 
 jobs:

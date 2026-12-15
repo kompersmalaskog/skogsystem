@@ -18,7 +18,37 @@ Molnimporten läser nya maskinfiler i OneDrive-mappen `MOM-filer` (Inkommande oc
   Går det inte ens att skriva väntelistan läses samma ändringar om nästa varv.
 - **Första start läser inte historiken.** Den finns redan i databasen via datorns import.
 
-Steg 2 kör den befintliga importkoden mot inkorgen i *provläge* (skriver inget, jämför med datorn). Steg 3 tar över.
+## Steg 2: skuggläget (molnet läser in, men bara på en egen testplats)
+
+Molnet kör **datorns egen import** (`skogsmaskin_import_version_6.py`, samma kod) på inkorgens filer, men allt den
+skriver hamnar i schemat **`skugga`** i Supabase. Appen läser aldrig därifrån.
+
+```
+inkorgen ──► molnimport/skugga.py ──► skogsmaskin_import_version_6.py (genom vakten) ──► schemat skugga
+                                                                   datorn ──► public (appen)
+natten (pg_cron 01:30 UTC): skugga.natt() = jämför skugga mot public, börja sedan om från en färsk kopia av public
+```
+
+- **Varje dag prövas från samma utgångsläge.** Natten kopierar datorns data till skuggan; filer datorn redan läst är
+  med i kopian (`i_kopian`), resten läser molnet själv. Kvällens jämförelse visar alltså bara vad DAGENS filer gav.
+- **Jämförelsen** (`skugga.jamforelse`, en rad per natt): vilka filer båda läst, och per tabell rader som bara datorn
+  eller bara molnet har (med tre exempel). Kolumner som bara säger *när* eller *vilket radnummer* jämförs inte, inte
+  heller vädret (hämtas vid importen). Tabeller som appen själv ändrar under dagen (objekt, dim_objekt, arbetsdag …)
+  visas men fäller inte jämförelsen. `lika = true` = samma filer lästa och inga skillnader i resten.
+- **Appens data kan inte röras:** bara service_role når schemat; tabeller importen bara läser är vyer med enbart
+  SELECT; inga AFTER-triggrar följer med (de skriver i public); och i molnet går importen genom
+  `molnimport/skugga_vakt.py`, som tvingar schemat `skugga` på varje anrop och stoppar allt annat i Supabase.
+- **Inte med än:** `import_hpr.py`, fördelningsskriptet, efterberäkningarna (rotkap, utfall, stämpling) och
+  arbetsdag-synken i Vercel. De körs fortfarande bara av datorn. De läggs till en i taget.
+- **Utfall per fil:** `skugga.korning` (ok, fel med orsak, hoppad, i_kopian).
+
+Containern kör båda stegen som två egna processer (`molnimport/start.py`); stannar skuggan påverkar det aldrig
+mottagningen.
+
+**Martin gör en gång:** kör migrationen `20261215190000_skugga_molnimport.sql` (SQL Editor), och lägg till
+`skugga` under *Project Settings → Data API → Exposed schemas*. Utan det väntar skuggan och loggar varför.
+
+Steg 3: när jämförelsen varit lika en vecka, med minst en stor HPR, tar molnet över och datorn står kvar som reserv.
 
 ## Det Martin gör en gång (Microsoft 365, ca 10 min)
 
@@ -42,6 +72,8 @@ Miljövariabler: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GRAPH_TENANT_ID`,
 ```bash
 python -m molnimport.kor --en-gang     # ett varv
 python -m molnimport.kor               # för alltid, ett varv i minuten
+python -m molnimport.skugga --en-gang  # skuggläget, ett varv
+python -m molnimport.start             # det containern kör: båda, som egna processer
 docker build -f molnimport/Dockerfile -t molnimport .
 python -m pytest -q molnimport/tests   # testerna
 ```

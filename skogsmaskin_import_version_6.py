@@ -135,8 +135,9 @@ AUTO_STATUS_LAGE = (_env.get('AUTO_STATUS_LAGE') or os.getenv('AUTO_STATUS_LAGE'
 # 'skriv' gör det. En människas satta flaggor rörs aldrig. Läses ur .env.local; saknas → 'logga'.
 AUTO_AVSLUT_LAGE = (_env.get('AUTO_AVSLUT_LAGE') or os.getenv('AUTO_AVSLUT_LAGE') or 'logga').strip().lower()
 
-# OneDrive-mappar
-ONEDRIVE_BASE = r"C:\Users\lindq\Kompersmåla Skog\Maskindata - Dokument\MOM-filer"
+# OneDrive-mappar. SKOGSYSTEM_MOM_MAPP sätts bara av molnimportens skuggläge (molnimport/skugga.py), som lägger
+# inkorgens filer i en egen tillfällig mapp; på datorn är den inte satt och mappen är OneDrive som förut.
+ONEDRIVE_BASE = os.environ.get('SKOGSYSTEM_MOM_MAPP') or r"C:\Users\lindq\Kompersmåla Skog\Maskindata - Dokument\MOM-filer"
 INKOMMANDE = os.path.join(ONEDRIVE_BASE, "Inkommande")
 BEHANDLADE = os.path.join(ONEDRIVE_BASE, "Behandlade")
 
@@ -6908,9 +6909,10 @@ def process_existing_files():
     """Processa alla befintliga filer i Inkommande"""
     logger.info(f"\nLetar efter befintliga filer i {INKOMMANDE}...")
     
-    files = []
-    for ext in ['*.mom', '*.hpr', '*.hqc', '*.fpr']:
-        files.extend(Path(INKOMMANDE).glob(ext))
+    # Ändelsen jämförs utan hänsyn till versaler: på Windows gör glob det redan, i molnet (Linux) skulle
+    # glob("*.mom") missa "X.MOM". Samma filer som förut på datorn.
+    files = [p for p in Path(INKOMMANDE).iterdir()
+             if p.is_file() and p.suffix.lower() in ('.mom', '.hpr', '.hqc', '.fpr')]
     
     if not files:
         logger.info("Inga filer hittades.")
