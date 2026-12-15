@@ -77,8 +77,8 @@ describe('3. larmpulsen: kartans övergångar, ingen klocka', () => {
     expect(blk).toContain('pulsSkrivenRef');
     expect(blk).toMatch(/senast\.sig === sig/);
   });
-  it('andningens klocka startar om bara när en puls börjar eller slutar (inte vid varje position)', () => {
-    expect(blk).toMatch(/\}, \[pulsPa, mapLibreReady\]\)/);
+  it('andningens klocka startar om bara när en puls börjar, slutar eller byter objekt (inte vid varje position)', () => {
+    expect(blk).toMatch(/\}, \[pulsPa, pulsId, mapLibreReady\]\)/);
   });
 });
 
