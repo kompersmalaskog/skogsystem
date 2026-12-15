@@ -26,6 +26,8 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
   return { ...verklig, skapaNotering: (i: any) => skapaNotering(i), andraNotering: (id: string, n: any) => andraNotering(id, n) };
 });
 
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
+
 import FotoNoteringYta, { type FotoNoteringYtaProps } from './FotoNoteringYta';
 
 let root: Root | null = null;
@@ -55,7 +57,11 @@ async function montera(o: Partial<FotoNoteringYtaProps> = {}, nat = { w: 1200, h
   root = createRoot(host);
   const props: FotoNoteringYtaProps = {
     egenkontrollId: 'e1', foton: [{ id: 'f1', url: 'https://signerad/f1.jpg' }], start: 0, rubrik: 'Kulturlämning', noteringar: [], last: false,
-    onStang, onAndrad, ...o,
+    onStang, onAndrad,
+    // Lagringen är en stubb här: testet prövar vad ytan ger lagringen (koordinater, klämd plats). Att standardlagringen går via
+    // egenkontrollens kö prövas i page.notering.render.test.tsx och lib/egenkontrollKo.test.ts.
+    lagring: { skapa: async (i) => { await skapaNotering(i); }, andra: async (n, nytt) => { await andraNotering(n.id, nytt); } },
+    ...o,
   };
   await act(async () => { root!.render(createElement(FotoNoteringYta, props)); });
   await laddaBild(nat);

@@ -3,9 +3,12 @@
 // korvyKartlage.hytt.test.ts / korsparTjocklek.hytt.test.ts; här vaktas att sidan är inkopplad så och att ingen ny symbol hamnar på kartan.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
+import { KORVY_KAMERA_KALLA, MINIKARTA_KOPPLING_KALLA } from './testStod/korvyKameraKalla';
 
 const las = (f: string) => fs.readFileSync(f, 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + KORVY_KAMERA_KALLA + '\n' + MINIKARTA_KOPPLING_KALLA;
 
 describe('körspårens tjocklek', () => {
   it('bara förarens körvy får en tjocklek — sidan skickar null utanför', () => {

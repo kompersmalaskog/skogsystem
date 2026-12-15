@@ -4,22 +4,18 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
 import { medAbortRetry } from '@/lib/supabaseRetry'
-import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning, markeringarSaknasText } from '@/lib/hamtning'
+import { arPermanentDbFel, hamtaMedBackoff, loggaHamtning } from '@/lib/hamtning'
 import { lasStruket, vaxlaStruken, giltigVidaText, type Struken } from '@/lib/vidaStruket'
 import { LjudSpelare } from '@/components/LjudSpelare'
-import { gpsGuardAccepts, haversineMeters } from '@/lib/gps-guard'
+import { gpsGuardAccepts } from '@/lib/gps-guard'
 import { avslutaMedPosition, medelAvSenaste } from '@/lib/gpsSparLinje'
 import { OMRADE_SPAR, arYtSparning, slutRing as slutGpsRing, ytaSparId, ytaTypAv } from '@/lib/gpsSparYta'
 import { YtaSparLista } from '@/components/planering/YtaSparLista'
-import { gpsSaknas } from '@/lib/gpsSaknas'
-import { loggaGps } from '@/lib/gpsKalla'
-import { sparaHyttsparSession, type HyttsparRefs } from '@/lib/hyttsparSpara'
+import { type HyttsparRefs } from '@/lib/hyttsparSpara'
 import { larmpunkterUr, valjLarmpunkt, larmVisning, POS_FARSK_MS, type Larmpunkt } from '@/lib/larmpunkter'
 import { fragaOm, punktNyckel as larmPunktNyckel } from '@/lib/larmKontroll'
 import { useLarmKontroll } from '@/lib/hooks/useLarmKontroll'
-import LarmKontrollKort from '@/components/planering/LarmKontrollKort'
 import { useGpsSaknasLang } from '@/lib/hooks/useGpsSaknasLang'
-import { hallSkarmenVakenIWebblasare } from '@/lib/skarmVaken'
 import { signeraKartfil } from '@/lib/kartfiler'
 import { avslutaObjekt } from '@/lib/avslutaObjekt'
 import DokumentChips, { harDokument } from '@/components/DokumentChips'
@@ -46,7 +42,6 @@ import { forvalVidPos } from '../../lib/avvikelse'
 import { AVVIKELSE_LAGER, ritaAvvikelser } from '../../lib/avvikelseKarta'
 import { planerarRiskRad } from '../../components/planering/Risker'
 import { type BesokPlanerareProps } from '../../components/besok/BesokPlanerare'
-import BesokKortHytt from '../../components/besok/BesokKortHytt'
 import { useBesokHytt } from '../../lib/hooks/useBesokHytt'
 import { useHyttNotiser, useHyttNotiserPa } from '../../lib/hooks/useHyttNotiser'
 import { farorUrLarm, omradeUrKort } from '../../lib/hytt/notiser'
@@ -62,8 +57,8 @@ import { beraknaG15Forslag, forslagKalla, prestation, prestationVarning, skotarK
 import { lasSkogKort, medLaser } from '../../lib/skogsdata/las'
 import { lokaltDatumStockholm } from '../../lib/hyttspar'
 import { installeraLagerOrdning, symbolSortKey, VAG_SORT_KEY } from '../../lib/lagerOrdning'
-import { slutaRitning, arEmuleradMus, arDubbeltryck, type TryckPunkt } from '../../lib/ritaPunkter'
-import { kartSpar, mittBredd, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER, STRAK_FARG, UTE_FARG } from '../../lib/sparStil'
+import { type TryckPunkt } from '../../lib/ritaPunkter'
+import { kartSpar, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER, STRAK_FARG, UTE_FARG } from '../../lib/sparStil'
 import { delaKlart, delaUtanfor } from '../../lib/korsparKlart'
 import { korsparLinjer, cachadeKorspar } from '../../lib/korspar'
 import { serverNu } from '../../lib/serverKlocka'
@@ -85,37 +80,28 @@ import { brandAttSkriva, brandKolumnerFranVarden, brandVardenFranRader, type Bra
 import { tmaAttSkriva, tmaBaslinjeFran, tmaVagKolumner, tmaVardenFranRader, type TmaBaslinje, type TmaDbRad } from '../../lib/tmaSpar'
 import { useKorvyLarm } from '../../lib/hooks/useKorvyLarm'
 import { useInstruktioner } from '../../lib/hooks/useInstruktioner'
-import { avlaggsradLedig, instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
-import RiskKortHytt from '../../components/planering/RiskKortHytt'
-import VaderKortHytt from '../../components/planering/VaderKortHytt'
+import { instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
 import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
-import { PULS_KALLA, pulsData, pulsFas, pulsLagerSpecar, pulsPaint, type Puls } from '../../lib/larm/pulsKarta'
-import { PulsDrivning } from '../../lib/larm/pulsDrivning'
+import { PULS_KALLA, pulsLagerSpecar, type Puls } from '../../lib/larm/pulsKarta'
 import { ytaRader } from '../../lib/ytaRader'
 import { rensaVidaNamn, brickaFarg } from '../../lib/ytaNamn'
 import { ytaGeo, ytaKameraPadding, YTA_PULS_MS, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
-import { YtaPaminnelseVy } from '../../components/planering/YtaPaminnelse'
-import { PassageRad } from '../../components/planering/PassageRad'
 import { useFallning } from '../../lib/hooks/useFallning'
 import { FALLNING_M } from '../../lib/larm/fallning'
-import { FALL_KALLA, fallningCirkelPaint, fallningLagerSpecar, fallningOrsakData } from '../../lib/larm/fallningKarta'
+import { FALL_KALLA, fallningLagerSpecar } from '../../lib/larm/fallningKarta'
 import { byggRagang, fastighetsFall, gransVidTryck, gransRubrik, FASTIGHET_KORT_MENING, FASTIGHET_FALL_M, type RagangModell } from '../../lib/fastighetsgrans'
-import { RAGANG_KALLOR, ragangKallor, ragangLager, lmGransLager, fastighetsSynlighet, tillampaFastighetsSynlighet, fastighetsCirkelPaint, forstaVektorLagerId, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRANS_KANT_FARG } from '../../lib/fastighetsgransKarta'
+import { RAGANG_KALLOR, ragangKallor, ragangLager, lmGransLager, fastighetsSynlighet, tillampaFastighetsSynlighet, forstaVektorLagerId, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRANS_KANT_FARG } from '../../lib/fastighetsgransKarta'
 import { vidaEtikettPunkter, zonEtikettPunkter } from '../../lib/ytaEtikett'
 import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
-import { FastighetsgransKortVy } from '../../components/planering/FastighetsgransKort'
 import { LarmAvstandContext } from '@/lib/larm/avstandSteg'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
-import { GrindKortVy, LarmKortVy, SettRad, larmMalbild, LARM_KOMMENTAR_RAD_PX, type LarmFoto } from '../../components/planering/LarmKort'
-import { GRIND_KORT_HOJD_PX, InstruktionKortVy } from '../../components/planering/InstruktionKort'
-import { LARM_MALBILD_RAD_PX, MalbildBlad, MalbildRad } from '../../components/malbild/Malbild'
-import { AvlaggForstaLasset } from '../../components/malbild/AvlaggForstaLasset'
-import { arForstaLassetPaTrakten } from '../../lib/malbildSett'
+import { type LarmFoto } from '../../components/planering/LarmKort'
+import { GRIND_KORT_HOJD_PX } from '../../components/planering/InstruktionKort'
+import { MalbildRad } from '../../components/malbild/Malbild'
 import { malbildNyckel, type Maskinroll } from '../../lib/malbilder'
-import { VidaSaknasRad, VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
-import { NyttFranRad, NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
-import { FaraYtaKant } from '../../components/planering/FaraYtaKant'
+import { VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
+import { NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
 import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren'
 import { andradAvNamn, markeringPlats as nyttMarkeringPlats, NYTT_KAMERA_PADDING, NYTT_PULS_MS, type NyttPost } from '../../lib/nyttFranPlaneraren'
 import { useMaskinKonto } from '@/components/maskinkonto/MaskinKontoProvider'
@@ -162,21 +148,25 @@ import { vinnandeKategoriNara, narmasteTraff, ragangToleransM, stapelOrdning, st
 import { medAreal } from '../../lib/traktAreal'
 import { skaVisaInstallera, erStandalone } from '../../lib/installPrompt'
 import { valjKorvyHeading } from '../../lib/korvyHeading'
-import { MASKIN_PIL_BILD, MASKIN_PIL_BILD_GRA, MASKIN_PIL_BILD_ORANGE, maskinPilLage, MASKIN_PIL_PIXELRATIO, MASKIN_PIL_PX, MASKIN_PIL_UTTRYCK, maskinPilFarg, maskinPilSvg } from '../../lib/maskinPil'
-import { TOM_KURS, foljTid, kartRiktning, stegaKurs, type KursLage } from '../../lib/korvyKurs'
+import { MASKIN_PIL_BILD, MASKIN_PIL_BILD_GRA, MASKIN_PIL_BILD_ORANGE, MASKIN_PIL_PIXELRATIO, MASKIN_PIL_PX, MASKIN_PIL_UTTRYCK, maskinPilFarg, maskinPilSvg } from '../../lib/maskinPil'
+import { TOM_KURS, kartRiktning, stegaKurs, type KursLage } from '../../lib/korvyKurs'
 import { kompletteraNamn } from '../../lib/medarbetarNamn'
 import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/enhetMaskin'
 import KortRader from '../../components/planering/KortRader'
 import { RAA_LAGER_ALLTID, raaLinjeLager, raaPunktLager } from '../../lib/raaStil'
 import { KORVY_SKYDDSLAGER, skyddslagerSynligt, tillampaSkyddslager } from '../../lib/korvySkyddslager'
-import { KORVY_BASE_ZOOM, narhetsZoom, ZOOM_KVITTO_MS } from '../../lib/korvyZoom'
+import { KORVY_BASE_ZOOM, narhetsZoom } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
 import { useKorvyTjocklek, useKorvyKartlage } from '../../lib/hooks/useKorvyKartval'
 import { TJOCKLEKAR } from '../../lib/korsparTjocklek'
 import { KARTLAGEN, kartaBearing, type Kartlage } from '../../lib/korvyKartlage'
-import { useHandRotation } from '../../lib/hooks/useHandRotation'
 import { KartKompass } from '../../components/planering/KartKompass'
 import { useKorvySkyddslager } from '../../lib/hooks/useKorvySkyddslager'
+import { useKorvyKamera } from '../../lib/hooks/useKorvyKamera'
+import { useGpsVakter, useKorvyStart } from '../../lib/hooks/useKorvyStart'
+import { useMinikartaKoppling } from '../../lib/hooks/useMinikartaKoppling'
+import { useKorvyLarmKarta } from '../../lib/hooks/useKorvyLarmKarta'
+import { useKorvyIkonerOchWhitelist, useKorvySkyddDefer, usePlanSparLager, useKorvyLagerSynlighet, useKorvyEtiketter } from '../../lib/hooks/useKorvyKartlager'
 import { useKorvyKlar } from '../../lib/hooks/useKorvyKlar'
 import { dampadOpacitet, kanDampas } from '../../lib/korvyKlar'
 import { tillampaTextRadie, aterstallTextRadie, textCirkelNyckel } from '../../lib/korvyText'
@@ -186,9 +176,6 @@ import { hamtaSenasteSparStart, taForladdadSparStart, forladdaTraktGeo, taForlad
 import { markeraStart } from '../../lib/maskinstartMatning'
 import { installeraKameraLogg } from '../../lib/kameraLogg'
 import { tonaInLager, TRAKTGRANS_LAGER, TRAKT_FYLL_OPACITET } from '../../lib/kartTona'
-import { vantaPaGrundkarta, kameraLage, kameraAndrad } from '../../lib/kartaLaddad'
-import { arKartanPaPositionen, centreraKnappSynlig } from '../../lib/centrera'
-import { jamkaMarkhojd, MARKHOJD_KONTROLL_MS } from '../../lib/kartaMarkhojd'
 import { CentreraKnapp, CentreraZoomVal } from '../../components/planering/CentreraKnapp'
 import { KorvyObjektPill, PILL_HOJD_PX } from '../../components/planering/KorvyObjektPill'
 import { KorvyKvitto } from '../../components/planering/KorvyKvitto'
@@ -200,7 +187,6 @@ import { useMaskinerNu } from '@/lib/hooks/useMaskinerNu'
 import { NedfaldList } from '../../components/planering/NedfaldList'
 import { SkordarForslag } from '../../components/planering/SkordarForslag'
 import HyttNotiserKort from '../../components/planering/HyttNotiserKort'
-import HyttNotisTillat from '../../components/planering/HyttNotisTillat'
 import EnhetMaskinKort from '../../components/planering/EnhetMaskinKort'
 import { maskinVal } from '../../lib/enhetMaskinKort'
 import { hogarSynliga, vaxlaSkotarHogar } from '../../lib/skotarHogar'
@@ -218,14 +204,8 @@ import { byggEgenkontroll, type Roll as EkRoll } from '../../lib/vidaEgenkontrol
 import { useEgenkontrollVida } from '../../lib/hooks/useEgenkontrollVida'
 import { egenkontrollRad } from '../../components/planering/EgenkontrollVida'
 import { arCertifierat, miljoKrav, raknaMiljo, kravStatus, planMiljoRader, tolkaAreal, arPrick, arAlltidPrick, PRICK_NAMN, PRICK_LAGER_ID, PRICK_DIAMETER_PX, PRICK_KANT_FARG, prickarSynliga } from '../../lib/miljokrav'
-import { avverkadAndel, avverkatHa } from '../../lib/avverkadAreal'
-import { AvverkadYta, AVVERKAT_SKIVA_MS, dagNummer, datumFranDag, type YtaKalla, type SparPunkt } from '../../lib/avverkadYta'
-import { SkivKorare } from '../../lib/avverkadSchema'
-import { beraknaFramsteg, giltigaOmraden, omradeVid, pillRaknare, type Framsteg, type Omrade, type MiljoMarkering, type YtaResultat } from '../../lib/omradeFramsteg'
-import { skordareVy, skotareVy, omradeRader, raknareText } from '../../lib/produktionVy'
-import Produktion from '@/components/planering/Produktion'
+import { omradeVid, pillRaknare, type Omrade, type MiljoMarkering } from '../../lib/omradeFramsteg'
 import { useProduktionSiffror } from '@/lib/hooks/useProduktionSiffror'
-import { summera as summeraProduktion, siffraRader, farskText, skotarSiffror, veckansMandag } from '@/lib/produktionSiffror'
 import { hamtaPlusRad, sparaPlusRad, tomtPlusRad, beraknaRad, noteraAnvandning, fastaPost, aterstallDocka, arDockPost, postNyckel, nyckelTillPost, RITA_NAMN, MAT_NAMN, MAX_FASTA, type PlusPost, type PlusRadState } from '../../lib/plusRad'
 import { nyMarkering, angraMarkering, kanPlaceraPaPosition, placeringsFelText, kvittoRubrik, KVITTO_MS } from '../../lib/snabbMarkering'
 import { TELEFON_GPS, cirkelPolygon, osakerhetsText, samlaPosition, type SamlatResultat } from '../../lib/telefonGps'
@@ -249,7 +229,7 @@ import { lasGeometriMedCache, lasSparadGeometri } from '../../lib/geometriCache'
 import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
 import { valbaraMaskiner, rollForMaskin, startHinder, type RegisterStatus } from '../../lib/maskinFraga'
 import { hamtaSenasteObjekt, sattSenasteObjekt, rensaSenasteObjekt } from '../../lib/senasteObjekt'
-import { startFas, flygKlar, startCoverSynlig, startOverlaySynlig, startKameraLas, startRadText, FLY_MS, COVER_FADE_MS, type StartFas } from '../../lib/maskinstart'
+import { startCoverSynlig, startOverlaySynlig, startRadText } from '../../lib/maskinstart'
 import { MaskinSomContext } from '../../lib/maskinSomContext'
 import { beslutaMaskinSom, maskinSomFelText, VANTA_MAX_MS } from '../../lib/maskinSom'
 import { StartSvartSkarm, MaskinSomFelSkarm, MaskinFelSkarm } from '../../components/maskin/StartSkarmar'
@@ -265,7 +245,6 @@ import { useKartlager } from '../../lib/hooks/useKartlager'
 import { KARTLAGER_LAGER_ID, KARTLAGER_NAMN, arRitadKarta } from '../../lib/kartlager'
 import { kartBasPaint } from '../../lib/kartBas'
 import { useRitadKarta, ritadStatusText } from '../../lib/hooks/useRitadKarta'
-import { RITAD_LAGER } from '../../lib/ritadKarta/lager'
 import { useKartReglage } from '../../lib/hooks/useKartReglage'
 import { styrkaFor } from '../../lib/kartReglage'
 import { overlayReglage, bakgrundReglage, tillampaLagerOpacitet, nyttSkalaMinne } from '../../lib/lagerOpacitet'
@@ -284,24 +263,18 @@ import { KORUPP_TYP, KORUPP_KALLA, KORUPP_SPETS_BILD, KORUPP_SPETS_MATT, KORUPP_
 import { statusPerVag, korVagUr, tryckPaVag, borjaOm, medKor, foreslaOrdning, nyTackning, laggTillFix, tackningStatus, ordnade, type KorVag, type KorPatchar, type Tackning, type LngLat as KorLngLat } from '../../lib/korordning'
 import { KorordningPanel, type KorRad } from '../../components/planering/KorordningPanel'
 import { UTANFOR_TON_FARG, UTANFOR_TON_OPACITET, UTANFOR_TON_PA, tonPaint, UTANFOR_TON_LAGER, UTANFOR_TON_KALLA, INGEN_TON, byggTonYta, traktPolygoner, tonPolygonerMedEgna } from '../../lib/traktTon'
-import { PLANSPAR_LAGER, PLANSPAR_NYCKEL, planSparPa, vaxlaPlanSpar } from '../../lib/planSparLager'
+import { PLANSPAR_LAGER, planSparPa, vaxlaPlanSpar } from '../../lib/planSparLager'
 import { KLART_FARG, KLART_YTA_KANT_BREDD, KLART_YTA_KANT_OPACITET, KLART_KALLA, KLART_KANT_LAGER, INGA_YTOR, skotadeYtor } from '../../lib/kartKlart'
-import { egnaNummer, nastaEgnaNummer, visaNummer as visaAvlaggNummer } from '../../lib/skotarLass/avlagg'
+import { egnaNummer, visaNummer as visaAvlaggNummer } from '../../lib/skotarLass/avlagg'
 import { skotatTillAvlagg } from '../../lib/skotarLass/avlaggStat'
 import { avlaggFeatures, laggTillAvlaggslager, taBortAvlaggslager } from '../../lib/skotarLass/avlaggKarta'
-import { farduskotatKontroll } from '../../lib/skotarLass/kvar'
 import type { VagLinje } from '../../lib/skotarLass/spar'
 import type { Lass } from '../../lib/skotarLass/typer'
 import { lasLassServer } from '../../lib/skotarLass/lasServer'
-import { NyttAvlaggKort } from '../../components/planering/skotar/NyttAvlaggKort'
-import { AndraLassArk } from '../../components/planering/skotar/AndraLassArk'
-import { KvarArk } from '../../components/planering/skotar/KvarArk'
-import { LossaKnapp } from '../../components/planering/skotar/LossaKnapp'
 import { kalUtPunkt, nastaTestAvlagg } from '../../lib/skotarLass/testStall'
 import { MorgonKortVy, VaderLista } from '../../components/planering/skotar/VaderMorgon'
 import { AvlaggSkotatSektion } from '../../components/planering/skotar/AvlaggSkotatSektion'
-import { FardigskotadKort } from '../../components/planering/skotar/FardigskotadKort'
-import { filtreraHyttsparRad, hyttsparInsertRad, kanLoggaHyttspar, type HyttsparCtx } from '../../lib/hyttsparNyckel'
+import { type HyttsparCtx } from '../../lib/hyttsparNyckel'
 import { skapaJobb, narmasteVirkesobjekt, ytaKontextIds, avstandText as startaJobbAvstandText } from '../../lib/startaJobb'
 import { lasBesked } from '../../lib/startaJobbOverlamning'
 import IngetObjektKort, { type IngetObjektVal } from '../../components/planering/IngetObjektKort'
@@ -314,8 +287,13 @@ import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
 import { mt, rakna, tid, tidKlar } from '@/lib/fart/matt'
 import { skapaGpsLive } from '@/lib/gpsLive'
+import { KorvyKortOverst, KorvyKortStapel } from '@/components/maskin/KorvyKort'
+import { KorvyLass } from '@/components/maskin/KorvyLass'
+import { KorvyProduktionArk, KorvyMassaArk } from '@/components/maskin/KorvyArk'
 import { nyttTakt, stegaTakt, spolaTakt, hamtaTaktKonfig } from '@/lib/gpsTakt'
 import { useGpsAvledd, useGpsEffekt } from '@/lib/hooks/useGpsLive'
+import { useHyttsparLogg, useHyttsparAckumulering } from '@/lib/hooks/useHyttsparLogg'
+import { useAvverkadAreal } from '@/lib/hooks/useAvverkadAreal'
 import { useMattVaxer } from '@/lib/hooks/useMattVaxer'
 import { FartMatare } from '@/components/planering/FartMatare'
 import { SnitselPanel } from '@/components/planering/SnitselPanel'
@@ -330,18 +308,20 @@ import { narStyrka } from '../../lib/narStyrka'
 import { friYtaPadding, listaPunkt, LISTA_ZOOM } from '../../lib/kortFriYta'
 import { FARONR_KALLA, faroNrData, faroNrLager, faroPunkter, type FaroPunkt } from '../../lib/faroNummer'
 import { signaturer, lasSett, sparaSett, behoverVisas, baraEgetNytt, nyaMarkeringar, nyaKommentarer, textNy, inforJobbet, oversiktUnder, oversiktUnderlag, harLastOversikt, certRad, certLage, skyddadeOmraden } from '../../lib/traktOversikt'
-import { kommentarTecken, laggTillTeckenBilder, teckenHornLager, teckenFriLager, teckenTraffLager, teckenPunkter, TECKEN_KALLA, TECKEN_HORN_LAGER, TECKEN_TRAFF_LAGERLISTA, TRAFF_RADIE_MED_KOMMENTAR_PX } from '../../lib/kommentarTecken'
+import { kommentarTecken, laggTillTeckenBilder, teckenHornLager, teckenFriLager, teckenTraffLager, teckenPunkter, TECKEN_KALLA, TECKEN_TRAFF_LAGERLISTA, TRAFF_RADIE_MED_KOMMENTAR_PX } from '../../lib/kommentarTecken'
 import { FOTO_UPPE_EVENT, laggFotoIKo, prenumereraFotoKo, tomFotoForMarkering, vantandeFotoNycklar, type FotoUppeDetail } from '@/lib/markeringFotoKo'
 import { fotoNyckel } from '@/lib/fotoKo'
 import { prenumereraMarkeringSynk, antalVantandeMarkeringar, skickaVantandeForst, vantandeMarkeringar } from '@/lib/markeringSynkKo'
 import { useMarkeringarSynk } from '@/lib/hooks/useMarkeringarSynk'
 import type { ServerRad } from '@/lib/markeringSynk'
 import MarkeringFoto from './MarkeringFoto'
-import MaskinMeny from '@/components/startsida/MaskinMeny'
+import MaskinLada from '@/components/maskin/MaskinLada'
+import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
 import { createPortal } from 'react-dom'
-import { useMinikarta } from '../../lib/hooks/useMinikarta'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
-import { sattPlaneringLage } from '@/lib/maskinkonto/aterstall'
+import { LarmRam } from '../../components/planering/LarmRam'
+import { larmRamFarg } from '../../lib/larm/ram'
+import type { MatDok } from '../../lib/larm/synlighet'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint, polygon as turfPolygon } from '@turf/helpers'
 import { optiLokalDag } from '@/lib/optiTid'
@@ -352,16 +332,16 @@ import { useBakgrundsNedladdning } from '@/lib/hooks/useBakgrundsNedladdning'
 import { KORVY_BAKGRUND } from '@/lib/kartBas'
 import { useMassaLangd } from '@/lib/hooks/useMassaLangd'
 import { arGallringsskordare, meterText, pillEtikett, pillVarde, valjJag } from '@/lib/massaLangd'
-import MassaArk from '@/components/massaved/MassaArk'
 import { ZONE_LAGER } from '../../lib/karta/zonLager'
 import { openExternal } from '../../lib/karta/extern'
-import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, korvyProximityZoom, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
+import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_HANSYN_FYLLNING, KORVY_HANSYN_STRECK, PLAN_HANSYN_FYLLNING, KORVY_HANSYN_KANT, PLAN_HANSYN_KANT, KORVY_OVERSIKT_ZOOM, TESTBANNER_HOJD_PX } from '../../lib/karta/korvyKonstanter'
 import { isIOSStandalonePWA, haversineM } from '../../lib/karta/hjalpare'
-import { HYTTSPAR_MAX_GAP_MS, HYTTSPAR_MAX_RESUME_M, rdpThin } from '../../lib/karta/hyttsparGallring'
 import { harXY } from '../../lib/karta/typer'
 import { laggTillKartaGrund } from '../../lib/karta/kartaGrund'
 import { byggKartaStil } from '../../lib/karta/kartaStil'
-import { arPolygonRitning, narFirstaPunkten, nyGransOmrade, nyLinje, nyPil, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning, frihandsForhandsvisning } from '../../lib/karta/ritning'
+import { kopplaRitPekare } from '../../lib/karta/ritPekare'
+import { arPolygonRitning, nyGransOmrade, nyLinje, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning } from '../../lib/karta/ritning'
+import { skapaRitKlick } from '../../lib/karta/ritKlick'
 import { byggMarkorFeatures, markersLayerSpec, markersPrickSpec, markersHitSpec, markersKorvyLabelSpec } from '../../lib/karta/markorLager'
 import { MERGE_ANDPUNKT_M } from '../../lib/karta/linjer'
 import { vinnandeKategoriForKarta } from '../../lib/karta/klickKarta'
@@ -1959,21 +1939,6 @@ export default function PlannerPage() {
       window.history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch { /* */ }
   }, []);
-  // ?maskinmeny=1: Hem från en annan vy (Arbetsrapport m.fl.) på maskindatorn öppnar maskinlådan över kartan. Parametern tas bort direkt.
-  // Begäran läses SYNKRONT vid första renderingen (inte först i en effekt): efter en låsning ska lådan finnas i samma bild som kartan, inte en stund
-  // efteråt (Martin 2026-11-22: ingen helskärm ens en kort stund). Inget renderas av den före maskinläget är känt, så ingen hydreringsskillnad.
-  const [maskinMenyBegard, setMaskinMenyBegard] = useState(() => {
-    try { return typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('maskinmeny') === '1'; } catch { return false; }
-  });
-  useEffect(() => {
-    try {
-      const u = new URL(window.location.href);
-      if (u.searchParams.get('maskinmeny') !== '1') return;
-      setMaskinMenyBegard(true);
-      u.searchParams.delete('maskinmeny');
-      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
-    } catch { /* */ }
-  }, []);
   const valjEnhetMaskin = useCallback((maskinId: string | null) => {
     sattEnhetMaskin(maskinId);
     setEnhetMaskinIdState(maskinId);
@@ -2733,18 +2698,8 @@ export default function PlannerPage() {
     try { sessionStorage.removeItem(FRAGA_HOPPAD_NYCKEL); } catch { /* */ }
     window.location.assign('/planering?valjmaskin=1');
   }, []);
-  // Hem-knappen i maskinläge öppnar maskinlådan (components/startsida/MaskinMeny.tsx) OVANPÅ kartan — appens meny
-  // på maskindatorn, med "Byt objekt" överst. Kartan lämnas aldrig; startsidan nås inte från maskindatorn.
-  const [maskinMenyOppen, setMaskinMenyOppen] = useState(false);
-  useEffect(() => { if (maskinMenyBegard && maskinlage) { setMaskinMenyOppen(true); setMaskinMenyBegard(false); } }, [maskinMenyBegard, maskinlage]);
-  // Maskindatorn minns hur den ser ut (lådan över kartan eller körvyn) så att en låsning efter Arbetsrapport m.fl. kommer tillbaka dit —
-  // lib/maskinkonto/aterstall. Vyn lämnas = inget läge att minnas.
-  useEffect(() => { if (maskinlage) sattPlaneringLage(maskinMenyOppen || maskinMenyBegard); }, [maskinlage, maskinMenyOppen, maskinMenyBegard]);
-  useEffect(() => {
-    const glom = () => sattPlaneringLage(null);
-    window.addEventListener('pagehide', glom);
-    return () => { window.removeEventListener('pagehide', glom); glom(); };
-  }, []);
+  // Maskinlådans tillstånd (öppen, begärd via ?maskinmeny=1, minnet av läget): lib/hooks/useMaskinLada. Själva lådan: components/maskin/MaskinLada.
+  const { maskinMenyOppen, maskinMenyBegard, setMaskinMenyOppen } = useMaskinLada(maskinlage);
   // "Byt objekt" i lådan: tillbaka till objektlistan (förarlistan).
   // Samma stängning som "Annat objekt" på bekräftelsekortet: körvyn av, ingen vald roll, inget valt objekt.
   const tillObjektlistan = useCallback(() => {
@@ -2787,6 +2742,7 @@ export default function PlannerPage() {
   // MINIKARTAN (lib/minikarta): medan det flytande fönstret är öppet ligger kartan i det — maskinen i mitten, platt. Följ-effekterna läser flaggan (padding.top = 0 i stället för 40 %).
   const miniOppenRef = useRef(false);        // KARTAN ligger i minifönstret
   const miniFonsterOppetRef = useRef(false); // minifönstret är öppet (kartan kan ligga i stora fönstret)
+  const miniDokRef = useRef<MatDok | null>(null);   // minifönstrets dokument: larm_visat mäter där om larmraden ritades (app_syntes)
   const dotPadFrac = () => (miniOppenRef.current ? 0 : KORVY_DOT_PAD_FRAC);
 
   // === KART-ORIGO för SVG-markörer (KRITISK SÄKERHET) ===========================================
@@ -2859,32 +2815,7 @@ export default function PlannerPage() {
 
   // === KÖRVY (3D-förarläge, MapLibre custom camera) ===
   const [korvyActive, setKorvyActive] = useState(false);
-  // "GPS saknas" (lib/gpsSaknas): kollas var 5:e sekund medan körvyn är öppen; raden försvinner vid nästa giltiga fix (gpsSaknasNu nollas direkt i GPS-hanteraren).
-  // === WAKE LOCK — skärmen är vaken så länge körvyn (eller ett objekt) är öppen, och låset begärs om DIREKT när webbläsaren släpper det (lib/skarmVaken) ===
-  // iPad/telefon i hytten: Autolås slår annars till mitt i en lossning och GPS-loggningen tystnar. Saknas API:t är det en tyst no-op.
-  useEffect(() => {
-    if (!valtObjekt && !korvyActive) return;
-    return hallSkarmenVakenIWebblasare();
-  }, [!!valtObjekt, korvyActive]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const korvyOppnadMsRef = useRef<number | null>(null);
-  // GPS saknas → loggas tyst (lib/gpsKalla loggaGps → fart_logg), så att orsaken går att se i efterhand: när den försvann och hur länge den var borta.
-  // Gäller både COM-porten och telefonens/iPadens GPS. Oskar 16 nov: 1,5 h utan position, och ingenting i någon logg.
-  const gpsSaknasSedanRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (gpsSaknasNu) {
-      if (gpsSaknasSedanRef.current == null) { gpsSaknasSedanRef.current = senasteGiltigFixRef.current ?? Date.now(); loggaGps('saknas', Date.now() - gpsSaknasSedanRef.current); }
-    } else if (gpsSaknasSedanRef.current != null) {
-      if (korvyActive) loggaGps('fix-tillbaka', Date.now() - gpsSaknasSedanRef.current);
-      gpsSaknasSedanRef.current = null;
-    }
-  }, [gpsSaknasNu, korvyActive]);
-  useEffect(() => {
-    if (!korvyActive) { korvyOppnadMsRef.current = null; setGpsSaknasNu(false); return; }
-    korvyOppnadMsRef.current = Date.now();
-    const kolla = () => setGpsSaknasNu(!testlageAktivRef.current && gpsSaknas(Date.now(), senasteGiltigFixRef.current, korvyOppnadMsRef.current));
-    const t = setInterval(kolla, 5000);
-    return () => clearInterval(t);
-  }, [korvyActive]);
+  useGpsVakter({ valtObjekt, korvyActive, gpsSaknasNu, setGpsSaknasNu, senasteGiltigFixRef, testlageAktivRef });
 
   // === KLAR MED TRAKTEN? — planerarens färdigplanering (lib/klarTrakt, lib/klarFalt, components/planering/KlarMedTrakten) ===
   // Appen räknar vad som är kvar ur det som redan finns (avlägg på kartan, bärighet, maskinval, prognos …) + svaren på "Har du …" (nya kolumner,
@@ -3248,162 +3179,8 @@ export default function PlannerPage() {
     korvySparTimerRef.current = setTimeout(() => { korvySparTimerRef.current = null; ritaKorvySpar(); }, vanta);
   }, [ritaKorvySpar]);
 
-  // Sparar hyttspår som APPEND: bara punkter sedan senaste LYCKADE skrivning skickas till RPC:n
-  // hyttspar_append (server-side `points || nya` → ingen full omskrivning, O(N) i st.f. O(N²)). En
-  // misslyckad batch avancerar INTE synced → punkterna ligger kvar i minnet och skickas igen nästa tick
-  // (implicit kö). Två klienter som skriver till samma rad appendar var för sig → inga punkter skrivs över.
-  // final=true → status completed (rör INTE points → ingen tung skrivning). Läser bara refs (stabil).
-  const sparaHyttspar = useCallback(async (final: boolean) => {
-    if (testlageAktivRef.current) return;   // TESTLÄGE: logga aldrig hyttspår
-    // lib/hyttsparSpara: ett avslut nollställer SYNKRONT, före anropen mot servern — annars nollställde avslutet av det gamla spåret det nya (objektbyte).
-    await sparaHyttsparSession(hyttsparRefs, supabase as any, final, rdpThin);
-  }, []);
-
-  // DAGSBYTE: en punkt hamnar på ett NYTT lokalt datum (Europe/Stockholm) → försegla gamla raden
-  // (completed, avslutad_at = SISTA giltiga punktens tid, ej now()) och öppna en ny rad för det nya
-  // datumet, som börjar med punkten. Körs ur ackumuleringen; hyttsparSealingRef gejtar async-fönstret.
-  // Utan detta appendar en iPad som står på över natten i DAGAR till samma rad (fältfynd: 310 pkt/4 dygn).
-  const rullaTillNyDag = useCallback(async (nyttDatum: string, avslutadAt: string, forstaPunkt: { lat: number; lng: number; tid: string }) => {
-    const ctx = hyttsparCtxRef.current;
-    const gamlaId = hyttsparRowIdRef.current;
-    if (gamlaId) {
-      // Försegla gamla raden: append ev. osynkade punkter (rör inte hela points) + sätt completed.
-      const raw = hyttsparPointsRef.current;
-      if (raw.length - hyttsparSyncedRef.current > 0) {
-        const osynkade = raw.slice(hyttsparSyncedRef.current);
-        const ankar = hyttsparSyncedRef.current > 0 ? raw[hyttsparSyncedRef.current - 1] : null;
-        const tunnad = ankar ? rdpThin([ankar, ...osynkade], 3).slice(1) : rdpThin(osynkade, 3);
-        if (tunnad.length > 0) { try { await supabase.rpc('hyttspar_append', { p_id: gamlaId, p_punkter: tunnad }); } catch (e) { console.error('[Hyttspår] dagsbyte-append:', e); } }
-      }
-      try { await supabase.from('hyttspar').update({ status: 'completed', avslutad_at: avslutadAt, uppdaterad_at: new Date().toISOString() }).eq('id', gamlaId); }
-      catch (e) { console.error('[Hyttspår] dagsbyte-försegling:', e); }
-    }
-    if (hyttsparCtxRef.current !== ctx) return;   // loggningen byttes medan gamla dagen förseglades
-    if (!ctx) { hyttsparRowIdRef.current = null; hyttsparSyncedRef.current = 0; return; }
-    hyttsparDatumRef.current = nyttDatum;
-    try {
-      const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, nyttDatum).maybeSingle();
-      if (hyttsparCtxRef.current !== ctx) return;
-      if (befintlig) {
-        const bas = Array.isArray(befintlig.points) ? befintlig.points : [];
-        hyttsparRowIdRef.current = befintlig.id;
-        hyttsparPointsRef.current = [...bas, forstaPunkt];
-        hyttsparSyncedRef.current = bas.length;   // basen redan lagrad; forstaPunkt appendas
-        try { await supabase.rpc('hyttspar_append', { p_id: befintlig.id, p_punkter: [forstaPunkt] }); hyttsparSyncedRef.current = hyttsparPointsRef.current.length; } catch (e) { console.error('[Hyttspår] dagsbyte-resume-append:', e); }
-        await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-      } else {
-        hyttsparPointsRef.current = [forstaPunkt];
-        const { data: ny, error } = await supabase.from('hyttspar')
-          .insert(hyttsparInsertRad(ctx, nyttDatum, hyttsparPointsRef.current))
-          .select('id').single();
-        if (hyttsparCtxRef.current !== ctx) return;
-        if (error || !ny) { console.error('[Hyttspår] dagsbyte-insert:', error?.message); hyttsparRowIdRef.current = null; hyttsparSyncedRef.current = 0; return; }
-        hyttsparRowIdRef.current = ny.id;
-        hyttsparSyncedRef.current = 1;   // forstaPunkt lagrad via insert
-      }
-      hyttsparDirtyRef.current = true;
-      uppdateraHyttsparLager();
-    } catch (e) { console.error('[Hyttspår] dagsbyte-undantag:', e); }
-  }, [uppdateraHyttsparLager]);
-
-  // FÖRSTA GPS-punkten: dagens rad saknades vid körvy-öppning → skapa den NU med punkten som första
-  // koordinat (resume om den ändå råkar finnas, annars insert). Så lämnar öppna-och-stäng utan punkter
-  // ingen tom rad. Körs ur ackumuleringen; hyttsparSkaparRef gejtar async-fönstret mot dubbel-insert.
-  const skapaHyttsparRadVidForstaPunkt = useCallback(async (cand: { lat: number; lon: number; ts: number }) => {
-    const ctx = hyttsparCtxRef.current;
-    if (!ctx) return;
-    const datum = lokaltDatumStockholm(cand.ts);
-    const forstaPunkt = { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() };
-    try {
-      const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, datum).maybeSingle();
-      if (hyttsparCtxRef.current !== ctx) return;   // loggningen byttes medan vi frågade (objektbyte): den här punkten hör till det gamla spåret
-      if (befintlig) {
-        const bas = Array.isArray(befintlig.points) ? befintlig.points : [];
-        hyttsparPointsRef.current = [...bas, forstaPunkt];
-        hyttsparRowIdRef.current = befintlig.id;
-        hyttsparSyncedRef.current = bas.length;   // basen redan lagrad; forstaPunkt appendas
-        try { await supabase.rpc('hyttspar_append', { p_id: befintlig.id, p_punkter: [forstaPunkt] }); hyttsparSyncedRef.current = hyttsparPointsRef.current.length; } catch (e) { console.error('[Hyttspår] första-punkt-resume-append:', e); }
-        await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-      } else {
-        hyttsparPointsRef.current = [forstaPunkt];
-        const { data: ny, error } = await supabase.from('hyttspar')
-          .insert(hyttsparInsertRad(ctx, datum, hyttsparPointsRef.current))
-          .select('id').single();
-        if (error || !ny) { console.error('[Hyttspår] första-punkt-insert:', error?.message); return; }
-        if (hyttsparCtxRef.current !== ctx) return;   // bytt under tiden: raden finns på servern, men den nya loggningen får inte peka på den
-        hyttsparRowIdRef.current = ny.id;
-        hyttsparSyncedRef.current = 1;   // forstaPunkt lagrad via insert
-      }
-      hyttsparDatumRef.current = datum;
-      hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-      hyttsparDirtyRef.current = true;
-      uppdateraHyttsparLager();
-    } catch (e) { console.error('[Hyttspår] första-punkt-undantag:', e); }
-  }, [uppdateraHyttsparLager]);
-
-  // Livscykel: starta loggning när körvyn är öppen på ett objekt med känd roll; stoppa på ALLA utvägar
-  // (körvy stängs / objekt byts / unmount = cleanup → completed; telefon låses = pagehide/visibility → spar).
-  // SKYDDSNÄTET: finns inget objekt (maskindatorn står där inget objekt finns och ingen har svarat på "Inget objekt här — Starta jobb?") loggas spåret
-  // ÄNDÅ, med objekt_id = NULL på maskinen (lib/hyttsparNyckel). Det kopplas till ett objekt automatiskt när ett objekts traktgräns täcker det.
-  useEffect(() => {
-    const medObjekt = !!(korvyActive && valtObjekt?.id && hyttRoll);
-    const utanObjekt = !medObjekt && !!utanObjektLogg;
-    if (!medObjekt && !utanObjekt) return;
-    if (testlageAktivRef.current) return;   // TESTLÄGE: ingen hyttspår-rad skapas/återupptas/skrivs
-    let avbruten = false;
-    const objektId: string | null = medObjekt ? (valtObjekt?.id as string) : null;
-    const roll = (medObjekt ? hyttRoll : utanObjektLogg!.roll) as 'skordare' | 'skotare';
-    const datum = lokaltDatumStockholm(serverNu());   // LOKALT datum (Europe/Stockholm), inte UTC-datum — på VERKLIG tid (datorns klocka kan gå fel)
-    // Spåret märks med ENHETENS maskin (maskindatorns val) — auktoritativt. Fallback utan enhetsval
-    // = gamla beteendet (skördarens objekt-maskin, skotare null). Läses direkt ur localStorage så
-    // senaste valet gäller utan att väcka om loggnings-effekten. Tidigare: skotare skrevs alltid null.
-    const maskinId = hyttsparMaskinId(hamtaEnhetMaskin(), roll, (valtObjekt as any)?.maskin_id ?? null);
-    const ctx: HyttsparCtx = { objektId, roll, maskinId };
-    if (!kanLoggaHyttspar(ctx)) return;   // utan objekt är maskinen nyckeln — okänd maskin → inget att logga mot
-    hyttsparDatumRef.current = datum;
-    hyttsparCtxRef.current = ctx;
-    hyttsparInitKlarRef.current = false;   // resume-kollen inte klar än → ackumuleringen väntar med att skapa raden
-    hyttsparSyncedRef.current = 0;          // ren start; sätts till basens längd vid resume
-    (async () => {
-      try {
-        const { data: befintlig } = await filtreraHyttsparRad(supabase.from('hyttspar').select('id, points') as any, ctx, datum).maybeSingle();
-        if (avbruten) return;
-        if (befintlig) {
-          // RESUME: dagens rad finns → återuppta den + ladda dess punkter som bas (annars ritades
-          // eget-spåret bara live från noll). En ny, TOM rad skapas INTE här.
-          hyttsparRowIdRef.current = befintlig.id;
-          hyttsparPointsRef.current = Array.isArray(befintlig.points) ? befintlig.points : [];
-          hyttsparSyncedRef.current = hyttsparPointsRef.current.length;   // hela basen redan lagrad server-side
-          setHyttsparBasVersion(v => v + 1);   // → rit-effekten nedan ritar basen så fort kartlagret är redo
-          await supabase.from('hyttspar').update({ status: 'recording', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id);
-        }
-        // Saknas dagens rad skapas INGEN rad vid öppning — den skapas vid FÖRSTA GPS-punkten
-        // (ackumuleringen nedan). Öppna-och-stäng utan punkter lämnar då ingen tom rad.
-        // Stängd/bytt medan raden återupptogs: städningen har redan avslutat spåret. Ett avslut till här kunde nollställa NÄSTA spår (objektbyte).
-        // Radens status sätts tillbaka om vår 'recording' hann skrivas efter städningens 'completed' — och bara om ingen ny loggning tagit över raden.
-        if (avbruten) {
-          if (befintlig && hyttsparRowIdRef.current !== befintlig.id) { try { await supabase.from('hyttspar').update({ status: 'completed', uppdaterad_at: new Date().toISOString() }).eq('id', befintlig.id); } catch { /* */ } }
-          return;
-        }
-        hyttsparLastFixRef.current = null;
-        hyttsparInitKlarRef.current = true;   // resume-kollen klar → ackumuleringen får skapa raden vid första punkten
-        uppdateraHyttsparLager();
-        hyttsparSaveTimerRef.current = setInterval(() => { sparaHyttspar(false); }, 20000);
-      } catch (e) { console.error('[Hyttspår] start-undantag:', e); }
-    })();
-    const onHide = () => { if (document.visibilityState === 'hidden') sparaHyttspar(false); };
-    const onPageHide = () => sparaHyttspar(false);
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onPageHide);
-    return () => {
-      avbruten = true;
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onPageHide);
-      if (hyttsparSaveTimerRef.current) { clearInterval(hyttsparSaveTimerRef.current); hyttsparSaveTimerRef.current = null; }
-      sparaHyttspar(true);   // körvy stängd / objekt bytt → avsluta dagens spår (resume-bart samma dag)
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, valtObjekt?.id, hyttRoll, utanObjektLogg?.roll]);
+  // Sparning (hyttspar_append), dagsbyte, första punkten och livscykeln — lib/hooks/useHyttsparLogg (steg 3E-4).
+  const { sparaHyttspar, rullaTillNyDag, skapaHyttsparRadVidForstaPunkt } = useHyttsparLogg({ refs: hyttsparRefs, saveTimer: hyttsparSaveTimerRef, sealing: hyttsparSealingRef, skapar: hyttsparSkaparRef, korvyActive, valtObjekt, hyttRoll, utanObjektLogg, testlageAktivRef, uppdateraHyttsparLager, setHyttsparBasVersion });
 
   // Rita det INLADDADE eget-spåret (dagens redan loggade punkter) så fort kartlagret är redo. Behövs
   // för att livscykel-effektens första ritning kan köra INNAN hyttspar-egen-source finns (körvy byter
@@ -3442,57 +3219,8 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, valtObjekt?.id, (valtObjekt as any)?.hor_till_objekt_id, hyttRoll]);
 
-  const hyttsparSistPosRef = useRef<{ lat: number; lon: number } | null>(null);
-  // Ackumulering: varje GPS-fix (gps.pos()) körs genom vakten (#398) → accepterade punkter läggs
-  // till + spåret ritas om. Gejtad på aktiv loggning (rowId satt) → no-op utanför körvy.
-  useGpsEffekt(gps, mt('hyttspar', () => {
-    // Gejt på LOGGNINGSKONTEXT (inte rowId) → första punkten får skapa raden. init-flaggan säkrar att
-    // livscykelns resume-koll är klar först (ingen race mot dess ev. resume). skapar/sealing = async-lås.
-    if (!hyttsparCtxRef.current || !hyttsparInitKlarRef.current || hyttsparSealingRef.current || hyttsparSkaparRef.current) return;
-    const pos = gps.pos() as any;
-    if (!pos || pos.lat == null || pos.lon == null) return;
-    if (pos === hyttsparSistPosRef.current) return;   // samma fix igen (bara noggrannheten/kursen ändrades): ingen dubbelpunkt
-    hyttsparSistPosRef.current = pos;
-    // ts = VERKLIG tid (datorns klocka + uppmätt avvikelse mot servern, lib/serverKlocka): maskindatorns klocka kan gå fel (Giant 2026-10-08, ca 4 min före)
-    // och punktens tid avgör vilken dag/timme spåret hör till. Allt nedströms (glappvakt, dagsbyte, punktens tid-sträng) går via cand.ts.
-    const cand = { lat: pos.lat, lon: pos.lon, ts: serverNu(), accuracy: gps.noggrannhet() ?? 999 };
-    if (!gpsGuardAccepts(cand, hyttsparLastFixRef.current)) return;
-    // AVSLUTS-SKYDD: GPS-vakten släpper in en punkt efter ett långt glapp (stor Δt → låg hastighet,
-    // gps-guard rad 48-49). Men glapp = loggningen tystnade (skärmlås/bakgrund). En punkt som dyker upp
-    // LÅNGT bort efter ett sådant glapp (hemresan) får aldrig ritas in som kontinuerligt arbete →
-    // försegla spåret vid sista giltiga punkten (= arbetsslutet) och kasta hopp-punkten.
-    const last = hyttsparLastFixRef.current;
-    if (last && (cand.ts - last.ts) > HYTTSPAR_MAX_GAP_MS
-             && haversineMeters(last.lat, last.lon, cand.lat, cand.lon) > HYTTSPAR_MAX_RESUME_M) {
-      console.warn('[Hyttspår] långt glapp + hopp → förseglar vid sista giltiga punkten, kastar sen punkt',
-        { gapMin: Math.round((cand.ts - last.ts) / 60000), hoppKm: +(haversineMeters(last.lat, last.lon, cand.lat, cand.lon) / 1000).toFixed(1) });
-      hyttsparSealingRef.current = true;
-      hyttsparLastFixRef.current = null;
-      sparaHyttspar(true).finally(() => { hyttsparSealingRef.current = false; });
-      return;
-    }
-    // DAGSBYTE: punktens LOKALA datum (Europe/Stockholm) skiljer sig från radens → försegla gamla raden
-    // vid sista giltiga punkten och öppna en ny rad för det nya datumet (denna punkt blir dess första).
-    if (hyttsparDatumRef.current && lokaltDatumStockholm(cand.ts) !== hyttsparDatumRef.current) {
-      hyttsparSealingRef.current = true;
-      const avslutadAt = last ? new Date(last.ts).toISOString() : new Date(cand.ts).toISOString();
-      hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-      rullaTillNyDag(lokaltDatumStockholm(cand.ts), avslutadAt, { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() })
-        .finally(() => { hyttsparSealingRef.current = false; });
-      return;
-    }
-    // FÖRSTA GPS-punkten: dagens rad saknades vid öppning → skapa den nu (med punkten), inte vid öppning.
-    if (!hyttsparRowIdRef.current) {
-      hyttsparSkaparRef.current = true;
-      skapaHyttsparRadVidForstaPunkt(cand).finally(() => { hyttsparSkaparRef.current = false; });
-      return;
-    }
-    hyttsparLastFixRef.current = { lat: cand.lat, lon: cand.lon, ts: cand.ts };
-    hyttsparPointsRef.current = [...hyttsparPointsRef.current, { lat: cand.lat, lng: cand.lon, tid: new Date(cand.ts).toISOString() }];
-    hyttsparDirtyRef.current = true;
-    uppdateraHyttsparLager();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
+  // Ackumulering: varje GPS-fix körs genom vakten (lib/hooks/useHyttsparLogg, steg 3E-4).
+  useHyttsparAckumulering({ refs: hyttsparRefs, saveTimer: hyttsparSaveTimerRef, sealing: hyttsparSealingRef, skapar: hyttsparSkaparRef, gps, sparaHyttspar, rullaTillNyDag, skapaHyttsparRadVidForstaPunkt, uppdateraHyttsparLager });
 
   // ═══ AUTOMATISK APP-UPPDATERING ══════════════════════════════════════════════════════════════════
   // Förare trycker inte på "Ladda om"-rutan (Stefans iPad körde samma kod en vecka). När en ny version
@@ -3647,19 +3375,6 @@ export default function PlannerPage() {
   const borttagenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [figur, setFigur] = useState<{ yta: boolean } | null>(null);   // Mät sträcka/yta + Rita linje/yta i körvyn (samma verktyg)
   const [prickValt, setPrickValt] = useState<{ id: string; typ: string } | null>(null);   // tryckt prick → "vad det är + Ta bort"
-  // Avverkat (skördarens hyttspår, 10 m buffert, klippt mot traktgränsen) — pillens "efter" och objektinfons "Avverkat X av Y ha"
-  const [avverkat, setAvverkat] = useState<{ m2: number; ha: number; andel: number | null; harSpar: boolean } | null>(null);
-  // Skördarens spår per dag ur databasen (RÅDATA, ingen utjämning) — lib/avverkadYta lägger bara till det som är nytt (H8-mätningen 2026-12-03).
-  const skordarSparDagRef = useRef<{ id: string; datum: string; punkter: SparPunkt[] }[]>([]);
-  const avverkatMotorRef = useRef<AvverkadYta | null>(null);
-  const avverkatKorRef = useRef<SkivKorare | null>(null);
-  const avverkatPubRef = useRef<{ a: string; f: string }>({ a: '', f: '' });
-  const [framsteg, setFramsteg] = useState<Framsteg | null>(null);
-  const framstegIndataRef = useRef<{ omraden: Omrade[]; markeringar: MiljoMarkering[]; certifierat: boolean }>({ omraden: [], markeringar: [], certifierat: false });
-  const [skordarSparVersion, setSkordarSparVersion] = useState(0);
-  const traktRingar = useMemo(() => traktgransRingar(traktGeo), [traktGeo]);
-  const avverkatIndataRef = useRef<{ areal: number | null; ringar: [number, number][][]; roll: string | null }>({ areal: null, ringar: [], roll: null });
-  avverkatIndataRef.current = { areal: tolkaAreal(infoAreal) ?? tolkaAreal(valtObjekt?.areal), ringar: traktRingar, roll: hyttRoll ?? null };
 
   // Markeringar jag SJÄLV satt via plusraden/räknarna/långtryck i den här sessionen ger inget proximitetskort — en markering som läggs på maskinens
   // position ligger per definition på 0 m, och kortet "Högstubbe 0 m — Sett" skulle annars täcka just den symbolen. (Efter omladdning varnar de som alla andra.)
@@ -3691,84 +3406,9 @@ export default function PlannerPage() {
   }, [valtObjekt?.id]);
   useEffect(() => { korvyFigurAktivRef.current = figur != null; }, [figur]);
 
-  // Avverkat: räknas INKREMENTELLT (lib/avverkadYta) från skördarens spår (DB för alla dagar + egna live-punkter när den här maskinen ÄR skördaren).
-  // Förut rastrerades ALLA dagars spår om 1 + (områden) + (dagar) gånger vid varje anrop: 7,6 s per anrop på H8 (fart_logg 2026-12-03, ~9 000 punkter, 11 områden,
-  // 20 dagar). Nu läggs bara nya punkter till i ett fast rutnät, i skivor på några ms; resultatet publiceras när allt är målat och bara när något ändrats.
-  const publiceraAvverkat = useCallback(() => {
-    const motor = avverkatMotorRef.current;
-    if (!motor || !motor.klar()) return;
-    const { areal, roll } = avverkatIndataRef.current;
-    const pub = avverkatPubRef.current;
-    const harSpar = motor.harSpar();
-    const m2 = motor.totalM2();
-    const nyttAvverkat = { m2, ha: avverkatHa(m2, areal), andel: harSpar ? avverkadAndel(m2, areal) : null, harSpar };
-    const aKey = `${Math.round(m2)}|${nyttAvverkat.ha}|${nyttAvverkat.andel}|${harSpar}`;
-    if (aKey !== pub.a) { pub.a = aKey; setAvverkat(nyttAvverkat); }
-    // Per område (bara skördaren; samma rådata). Inga områden = ingen grupp i kortet.
-    const fi = framstegIndataRef.current;
-    let fKey = 'null', nyttFramsteg: Framsteg | null = null;
-    if (roll === 'skordare' && fi.omraden.length > 0) {
-      try {
-        const yta: YtaResultat = { harSpar, omradeM2: (id) => motor.omradeM2(id), perDag: motor.perDagHa().map((d) => ({ datum: datumFranDag(d.dag), m3: d.ha })) };
-        const f = beraknaFramsteg({ omraden: fi.omraden, spar: [], idag: lokaltDatumStockholm(serverNu()), markeringar: fi.markeringar, certifierat: fi.certifierat, yta });
-        nyttFramsteg = f;
-        fKey = JSON.stringify([f.arealHa, f.gallratHa, f.tempoHaPerDag, f.klarDatum, f.harSpar, f.omraden.map((o) => [o.id, o.namn, o.arealHa, o.gallratHa, o.klart, o.ring.length, o.ring.reduce((t, q) => t + q[0] + q[1], 0).toFixed(7), o.hogstubbar, o.evighetstrad])]);
-      } catch (e) { console.error('[Framsteg] räknefel:', e); }
-    }
-    if (fKey !== pub.f) { pub.f = fKey; setFramsteg(nyttFramsteg); }
-  }, []);
-  // `orsak` säger VARFÖR räkningen begärdes — räknas i minutraden (avverkatFran_<orsak>) så att det syns vad som startar den (H8: tre anrop per minut, två borde det vara).
-  const raknaAvverkat = useCallback((orsak: string = 'okand') => tid('avverkat', () => {
-    rakna(`avverkatFran_${orsak}`);
-    const { ringar, roll } = avverkatIndataRef.current;
-    const fi = framstegIndataRef.current;
-    const idag = lokaltDatumStockholm(serverNu());
-    if (!avverkatMotorRef.current) avverkatMotorRef.current = new AvverkadYta({ ringar: [], omraden: [] });
-    if (!avverkatKorRef.current) avverkatKorRef.current = new SkivKorare(() => tid('avverkat', () => avverkatMotorRef.current ? avverkatMotorRef.current.arbeta(AVVERKAT_SKIVA_MS) : true), publiceraAvverkat);
-    const motor = avverkatMotorRef.current;
-    const omraden = roll === 'skordare' ? giltigaOmraden(fi.omraden) : [];
-    const kallor: YtaKalla[] = skordarSparDagRef.current.map((d) => ({ id: d.id, dag: dagNummer(d.datum), framsteg: d.datum <= idag, punkter: d.punkter }));
-    if (roll === 'skordare') kallor.push({ id: 'live', dag: dagNummer(idag), framsteg: true, punkter: hyttsparPointsRef.current as SparPunkt[] });
-    motor.mata(kallor, { ringar, omraden: omraden.map((o) => ({ id: o.id, ring: o.ring })) });
-    if (motor.klar() && !avverkatKorRef.current.kaor) publiceraAvverkat();   // inget nytt att måla: bara publicera (billigt, och bara om något ändrats)
-    else avverkatKorRef.current.starta();
-  }), [publiceraAvverkat]);
-  useEffect(() => {
-    skordarSparDagRef.current = [];
-    avverkatKorRef.current?.stoppa(); avverkatKorRef.current = null; avverkatMotorRef.current = null;
-    avverkatPubRef.current = { a: '', f: '' };
-    setAvverkat(null);
-    setFramsteg(null);
-  }, [korvyActive, valtObjekt?.id]);
-  useEffect(() => {
-    if (!(korvyActive && valtObjekt?.id)) return;
-    let avbruten = false;
-    const objektId = valtObjekt.id;
-    const hamta = async () => {
-      try {
-        const { data, error } = await supabase.from('hyttspar').select('points, datum, maskin_id').eq('objekt_id', objektId).eq('roll', 'skordare');
-        if (avbruten) return;
-        if (error) { console.error('[Avverkat] spår-hämtning:', error.message); return; }
-        tid('avverkatParse', () => {   // H8-mätningen: spåren sparas som de är (rådata); lib/avverkadYta lägger bara till det som är nytt
-          const sett = new Map<string, number>();
-          skordarSparDagRef.current = (data || []).map((r: any) => {
-            const datum = String(r.datum ?? '');
-            const bas = `db:${datum}:${r.maskin_id ?? ''}`;
-            const n = sett.get(bas) ?? 0; sett.set(bas, n + 1);   // två rader samma dag och maskin (borde inte finnas) får var sitt id
-            return { id: n === 0 ? bas : `${bas}#${n}`, datum, punkter: (Array.isArray(r.points) ? r.points : []) as SparPunkt[] };
-          }).filter((d) => d.datum);
-        });
-        raknaAvverkat('hamtad');
-      } catch (e) { console.error('[Avverkat] undantag:', e); }
-    };
-    hamta();
-    const hamtaIv = setInterval(hamta, 3 * 60 * 1000);
-    const raknaIv = setInterval(() => raknaAvverkat('intervall'), 30 * 1000);
-    return () => { avbruten = true; clearInterval(hamtaIv); clearInterval(raknaIv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, valtObjekt?.id, skordarSparVersion]);
-  useEffect(() => { if (korvyActive) raknaAvverkat('indata'); }, [korvyActive, infoAreal, traktRingar, valtObjekt?.id, raknaAvverkat]);
-  useEffect(() => { if (traktOversiktOpen && korvyActive) setSkordarSparVersion((v) => v + 1); }, [traktOversiktOpen, korvyActive]);   // färska siffror när objektinfon öppnas
+  const traktRingar = useMemo(() => traktgransRingar(traktGeo), [traktGeo]);
+  // Avverkat + framsteg per område (lib/hooks/useAvverkadAreal, steg 3E-4): räknas inkrementellt ur skördarens spår.
+  const { avverkat, framsteg, framstegIndataRef, raknaAvverkat } = useAvverkadAreal({ korvyActive, valtObjekt, infoAreal, traktRingar, hyttRoll, traktOversiktOpen, hyttsparPointsRef });
 
   // Etiketten i figuren (längd mitt på linjen / area mitt i ytan) — följer punkterna medan man ritar.
   // En bild per text (lib/figurEtikettBild.ts): ritas av samma motor som figurens punkter, så den sitter i figuren även i 3D-terräng.
@@ -5015,216 +4655,22 @@ export default function PlannerPage() {
     }
 
     // --- Symbol/pil-placering via MapLibre click ---
-    const onClick = tillatIRitlage((e: any) => {
-      if (larmPlacering) {
-        const { lat, lng } = e.lngLat;
-        setInfoLarmLat(lat.toFixed(6));
-        setInfoLarmLng(lng.toFixed(6));
-        setInfoLarmKalla('egen');
-        setLarmPlacering(false);
-        // Startades flytten från kartan? Stanna kvar där så man ser märket flytta.
-        if (larmPlaceringFromRef.current === 'trakt') setTraktOpen(true);
-        if (navigator.vibrate) navigator.vibrate(30);
-        return;
-      }
-      if (!isDrawingMode && (selectedSymbol || (isArrowMode && arrowType))) {
-        const lngLat = e.lngLat;
-        const svgPos = latLonToSvg(lngLat.lat, lngLat.lng);
+    const onClick = tillatIRitlage(skapaRitKlick({
+      larmPlacering, isDrawingMode, selectedSymbol, isArrowMode, arrowType, tvaTryckTyper: [KORUPP_TYP, TRAD_TYP], markerMenuOpen,
+      justEndedDrag, larmPlaceringFromRef, placeraSymbolRef,
+      setInfoLarmLat, setInfoLarmLng, setInfoLarmKalla, setLarmPlacering, setTraktOpen, setMarkerMenuOpen,
+    }));
 
-        if (selectedSymbol) {
-          // EN väg för all symbolplacering (körvyns räknare, plusraden, långtryck, tryck på kartan): placeraSymbol i handlers-blocket.
-          // Den lägger markören där trycket träffade (exakt — inget förskjutet över fingret), ger kvitto i körvyn / antal-frågan i planeringen.
-          placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);
-          return;
-        }
-
-        if (isArrowMode && (arrowType === KORUPP_TYP || arrowType === TRAD_TYP)) return;   // kör upp och fällträd sätts med TVÅ tryck (useTvaTryck): start och slut
-        if (isArrowMode && arrowType) {
-          saveToHistory([...markers]);
-          const arrowLL = svgToLatLon(svgPos.x, svgPos.y);
-          const newArrow = nyPil(Date.now(), arrowType, svgPos, arrowLL);   // geo sparas direkt (nya pilar) — x/y behålls för bakåtkomp.
-          setMarkers((prev: any[]) => [...prev, newArrow]);
-          setIsArrowMode(false);
-          setArrowType(null);
-          return;
-        }
-      }
-
-      if (!isDrawingMode) {
-        if (!justEndedDrag.current && markerMenuOpen) {
-          setMarkerMenuOpen(null);
-        }
-        return;
-      }
-      // Klick-till-punkt hanteras inte här längre — hanteras i onPointerUp som fallback
+    // Frihand, dubbelklick, dragPan-/dubbelklickszoom-växling och registrering/städning bor i lib/karta/ritPekare.ts.
+    const avkoppla = kopplaRitPekare({
+      map, canvas, onClick, isDrawingMode, isDrawMode, isZoneMode, drawType, currentDrawCoords,
+      freehandStartScreenRef, freehandActiveRef, freehandCoordsRef, senasteTryckRef, senasteTouchRef, simplifyCoords,
+      finishLineFromCoords, finishZoneFromCoords, setIsDrawing, setRitaHistoria, setCurrentDrawCoords, setDrawPaused,
     });
-
-    // --- Freehand drawing via DOM events ---
-    let lastScreenX = 0;
-    let lastScreenY = 0;
-
-    const screenToLngLat = (clientX: number, clientY: number): [number, number] => {
-      const rect = canvas.getBoundingClientRect();
-      const pt = map.unproject([clientX - rect.left, clientY - rect.top]);
-      return [pt.lng, pt.lat];
-    };
-
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (!isDrawingMode) return;
-      // Bara vänsterklick (touch räknas alltid)
-      if ('button' in e && e.button !== 0) return;
-
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-      freehandStartScreenRef.current = { x: clientX, y: clientY };
-      freehandActiveRef.current = false; // Blir true om man drar > 5px
-      lastScreenX = clientX;
-      lastScreenY = clientY;
-
-      // Starta freehand-koordinater med nuvarande + ny punkt
-      const coord = screenToLngLat(clientX, clientY);
-      freehandCoordsRef.current = [...currentDrawCoords, coord];
-
-      // Disable map drag under ritning
-      map.dragPan.disable();
-      setIsDrawing(true);
-    };
-
-    const onPointerMove = (e: MouseEvent | TouchEvent) => {
-      if (!freehandCoordsRef.current.length || !isDrawingMode) return;
-      // Kolla att vi fortfarande håller ner (kan missa mouseup om man lämnar fönstret)
-      if ('buttons' in e && e.buttons === 0) return;
-
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-      // Kolla om vi har rört oss tillräckligt för att aktivera freehand
-      const startDx = Math.abs(clientX - freehandStartScreenRef.current.x);
-      const startDy = Math.abs(clientY - freehandStartScreenRef.current.y);
-      if (!freehandActiveRef.current && startDx < 5 && startDy < 5) return;
-      freehandActiveRef.current = true;
-
-      // Sampla var ~2px skärmavstånd
-      const dx = clientX - lastScreenX;
-      const dy = clientY - lastScreenY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 2) return;
-
-      lastScreenX = clientX;
-      lastScreenY = clientY;
-      const coord = screenToLngLat(clientX, clientY);
-      freehandCoordsRef.current.push(coord);
-
-      // Uppdatera GeoJSON preview direkt via source (snabbare än setState varje punkt)
-      frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));
-    };
-
-    const onPointerUp = (e: MouseEvent | TouchEvent) => {
-      if (!isDrawingMode) return;
-      const wasFreehand = freehandActiveRef.current;
-      const coords = [...freehandCoordsRef.current];
-      freehandActiveRef.current = false;
-      freehandCoordsRef.current = [];
-
-      // Återaktivera map drag
-      map.dragPan.enable();
-      setIsDrawing(false);
-
-      if (wasFreehand && coords.length >= 2) {
-        // Freehand: ackumulera punkter i currentDrawCoords (pausa, inte avsluta)
-        const simplified = simplifyCoords(coords, 0.00002);
-
-        // Snap-to-start: auto-close om freehand slutar nära startpunkten
-        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
-        if (shouldClose && simplified.length >= 3) {
-          if (narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])) {
-            const closed = [...simplified.slice(0, -1), simplified[0]];
-            if (isDrawMode) finishLineFromCoords(slutaRitning(closed, true));
-            if (isZoneMode) finishZoneFromCoords(slutaRitning(closed, true));
-            return;
-          }
-        }
-
-        setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort hela draget
-        setCurrentDrawCoords(simplified);
-        setDrawPaused(true);
-      } else if (!wasFreehand && coords.length > 0) {
-        // Kort klick (ingen drag) → lägg till punkt (punkt-för-punkt-läge). Ett tryck = EXAKT en punkt.
-        const lastCoord = coords[coords.length - 1];
-        const tryckPx = map.project(lastCoord as any);
-        const detta: TryckPunkt = { x: tryckPx.x, y: tryckPx.y, tid: Date.now() };
-        if (arDubbeltryck(senasteTryckRef.current, detta)) return;   // samma tryck igen (dubbelhändelse/dubbelklick) → aldrig en andra punkt
-        senasteTryckRef.current = detta;
-        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
-
-        // Klick nära första punkten → stäng polygon (bara för polygon-typer)
-        if (shouldClose && currentDrawCoords.length >= 3) {
-          if (narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)) {
-            const closed = [...currentDrawCoords, currentDrawCoords[0]];
-            if (isDrawMode) finishLineFromCoords(slutaRitning(closed, true));
-            if (isZoneMode) finishZoneFromCoords(slutaRitning(closed, true));
-            return;
-          }
-        }
-        setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort just den här punkten
-        setCurrentDrawCoords([...currentDrawCoords, lastCoord]);
-      }
-    };
-
-    const onTouchStartRita = (e: TouchEvent) => { senasteTouchRef.current = Date.now(); onPointerDown(e); };
-    const onTouchEndRita = (e: TouchEvent) => { senasteTouchRef.current = Date.now(); onPointerUp(e); };
-    const onMouseDownRita = (e: MouseEvent) => { if (arEmuleradMus(Date.now(), senasteTouchRef.current)) return; onPointerDown(e); };
-    const onMouseUpRita = (e: MouseEvent) => { if (arEmuleradMus(Date.now(), senasteTouchRef.current)) return; onPointerUp(e); };
-
-    // Dubbelklick → avsluta ritning (stäng polygon-typer)
-    const onDblClick = tillatIRitlage((e: any) => {
-      if (!isDrawingMode) return;
-      e.preventDefault();
-      if (currentDrawCoords.length >= 2) {
-        const shouldClose = arPolygonRitning(isZoneMode, isDrawMode, drawType);
-        // Punkterna sparas exakt som tryckta: ytor sluts med första punkten, linjer lämnas som de är. Ingen utjämning.
-        const finalCoords = slutaRitning(currentDrawCoords, shouldClose);
-        if (isDrawMode) finishLineFromCoords(finalCoords);
-        if (isZoneMode) finishZoneFromCoords(finalCoords);
-      }
-    });
-
-    // Under ritning: disable double-click zoom
-    if (isDrawingMode) {
-      map.doubleClickZoom.disable();
-    } else {
-      map.doubleClickZoom.enable();
-    }
-
-    // Registrera MapLibre click för symbol/pil och menystängning
-    map.on('click', onClick);
-    map.on('dblclick', onDblClick);
-
-    // Registrera DOM events för freehand drawing
-    if (isDrawingMode) {
-      // En pekskärm skickar touchstart/touchend OCH sedan den emulerade musen (mousedown/mouseup) för samma tryck.
-      // Lyssnade vi på båda lades varje hörn till två gånger. Touch sätter tidsstämpeln; musen ignoreras strax efter.
-      canvas.addEventListener('mousedown', onMouseDownRita);
-      canvas.addEventListener('touchstart', onTouchStartRita, { passive: true });
-      document.addEventListener('mousemove', onPointerMove);
-      document.addEventListener('touchmove', onPointerMove, { passive: true });
-      document.addEventListener('mouseup', onMouseUpRita);
-      document.addEventListener('touchend', onTouchEndRita);
-    }
 
     return () => {
-      map.off('click', onClick);
-      map.off('dblclick', onDblClick);
-      canvas.removeEventListener('mousedown', onMouseDownRita);
-      canvas.removeEventListener('touchstart', onTouchStartRita);
-      document.removeEventListener('mousemove', onPointerMove);
-      document.removeEventListener('touchmove', onPointerMove);
-      document.removeEventListener('mouseup', onMouseUpRita);
-      document.removeEventListener('touchend', onTouchEndRita);
+      avkoppla();
       canvasContainer.style.removeProperty('cursor');
-      // Säkerställ att dragPan är aktiverad vid cleanup
-      if (map.dragPan) map.dragPan.enable();
     };
   }, [isDrawMode, isZoneMode, selectedSymbol, isArrowMode, arrowType, mapLibreReady, markerMenuOpen, currentDrawCoords, larmPlacering]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -7464,126 +6910,7 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [korvyActive, korVagar]);
 
-  // === Maskindator-startsekvens: faser + sidoeffekter (svart → översikt → EN flyTo → landat) ===
-  const startIn = startSekvensStart != null
-    ? { startMs: startSekvensStart, nuMs: startSekvensNu, kartaRedoMs: startKartaRedo, ingenKarta: startIngenKarta, posMs: startPosMs, flygStartMs: startFlygStart }
-    : null;
-  const startFasNu: StartFas | null = startIn ? startFas(startIn) : null;
-  const startFlygKlar = startIn ? flygKlar(startIn) : false;
-  // Sekvensen äger kameran i svart/översikt/flygning. Låset läses av körvyns följ-effekt (deps) och — via ref —
-  // av geometri-effektens asynkrona fitBounds. Ref skrivs i render (idempotent; samma värde varje gång).
-  const startKameraLasNu = startKameraLas(startFasNu);
-  startKameraLasRef.current = startKameraLasNu;
-  startFasRef.current = startFasNu;
-  const startOverlayAktiv = startSekvensStart != null && !startDold;
-  const startMaskinNamn = enhetMaskinId ? maskinModell(dimMaskiner.find((m) => m.maskin_id === enhetMaskinId)) : '';
-  // Volym kvar räknas på maskinens roll ur registret. Okänd roll → ingen siffra (aldrig en gissad skotar-siffra).
-  const startM3Kvar = valtObjekt && enhetRoll ? berakVolymKvar(valtObjekt, enhetRoll) : null;
-
-  // Starta sekvensen EN gång så fort maskinläget + maskinen är satta — INTE först när körvyn öppnats.
-  // (Tidigare väntade den på körvyn, och overlayen låg efter objektlistans early-return → loggan kunde
-  // aldrig visas FÖRST; objektlistan syntes under tiden. Nu täcker loggan från första stund.)
-  // Inte medan något hindrar starten (registret gick inte att hämta, maskinen finns inte, roll saknas): då visar felskärmen
-  // vad som saknas — en svart sekvens som väntar på en karta som aldrig kommer är precis det vi inte vill ha.
-  const harStartHinder = !!startHinderNu;
-  useEffect(() => {
-    if (!maskinlage || !enhetMaskinId || startSekvensStart != null || harStartHinder) return;
-    const t = Date.now(); setStartSekvensStart(t); setStartSekvensNu(t);
-    markeraStart('sekvensStart');
-  }, [maskinlage, enhetMaskinId, startSekvensStart, harStartHinder]);
-  // Har sekvensen redan startat när ett hinder uppstår (t.ex. registret släpper efter 30 s) → släpp svart direkt.
-  useEffect(() => {
-    if (harStartHinder) setStartIngenKarta(true);
-  }, [harStartHinder]);
-
-  // /maskin: svart TÄCKER tills sekvensens eget svarta täckskikt tar över (identiskt utseende → inget hopp). Täcker
-  // även den enda målade ramen mellan "tillåten" och "maskinläget satt" (annars blinkar admin-listan förbi).
-  const maskinSomTackSvart = !!maskinSomParam
-    && maskinSomBeslut.typ !== 'ingen' && maskinSomBeslut.typ !== 'avvisa'
-    && startSekvensStart == null;
-  // Tickande klocka medan overlayen lever (driver översikt→flygning→landat→klar).
-  useEffect(() => {
-    if (startSekvensStart == null || startDold) return;
-    const iv = setInterval(() => setStartSekvensNu(Date.now()), 250);
-    return () => clearInterval(iv);
-  }, [startSekvensStart, startDold]);
-  // Första riktiga position (fix) — gäller när startflödet inte redan gett en senast känd position.
-  useGpsEffekt(gps, () => {
-    if (startSekvensStart != null && startPosMs == null && gps.pos() != null) { setStartPosMs(Date.now()); markeraStart('positionKand'); }
-  }, [startSekvensStart, startPosMs]);
-  // 'klar' → svart har tonat ut (COVER_FADE_MS) → avmontera.
-  useEffect(() => {
-    if (startFasNu === 'klar' && !startDold) { const t = setTimeout(() => setStartDold(true), COVER_FADE_MS + 100); return () => clearTimeout(t); }
-  }, [startFasNu, startDold]);
-
-  // ÖVERSIKT (bakom svart): så fort KARTAN finns och objektet är valt ställs kameran utzoomad över maskinens position (annars
-  // objektets) — pitch 0, norr upp, ingen körvy-padding, omedelbart. Kartan skapas redan i den kameran (kartStart), så oftast
-  // finns inget nytt att hämta. Vi väntar INTE på objektets geometri: svart ska bara vara tills GRUNDKARTANS första rutor ritats
-  // (terräng, överlägg och objektets lager får komma efter — de tonar in). Sedan kartaRedo → svart tonar ut. Körs efter
-  // centreraPaObjekt (deklarerad tidigare) — som numera är tyst i sekvensen.
-  useEffect(() => {
-    if (startFasNu !== 'svart' || startKartaRedo != null || startOversiktSattRef.current) return;
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !valtObjekt?.id) return;
-    startOversiktSattRef.current = true;
-    let andrad = true;
-    try {
-      const fore = kameraLage(map);
-      map.resize();   // centreraPaObjekt resizar med 50 ms fördröjning
-      const c = startPosRef.current ?? (valtObjekt.lat != null && valtObjekt.lng != null ? { lat: valtObjekt.lat, lon: valtObjekt.lng } : null);
-      map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, ...(c ? { center: [c.lon, c.lat] as [number, number], zoom: KORVY_OVERSIKT_ZOOM } : {}) });
-      andrad = kameraAndrad(fore, kameraLage(map));
-    } catch { /* kameran blir som den är — sekvensen går vidare ändå */ }
-    vantaPaGrundkarta(map, {
-      andratKamera: andrad,
-      maxMs: 2500,   // reserv: 'sourcedata'/'idle' uteblir om rutor hänger → gå vidare ändå
-      klart: () => { setStartKartaRedo(Date.now()); markeraStart('kartaRedo'); },
-    });
-  }, [startFasNu, startKartaRedo, mapLibreReady, valtObjekt?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // FLYGNINGEN: kartan har tonat upp (REVEAL_MS) OCH vi har en position (senast känd eller riktig fix) → EN mjuk flyTo ner till maskinen, med
-  // körriktning upp (kartBearing) och körvyns baszoom/lutning/padding — exakt det körvyns egen kamera landar i,
-  // så följ-effekten tar över utan hopp. startFlygKlar blir true EN gång (sedan är fasen 'flyger').
-  useGpsEffekt(gps, () => {
-    if (!startFlygKlar || startFlygGjordRef.current) return;
-    const map = mapInstanceRef.current;
-    const pos = gps.pos() ?? startPosRef.current;   // riktig fix går före den senast kända
-    if (!map || !pos) return;   // saknas något nu → effekten kör om när position/karta finns (gps.pos() i deps)
-    // Öppnas "Hela trakten" av sig själv ska kartan INTE först flyga ner till maskinen och vrida sig, för att sedan zooma ut till trakten igen
-    // (Martin 2026-11-12: "när man börjar trakten flyger kartan lustigt"). Vänta högst 8 s på beslutet (markeringar, kommentarer och kvitton läses; i testfliken tog det ~5 s); vet vi inte då flyger vi som förut.
-    const beslut = oversiktKommerRef.current;
-    if (beslut === null && Date.now() - (flygVantarSedanRef.current ??= Date.now()) < 8000) return;
-    startFlygGjordRef.current = true;   // EN flyTo, även om en GPS-tick landar innan fasen hunnit byta
-    if (beslut === 'visa') {
-      startKameraAssertGjordRef.current = true;   // ingen inramning på maskinen heller — överblicken ramar in trakten, Börja köra flyger ner
-      setStartFlygStart(Date.now() - FLY_MS);      // direkt till 'landat': kameralåset släpps och överblicken öppnas
-      markeraStart('flygStart');
-      return;
-    }
-    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-    korvyZoomRef.current = korvyGrundzoomRef.current;   // närhets-zoomen startar från förarens grundzoom (standard: bas), som körvyns egen setup
-    try {
-      map.flyTo({
-        center: [pos.lon, pos.lat],
-        zoom: korvyGrundzoomRef.current,
-        pitch: 28,
-        bearing: liveKartBearing(),
-        padding: { top: topPad, bottom: 0, left: 0, right: 0 },
-        duration: FLY_MS,
-        essential: true,   // spela flygningen även om OS:et ber om minskad rörelse
-      });
-    } catch { /* */ }
-    setStartFlygStart(Date.now());
-    markeraStart('flygStart');
-  }, [startFlygKlar, startSekvensNu]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Utzoomad utan RIKTIG fix: GPS-pricken DÄMPAD (en gång). Tänds av passiva watchern vid första giltiga fix.
-  // (Senast känd position räknas inte — den är inte en fix. Testfliken har en utlagd position → ingen dämpning.)
-  useGpsEffekt(gps, () => {
-    if (startFasNu !== 'oversikt' || gps.pos() != null || startFixFarskSattRef.current) return;
-    startFixFarskSattRef.current = true;
-    setGpsFixFarsk(false);
-  }, [startFasNu]);
+  const { startFasNu, startKameraLasNu, startOverlayAktiv, startMaskinNamn, startM3Kvar, maskinSomTackSvart } = useKorvyStart({ maskinlage, enhetMaskinId, enhetRoll, dimMaskiner, valtObjekt, maskinSomParam, maskinSomBeslut, startSekvensStart, setStartSekvensStart, startSekvensNu, setStartSekvensNu, startKartaRedo, setStartKartaRedo, startIngenKarta, setStartIngenKarta, startPosMs, setStartPosMs, startFlygStart, setStartFlygStart, startDold, setStartDold, startHinderNu, startFasRef, startKameraLasRef, startOversiktSattRef, startFlygGjordRef, startKameraAssertGjordRef, startFixFarskSattRef, startPosRef, oversiktKommerRef, flygVantarSedanRef, mapInstanceRef, mapLibreReady, gps, dotPadFrac, korvyZoomRef, korvyGrundzoomRef, liveKartBearing: () => liveKartBearing(), setGpsFixFarsk, berakVolymKvar });
 
   // Maskindator-start, löpande position: (a) >200 m körda INNE i kort-objektet = implicit ja;
   // (b) LÖPANDE avstämning mot RIKTIG fix, på varje fix (lib/objektAvstamning): står maskinen i ett annat objekts traktgräns än det öppna ska det
@@ -7988,376 +7315,9 @@ export default function PlannerPage() {
     return b;
   };
 
-  // 1) Camera setup när korvyActive togglas: spara nuvarande kamera, sätt 3D-perspektiv. Avsluta → restore.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    if (korvyActive) {
-      if (!korvyPrevCameraRef.current) {
-        const c = map.getCenter();
-        korvyPrevCameraRef.current = {
-          center: [c.lng, c.lat],
-          zoom: map.getZoom(),
-          bearing: map.getBearing(),
-          pitch: map.getPitch(),
-        };
-      }
-      if (startKameraLasRef.current) return;   // sekvensen äger kameran; assert-effekten lägger körvyns kamera när låset släpps
-      const pos = gps.pos() as any;
-      // Prick i NEDRE TREDJEDELEN: centrera på FÖRAREN och skjut ner den via padding.top (mest
-      // karta framåt, lite bakåt). Byter ut den gamla "50 m bakom"-offseten som satt pricken
-      // för högt. Pixel-baserat → sitter kvar när närhets-zoomen varierar.
-      const targetCenter: [number, number] = pos && pos.lon != null && pos.lat != null
-        ? [pos.lon, pos.lat]
-        : [map.getCenter().lng, map.getCenter().lat];
-      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      korvyZoomRef.current = korvyGrundzoomRef.current;  // starta närhets-zoomen från förarens grundzoom (standard: bas)
-      map.easeTo({
-        center: targetCenter,
-        zoom: korvyGrundzoomRef.current,
-        // STEG 1: lätt lutning (~28°) ger "vägen framåt"-känsla utan brant 3D. Platt mark
-        // (terräng-exaggeration 1.0, ej 1.8 — se effekten nedan) gör att stenmurar/markeringar
-        // inte förvrängs. Heading-up + följande = "det känns som att köra", ej statisk norr-upp.
-        pitch: 28,
-        bearing: liveKartBearing(),
-        padding: { top: topPad, bottom: 0, left: 0, right: 0 },
-        duration: 800,
-      });
-    } else if (korvyPrevCameraRef.current) {
-      const prev = korvyPrevCameraRef.current;
-      // Nollställ padding (körvy satte top-padding för lågt sittande prick) → planeringsvyn opåverkad.
-      map.easeTo({ center: prev.center, zoom: prev.zoom, bearing: prev.bearing, pitch: prev.pitch, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800 });
-      korvyPrevCameraRef.current = null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, mapLibreReady]);
+  const { hand, kompassTryck, centreraSynlig, centreraTryck, zoomValOppen, setZoomValOppen, zoomKvitto, sparaZoomNu, aterFoljKarta } = useKorvyKamera({ mapInstanceRef, mapLibreReady, gps, korvyActive, skotarKorvy, foraresKarta, markers, svgToLatLon, bearingTo, dotPadFrac, kartlageEff, kartRoterar, liveKartBearing, korvyFollowPaused, setKorvyFollowPaused, korvyZoomRef, korvyGrundzoomRef, korvyNextItemsRef, korvyPrevCameraRef, korvyOppenRef, sparaKorvyGrundzoom, harGpsPos, startFasNu, startKameraLasNu, startKameraLasRef, startKameraAssertGjordRef, startFlygGjordRef, startPosRef, markeraStart });
 
-  // 7) (flyttad före följ-effekten: kön måste vara räknad för DENNA fix när kameran zoomar) Beräkna nästa-kö (3 närmaste markeringar inom 300m, alla riktningar) + nollställ vid avsluta. Kön styr bara kamerans närhets-zoom;
-  //    larmet (kort, ljud, ringar) ligger i lib/larm och useKorvyLarm (effekt 8 nedan).
-  useGpsEffekt(gps, () => {
-    if (!korvyActive) {
-      korvyNextItemsRef.current = [];
-      return;
-    }
-    const pos = gps.pos();
-    if (!pos || pos.lat == null || pos.lon == null) { korvyNextItemsRef.current = []; return; }
-    // Skotarläget använder en annan producent (stråk + autopanel) — skördarens markör-kö tystas
-    // helt (tom kö ⇒ nästa-panelen + akutvarningen visas inte, och zoomen ligger på baszoom).
-    if (skotarKorvy) { korvyNextItemsRef.current = []; return; }
-    const symbolMarkers = markers.filter((m): m is MedXY => harXY(m) && !!m.isMarker && !arPrick(m.type));   // högstubbe/evighetsträd = prickar, inget proximitetskort
-    const items: NextItem[] = [];
-    for (const m of symbolMarkers) {
-      const ll = svgToLatLon(m.x, m.y);
-      const dist = haversineM(pos.lat, pos.lon, ll.lat, ll.lon);
-      if (dist > 300) continue; // kö-fönster — alla riktningar nu (var ±90°)
-      const brg = bearingTo(pos.lat, pos.lon, ll.lat, ll.lon);
-      items.push({
-        id: String(m.id),
-        type: m.type || 'default',
-        comment: m.comment,
-        dist: Math.round(dist),
-        color: symbolFarg(m.type),
-        bearing: brg,
-      });
-    }
-    items.sort((a, b) => a.dist - b.dist);
-    korvyNextItemsRef.current = items.slice(0, 3);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [korvyActive, markers, skotarKorvy]);
-
-  // 2) GPS-following + heading när korvyActive (mjuk easing per uppdatering, behåll offset)
-  const foljForraRef = useRef<number>(0);
-  const foljFixRef = useRef<number | null>(null);   // vilken fix (gps.fixAt) som senast fick kameran att röra sig
-  const foljMinMsRef = useRef<number>(hamtaTaktKonfig().intervallMs);
-  useGpsEffekt(gps, mt('folj', () => {
-    if (!korvyActive) return;
-    // Har föraren dragit i kartan pausas följet tills centrera-knappen trycks (gäller alla körvyer).
-    if (korvyFollowPaused) return;
-    // Startsekvensen äger kameran (svart → översikt → EN flyTo). Utan det här låset anropar följet easeTo vid
-    // VARJE GPS-tick och avbryter översikten/flygningen. Låset släpps vid landning → effekten kör om direkt
-    // (startKameraLasNu i deps) och följet tar över från exakt där flygningen landade — inget hopp.
-    if (startKameraLasNu) return;
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const pos = gps.pos() as any;
-    if (!pos || pos.lon == null || pos.lat == null) return;
-    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-    // Närhets-zoom: glid mot närmaste hindret (korvyNextItems[0], förar-avstånd). Lerp (0.35)
-    // mot mål-zoomen → mjuk glidning som dämpar GPS-jitter så zoomen aldrig studsar runt en tröskel.
-    const rawZoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
-    korvyZoomRef.current += (rawZoom - korvyZoomRef.current) * 0.35;
-    const nuMs = Date.now();
-    // Kameran får aldrig starta en NY animation oftare än GPS-taktens intervall (lib/gpsTakt) — varje easeTo avbryter den förra och startar om från mitten av rörelsen.
-    // Grinden i fix-hanteringen ger redan högst ~2 fixar i sekunden; det här är säkerhetsnätet för fixar som kommer in på andra vägar. En NY fix (annan tid än förra följet) som kommer
-    // för tidigt hoppas över — nästa behandlade fix tar kameran dit; en omkörning av samma fix (ändrade beroenden, Centrera) följer alltid direkt.
-    const fixNu = gps.fixAt();
-    if (fixNu !== foljFixRef.current && foljForraRef.current && nuMs - foljForraRef.current < foljMinMsRef.current) { rakna('foljHoppad'); return; }
-    foljFixRef.current = fixNu;
-    rakna('foljAnimation');
-    map.easeTo({
-      center: [pos.lon, pos.lat],   // pricken centreras; padding.top skjuter ner den i nedre tredjedelen
-      bearing: liveKartBearing(),
-      zoom: korvyZoomRef.current,
-      padding: { top: topPad, bottom: 0, left: 0, right: 0 },
-      // LUGN GLIDNING (lib/korvyKurs foljTid): kartan glider lika länge som det gått sedan förra punkten, i jämn fart. Förut 500 ms med
-      // in- och utbromsning per punkt – en punkt i sekunden gav då ryck: flytta, stå, flytta, stå.
-      duration: foljTid(foljForraRef.current ? nuMs - foljForraRef.current : null),
-      easing: (t: number) => t,
-    });
-    foljForraRef.current = nuMs;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [korvyActive, korvyFollowPaused, startKameraLasNu, kartlageEff, kartRoterar]);
-
-  // KAMERAN LANDAR RÄTT. När sekvensen släpper kameralåset (landat — eller klar utan att flygningen hunnit) lägger vi EN gång
-  // körvyns egen inramning: maskinens position, baszoom, lutning 28°, körriktning upp, körvy-padding. Följ-effekten rättar annars bara
-  // kameran vid nästa GPS-tick — en stillastående position (testfliken) får aldrig någon, så kameran fastnade i det sista som rört den
-  // (översiktens pitch 0, eller en zoom-ut). Deklarerad EFTER följ-effekten: i samma commit körs den sist och vinner.
-  useGpsEffekt(gps, () => {
-    if (startFasNu === 'landat') markeraStart('landat');
-    if ((startFasNu !== 'landat' && startFasNu !== 'klar') || startKameraAssertGjordRef.current) return;
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !korvyActive || korvyFollowPaused) return;   // har föraren redan dragit rör vi inte kameran
-    const pos = gps.pos() ?? startPosRef.current;
-    if (!pos) return;
-    startKameraAssertGjordRef.current = true;
-    korvyZoomRef.current = korvyGrundzoomRef.current;
-    const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-    try {
-      map.easeTo({
-        center: [pos.lon, pos.lat], zoom: korvyGrundzoomRef.current, pitch: 28, bearing: liveKartBearing(),
-        padding: { top: topPad, bottom: 0, left: 0, right: 0 },
-        duration: startFlygGjordRef.current ? 0 : 800,   // flygningen landade → samma ram, ingen synlig rörelse; annars mjuk inflygning
-      });
-    } catch { /* */ }
-  }, [startFasNu, mapLibreReady, korvyActive, korvyFollowPaused]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // MARKHÖJD i 3D-terräng (lib/kartaMarkhojd): MapLibre fryser kamerans centerhöjd under en animation och släpper den inte om
-  // höjddata (DEM) kommer EFTER animationen → pricken hamnar markhöjden × sin(lutning) för högt (Hålabäck: 25 % i st.f. 70 %).
-  // Rätta när kameran står still — aldrig mitt i en animation (jumpTo avbryter den) och inte medan sekvensen äger kameran.
-  // Händelserna idle/moveend räcker INTE: i skördarflödet (objektlistan → körvy, ingen startsekvens) kom aldrig någon idle efter att
-  // höjddatan laddats (0 idle på 6 s i testselen) → pricken stod kvar på 54 %. Därför även en billig kontroll var MARKHOJD_KONTROLL_MS:e ms (700)
-  // (en uppslagning; gör inget så länge centerhöjden stämmer).
-  // GÄLLER ALLTID, inte bara körvyn (2026-11-11): i planeringsvyn och när föraren dragit kartan (följet pausat) stod centerhöjden kvar på 0 m
-  // (Vashult: marken 163 m, pitch 50°) → symbolerna ritades ~130 px ovanför sin plats medan trycket (unproject) träffade rätt plats. Man såg
-  // symbolen på ett ställe och fick ytans kort när man tryckte på den. jamkaMarkhojd rör bara höjden och aldrig en kamera som rör sig.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const jamka = () => { if (!startKameraLasRef.current) jamkaMarkhojd(map); };
-    map.on('idle', jamka);
-    map.on('moveend', jamka);
-    const iv = setInterval(jamka, MARKHOJD_KONTROLL_MS);
-    jamka();
-    return () => { clearInterval(iv); try { map.off('idle', jamka); map.off('moveend', jamka); } catch { /* */ } };
-  }, [mapLibreReady]);
-
-  // KÖRVY: fingret/musen drar kartan → pausa auto-följet ('dragstart' med originalEvent = äkta gest, inte vår easeTo).
-  // Bunden en gång; dörrvaktar på korvyOppenRef (render-skriven). Följet återupptas av centrera-knappen och när körvyn stängs.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const onDrag = (e: any) => { if (korvyOppenRef.current && e && e.originalEvent) setKorvyFollowPaused(true); };
-    map.on('dragstart', onDrag);
-    // Nyp och hjul pausar följet på samma sätt som drag (zoomen är tillfällig tills föraren trycker Centrera). Nyp bär originalEvent redan på 'zoomstart', men
-    // HJULET först på de följande 'zoom'-bilderna (uppmätt i MapLibre 5: movestart/zoomstart saknar originalEvent vid hjul, zoom-bilderna har det) — därför båda.
-    map.on('zoomstart', onDrag);
-    map.on('zoom', onDrag);
-    return () => { try { map.off('dragstart', onDrag); map.off('zoomstart', onDrag); map.off('zoom', onDrag); } catch { /* */ } };
-  }, [mapLibreReady]);
-  useEffect(() => { if (!korvyActive) setKorvyFollowPaused(false); }, [korvyActive]);
-  // Kompassen (kartan vriden för hand, lib/hooks/useHandRotation): försvinner när kartan sätts tillbaka — av kompassen själv, av Centrera, av "Spara den här zoomen" och när körvyn stängs.
-  const hand = useHandRotation(() => mapInstanceRef.current, mapLibreReady, korvyActive && foraresKarta, () => setKorvyFollowPaused(true));
-  const slappHandRotation = hand.slapp;
-  const kompassTryck = () => {
-    const map = mapInstanceRef.current;
-    slappHandRotation();
-    if (map) { try { map.easeTo({ bearing: liveKartBearing(), duration: 400 }); } catch { /* kartan är borta */ } }
-  };
-
-  // === CENTRERA-KNAPPEN (EN komponent, lib/centrera) ===
-  // PLANERINGSVYN: "kartan står inte på positionen" = positionens skärmpunkt ligger > CENTRERA_PX från kartans mitt. Räknas vid
-  // varje kartrörelse ('move') och varje positionsändring — så knappen syns så fort man drar och försvinner när kartan nått positionen.
-  // KÖRVYN använder i stället korvyFollowPaused (dold så länge kartan följer maskinen).
-  const [kartaFranPosition, setKartaFranPosition] = useState(false);
-  useGpsEffekt(gps, () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const berakna = () => { const p = gps.pos(); setKartaFranPosition(!!p && !arKartanPaPositionen(map, p)); };
-    berakna();
-    map.on('move', berakna);
-    map.on('resize', berakna);
-    return () => { try { map.off('move', berakna); map.off('resize', berakna); } catch { /* */ } };
-  }, [mapLibreReady]);
-  const centreraSynlig = centreraKnappSynlig({ korvy: korvyActive, harPosition: harGpsPos, foljningPausad: korvyFollowPaused, kartaFranPosition });
-  const centreraTryck = () => {
-    const map = mapInstanceRef.current;
-    const pos = gps.pos();
-    if (!map || !pos) return;
-    if (navigator.vibrate) navigator.vibrate(15);
-    if (korvyActive) {
-      // Körvyn: följningen igen — recentrera direkt på maskinen med förarens SPARADE zoom (grundzoomen, plus närhets-tillägget om något är nära),
-      // riktning och padding, sedan tar följ-effekten över. All zoom och allt drag i körvyn är tillfälligt; det som gäller är det han sparat.
-      setKorvyFollowPaused(false);
-      slappHandRotation();   // Centrera sätter tillbaka riktningen (easeTo nedan) → kompassen har gjort sitt
-      const zoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
-      korvyZoomRef.current = zoom;   // följet fortsätter från exakt den här zoomen (inget hopp vid nästa GPS-punkt)
-      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: liveKartBearing(), padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
-    } else {
-      // Planeringen: centrera EN gång (ingen följning) — kartan står då på positionen och knappen döljs av sig själv.
-      map.flyTo({ center: [pos.lon, pos.lat], zoom: Math.max(map.getZoom(), 16), duration: 600 });
-    }
-  };
-
-  // === Håll in Centrera → "Spara den här zoomen" (lib/korvyZoom). Valet stängs av ett tryck utanför (inget sparas) och av att följet återupptas. ===
-  const [zoomValOppen, setZoomValOppen] = useState(false);
-  const [zoomKvitto, setZoomKvitto] = useState(false);
-  useEffect(() => { if (!korvyActive || !centreraSynlig) setZoomValOppen(false); }, [korvyActive, centreraSynlig]);
-  useEffect(() => { if (!korvyActive) setZoomKvitto(false); }, [korvyActive]);
-  useEffect(() => {
-    if (!zoomKvitto) return;
-    const t = setTimeout(() => setZoomKvitto(false), ZOOM_KVITTO_MS);
-    return () => clearTimeout(t);
-  }, [zoomKvitto]);
-  const sparaZoomNu = () => {
-    setZoomValOppen(false);
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    const z = sparaKorvyGrundzoom(map.getZoom());   // aktuell zoom blir den nya grundzoomen
-    if (z == null) return;
-    korvyZoomRef.current = z;
-    setKorvyFollowPaused(false);   // kartan centreras på maskinen på den nya nivån, följet tar över
-    slappHandRotation();
-    const pos = gps.pos();
-    if (pos) {
-      const topPad = (map.getContainer()?.clientHeight || 800) * dotPadFrac();
-      map.easeTo({ center: [pos.lon, pos.lat], zoom: z, bearing: liveKartBearing(), padding: { top: topPad, bottom: 0, left: 0, right: 0 }, duration: 500 });
-    }
-    if (navigator.vibrate) navigator.vibrate(15);
-    setZoomKvitto(true);
-  };
-
-  // 3) Större ikoner i Körvy via icon-size paint expression
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    if (!map.getLayer('markers-layer')) return;
-    // 'zoom' måste vara top-level i interpolate/step — case-with-baseSize-fallback
-    // är ogiltig (MapLibre 5 re-validerar hela layout vid setLayoutProperty och
-    // kastar). Lyfter case inuti varje interpolate-stop istället.
-    //   nearby  → base × 1.0 (no-op nu, kvar för framtida finjustering)
-    //   default → base (zoom-progression)
-    // Pulse + breath togs bort 2026-05 — Körvy 2D är Apple-platt utan extrusion
-    // eller storleks-animationer. Symbol-opacity-blink (System B, 50m) kvar
-    // oförändrad eftersom den signalerar akut varning subtilt.
-    const baseStops: [number, number][] = [
-      [10, 0.15], [12, 0.2], [13, 0.3], [14, 0.4],
-      [15, 0.5], [16, 0.6], [17, 0.75], [19, 1.0],
-    ];
-    const sizeAt = (base: number): any => [
-      'case',
-      ['==', ['get', 'liten'], true], base * 0.6,   // högstubbe/evighetsträd: en liten riktig symbol
-      ['==', ['get', 'withinRadius'], true], base * 1.5,  // inom fällningsradie → växer tydligt
-      ['==', ['get', 'nearby'], true], base * 1.15,       // nära → växer lite
-      base,
-    ];
-    const baseSize: any = ['interpolate', ['linear'], ['zoom'],
-      ...baseStops.flatMap(([z, s]) => [z, s]),
-    ];
-    const korvyBoostedSize: any = ['interpolate', ['linear'], ['zoom'],
-      ...baseStops.flatMap(([z, s]) => [z, sizeAt(s)]),
-    ];
-    try {
-      map.setLayoutProperty('markers-layer', 'icon-size', korvyActive ? korvyBoostedSize : baseSize);
-      if (map.getLayer(TECKEN_HORN_LAGER)) map.setLayoutProperty(TECKEN_HORN_LAGER, 'icon-size', korvyActive ? korvyBoostedSize : baseSize);   // tecknet följer symbolen
-    } catch (e) { console.error('[Körvy] icon-size set failed:', e); }
-  }, [korvyActive, mapLibreReady]);
-
-  // 6) Whitelist-baserad layer-visibility: i Körvy, dölj alla overlays och basemap-rasters
-  // utom våra egna data + bg-korvy + hillshade-korvy. Restore vid avsluta.
-  const korvyPrevVisRef = useRef<Record<string, string> | null>(null);
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    if (korvyActive) {
-      const allLayers = (map.getStyle()?.layers || []) as any[];
-      // Spara nuvarande visibility för restore — ENDAST vid inträde (guarden). Utan den skulle
-      // en bas-kart-växling (korvyBasKarta i deps) RE-spara det körvy-modifierade tillståndet →
-      // utträde skulle "återställa" till körvy-läge och lämna körvy-lager synliga i planeringsvyn.
-      if (!korvyPrevVisRef.current) {
-        const prev: Record<string, string> = {};
-        for (const l of allLayers) {
-          try { prev[l.id] = (map.getLayoutProperty(l.id, 'visibility') as string) || 'visible'; } catch {}
-        }
-        korvyPrevVisRef.current = prev;
-      }
-      // WHITELIST: dessa renderas i Körvy. Allt annat döljs.
-      // Apple-omdesign 2026-05: bytt från ['bg-korvy', 'hillshade-korvy',
-      // 'lm-skuggning-layer', 'sks-markfuktighet-layer'] (mörk Tesla-bakgrund +
-      // 1m DEM-skuggning + Lantmäteriet-skuggning + Skogsstyrelsen-markfuktighet)
-      // till bara baskarte-lagret (Lantmäteriet). Matchar nu planeringsvyn +
-      // som har Lantmäteriet som default-bas. Lm-skuggning
-      // och sks-markfuktighet finns kvar i lager-menyn under 'Skogsstyrelsen
-      // Raster' / 'Lantmäteriet' om föraren vill toggla på dem manuellt.
-      // Bas-karta: Karta (LM dämpad) eller Topokarta (LM full färg) — växlas i toggeln.
-      const SHOW = new Set<string>([KARTLAGER_LAGER_ID[korvyBasKarta]]);
-      // Ritad: hela den ritade kartan (grund, skog, träd) — aldrig 3D-kronorna i körvyn (lib/ritadKarta/lager). Synligheten sätts sedan av useRitadKarta.
-      if (arRitadKarta(korvyBasKarta)) for (const id of RITAD_LAGER) SHOW.add(id);   // Ritad och Mörk är samma ritade karta
-      // Våra ritade data + immersion-layers. 'zone-' (singular) = de PLATTA zon-lagren
-      // (zone-fill/zone-outline/zone-label) — MÅSTE vara med annars döljs zonerna i körvy. Förr
-      // visades zoner i körvy bara via 'zones-korvy-*-extrusion' (3D-pelaren, nu borttagen); utan
-      // 'zone-' i whitelisten försvann den platta zonen (RISA syntes i planering men ej i körvy).
-      // 'trakt-' = Vida/SKS/RAÄ-referensgeometrin. Traktdelar alltid tända; hänsyn tänds i båda
-      // körvyerna; nyckelbiotoper + lämningar tänds i körvyn. Synligheten per lager styrs av toggle-
-      // effekten (som kör i planeringsläget); whitelisten släpper bara igenom dem så de inte döljs här.
-      // 'measure-' + 'figur-etikett' = Mät/Rita-figuren (punkter, linje, yta, etikett). Utan dem döljs figuren i körvyn
-      // (synlig i källan, osynlig på skärmen — testselens skärmbild avslöjade det).
-      const KEEP_PREFIX = ['line-', 'lines-korvy-', 'zone-', 'zones-korvy-', 'eternitytree', 'maskin-', 'gps-', 'markers-', 'tma-roads-', 'drawing-', 'skotar-hogar-', 'skotar-nara-', 'hyttspar-', 'trakt-', 'grans-', 'yta-nr-', 'measure-', 'figur-etikett', 'omtrakten-', 'skotar-avlagg-', 'larm-', 'klart-'];
-      for (const l of allLayers) {
-        // Fastighetsgränsen (Vidas rågång trakt-ragang-* och Lantmäteri-paret wms-layer-fastighetsgranser*) hör till lagret "Fastighetsgränser", inte till körvyns
-        // whitelist: släckt lager = vanlig karta också i körvyn. Synligheten sätts av lagereffekterna, som inte rörs av att körvyn öppnas.
-        if (l.id.startsWith('trakt-ragang-') || l.id.startsWith('wms-layer-fastighetsgranser')) continue;
-        // wms-layer-*: DEFERAS. Den kurerade skyddsmängden lämnas ORÖRD här och tänds av defer-
-        // effekten en knapp EFTER öppning → basen (LM nedtonad) + symboler laddar okonkurrerat →
-        // snabb start. Övriga WMS → av (ren tyst vy). Återställs på utträde via korvyPrevVisRef
-        // → planeringsvyns overlay-val rörs INTE.
-        if (l.id.startsWith('wms-layer-')) {
-          const overlayId = l.id.replace('wms-layer-', '');
-          if (KORVY_SKYDDSLAGER.has(overlayId)) continue;  // kurerad → defer-effekten sköter den
-          try { map.setLayoutProperty(l.id, 'visibility', 'none'); } catch {}
-          continue;
-        }
-        const keep = SHOW.has(l.id) || KEEP_PREFIX.some(pref => l.id.startsWith(pref));
-        try { map.setLayoutProperty(l.id, 'visibility', keep ? 'visible' : 'none'); } catch {}
-      }
-      // SKOTARKÖRVY (punkt 4): göm GALLRINGSZONER — de ändrar inte skotarens körning. Övriga zoner
-      // (RISA/blöt/kultur) + traktgräns/basvägar/faror/TMA visas som i skördarens körvy. GROT-högar
-      // (grot-source, ej whitelistad) + dokument (ej lager) är redan borta. Gallring-fyllningen bor i
-      // delade zone-fill → nolla dess opacity BARA för gallring; restore i else-grenen nedan.
-      if (skotarKorvy) {
-        for (const id of ['zone-outline-gallring', 'zone-outline-gallring-lov']) {
-          try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); } catch {}
-        }
-        try { if (map.getLayer('zone-fill')) map.setPaintProperty('zone-fill', 'fill-opacity', ['case', ['==', ['get', 'zoneType'], 'gallring'], 0, 0.2] as any); } catch {}
-      }
-    } else if (korvyPrevVisRef.current) {
-      // Restore
-      for (const [id, vis] of Object.entries(korvyPrevVisRef.current)) {
-        if (id.startsWith('trakt-ragang-') || id.startsWith('wms-layer-fastighetsgranser')) continue;   // lagret "Fastighetsgränser" äger sin synlighet (även om det slagits av/på i körvyn)
-        try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis); } catch {}
-      }
-      // Återställ zone-fill-opaciteten (gallring-nollningen ovan) till originalet gallringCase(0.75, 0.2).
-      try { if (map.getLayer('zone-fill')) map.setPaintProperty('zone-fill', 'fill-opacity', ['case', ['==', ['get', 'zoneType'], 'gallring'], 0.75, 0.2] as any); } catch {}
-      // Bytte föraren kartlager MEDAN körvyn var igång (+ › Alla › Lager › Bakgrundskarta) är den sparade synligheten från körvyns start föråldrad: det valda lagret gäller.
-      for (const [kl, lagerId] of Object.entries(KARTLAGER_LAGER_ID)) {
-        try { if (map.getLayer(lagerId)) map.setLayoutProperty(lagerId, 'visibility', kl === korvyBasKarta ? 'visible' : 'none'); } catch {}
-      }
-      korvyPrevVisRef.current = null;
-    }
-    // DET FÖRAREN TÄNT I MENYN ÄR TÄNT PÅ KARTAN (Martin 2026-11-12, Oskars maskin: markfuktigheten kom inte upp och högarna försvann tills man släckte och tände).
-    // Whitelisten ovan släcker lager utan att titta på menyvalet; lagereffekterna (WMS, högar, GROT) körs därför om efteråt.
-    setLagerTick((t) => t + 1);
-  }, [korvyActive, skotarKorvy, mapLibreReady, korvyBasKarta]);
+  useKorvyIkonerOchWhitelist({ mapInstanceRef, mapLibreReady, korvyActive, skotarKorvy, korvyBasKarta, setLagerTick });
 
   // === RITAD: det femte kartlagret, ritat av appen ur laserdatan (lib/hooks/useRitadKarta) ===
   // Ligger EFTER körvyns whitelist så att dess synlighet sätts sist. Inget hämtas förrän Ritad väljs.
@@ -8382,38 +7342,7 @@ export default function PlannerPage() {
     objektId: valtObjekt?.id ?? null, skogPaint: ritadSkogPaint, egnaRingar: ritadEgnaRingar, punkt: ritadPunkt,
   });
 
-  // === KÖRVY: DEFERA skyddslagren — tänds en knapp EFTER öppning så basen (LM nedtonad) + symboler
-  // laddar OKONKURRERAT → snabb start. De 7 gov-WMS congestar annars mobil-uppkopplingen vid
-  // öppning. wms-proxyns timeout gör dem robusta om en server hänger (droppar snyggt, hänger ej).
-  useEffect(() => {
-    if (!korvyActive || !mapLibreReady) return;
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    const t = setTimeout(() => {
-      // Bara de lager föraren inte släckt på det här objektet (läses ur refen: valet kan ha ändrats under de 500 ms).
-      tillampaSkyddslager(map, skyddSlacktaRef.current);
-    }, 500);
-    return () => clearTimeout(t);
-  }, [korvyActive, mapLibreReady]);
-
-  // === Körvy-WMS cleanup: lm-skuggning-layer + sks-markfuktighet-layer är
-  // EXKLUSIVT till för körvy-läge. De skapas i immersion-setup med
-  // visibility 'none' men körvy-whitelist + restore-cykel kan lämna dem
-  // 'visible' om timing eller historik råkar fel. Effekten tvingar dem
-  // tillbaka till 'none' så snart korvyActive=false — inklusive vid initial
-  // mount (korvyActive false från start). Detta löser bugg där markfuktighet
-  // + Lantmäteriet-hillshade hängde kvar synliga i 2D-vyn och inte togglades
-  // av lager-menyn (som bara styr 'wms-layer-*'-prefix).
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    if (korvyActive) return; // körvy-läge hanterar dem själv via whitelist
-    for (const id of ['lm-skuggning-layer', 'sks-markfuktighet-layer']) {
-      if (map.getLayer(id)) {
-        try { map.setLayoutProperty(id, 'visibility', 'none'); } catch {}
-      }
-    }
-  }, [korvyActive, mapLibreReady]);
+  useKorvySkyddDefer({ mapInstanceRef, mapLibreReady, korvyActive, skyddSlacktaRef });
 
   // === TESTLÄGE (/maskin?som=…, bara admin): "Flytta mig hit" — tryck på kartan flyttar den visade maskinens position för hand ===
   // Skrivbordet har ingen riktig GPS (och testläget använder aldrig datorns): utan detta går körvyns larm inte att prova. Hubbens fixar rör inte
@@ -8686,6 +7615,7 @@ export default function PlannerPage() {
     ljudCtx: () => korvyAudioCtxRef.current,
     torr: !!testlage,   // testläget skriver inga kvittenser
     synlighet: () => ({ miniOppen: miniFonsterOppetRef.current, kartaIMini: miniOppenRef.current }),   // larm_visat: syntes larmet för föraren?
+    matDok: () => (miniOppenRef.current ? miniDokRef.current : (typeof document !== 'undefined' ? document : null)),   // dokumentet där larmet ritas: mäts efter ritningen
     maskinId: testlage?.maskinId ?? enhetMaskinId,   // sparas på varje visat larm (larm_visat)
   });
   // Vidas objekts stabila nycklar (samma index som larmets `vida:<lager>:<index>`): fotona i larmkortet hämtas under dem.
@@ -8717,41 +7647,8 @@ export default function PlannerPage() {
     svgToLatLon,
   });
 
-  // ── MINIKARTAN (Martin 2026-11-30): ett litet flytande fönster ovanpå Dasa/Opti med DEN RIKTIGA kartan i (lib/minikarta/pipKarta). Bara H8E -26 tills vidare (lib/minikarta/pa).
-  // Kartan följer maskinen och går tillbaka till den efter en nypzoom; raden överst är räknarna; kanten blinkar vid fara/kultur/hänsyn/gräns (lib/minikarta/varning).
-  const miniMaskinId = testlage?.maskinId ?? enhetMaskinId;
-  const miniGranser = useMemo(() => [
-    ...traktdelDelar.map((d: any) => d.ringLatLon as { lat: number; lon: number }[]),
-    ...markers.filter((m: any) => m.isLine && m.lineType === 'boundary' && m.path?.length > 2).map((m: any) => m.path.map((p: any) => svgToLatLon(p.x, p.y)) as { lat: number; lon: number }[]),
-  ], [traktdelDelar, markers]); // eslint-disable-line react-hooks/exhaustive-deps
-  const aterFoljKarta = () => {
-    const map = mapInstanceRef.current;
-    const pos = gps.pos();
-    if (!map || !pos) return;
-    setKorvyFollowPaused(false);
-    const zoom = korvyProximityZoom(korvyNextItemsRef.current[0]?.dist ?? null, korvyGrundzoomRef.current);
-    korvyZoomRef.current = zoom;
-    map.easeTo({ center: [pos.lon, pos.lat], zoom, bearing: liveKartBearing(), padding: { top: (map.getContainer()?.clientHeight || 800) * dotPadFrac(), bottom: 0, left: 0, right: 0 }, duration: 500 });
-  };
-  const mini = useMinikarta({
-    tillatet: !!(maskinlage || maskinSomParam),
-    testlage: !!testlage,   // admin som maskin (/maskin?som=): minikartan går att prova som valfri maskin
-    maskinId: miniMaskinId,
-    karta: () => mapInstanceRef.current,
-    mapLibreReady,
-    korvyActive: !!(korvyActive && valtObjekt),
-    gps,
-    larmNu: larm.larmNu,
-    granser: miniGranser,
-    aterFolj: aterFoljKarta,
-    tillStora: () => { setMaskinMenyOppen(false); aterFoljKarta(); },   // kartan flyttades till stora fönstret (knappen i minifönstrets rad)
-    borjadeKora: () => { stangTraktKort(); setMarkerMenuOpen(null); },   // kortet i minifönstret skymmer kartan när maskinen rör sig
-    flagga: miniOppenRef,
-    fonsterOppet: miniFonsterOppetRef,
-    tjocklek: korspTjEff,
-  });
-  // Kort (tryck på en symbol eller yta) ritas i det fönster föraren tittar på: minifönstret när det är öppet, annars som vanligt.
-  const kortPortal = (n: React.ReactNode): React.ReactNode => (mini.kartaIMini && mini.handtag ? createPortal(n, mini.handtag.doc.body) : n);
+  const { mini, kortPortal } = useMinikartaKoppling({ testlage, enhetMaskinId, maskinSomParam, maskinlage, mapInstanceRef, mapLibreReady, korvyActive, valtObjekt, gps, larm, traktdelDelar, markers, svgToLatLon, aterFoljKarta, setMaskinMenyOppen, stangTraktKort, setMarkerMenuOpen, miniOppenRef, miniFonsterOppetRef, korspTjEff });
+  miniDokRef.current = mini.handtag?.doc ?? null;
 
   // === GPS-PRICK på kartan (Apple Maps-stil) — WebGL circle-layers ===
   // Skapar source/layers vid första GPS-fix om de saknas. Uppdaterar data vid varje
@@ -9320,42 +8217,7 @@ export default function PlannerPage() {
     return () => { avbruten = true; };
   }, [valtObjekt?.id, mapLibreReady]);
 
-  // PLANERINGSVYNS hyttspår: synliga NÄR objekt valt OCH ej i körvy (körvyn har egen visning + whitelisten
-  // döljer planspar-* ändå). Togglas vid körvy-in/ut och objektbyte.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    for (const roll of ['skordare', 'skotare'] as const) {
-      const visa = !korvyActive && !!valtObjekt?.id && planSparPa(overlays, roll);
-      for (const suff of ['casing', 'line'] as const) {
-        try { if (map.getLayer(`planspar-${roll}-${suff}`)) map.setLayoutProperty(`planspar-${roll}-${suff}`, 'visibility', visa ? 'visible' : 'none'); } catch { /* */ }
-      }
-    }
-    // Mittlinjen (skotaren har kört här) syns när både skördarens och skotarens spår är påslagna.
-    const visaMitt = !korvyActive && !!valtObjekt?.id && planSparPa(overlays, 'skordare') && planSparPa(overlays, 'skotare');
-    try { if (map.getLayer('planspar-skordare-mitt')) map.setLayoutProperty('planspar-skordare-mitt', 'visibility', visaMitt ? 'visible' : 'none'); } catch { /* */ }
-  }, [korvyActive, valtObjekt?.id, mapLibreReady, (overlays as any)[PLANSPAR_NYCKEL.skordare], (overlays as any)[PLANSPAR_NYCKEL.skotare]]);
-
-  // KÖRVYNS ABSOLUTA rollfärger: eget-spårets (egen + hist) färg = FÖRARENS roll, andras-spårets färg =
-  // MOTPARTENS roll — skotare turkos, skördare lila, SAMMA i båda körvyerna oberoende av vem som kör.
-  // Eget/andras skiljs på OPACITET för SKOTAREN (egen/hist 0.95, andras 0.55), aldrig på färg. SKÖRDAREN är alltid full (sparStil).
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const satt = (lager: string, prop: string, v: any) => { try { if (map.getLayer(lager)) map.setPaintProperty(lager, prop, v); } catch { /* */ } };
-    // Stilen ur lib/sparStil kartSpar: bara skördarens stråk ritas (lila, alltid tydligt); skotaren syns som vit mittlinje (*-mitt). Tidigare dagar bleknar med åldern.
-    // Skotarläget: skördarens stråk lite svagare (skotarlageSpar under kartSpar). Stråken ligger under basvägen (lib/lagerOrdning).
-    const stila = (namn: string, roll: 'skordare' | 'skotare', art: 'egen' | 'hist' | 'andras') => {
-      const s = kartSpar(art, skotarKorvy, korspTjEff);
-      satt(`${namn}-line`, 'line-color', s.farg); satt(`${namn}-line`, 'line-width', s.bredd); satt(`${namn}-line`, 'line-opacity', s.opacitet);
-      satt(`${namn}-line`, 'line-dasharray', s.streck ? [...s.streck] : null);
-      satt(`${namn}-casing`, 'line-color', s.kantFarg); satt(`${namn}-casing`, 'line-width', s.kantBredd); satt(`${namn}-casing`, 'line-opacity', s.kantOpacitet); satt(`${namn}-casing`, 'line-blur', s.kantSudd);
-    };
-    if (hyttRoll) { stila('hyttspar-egen', hyttRoll, 'egen'); stila('hyttspar-hist', hyttRoll, 'hist'); }
-    if (andrasRoll) stila('hyttspar-andras', andrasRoll, 'andras');
-    // Den vita mittlinjen är skotarens spår → följer skotarens tjocklek (Mellan = som förut).
-    for (const namn of ['hyttspar-egen', 'hyttspar-hist', 'hyttspar-andras']) satt(`${namn}-mitt`, 'line-width', mittBredd(korspTjEff));
-  }, [hyttRoll, andrasRoll, mapLibreReady, korvyActive, skotarKorvy, korspTjEff?.skordare, korspTjEff?.skotare]);
+  usePlanSparLager({ mapInstanceRef, mapLibreReady, korvyActive, skotarKorvy, valtObjekt, overlays, hyttRoll, andrasRoll, korspTjEff });
 
   // DET SOM ÄR KLART BLIR GRÅTT (Kartan lugnare, lib/kartKlart). Bara status som redan finns:
   //  • skotad yta  = skotning_uttag.polygon_coords (Markera utkört) → grå yta under allt annat (data här, utseende i lagren klart-yta-*)
@@ -9384,202 +8246,16 @@ export default function PlannerPage() {
 
   // Skotarkörvyns hög-prickar matas efter useSkotarLass (de behöver lassen) — se "HÖGARNA I SKOTARLÄGET".
 
-  // === Körvy-lager-toggles: hyttspår (Mitt spår + andras spår) ===
-  // KEEP_PREFIX-whitelisten tänder alla hyttspar-* när körvyn aktiveras; dessa toggles släcker
-  // igen per enhet. korvyBasKarta i deps → applicera OM efter att whitelisten kört (körs efter
-  // den i filordningen → vinner). Utanför körvyn hålls de släckta (planeringsvyn ritar planspår).
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const mitt = (overlays.mittSpar && korvyActive) ? 'visible' : 'none';
-    const andras = (overlays.andrasSpar && korvyActive) ? 'visible' : 'none';
-    for (const id of ['hyttspar-egen-casing', 'hyttspar-egen-line', 'hyttspar-hist-casing', 'hyttspar-hist-line']) {
-      try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', mitt); } catch { /* */ }
-    }
-    for (const id of ['hyttspar-andras-casing', 'hyttspar-andras-line']) {
-      try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', andras); } catch { /* */ }
-    }
-    // Mittlinjen (skotaren har kört här) bygger på båda maskinernas spår → syns när båda är påslagna.
-    const mittlinje = mitt === 'visible' && andras === 'visible' ? 'visible' : 'none';
-    for (const id of ['hyttspar-egen-mitt', 'hyttspar-hist-mitt', 'hyttspar-andras-mitt']) {
-      try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', mittlinje); } catch { /* */ }
-    }
-  }, [overlays.mittSpar, overlays.andrasSpar, korvyActive, korvyBasKarta, skotarKorvy, mapLibreReady]);
+  useKorvyLagerSynlighet({ mapInstanceRef, mapLibreReady, korvyActive, skotarKorvy, korvyBasKarta, overlays });
 
-  // (Tryck-på-stråk för att "välja stråk" borttaget tillsammans med autopanelen — högarna +
-  // hög-tryck-popupen är enda vägen; inget stråk-val, ingen emfas.)
-
-  // === KÖRVY: visibility-toggle för alla immersion-layers + markers-layer alignment ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const vis = korvyActive ? 'visible' : 'none';
-    // Skenet ska ligga UNDER väglagren även om det skapades innan de fanns (ordningen avgörs här, vid varje körvy-växling).
-    try {
-      const forsta = forstaVagLagerId(map.getStyle().layers.map((l: any) => l.id));
-      if (map.getLayer(BASVAG_SKEN_ID) && forsta && forsta !== BASVAG_SKEN_ID) map.moveLayer(BASVAG_SKEN_ID, forsta);
-    } catch {}
-    // Maskinen är EN pil (maskin-symbol). Käglan, strecket framåt (gps-cone-fill) och pricken (maskin-ring/-halo) tänds aldrig längre.
-    const layers = [BASVAG_SKEN_ID, 'maskin-symbol', 'bg-korvy', 'hillshade-korvy'];
-    for (const id of ['gps-cone-fill', 'maskin-halo', 'maskin-ring']) { try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); } catch {} }
-    for (const id of layers) {
-      try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis); } catch {}
-    }
-    // Symbolerna är alltid billboards ('viewport'): raka mot skärmen, aldrig på sniskan eller roterade med kartan. Layer-definitionen (rad ~993-1013) lämnas orörd.
-    // Edge-case: om markers-layer ännu inte finns (icons laddas async i marker-symbol-
-    // setupen) hoppas toggle över — körvy fortsätter med viewport-default tills layern
-    // dyker upp och nästa korvyActive-flip applicerar map-alignment.
-    try {
-      if (map.getLayer('markers-layer')) {
-        const align = 'viewport';   // RAKA symboler överallt (Martin 2026-11-19): 'map' lade dem på sniskan i 3D och snurrade dem med kartan
-        map.setLayoutProperty('markers-layer', 'icon-pitch-alignment', align);
-        map.setLayoutProperty('markers-layer', 'icon-rotation-alignment', align);
-      }
-    } catch (e) { console.error('[Körvy] alignment-toggle failed:', e); }
-    return () => {
-      // Återställ till planeringsvyns default vid effekt-rerun + komponent-unmount.
-      try {
-        if (map.getLayer('markers-layer')) {
-          map.setLayoutProperty('markers-layer', 'icon-pitch-alignment', 'viewport');
-          map.setLayoutProperty('markers-layer', 'icon-rotation-alignment', 'viewport');
-        }
-      } catch {}
-    };
-  }, [korvyActive, mapLibreReady]);
-
-  // === KÖRVY: platt mark + låg maxPitch (STEG 1) ===
-  // Körvy 2D ska kännas som en platt, lätt lutad bilkarta. Tidigare bumpades terräng-
-  // exaggeration till 1.8 + maxPitch 85 för en brant 3D-lutning (78°) — men det var
-  // 3D-terrängen som förvrängde stenmurar/markeringar. Nu: exaggeration 1.0 (naturlig,
-  // oförvrängd mark) och maxPitch 60 (den lätta 28°-lutningen behöver ingen brant tilt).
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    try {
-      if (map.getSource('terrain-dem')) {
-        map.setTerrain({ source: 'terrain-dem', exaggeration: 1.0 } as any);
-      }
-    } catch (e) { console.error('[Körvy] setTerrain:', e); }
-    try {
-      if (typeof (map as any).setMaxPitch === 'function') {
-        (map as any).setMaxPitch(60);
-      }
-    } catch (e) { console.error('[Körvy] setMaxPitch:', e); }
-  }, [korvyActive, mapLibreReady]);
-
-  // === KÖRVY: fällningscirkeln (30 m runt skördaren) — syns BARA när något skyddsvärt eller en fastighetsgräns ligger inom 30 m, i gruppens färg ===
-  // Skotarläget har ingen cirkel. Orsaken (objektet som ger färgen) lyser upp i larm-fall-lagren. Tyst: inget ljud, inget kort.
-  useGpsEffekt(gps, mt('fallning', () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const pos = gps.pos() as any;
-    try {
-      // CIRKELN SYNS BARA NÄR DEN GÄLLER (Martin 2026-11-16): något skyddsvärt (fara, kultur, natur) eller en fastighetsgräns inom 30 m.
-      // Förut låg den alltid kvar, svag och vit – en cirkel som alltid är där slutar man se. Bara skördaren (skotaren har ingen).
-      const visa = korvyActive && !skotarKorvy && pos && pos.lat != null && pos.lon != null && (!!fall.grupp || !!fgFall);
-      const src = map.getSource('gps-radie-source') as any;
-      if (src) {
-        src.setData(visa
-          ? { type: 'FeatureCollection', features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: circlePolygon(pos.lat, pos.lon, FALLNING_M, 48) } }] }
-          : { type: 'FeatureCollection', features: [] });
-      }
-      if (map.getLayer('gps-radie-line')) {
-        for (const [k, v] of Object.entries(!fall.grupp && fgFall ? fastighetsCirkelPaint(!!visa) : fallningCirkelPaint(fall, !!visa))) map.setPaintProperty('gps-radie-line', k, v);
-      }
-      const fsrc = map.getSource(FALL_KALLA) as any;
-      if (fsrc) fsrc.setData(fallningOrsakData(fall, !!visa));
-    } catch (e) { console.error('[Körvy] fällningscirkel update:', e); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [korvyActive, skotarKorvy, mapLibreReady, fall, fgFall]);
-
-  // === KÖRVY: larmets ringar på kartan (gruppens färg) ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const src = map.getSource('larm-ring-source') as any;
-    if (!src) return;
-    try {
-      src.setData({
-        type: 'FeatureCollection',
-        features: korvyActive
-          ? larm.ringar.filter((r) => r.geometri).map((r) => ({ type: 'Feature' as const, properties: { id: r.id, farg: r.farg, steg: r.steg, grupp: r.grupp, roll: r.roll }, geometry: r.geometri as any }))
-          : [],
-      });
-    } catch (e) { console.error('[Körvy] larm-ring update:', e); }
-  }, [larm.ringar, korvyActive, mapLibreReady]);
-
-  // === KÖRVY: pulsen på det stora larmets objekt. Datan (geometrin) skrivs när den ändrats; andningen sköts av kartans övergångar (lib/larm/pulsDrivning: två skrivningar per period, ingen klocka). ===
-  const pulsNu = korvyActive ? (larm.puls ?? ytaPuls) : null;
-  const pulsSkrivenRef = useRef<{ src: any; sig: string } | null>(null);
-  useGpsEffekt(gps, () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const src = map.getSource(PULS_KALLA) as any;
-    if (!src) return;
-    const pos = gps.pos();
-    // En linje klipps till sträckan närmast maskinen (ändras med positionen); en yta eller punkt är densamma — den skrivs inte om vid varje position.
-    const data = pulsData(pulsNu, pos);
-    const sig = JSON.stringify(data);
-    const senast = pulsSkrivenRef.current;
-    if (senast && senast.src === src && senast.sig === sig) return;
-    try { src.setData(data); pulsSkrivenRef.current = { src, sig }; } catch (e) { console.error('[Körvy] larm-puls update:', e); }
-  }, [larm.puls, ytaPuls, korvyActive, mapLibreReady]);
-  const pulsPa = !!pulsNu;
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !pulsPa) return;
-    const minskad = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (minskad) {   // stilla på mitten (som förut: pulsFas ger 0,5)
-      for (const [lager, egenskaper] of Object.entries(pulsPaint(pulsFas(Date.now(), true)))) {
-        if (!map.getLayer(lager)) continue;
-        for (const [k, v] of Object.entries(egenskaper)) { try { map.setPaintProperty(lager, k, v); } catch { /* lagret kan vara på väg bort */ } }
-      }
-      return;
-    }
-    const drivning = new PulsDrivning(map as any);
-    drivning.start();
-    return () => drivning.stop();
-  }, [pulsPa, mapLibreReady]);
-
-  // === KÖRVY: uppdatera maskin-source (Point + heading) vid varje tick ===
-  useGpsEffekt(gps, mt('maskinPunkt', () => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady || !korvyActive) return;
-    const pos = gps.pos() as any;
-    if (!pos || pos.lat == null || pos.lon == null) return;
-    try {
-      const src = map.getSource('maskin-source') as any;
-      if (!src) return;
-      src.setData({
-        type: 'FeatureCollection',
-        features: [{
-          type: 'Feature' as const,
-          properties: { heading: liveKorvyHeading(), lage: maskinPilLage({ farsk: gpsFixFarsk || !!testlage, noggrannhetM: testlage ? null : gps.noggrannhet() }) },
-          geometry: { type: 'Point' as const, coordinates: [pos.lon, pos.lat] },
-        }],
-      });
-    } catch (e) { console.error('[Körvy] maskin-source update:', e); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [korvyActive, mapLibreReady, gpsFixFarsk, testlage, gpsKallaTyp, serialGpsAktiv, maskinlage, kartlageEff, kartRoterar, deviceHeading]);
+  useKorvyLarmKarta({ mapInstanceRef, mapLibreReady, gps, korvyActive, skotarKorvy, fall, fgFall, larm, ytaPuls, circlePolygon, liveKorvyHeading, gpsFixFarsk, testlage, gpsKallaTyp, serialGpsAktiv, maskinlage, kartlageEff, kartRoterar, deviceHeading });
 
   // BATTERI: gps-halons puls-rAF-loop BORTTAGEN. Den körde alltid (båda vyer, gejtad bara på
   // mapLibreReady) och tvingade MapLibre-repaint 30 ggr/sek KONTINUERLIGT — även i stilla
   // planeringsvy. Halon är nu STATISK (radie/opacitet i gps-halo-lagrets paint-definition). Ingen
   // kontinuerlig repaint. (Körvy-markörens maskin-halo var redan statisk skugga.)
 
-  // 5) Visa/dölj Körvy-labels (typ + avstånd) på markeringar inom 200m + lines emphasis
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    try {
-      if (map.getLayer('markers-korvy-label')) {
-        map.setLayoutProperty('markers-korvy-label', 'visibility', korvyActive ? 'visible' : 'none');
-      }
-      if (map.getLayer('lines-korvy-emphasis')) {
-        map.setLayoutProperty('lines-korvy-emphasis', 'visibility', korvyActive ? 'visible' : 'none');
-      }
-    } catch { /* layer not ready */ }
-  }, [korvyActive, mapLibreReady]);
+  useKorvyEtiketter({ mapInstanceRef, mapLibreReady, korvyActive });
 
   // 2c) Visa/dölj markers-layer beroende på visibleLayers.symbols
   useEffect(() => {
@@ -12900,7 +11576,7 @@ export default function PlannerPage() {
         />, mini.handtag.rad)}
       {mini.kartaIMini && mini.handtag && createPortal(
         <>
-          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} faraPagar={mini.faraPagar || larm.faraYtaInne} />
+          <MiniVarning handelse={mini.varning?.h ?? null} nyckel={mini.varning?.nyckel ?? 0} onSlut={mini.nollaVarning} />
           {!harGpsPos && <MiniIngenPosition />}
           <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
             <MiniLarm
@@ -12913,6 +11589,8 @@ export default function PlannerPage() {
             />
           </LarmAvstandContext.Provider>
         </>, mini.handtag.over)}
+      {/* LARMRAMEN i minifönstret: en lugn, fast ram runt HELA fönstret (också räknarraden) i larmets färg — fara så länge maskinen är nära, övrigt tills Uppfattat (Martin 2026-12-14). Portalad till fönstrets body. */}
+      {mini.kartaIMini && mini.handtag && (() => { const f = larmRamFarg(korvyActive ? larm.kort : null, !!larm.settRad && !!larm.kort && larm.settRad.id === larm.kort.id, korvyActive && larm.faraYtaInne); return f ? createPortal(<LarmRam farg={f} />, mini.handtag.doc.body) : null; })()}
       {/* Fönstret stängdes av en omladdning (eller krysset): det går inte att öppna igen utan ett tryck — här är trycket. */}
       {mini.mojlig && mini.oppnaIgen && !mini.handtag && korvyActive && valtObjekt && (
         <button type="button" data-testid="oppna-minikartan-igen" className="press-scale glas" onClick={() => { void mini.oppna(); }}
@@ -12921,22 +11599,11 @@ export default function PlannerPage() {
         </button>
       )}
 
-      {/* Maskinlådan: hem-knappen i maskinläge. Länkar till /planering stänger bara lådan (Inställningar öppnar arket). */}
-      {maskinlage && (maskinMenyOppen || maskinMenyBegard) && (
-        <MaskinMeny
-          maskinNamn={startMaskinNamn}
-          objektNamn={valtObjekt?.namn ?? null}
-          onBytObjekt={tillObjektlistan}
-          onStang={() => setMaskinMenyOppen(false)}
-          onSammaSida={(href) => { if (href.includes('installningar=1')) { setActiveCategory('settings'); setMenuOpen(true); } }}
-          minikarta={mini.mojlig && korvyActive && valtObjekt ? {
-            oppen: mini.oppen, lage: mini.lage,
-            onOppna: () => { void mini.oppna(); setMaskinMenyOppen(false); },   // oppna() anropas direkt ur trycket (Chrome kräver det)
-            onStang: () => { mini.stang(); },
-            onLage: mini.sattLage,
-          } : undefined}
-        />
-      )}
+      <MaskinLada
+        maskinlage={maskinlage} maskinMenyOppen={maskinMenyOppen} maskinMenyBegard={maskinMenyBegard} startMaskinNamn={startMaskinNamn}
+        valtObjekt={valtObjekt} tillObjektlistan={tillObjektlistan} setMaskinMenyOppen={setMaskinMenyOppen}
+        setActiveCategory={setActiveCategory} setMenuOpen={setMenuOpen} mini={mini} korvyActive={korvyActive}
+      />
 
       {/* === MINIMAL HEADER === */}
       {true && (
@@ -14047,240 +12714,43 @@ export default function PlannerPage() {
              Krymper/försvinner vid Sett/passerad. Faror: blink + skärmkant-glöd + tre pip. RÖR EJ skotarkörvyn. === */}
       {/* ═══ SKOTARLÄGE: lassrapportering. Allt nedan finns bara för skotare med vald maskin (skotarLassAktiv) — skördarvyn och planeringen rörs inte. ═══ */}
       {skotarKorvy && skotarVader.kort && <MorgonKortVy kort={skotarVader.kort} onOk={skotarVader.stangKort} />}
-      {skotarLassAktiv && (() => {
-        const sl = skotarLass;
-        const andraLass = sl.andraLass;   // utkastet eller det sparade lass som lasskortet visar
-        const dagens = sl.idag.lass;   // den egna maskinens lass i dag (kvar och Trakten: skotat X av Y gäller hela trakten)
-        return (
-          <>
-            {/* Målbilden för avlägget: en rad BREDVID registreringen. Den visas FÖRE första lasset — när maskinen kommer in i ett avläggs zon (samma 50 m som knappen "Lossa") och trakten
-                inte har något lass än — och bara när inget lasskort eller annat ark ligger nertill. Lasskortet vinner alltid platsen; första gången det öppnas förbrukar det målbilden på trakten. */}
-            <AvlaggForstaLasset
-              objektId={valtObjekt?.id ?? ''} roll="skotare"
-              kortVisas={!!sl.andra}
-              ledigt={avlaggsradLedig({ ledigtUtanInstruktion: !sl.andra && !sl.nyttAvlagg && !skotarKvarOppet && !skotarFardigOppet, instruktionVantar: inst.vantar })}
-              forstaLasset={!!valtObjekt?.id && !!skotarMaskinId && arForstaLassetPaTrakten(sl.lass, '', valtObjekt.id, skotarMaskinId)}
-              gps={gps}
-              avlagg={sl.avlagg}
-            />
-            {!sl.andra && sl.nyttAvlagg && (
-              <NyttAvlaggKort fraga={sl.nyttAvlagg} nummer={nastaEgnaNummer(sl.avlagg)} onSvar={sl.svaraNyttAvlagg} />
-            )}
-            {/* APPEN FRÅGAR ALDRIG: ett lass börjar bara med ett tryck. Knappen "Lossa · Avlägg 2" syns bara medan maskinen står i ett avläggs zon och försvinner när den kört därifrån.
-                Där inget avlägg finns: + › Registrera lass. */}
-            {sl.lossaKnapp && !sl.andra && !sl.nyttAvlagg && !skotarKvarOppet && !skotarFardigOppet && (
-              <LossaKnapp avlagg={sl.lossaKnapp} val={sl.lossaVal} vidTryck={sl.lossaVidAvlagg} />
-            )}
-            {sl.andra && andraLass && (
-              <AndraLassArk
-                lass={andraLass} delNr={sl.andra.delNr} utkast={sl.utkast?.id === andraLass.id} avlagg={sl.avlagg} valbara={sl.valbara} alla={sl.allaSortiment} onLasOm={sl.lasOmSortiment}
-                onRad={(rad, delta) => sl.andraRad(sl.andra!.delNr, rad, delta)}
-                onAvlagg={(a) => sl.valjAvlagg(andraLass.id, sl.andra!.delNr, a)}
-                onBreddat={(b) => sl.valjBreddat(andraLass.id, b)}
-                onKlar={() => sl.stangAndra(true)}
-                onAvbryt={sl.avbrytAndra}
-                onTaBort={() => sl.strykLass(andraLass.id)}
-              />
-            )}
-            {skotarKvarOppet && sl.kvar && sl.sammanfattning && (
-              <KvarArk
-                kvar={sl.kvar} sammanfattning={sl.sammanfattning} dagens={dagens} idagText={sl.idag.text} vantande={sl.vantande}
-                onLass={(l) => { setSkotarKvarOppet(false); sl.oppnaAndra(l.id); }}
-                onLaggTill={() => { setSkotarKvarOppet(false); sl.laggTillLass(); }}
-                onStang={() => setSkotarKvarOppet(false)}
-              />
-            )}
-            {skotarFardigOppet && (
-              <FardigskotadKort
-                kontroll={sl.kvar ? farduskotatKontroll(sl.kvar) : null}
-                ingetSkordat={sl.ingetSkordat}
-                klar={!!(sl.avslut || sl.skotningAvslutad)}
-                onKarta={() => setSkotarFardigOppet(false)}
-                onBekrafta={() => { void sl.fardigskotad(); }}
-                onAvbryt={() => setSkotarFardigOppet(false)}
-              />
-            )}
-          </>
-        );
-      })()}
+      <KorvyLass
+        skotarLassAktiv={skotarLassAktiv} skotarLass={skotarLass} valtObjekt={valtObjekt} skotarMaskinId={skotarMaskinId ?? null}
+        skotarKvarOppet={skotarKvarOppet} skotarFardigOppet={skotarFardigOppet} inst={inst} gps={gps}
+        setSkotarKvarOppet={setSkotarKvarOppet} setSkotarFardigOppet={setSkotarFardigOppet}
+      />
 
-      {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. === */}
-      {korvyActive && vidaFel.fel && (
-        <VidaSaknasRad top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px)`} />
-      )}
-      {markSaknasVisas && (
-        <VidaSaknasRad
-          text={markeringarSaknasText(markers.length > 0)} testid="markeringar-saknas-rad"
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${vidaRadH}px)`}
-        />
-      )}
-      {korvyActive && nyttFran.rad && (
-        <NyttFranRad
-          text={nyttFran.rad.text} ton={nyttFran.rad.ton} antal={nyttFran.rad.antal} onTryck={nyttFran.tryck}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px)`}
-        />
-      )}
-      {korvyActive && larm.faraYtaInne && !mini.kartaIMini && <FaraYtaKant />}
-      {korvyActive && larm.kort && !inst.kort && (   // instruktionen har platsen (larmet är då sett och ingen Fara): larmkortet kommer tillbaka efter dess Sett
-        <LarmAvstandContext.Provider value={{ gps, hamta: larm.avstandNu }}>
-          <LarmKortVy
-            kort={larm.kort}
-            fler={larm.fler}
-            riktning={larm.kort.bearing != null ? korvyRiktning(larm.kort.bearing, korvyHeading) : null}
-            roll={malbildRoll}
-            onVisaMalbild={setLarmMalbildOppen}
-            foton={larmFotonFor(larm.kort.id)}
-            top={`calc(${larmTopBas} + ${instruktionerAktiv && besokKortSynligt ? besokKortHojd + AVSTAND.s : 0}px)`}
-          />
-        </LarmAvstandContext.Provider>
-      )}
-      {/* PRODUKTION — namnet i pillen (maskinläget): ringen, klar-dagen, bara det som avviker, Detaljer. */}
-      {produktionOppen && produktionKan && valtObjekt && (() => {
-        const typ = valtObjekt.typ === 'gallring' ? 'Gallring' : valtObjekt.typ === 'slutavverkning' ? 'Slutavverkning' : (objektHuvudtyp(valtObjekt) ? typLabel(objektHuvudtyp(valtObjekt)) : (valtObjekt.typ || ''));
-        const maskin = besokMaskinId ? (massaMaskinNamn[besokMaskinId] || '') : '';
-        const undertitel = [valtObjekt.namn, maskin].filter(Boolean).join(' · ');
-        const stang = () => setProduktionOppen(false);
-        if (skotarLassAktiv && skotarLass.kvar && skotarLass.sammanfattning) {
-          const dag = lokaltDatumStockholm(serverNu());
-          const mid = skotarMaskinId ?? '';
-          const avlaggRader = skotarLass.avlagg
-            .map((a) => ({ a, s: skotatTillAvlagg(skotarLass.lass, a.id) }))
-            .filter((x) => x.s.m3 > 0)
-            .sort((x, y) => y.s.m3 - x.s.m3)
-            .map((x) => ({ id: x.a.id, titel: `Avlägg ${x.a.nummer}`, under: `${x.s.antalLass} lass`, hoger: `${Math.round(x.s.m3).toLocaleString('sv-SE')} m³`, dampad: false }));
-          return <Produktion undertitel={undertitel} vy={skotareVy(skotarLass.kvar, skotarLass.sammanfattning)} onStang={stang}
-            detaljer={{
-              typ: 'skotare',
-              onOppna: () => { setProduktionOppen(false); setSkotarKvarOppet(true); },
-              hurGarDet: { lage: 'ok', idag: skotarSiffror(skotarLass.lass, mid, dag, dag), vecka: skotarSiffror(skotarLass.lass, mid, veckansMandag(dag), dag), not: 'Lassen du registrerat i appen' },
-              avlagg: avlaggRader,
-            }} />;
-        }
-        if (!framsteg) return null;
-        return <Produktion undertitel={undertitel} vy={skordareVy(framsteg, { typ, idag: lokaltDatumStockholm(serverNu()) })} onStang={stang}
-          detaljer={{
-            typ: 'skordare',
-            harNu: omradeNu ? {
-              namn: omradeNu.namn,
-              under: `${omradeNu.gallratHa.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} av ${omradeNu.arealHa.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha ${typ.toLowerCase() === 'gallring' ? 'gallrat' : 'avverkat'}`,
-              hogstubbar: raknareText(omradeNu.hogstubbar),
-              evighetstrad: raknareText(omradeNu.evighetstrad),
-            } : null,
-            omraden: omradeRader(framsteg, omradeNu?.id ?? null),
-            hurGarDet: (() => {
-              const sv = produktionSiffror.svar;
-              if (sv.lage === 'laser') return { lage: 'laser' as const };
-              if (sv.lage === 'fel') return { lage: 'fel' as const, onForsok: produktionSiffror.forsok };
-              const { idag: dag, prod, tid } = sv.data;
-              const prodIdag = prod.filter((r) => r.datum === dag);
-              return {
-                lage: 'ok' as const,
-                idag: siffraRader(summeraProduktion(prodIdag, tid ? tid.filter((r) => r.datum === dag) : null)),
-                vecka: siffraRader(summeraProduktion(prod, tid)),
-                not: farskText(prod),
-              };
-            })(),
-          }} />;
-      })()}
-      {/* MASSAVEDENS LÄNGD — arket bakom "Massa idag 4,5 m" i namnfältet (bara gallringsskördare i maskinläget). */}
-      {massaAktiv && massaArkOppet && (
-        <MassaArk rader={massaLangd.rader} fel={massaLangd.fel} idag={massaLangd.idag} jag={massaJag} maskinNamn={massaMaskinNamn}
-          onForsok={massaLangd.forsokIgen} onStang={() => setMassaArkOppet(false)} />
-      )}
-      {/* BESÖK PÅ TRAKTEN — orange kort högst upp i hytten tills Uppfattat (hooken useBesokHytt). Göms aldrig av ett larm: larmkortet flyttas ner under det. Lossningsflödet går före. */}
-      {instruktionerAktiv && besokKortSynligt && (
-        <BesokKortHytt
-          top={larm.kort ? `calc(${larmTopBas})` : instruktionTop}
-          onHojd={setBesokKortHojd}
-          besok={besokHytt.vantar[0]}
-          fler={besokHytt.vantar.length - 1}
-          sparar={besokHytt.sparar === besokHytt.vantar[0].id}
-          fel={besokHytt.fel}
-          onUppfattat={() => { void besokHytt.kvittera(besokHytt.vantar[0].id); }}
-        />
-      )}
-      {/* RISKERNA PÅ TRAKTEN — tills föraren tryckt "Jag har läst". Larm, lossning och besök går före; instruktionerna väntar på det. */}
-      {riskKortSynligt && riskKortData?.risker && (
-        <RiskKortHytt
-          risker={allvarliga(riskKortData.risker)}
-          top={instruktionTop}
-          sparar={riskKortSparar}
-          fel={riskKortFel}
-          onLast={() => {
-            if (!riskKortData.underlag) return;
-            setRiskKortFel(false); setRiskKortSparar(true);
-            void riskLast.kvittera(riskKortData.underlag, testlage?.maskinId ?? enhetMaskinId ?? null).then((ok) => { setRiskKortSparar(false); setRiskKortFel(!ok); });
-          }}
-        />
-      )}
-      {/* VÄDRET HAR SLAGIT OM — skördaren på morgonen, tills "Sett" eller en kontroll. Larm, lossning, besök och risker går före; instruktionerna väntar på det. */}
-      {vaderKortSynligt && vaderHytt.kort && (
-        <VaderKortHytt kort={vaderHytt.kort} top={instruktionTop} onSett={vaderHytt.sett} />
-      )}
-      {/* TILLÅT NOTISER: en gång vid start i maskinen, bara om Chrome inte frågat. Larm, besök och lossning går före. */}
-      <HyttNotisTillat aktiv={instruktionerAktiv && hyttNotiserPa} dolj={!!larm.kort || besokKortSynligt || lossningVisas || !!inst.kort || riskKortSynligt || vaderKortSynligt} top={instruktionTop} />
-      {korvyActive && inst.kort && (
-        <InstruktionKortVy
-          kort={inst.kort}
-          onSett={inst.settKort}
-          top={instruktionTop}
-        />
-      )}
-      {/* PÅMINNELSEN I YTAN: redan sedd instruktion + inne i ytan → pill (bricka + första punkten) en stund, sedan bara brickan; tryck = hela instruktionen utan Sett. */}
-      {korvyActive && inst.paminnelse && paminnelseOppen !== inst.paminnelse.nyckel && (
-        <YtaPaminnelseVy paminnelse={inst.paminnelse} top={instruktionTop} onTryck={() => setPaminnelseOppen(inst.paminnelse!.nyckel)} />
-      )}
-      {korvyActive && inst.paminnelse && paminnelseOppen === inst.paminnelse.nyckel && (
-        <InstruktionKortVy
-          kort={{ nyckel: inst.paminnelse.nyckel, namn: inst.paminnelse.namn, avlagg: inst.paminnelse.avlagg, instruktioner: inst.paminnelse.instruktioner, fler: 0, bricka: inst.paminnelse.bricka, typ: inst.paminnelse.typ, brickaGrupp: inst.paminnelse.brickaGrupp }}
-          utanSett={{ onStang: () => setPaminnelseOppen(null) }}
-          top={instruktionTop}
-        />
-      )}
-      {/* PASSAGE PÅ PLANERAD VÄG genom en förbjuden yta: inget larmkort, inget ljud, bara raden "Passage genom Hänsyn 6" (lib/larm/passage). Allt annat överst går före. */}
-      {korvyActive && larm.passage && !larm.kort && !inst.kort && !inst.paminnelse && !besokKortSynligt && !riskKortSynligt && !lossningVisas && (
-        <PassageRad passage={larm.passage} top={instruktionTop} />
-      )}
-      {korvyActive && grindKort && (
-        <GrindKortVy
-          kod={grindKort.kod}
-          symbol={<SymbolIkon typ={GRIND_TYP} storlek={52} />}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${larm.kort && !inst.kort ? 96 : 0}px + ${larmMalbild(inst.kort ? null : larm.kort) ? LARM_MALBILD_RAD_PX : 0}px + ${!inst.kort && larm.kort?.kommentarer.length ? LARM_KOMMENTAR_RAD_PX : 0}px)`}
-        />
-      )}
-      {larmKontrollSynlig && larmKontrollPunkt && (
-        <LarmKontrollKort
-          key={`${larmKontrollPunkt.lat},${larmKontrollPunkt.lng}`}
-          namn={larmKontrollPunkt.namn}
-          top={instruktionTop}
-          sparar={larmKontroll.sparar}
-          fel={larmKontroll.fel}
-          onJa={() => { void larmKontroll.svara(larmKontrollPunkt, 'ja', null); }}
-          onNej={(t) => { void larmKontroll.svara(larmKontrollPunkt, 'nej', t); }}
-          onInteNu={() => larmKontroll.avfarda(larmKontrollPunkt)}
-        />
-      )}
-      {korvyActive && !skotarKorvy && fgFall && !fall.grupp && !larm.kort && !inst.kort && !grindKort && !riskKortSynligt && (
-        <FastighetsgransKortVy
-          fall={fgFall}
-          gps={gps}
-          hamtaAvstand={() => (korvyActive && !skotarKorvy ? fastighetsFall(gps.pos(), ragang, FASTIGHET_FALL_M + 4)?.avstandM ?? null : null)}
-          onVisa={() => setLarmMalbildOppen('kant')}
-          top={`calc(env(safe-area-inset-top, 0px) + 12px + ${testlage ? TESTBANNER_HOJD_PX : 0}px + ${PILL_HOJD_PX}px + ${AVSTAND.s}px + ${radOverstPx}px + ${nyttRadH}px)`}
-        />
-      )}
-      {korvyActive && larm.settRad && (
-        <SettRad namn={larm.settRad.namn} farg={larm.settRad.farg} smal={screenSize.width < 640} onSett={larm.kvittera} />
-      )}
-      {larmMalbildOppen && (
-        <MalbildBlad
-          nyckel={larmMalbildOppen}
-          roll={malbildRoll}
-          onStang={() => setLarmMalbildOppen(null)}
-          // "✓ Sett" finns i bladet bara när larmet som bladet öppnades från är det som väntar på kvittering (samma knapp som raden längst ner).
-          onSett={larm.settRad && larm.kort && larm.settRad.id === larm.kort.id && larmMalbild(larm.kort) === larmMalbildOppen ? () => { larm.kvittera(); setLarmMalbildOppen(null); } : undefined}
-        />
-      )}
+      {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. ===
+          Raderna överst, fara-ytans kant och det stora larmkortet: components/maskin/KorvyKort (steg 3A, ordagrann flytt). === */}
+      <KorvyKortOverst
+        korvyActive={korvyActive} vidaFel={vidaFel} markSaknasVisas={markSaknasVisas} markers={markers} testlage={testlage} vidaRadH={vidaRadH}
+        radOverstPx={radOverstPx} nyttFran={nyttFran} larm={larm} inst={inst} mini={mini} gps={gps} korvyHeading={korvyHeading} korvyRiktning={korvyRiktning}
+        malbildRoll={malbildRoll} setLarmMalbildOppen={setLarmMalbildOppen} larmFotonFor={larmFotonFor} larmTopBas={larmTopBas}
+        instruktionerAktiv={instruktionerAktiv} besokKortSynligt={besokKortSynligt} besokKortHojd={besokKortHojd}
+      />
+      {/* PRODUKTION och MASSAVEDENS LÄNGD — arken bakom namnfältet i maskinläget: components/maskin/KorvyArk (steg 3B, ordagrann flytt). */}
+      <KorvyProduktionArk
+        produktionOppen={produktionOppen} produktionKan={produktionKan} valtObjekt={valtObjekt} besokMaskinId={besokMaskinId ?? null}
+        massaMaskinNamn={massaMaskinNamn} skotarLassAktiv={skotarLassAktiv} skotarLass={skotarLass} skotarMaskinId={skotarMaskinId ?? null}
+        framsteg={framsteg} omradeNu={omradeNu} produktionSiffror={produktionSiffror}
+        setProduktionOppen={setProduktionOppen} setSkotarKvarOppet={setSkotarKvarOppet}
+      />
+      <KorvyMassaArk
+        massaAktiv={massaAktiv} massaArkOppet={massaArkOppet} massaLangd={massaLangd} massaJag={massaJag}
+        massaMaskinNamn={massaMaskinNamn} setMassaArkOppet={setMassaArkOppet}
+      />
+      {/* BESÖK, RISKER, VÄDER, TILLÅT NOTISER, INSTRUKTION, PÅMINNELSE I YTAN, PASSAGE, GRIND, LARMPLATS-KONTROLL, FASTIGHETSGRÄNS, "SETT"-RADEN OCH MÅLBLADET —
+          flyttade ordagrant till components/maskin/KorvyKort (steg 3A). Ordningen i DOM är oförändrad. */}
+      <KorvyKortStapel
+        korvyActive={korvyActive} skotarKorvy={skotarKorvy} testlage={testlage} enhetMaskinId={enhetMaskinId} instruktionerAktiv={instruktionerAktiv}
+        hyttNotiserPa={hyttNotiserPa} lossningVisas={lossningVisas} gps={gps} larm={larm} inst={inst} fall={fall} fgFall={fgFall} ragang={ragang}
+        grindKort={grindKort} besokHytt={besokHytt} besokKortSynligt={besokKortSynligt} setBesokKortHojd={setBesokKortHojd} riskLast={riskLast}
+        riskKortData={riskKortData} riskKortSynligt={riskKortSynligt} riskKortSparar={riskKortSparar} riskKortFel={riskKortFel}
+        setRiskKortSparar={setRiskKortSparar} setRiskKortFel={setRiskKortFel} vaderHytt={vaderHytt} vaderKortSynligt={vaderKortSynligt}
+        larmKontroll={larmKontroll} larmKontrollSynlig={larmKontrollSynlig} larmKontrollPunkt={larmKontrollPunkt} paminnelseOppen={paminnelseOppen}
+        setPaminnelseOppen={setPaminnelseOppen} larmMalbildOppen={larmMalbildOppen} setLarmMalbildOppen={setLarmMalbildOppen} malbildRoll={malbildRoll}
+        larmTopBas={larmTopBas} instruktionTop={instruktionTop} radOverstPx={radOverstPx} nyttRadH={nyttRadH} screenSize={screenSize}
+      />
 
 
       {/* STEG 3 (förenklad): "Starta körning"-pill för förare med planerat objekt.

@@ -105,7 +105,6 @@ export function useMinikarta(inp: UseMinikartaIn) {
   const [oppnaIgen, setOppnaIgen] = useState(false);
   const [kartaStora, setKartaStora] = useState(false);   // kartan ligger i stora fönstret, minifönstret är bara raden
   const [varning, setVarning] = useState<{ h: VarnHandelse; nyckel: number } | null>(null);
-  const [faraPagar, setFaraPagar] = useState(false);
   const fonsterRef = useRef<MiniFonster | null>(null);
   const varnStateRef = useRef<VarnState>({});
   const nyckelRef = useRef(0);
@@ -129,13 +128,13 @@ export function useMinikarta(inp: UseMinikartaIn) {
         paOppnad: (h) => { if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = true; setKartaStora(false); setHandtag(h); setOppnaIgen(false); h.win.setTimeout(() => inpRef.current.aterFolj(), 350); },   // maskinen i mitten, minikartans egen zoom
         paStangd: (orsak: StangOrsak) => {
           if (inpRef.current.fonsterOppet) inpRef.current.fonsterOppet.current = false;
-          setKartaStora(false); setHandtag(null); setVarning(null); setFaraPagar(false);
+          setKartaStora(false); setHandtag(null); setVarning(null);
           if (orsak !== 'omladdning') setTimeout(() => inpRef.current.aterFolj(), 350);   // stora kartan tillbaka på maskinen med sin egen zoom
           varnStateRef.current = {};
           if (orsak === 'krysset' || orsak === 'omladdning' || orsak === 'kartan-borta') setOppnaIgen(true);
         },
         paKartaByte: (stora) => {
-          setKartaStora(stora); setVarning(null); setFaraPagar(false); varnStateRef.current = {};
+          setKartaStora(stora); setVarning(null); varnStateRef.current = {};
           // Kartan har bytt fönster: den följer maskinen med det fönstrets egen zoom (flaggan är redan satt, kartan omräknad).
           setTimeout(() => { if (stora) inpRef.current.tillStora(); else inpRef.current.aterFolj(); }, 350);
         },
@@ -175,8 +174,7 @@ export function useMinikarta(inp: UseMinikartaIn) {
     const larm = inpRef.current.larmNu();
     const v = stegaVarning(varnStateRef.current, varnKallor(pos, larm, inpRef.current.granser));
     varnStateRef.current = v.state;
-    // Faran inom 20 m pulserar tills den är passerad (egen, fortsatt puls); engångshändelsen för just den nivån behövs då inte.
-    setFaraPagar((f) => (f === v.faraPagar ? f : v.faraPagar));
+    // Faran inom larmavståndet har LarmRam (en fast ram, ingen blinkning); engångshändelsen för just den nivån behövs då inte.
     const engang = v.handelser.filter((x) => !(x.typ === 'fara' && x.niva === 2));
     if (engang.length) { const h = engang[0]; nyckelRef.current++; setVarning({ h, nyckel: nyckelRef.current }); loggaVarning(loggRef.current!, h); }
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,8 +183,8 @@ export function useMinikarta(inp: UseMinikartaIn) {
   // tar tillbaka det. Förarens zoom skrivs aldrig över av något som händer av sig själv.
 
   return useMemo(() => ({
-    mojlig, oppen: !!handtag, handtag, kartaStora, kartaIMini: !!handtag && !kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, nollaVarning, logg: loggRef.current,
-  }), [mojlig, handtag, kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, faraPagar, nollaVarning]);
+    mojlig, oppen: !!handtag, handtag, kartaStora, kartaIMini: !!handtag && !kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, nollaVarning, logg: loggRef.current,
+  }), [mojlig, handtag, kartaStora, lage, oppna, stang, taTillbaka, vaxlaKarta, sattLage, oppnaIgen, varning, nollaVarning]);
 }
 
 function loggaVarning(logg: Logg, h: VarnHandelse): void {

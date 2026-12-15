@@ -3,9 +3,8 @@
 //
 // Det som far ga sonder tyst:
 //  - Spara ar aktiv utan ton, typ, position - eller for en avvikelse utan foto,
-//  - sparordningen: bilden FORST, raden sedan, fotoraden SIST,
-//  - ett misslyckat steg stanger formularet eller tappar det man fyllt i,
-//  - "Forsok igen" laddar upp bilden eller skriver raden en gang till,
+//  - KÖN (2026-12-09): observationen och fotot laggs i egenkontrollens ko och arket stangs direkt - aven utan tackning,
+//    raden forst och fotot sedan, och ett foto som inte kom fram vantar i kon i stallet for att forsvinna,
 //  - traffytorna krymper under 52 (handske, skakande maskin),
 //  - borttagningen sker utan bekraftelse, eller bekraftelsen blir en dialog ovanpa arket,
 //  - confirm()/alert() anropas.
@@ -26,6 +25,7 @@ vi.mock('@/lib/egenkontroll', async (orig) => {
     laggTillFoto: vi.fn(async () => { anrop.push('laggTillFoto'); return {}; }),
   };
 });
+vi.mock('@/lib/egenkontrollKoKopplad', async () => (await import('@/lib/testStod/egenkontrollKoTest')).egenkontrollKoMock());
 vi.mock('@/lib/egenkontrollfoto', async (orig) => {
   const verklig = await orig<typeof import('@/lib/egenkontrollfoto')>();
   return {
@@ -37,6 +37,7 @@ vi.mock('@/lib/egenkontrollfoto', async (orig) => {
 
 import * as db from '@/lib/egenkontroll';
 import * as foto from '@/lib/egenkontrollfoto';
+import { egenkontrollKoPoster } from '@/lib/egenkontrollKoKopplad';
 import ObservationSheet from './ObservationSheet';
 import type { LevandePosition } from './useMinPosition';
 
@@ -208,14 +209,15 @@ describe('Spara - vad som kravs', () => {
   });
 });
 
-describe('Spara - ordningen och felen', () => {
-  it('BILDEN FORST, raden sedan, fotoraden SIST', async () => {
+describe('Spara - kön (2026-12-09)', () => {
+  it('raden forst, sedan bilden och fotoraden - och arket stangs', async () => {
     const props = await montera();
     await valj('Avvikelse', 'Körspår');
     await taFoto();
     await klick(sparaKnapp());
-    expect(anrop).toEqual(['laddaUppFoto', 'skapaObservation', 'laggTillFoto']);
+    expect(anrop).toEqual(['skapaObservation', 'laddaUppFoto', 'laggTillFoto']);
     expect(props.onSparad).toHaveBeenCalledTimes(1);
+    expect(await egenkontrollKoPoster()).toEqual([]);
   });
 
   it('bildens sokvag ar byggSokvag(runda, punktens id) - och raden far SAMMA id', async () => {
@@ -229,7 +231,7 @@ describe('Spara - ordningen och felen', () => {
     expect((db.laggTillFoto as any).mock.calls[0][0]).toMatchObject({ egenkontrollId: 'runda-1', punktId: rad.id, sokvag });
   });
 
-  it('raden far ton, typ, kommentar och positionen fran trycket', async () => {
+  it('raden far ton, typ, kommentar och positionen fran trycket - utan foto ingen uppladdning', async () => {
     await montera();
     await valj('Bra', 'Natur');
     const kommentar = document.querySelector('input[aria-label=Kommentar]') as HTMLInputElement;
@@ -239,65 +241,24 @@ describe('Spara - ordningen och felen', () => {
     });
     await klick(sparaKnapp());
     expect((db.skapaObservation as any).mock.calls[0][0]).toMatchObject({
-      egenkontrollId: 'runda-1', ton: 'bra', typ: 'hansyn', kommentar: 'Rishög som ligger perfekt',
-      lat: 56.1234, lng: 14.5678, harFoto: false,
+      egenkontrollId: 'runda-1', ton: 'bra', typ: 'hansyn', kommentar: 'Rishög som ligger perfekt', lat: 56.1234, lng: 14.5678,
     });
-    expect(anrop).toEqual(['skapaObservation']); // inget foto, ingen uppladdning
+    expect(anrop).toEqual(['skapaObservation']);
   });
 
-  it('UPPLADDNINGEN MISSLYCKAS: ingen rad skrivs, formularet star kvar med allt, "Forsok igen" laddar upp en gang till', async () => {
-    const faller = async () => { anrop.push('laddaUppFoto'); throw new Error('Bilden kunde inte laddas upp: nat nere'); };
-    (foto.laddaUppFoto as any).mockImplementationOnce(faller).mockImplementationOnce(faller);
+  it('UTAN TÄCKNING: arket stangs anda, och fotot ligger kvar i kon tills natet finns', async () => {
+    (foto.laddaUppFoto as any).mockImplementation(async () => { anrop.push('laddaUppFoto'); throw new Error('nat nere'); });
     const props = await montera();
     await valj('Avvikelse', 'Körspår');
     await taFoto();
     await klick(sparaKnapp());
-
-    expect(anrop).toEqual(['laddaUppFoto']);
-    expect(props.onSparad).not.toHaveBeenCalled();
-    expect(text()).toContain('Bilden kunde inte laddas upp: nat nere');
-    expect(text()).toContain('Inget är förlorat — det du fyllt i ligger kvar.');
-    expect(knapp('Avvikelse').getAttribute('aria-pressed')).toBe('true');
-    expect(knapp('Körspår').getAttribute('aria-pressed')).toBe('true');
-    expect(sparaKnapp().textContent).toBe('Försök igen');
-    // ... och en avvikelse kan ALDRIG sparas utan foto, hur mycket det an strular: efter ett andra misslyckande
-    // erbjuds inget "Spara utan foto" (det gor det for bra/kan bli battre, se testet nedan).
-    await klick(sparaKnapp());
-    expect(anrop).toEqual(['laddaUppFoto', 'laddaUppFoto']);
-    expect(db.skapaObservation).not.toHaveBeenCalled();
-    expect(text()).not.toContain('Spara utan foto');
-
-    anrop.length = 0;
-    await klick(sparaKnapp());
-    expect(anrop).toEqual(['laddaUppFoto', 'skapaObservation', 'laggTillFoto']);
     expect(props.onSparad).toHaveBeenCalledTimes(1);
-  });
-
-  it('FOTORADEN MISSLYCKAS EFTER RADEN: sags rakt ut, och "Forsok igen" skriver bara fotoraden - raden skapas inte en gang till', async () => {
-    (db.laggTillFoto as any).mockImplementationOnce(async () => { anrop.push('laggTillFoto'); throw new Error('nat nere'); });
-    const props = await montera();
-    await valj('Avvikelse', 'Körspår');
-    await taFoto();
-    await klick(sparaKnapp());
-
-    expect(text()).toContain('Observationen är sparad, men bilden kunde inte läggas till: nat nere');
-    expect(props.onSparad).not.toHaveBeenCalled();
-
-    anrop.length = 0;
-    await klick(sparaKnapp());
-    expect(anrop).toEqual(['laggTillFoto']); // varken uppladdning eller skapaObservation igen
-    expect(props.onSparad).toHaveBeenCalledTimes(1);
-  });
-
-  it('STANGER man efter att raden skrivits men fotoraden fallerat laser sidan om - observationen syns i listan', async () => {
-    (db.laggTillFoto as any).mockImplementationOnce(async () => { throw new Error('nat nere'); });
-    const props = await montera();
-    await valj('Avvikelse', 'Körspår');
-    await taFoto();
-    await klick(sparaKnapp());
-    await klick(knapp('Avbryt'));
-    expect(props.onSparad).toHaveBeenCalledTimes(1);
-    expect(props.onStang).not.toHaveBeenCalled();
+    expect(text()).not.toContain('Kunde inte spara');
+    const kvar = await egenkontrollKoPoster();
+    expect(kvar.map((p) => p.typ)).toEqual(['foto']);
+    expect(kvar[0].fel).toBeNull(); // vantar - har inte gett upp
+    expect(db.laggTillFoto).not.toHaveBeenCalled();
+    (foto.laddaUppFoto as any).mockReset();
   });
 
   it('Avbryt innan nagot sparats stanger bara - utan att las om', async () => {
@@ -307,20 +268,11 @@ describe('Spara - ordningen och felen', () => {
     expect(props.onSparad).not.toHaveBeenCalled();
   });
 
-  it('"Spara utan foto" visas forst efter tva misslyckade forsok, och bara for bra/kan bli bättre', async () => {
-    (foto.laddaUppFoto as any).mockImplementation(async () => { throw new Error('nat nere'); });
+  it('det finns ingen "Spara utan foto" och ingen "Försök igen" - kön försöker själv', async () => {
     await montera();
     await valj('Bra', 'Körspår');
-    await taFoto();
-    await klick(sparaKnapp());
     expect(text()).not.toContain('Spara utan foto');
-    await klick(sparaKnapp());
-    expect(text()).toContain('Spara utan foto');
-    anrop.length = 0;
-    await klick(knapp('Spara utan foto'));
-    expect(anrop).toEqual(['skapaObservation']);
-    expect((db.skapaObservation as any).mock.calls.at(-1)[0].harFoto).toBe(false);
-    (foto.laddaUppFoto as any).mockReset();
+    expect(sparaKnapp().textContent).not.toMatch(/Försök igen/);
   });
 });
 
@@ -349,9 +301,8 @@ describe('Andra och ta bort en befintlig observation', () => {
     expect(arInaktiv(sparaKnapp())).toBe(false);
     await klick(sparaKnapp());
     expect(anrop).toEqual(['andraObservation']);
-    expect((db.andraObservation as any).mock.calls[0]).toEqual([
-      'o-1', { ton: 'bra', typ: 'stubbhojd', kommentar: 'Lite hög', antalFoton: 0 },
-    ]);
+    expect((db.andraObservation as any).mock.calls[0][0]).toBe('o-1');
+    expect((db.andraObservation as any).mock.calls[0][1]).toMatchObject({ ton: 'bra', typ: 'stubbhojd', kommentar: 'Lite hög' });
     expect(props.onSparad).toHaveBeenCalledTimes(1);
   });
 
@@ -389,13 +340,14 @@ describe('Andra och ta bort en befintlig observation', () => {
     expect((window as any).alert).not.toHaveBeenCalled();
   });
 
-  it('en borttagning som faller sags rakt ut och arket star kvar', async () => {
+  it('en borttagning som servern vagrar (rundan avslutad) ger upp i kon och SAGS dar - arket har redan stangts', async () => {
     (db.taBortObservation as any).mockImplementationOnce(async () => { throw new Error('Rundan är avslutad och går inte att ändra.'); });
     const props = await montera({ lage: 'andra', observation: obs, fotoUrler: [], startPosition: null });
     await klick(knapp('Ta bort observationen'));
     await klick(knapp(/^Ta bort$/));
-    expect(text()).toContain('Rundan är avslutad och går inte att ändra.');
-    expect(props.onSparad).not.toHaveBeenCalled();
+    expect(props.onSparad).toHaveBeenCalledTimes(1);
+    const kvar = await egenkontrollKoPoster();
+    expect(kvar.map((p) => [p.typ, p.fel])).toEqual([['obsbort', 'Rundan är avslutad och går inte att ändra.']]);
   });
 
   it('ett NYTT formular har ingen "Ta bort"', async () => {

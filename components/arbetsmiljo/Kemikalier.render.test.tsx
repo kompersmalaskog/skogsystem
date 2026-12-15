@@ -4,22 +4,40 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 
-let jag: { id: string; roll: 'admin' | 'forare' } = { id: 'm', roll: 'admin' };
+let jag: { id: string; roll: 'admin' | 'forare'; maskin_id?: string | null } = { id: 'm', roll: 'admin' };
 vi.mock('@/lib/CurrentMedarbetareContext', () => ({ useCurrentMedarbetare: () => ({ medarbetare: jag, loading: false }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
+vi.mock('@/lib/enhetMaskin', () => ({ hamtaEnhetMaskin: () => null }));
 vi.mock('@/lib/markeringFoto', () => ({ komprimeraMarkeringFoto: async (f: File) => f }));
 
 let lista: any[] | null = [];
+const PLATSER = [
+  { nyckel: 'maskin:PONS', namn: 'Giant', slag: 'skordare' },
+  { nyckel: 'maskin:A030353', namn: 'Wisent', slag: 'skotare' },
+  { nyckel: 'plats:p1', namn: 'LBC Ryd', slag: 'verkstad' },
+];
+let platserSvar: any = PLATSER;
+const andradePlatser: unknown[][] = [];
 const tillagda: unknown[][] = [];
 const lankar: string[] = [];
 vi.mock('@/lib/arbetsmiljo/kemikalier', async (orig) => ({
   ...(await orig<typeof import('@/lib/arbetsmiljo/kemikalier')>()),
   hamtaKemikalier: async () => lista,
+  hamtaPlatser: async () => platserSvar,
+  andraPlatser: async (...a: unknown[]) => { andradePlatser.push(a.slice(1)); return null; },
   laggTill: async (...a: unknown[]) => { tillagda.push(a.slice(1)); return null; },
   bladLank: async (_sb: unknown, s: string) => { lankar.push(s); return `https://signerad.example/${s}`; },
   bytBlad: async (...a: unknown[]) => { bytta.push(a.slice(1)); return null; },
   sparaKoder: async (...a: unknown[]) => { sparat.push(a.slice(1)); return true; },
+  minPlats: async (_sb: unknown, id: string, plats: string, lagg: boolean) => {
+    minaAnrop.push([id, plats, lagg]);
+    if (minSvar) return minSvar;
+    const k = lista!.find(x => x.id === id)!;
+    return { platser: lagg ? [...(k.platser ?? []), plats] : (k.platser ?? []).filter((x: string) => x !== plats) };
+  },
 }));
+const minaAnrop: unknown[][] = [];
+let minSvar: any = null;
 const gjort: unknown[][] = [];
 let gjorda: any[] = [];
 vi.mock('@/lib/arbetsmiljo/arshjul', async (orig) => ({
@@ -35,16 +53,16 @@ const sparat: unknown[][] = [];
 vi.mock('@/lib/arbetsmiljo/hittaBlad', () => ({
   lasEtikettApi: async () => lasSvar,
   sokBladApi: async (...a: unknown[]) => { sokningar.push(a); return sokSvar; },
-  lasKoderApi: async () => ['H317'],
+  lasKoderApi: async () => ({ koder: ['H317'], gransvarde: true }),
 }));
 import Kemikalier from './Kemikalier';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let el: HTMLDivElement;
 beforeEach(() => {
-  jag = { id: 'm', roll: 'admin' }; lasSvar = { ok: false, olaslig: true }; sokSvar = { status: 'inget' }; sokningar.length = 0; bytta.length = 0; sparat.length = 0; tillagda.length = 0; lankar.length = 0; gjort.length = 0; gjorda = [];
+  jag = { id: 'm', roll: 'admin' }; minaAnrop.length = 0; minSvar = null; lasSvar = { ok: false, olaslig: true }; sokSvar = { status: 'inget' }; sokningar.length = 0; bytta.length = 0; sparat.length = 0; tillagda.length = 0; andradePlatser.length = 0; platserSvar = PLATSER; lankar.length = 0; gjort.length = 0; gjorda = [];
   lista = [
-    { id: 'a', namn: 'Hydraulolja', varFinns: 'Giant', sdbSokvag: 'a/1.pdf', sdbTid: '2026-11-01T10:00:00Z', hKoder: [] },
+    { id: 'a', namn: 'Hydraulolja', varFinns: null, platser: ['maskin:PONS'], sdbSokvag: 'a/1.pdf', sdbTid: '2026-11-01T10:00:00Z', hKoder: [] },
     { id: 'b', namn: 'Avfettning', varFinns: null, sdbSokvag: null, sdbTid: null },
   ];
   el = document.createElement('div'); document.body.appendChild(el); root = createRoot(el);
@@ -67,7 +85,10 @@ describe('Kemikalier', () => {
     const rader = Array.from(document.querySelectorAll('[data-kem]')).map(e => e.getAttribute('data-kem'));
     expect(rader).toEqual(['b', 'a']);
     expect(q('[data-kem="b"]')!.textContent).toContain('Saknas');
-    expect(q('[data-kem="b"]')!.textContent).toContain('Var den finns är inte ifyllt');
+    // Listan står per plats: det utan plats först, sedan platserna.
+    expect(q('[data-kem-grupp="utan"]')!.textContent).toContain('Plats inte vald');
+    expect(q('[data-kem-grupp="maskin:PONS"]')!.textContent).toContain('Hydraulolja');
+    expect(q('[data-kem-svar-under]')!.textContent).toBe('2 produkter · 1 utan plats');
   });
 
   it('ett tryck på en produkt ger EN knapp som öppnar bladet', async () => {
@@ -102,9 +123,12 @@ describe('Kemikalier', () => {
     await act(async () => { inp.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(q('[data-kem-fotorad]')!.textContent).toContain('burk.jpg');
     await skriv('Vad heter den?', 'Biohyd 46');
+    expect(q('[data-kem-spara]')!.hasAttribute('disabled')).toBe(true); // platsen krävs
+    await klick('[data-kem-plats="maskin:A030353"]');
+    expect(q('[data-kem-plats="maskin:A030353"]')!.getAttribute('aria-pressed')).toBe('true');
     await klick('[data-kem-spara]');
     expect(tillagda).toHaveLength(1);
-    expect(tillagda[0].slice(0, 3)).toEqual(['Biohyd 46', '', null]);
+    expect(tillagda[0].slice(0, 3)).toEqual(['Biohyd 46', ['maskin:A030353'], null]);
     expect(tillagda[0][3]).toBe(bild);
     expect(q('[data-kem-kvitto]')!.textContent).toContain('Arbetsledningen ordnar säkerhetsbladet');
   });
@@ -135,9 +159,11 @@ describe('Kemikalier', () => {
     await klick('[data-kem-ny]');
     expect((q('[data-kem-spara]') as HTMLButtonElement).disabled).toBe(true);
     await skriv('Vad heter den?', 'Kedjeolja');
-    await skriv('Var finns den?', 'Verkstaden');
+    expect((q('[data-kem-spara]') as HTMLButtonElement).disabled).toBe(true); // ingen plats än
+    await klick('[data-kem-plats="plats:p1"]');
+    await klick('[data-kem-plats="maskin:PONS"]');
     await klick('[data-kem-spara]');
-    expect(tillagda).toEqual([['Kedjeolja', 'Verkstaden', null, null, null]]);
+    expect(tillagda).toEqual([['Kedjeolja', ['plats:p1', 'maskin:PONS'], null, null, null, null]]);
   });
 
   it('årets genomgång bockar av årshjulets punkt Kemikalierna', async () => {
@@ -166,7 +192,7 @@ describe('Kemikalier', () => {
     jag = { id: 'f', roll: 'forare' };
     const blad = new File(['%PDF'], 'sdb.pdf', { type: 'application/pdf' });
     lasSvar = { ok: true, etikett: { namn: 'Hydraway HVXA 46', tillverkare: 'Statoil' } };
-    sokSvar = { status: 'hittad', fil: blad, kalla: 'statoil.se', namnStammer: true, koder: ['H225', 'H350'] };
+    sokSvar = { status: 'hittad', fil: blad, kalla: 'statoil.se', namnStammer: true, koder: ['H225', 'H350'], gransvarde: true };
     await act(async () => { root.render(<Kemikalier />); }); await vanta();
     await klick('[data-kem-ny]');
     await fota();
@@ -175,10 +201,12 @@ describe('Kemikalier', () => {
     await klick('[data-kem-ratt]');
     expect(q('[data-kem-bladet]')!.textContent).toContain('Från statoil.se');
     expect(q('[data-kem-ny-fara]')!.textContent).toContain('Kan ge cancer');
+    await klick('[data-kem-plats="maskin:PONS"]');
     await klick('[data-kem-spara]');
     expect(tillagda[0][0]).toBe('Hydraway HVXA 46');
     expect(tillagda[0][2]).toBe(blad);
     expect(tillagda[0][4]).toEqual(['H225', 'H350']); // farorna följer med
+    expect(tillagda[0][5]).toBe(true); // och gränsvärdet
     expect(q('[data-kem-kvitto]')!.textContent).not.toContain('Arbetsledningen');
   });
 
@@ -201,19 +229,20 @@ describe('Kemikalier', () => {
     await klick('[data-kem-fel]');
     expect(q('[data-kem-sok="inget"]')!.textContent).toContain('Hittade inget');
     expect(q('[data-kem-mejl]')).not.toBeNull();
+    await klick('[data-kem-plats="plats:p1"]');
     await klick('[data-kem-spara]');
     expect(tillagda[0][2]).toBeNull(); // fel blad sparas aldrig
   });
 
   it('admin letar upp bladet för en produkt som saknar det, och sparar det med ett tryck', async () => {
     const blad = new File(['%PDF'], 'sdb.pdf', { type: 'application/pdf' });
-    sokSvar = { status: 'hittad', fil: blad, kalla: 'kemetyl.se', namnStammer: true, koder: ['H317'] };
+    sokSvar = { status: 'hittad', fil: blad, kalla: 'kemetyl.se', namnStammer: true, koder: ['H317'], gransvarde: false };
     await act(async () => { root.render(<Kemikalier />); }); await vanta();
     await klick('[data-kem="b"]');
     await klick('[data-kem-leta]');
     expect(sokningar).toEqual([['Avfettning', null]]);
     await klick('[data-kem-ratt]');
-    expect(bytta).toEqual([['b', blad, ['H317']]]);
+    expect(bytta).toEqual([['b', blad, ['H317'], false]]);
   });
 
   it('farorna ur bladet syns i listan och i produkten', async () => {
@@ -231,6 +260,114 @@ describe('Kemikalier', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => new Blob(['%PDF']) } as never);
     await act(async () => { root.render(<Kemikalier />); }); await vanta(); await vanta();
     expect(lankar).toContain('a/1.pdf');
-    expect(sparat).toEqual([['a', ['H317']]]);
+    expect(sparat).toEqual([['a', ['H317'], true]]);
+  });
+
+  it('platserna går inte att läsa: listan visas ändå, och man kan lägga till utan plats', async () => {
+    platserSvar = null;
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    expect(q('[data-kem-platsfel]')!.textContent).toContain('Kunde inte läsa platserna');
+    expect(Array.from(document.querySelectorAll('[data-kem]')).map(e => e.getAttribute('data-kem'))).toEqual(['b', 'a']);
+    await klick('[data-kem-ny]');
+    await skriv('Vad heter den?', 'Kedjeolja');
+    expect((q('[data-kem-spara]') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('symbolerna som på flaskan står i listan och med namn i produkten', async () => {
+    lista![0] = { ...lista![0], hKoder: ['H225', 'H317', 'H411'] };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    expect(q('[data-kem="a"] [data-kem-symboler]')!.getAttribute('data-kem-symboler')).toBe('GHS02 GHS07 GHS09');
+    const alt = Array.from(q('[data-kem="a"]')!.querySelectorAll('img')).map(i => i.getAttribute('alt'));
+    expect(alt).toEqual(['Brandfarligt', 'Skadligt', 'Miljöfarligt']);
+    await klick('[data-kem="a"]');
+    expect(document.body.textContent).toContain('Miljöfarligt');
+  });
+
+  it('produkten säger var den finns, gränsvärdet, och de särskilda reglerna bara för cancerframkallande', async () => {
+    lista![0] = { ...lista![0], gransvarde: true, hKoder: ['H350'] };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-var]')!.textContent).toContain('Giant');
+    expect(q('[data-kem-grans]')!.textContent).toContain('Ja – se avsnitt 8');
+    expect(q('[data-kem-cmr]')).not.toBeNull();
+    await klick('[data-kem-var]');
+    expect((q('[data-kem-spara-platser]') as HTMLButtonElement).disabled).toBe(true); // inget ändrat
+    await klick('[data-kem-plats="plats:p1"]');
+    await klick('[data-kem-spara-platser]');
+    expect(andradePlatser).toEqual([['a', ['maskin:PONS', 'plats:p1']]]);
+  });
+
+  it('utan cancerfara finns ingen rad om särskilda regler; utan blad står det', async () => {
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="b"]');
+    expect(q('[data-kem-cmr]')).toBeNull();
+    expect(q('[data-kem-grans]')!.textContent).toContain('Säkerhetsbladet saknas');
+    expect(q('[data-kem-var]')!.textContent).toContain('Inte vald');
+  });
+
+  it('föraren kan inte ändra platserna', async () => {
+    jag = { id: 'f', roll: 'forare' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    await klick('[data-kem-var]');
+    expect(q('[data-kem-andra-platser]')).toBeNull();
+  });
+
+  it('FINNS HOS MIG OCKSÅ: föraren lägger till sin maskin med ett tryck, och kan ta bort den igen', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min]')!.textContent).toContain('Finns i Wisent också');
+    await klick('[data-kem-min-lagg="maskin:A030353"]');
+    expect(minaAnrop).toEqual([['a', 'maskin:A030353', true]]);
+    expect(q('[data-kem-min-har="maskin:A030353"]')!.textContent).toContain('Finns i Wisent');
+    await klick('[data-kem-min-bort="maskin:A030353"]');
+    expect(minaAnrop[1]).toEqual(['a', 'maskin:A030353', false]);
+    expect(q('[data-kem-min-lagg="maskin:A030353"]')).not.toBeNull();
+    // Andra platser bakom ett tryck, bara att lägga till
+    expect(q('[data-kem-min-andra]')).toBeNull();
+    await klick('[data-kem-min-annan]');
+    expect(q('[data-kem-min-andra] [data-kem-min-lagg="plats:p1"]')).not.toBeNull();
+    // Giant har den redan — den står inte som val
+    expect(q('[data-kem-min-andra] [data-kem-min-lagg="maskin:PONS"]')).toBeNull();
+  });
+
+  it('en förare utan egen maskin väljer var hen har den; en plats hen inte äger går inte att ta bort', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: null };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min-andra]')).not.toBeNull();
+    expect(q('[data-kem-min-bort]')).toBeNull();
+    await klick('[data-kem-min-lagg="plats:p1"]');
+    expect(minaAnrop).toEqual([['a', 'plats:p1', true]]);
+  });
+
+  it('går det inte att spara säger det varför', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    minSvar = { fel: 'Kunde inte spara just nu. Försök igen.' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    await klick('[data-kem-min-lagg="maskin:A030353"]');
+    expect(q('[role="alert"]')!.textContent).toContain('Kunde inte spara');
+    expect(q('[data-kem-min-har]')).toBeNull();
+  });
+
+  it('admin har platsväljaren och ser inte "Har du den också?"', async () => {
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem="a"]');
+    expect(q('[data-kem-min]')).toBeNull();
+  });
+
+  it('ÄR DET DEN HÄR?: när man lägger till föreslås det som redan finns, och ett tryck öppnar den', async () => {
+    jag = { id: 'f', roll: 'forare', maskin_id: 'A030353' };
+    await act(async () => { root.render(<Kemikalier />); }); await vanta();
+    await klick('[data-kem-ny]');
+    expect(q('[data-kem-forslag]')).toBeNull();
+    await skriv('Vad heter den?', 'hydraul');
+    await vanta();
+    expect(q('[data-kem-forslag]')!.textContent).toContain('Hydraulolja');
+    await klick('[data-kem-forslag-rad="a"]');
+    expect(q('[data-kem-spara]')).toBeNull();
+    expect(q('[data-kem-min-lagg="maskin:A030353"]')).not.toBeNull();
   });
 });

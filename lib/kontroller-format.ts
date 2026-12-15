@@ -57,6 +57,10 @@ export type Resurs = {
   avstalld?: boolean;
   matarstallning: number | null;
   matare_avlast?: string | null;
+  /** Bil, lastbil, släp. null = ej angivet (inte "nej"). */
+  har_vinterhjul?: boolean | null;
+  /** Var hjulen står. */
+  hjul_forvaring?: string | null;
   anteckning: string | null;
   inkopsdatum?: string | null;
   inkopspris?: number | null;

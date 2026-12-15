@@ -1,14 +1,14 @@
 // Kemikalier: läs etiketten och leta upp säkerhetsbladet (lib/arbetsmiljo/sdbSok.ts). Två steg så att namnet syns direkt
 // medan sökningen pågår:
 //   { steg: 'las', bild: <base64>, mediaType } → { ok, etikett: { namn, tillverkare } }
-//   { steg: 'sok', namn, tillverkare }          → { ok, hittad, pdf?: <base64>, kalla?: <värdnamn>, namnStammer?, koder? }
-//   { steg: 'koder', pdf: <base64> }            → { ok, koder: ['H317', …] }  (ett blad man valt själv, eller ett äldre)
+//   { steg: 'sok', namn, tillverkare }          → { ok, hittad, pdf?: <base64>, kalla?: <värdnamn>, namnStammer?, koder?, gransvarde? }
+//   { steg: 'koder', pdf: <base64> }            → { ok, koder: ['H317', …], gransvarde: true|false|null }  (ett blad man valt själv, eller ett äldre)
 // Alla med medarbetarrad får använda den (förarna lägger till det de köpt). Ingenting sparas här — telefonen visar bladet och
 // sparar det först när någon sagt att det är rätt blad.
 import { NextResponse } from 'next/server';
 import { kravInloggad } from '@/lib/auth/server';
 import { arPdf, lasEtikett, pdfText, sokUrler, valjBlad } from '@/lib/arbetsmiljo/sdbSok';
-import { hKoder } from '@/lib/arbetsmiljo/kemikalier';
+import { gransvarde, hKoder } from '@/lib/arbetsmiljo/kemikalier';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     if (!f) return NextResponse.json({ ok: true, hittad: false });
     return NextResponse.json({
       ok: true, hittad: true, pdf: Buffer.from(f.pdf).toString('base64'),
-      kalla: new URL(f.url).hostname.replace(/^www\./, ''), namnStammer: f.namnStammer, koder: f.koder,
+      kalla: new URL(f.url).hostname.replace(/^www\./, ''), namnStammer: f.namnStammer, koder: f.koder, gransvarde: f.gransvarde,
     });
   }
 
@@ -56,7 +56,8 @@ export async function POST(req: Request) {
     if (!b64 || b64.length > MAX_PDF_BASE64) return fel(400, 'Bladet saknas eller är för stort');
     const pdf = new Uint8Array(Buffer.from(b64, 'base64'));
     if (!arPdf(pdf)) return fel(400, 'Det är inte en PDF');
-    return NextResponse.json({ ok: true, koder: hKoder(await pdfText(pdf)) });
+    const text = await pdfText(pdf);
+    return NextResponse.json({ ok: true, koder: hKoder(text), gransvarde: gransvarde(text) });
   }
 
   return fel(400, 'Okänt steg');

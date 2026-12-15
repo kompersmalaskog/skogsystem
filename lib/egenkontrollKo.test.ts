@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   skapaEgenkontrollKo, skapaMinnesKoLager, medVantande, vantandeRundKommentar, koLage, vantarText, backoffMs, tomtEllerNull,
+  medVantandeObservationer, medVantandeProvytor, medVantandeNoteringar, vantandeStubbar,
   type KoPost, type Utfall, type NyPost,
 } from './egenkontrollKo';
 
@@ -238,5 +239,143 @@ describe('orsaken på ett Dåligt foto', () => {
   it('räknas inte som ett svar på punkten', () => {
     const p = { ...orsak(['skotare']), nyckel: 'k', seq: 1, skapad: 0, forsok: 0, nastaForsok: 0, fel: null } as KoPost;
     expect(medVantande([{ id: 'o1', status: null, avvikelse_typ: null, kommentar: null, lat: null, lng: null, besvarad: null }], [p])[0].status).toBeNull();
+  });
+});
+
+// ── 2026-12-09: det sista som skrevs direkt mot servern går också via kön ─────────────────────────────────────────
+describe('observationer som ändras och tas bort', () => {
+  const ny: NyPost = { typ: 'observation', rundaId: R, punktId: 'o1', ton: 'bra', obsTyp: 'korspar', kommentar: 'a', lat: 1, lng: 2, tid: 't' };
+  const andra = (kommentar: string): NyPost => ({ typ: 'obsandra', rundaId: R, punktId: 'o1', ton: 'battre', obsTyp: 'korspar', kommentar });
+
+  it('en ändring av en observation som inte lämnat telefonen ändrar den väntande — ingen andra post', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(ny);
+    await ko.laggTill(andra('b'));
+    const p = await ko.poster(R);
+    expect(p.map((x) => x.typ)).toEqual(['observation']);
+    expect((p[0] as any).kommentar).toBe('b');
+    expect((p[0] as any).ton).toBe('battre');
+  });
+
+  it('borttagen innan den lämnat telefonen: allt om den försvinner, inget skickas', async () => {
+    const { ko, skickade } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(ny);
+    await ko.laggTill({ typ: 'foto', rundaId: R, punktId: 'o1', fotoId: 'f', sokvag: 's', buf: new ArrayBuffer(1), mime: 'image/jpeg', lat: null, lng: null, tagen: 't', uppladdad: false });
+    skickade.length = 0;
+    const behovs = await ko.laggTill({ typ: 'obsbort', rundaId: R, punktId: 'o1' });
+    expect(behovs).toBe(false);
+    expect(await ko.poster(R)).toEqual([]);
+  });
+
+  it('två ändringar av en observation på servern: bara den senaste skickas', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(andra('b'));
+    await ko.laggTill(andra('c'));
+    expect((await ko.poster(R)).map((p) => (p as any).kommentar)).toEqual(['c']);
+  });
+
+  it('skärmen: en ändrad observation visar den nya texten, en borttagen syns inte', () => {
+    const obs = [{ id: 'o1', status: 'bra', avvikelse_typ: 'korspar', kommentar: 'a' }, { id: 'o2', status: 'bra', avvikelse_typ: 'natur', kommentar: null }];
+    const poster = [
+      { ...andra('ny text'), nyckel: 'k1', seq: 1, skapad: 1, forsok: 0, nastaForsok: 0, fel: null },
+      { typ: 'obsbort', rundaId: R, punktId: 'o2', nyckel: 'k2', seq: 2, skapad: 1, forsok: 0, nastaForsok: 0, fel: null },
+    ] as KoPost[];
+    const r = medVantandeObservationer(obs, poster);
+    expect(r.map((o) => [o.id, o.status, o.kommentar])).toEqual([['o1', 'battre', 'ny text']]);
+  });
+});
+
+describe('provytor', () => {
+  const matning = (frisk: number): NyPost => ({
+    typ: 'provyta', rundaId: R, provytaId: 'y1', tid: 't',
+    matning: { antalFrisk: frisk, antalSkadad: 1, stickvagsbreddM: 4, stickvagsavstandM: 20, grundytaM2Ha: null, markessnitslad: false, noggrannhetM: 5, kommentar: '  ' },
+  });
+
+  it('en ny mätning ersätter den väntande, och hoppa över ersätter mätningen', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(matning(10));
+    await ko.laggTill(matning(12));
+    expect((await ko.poster(R)).map((p) => (p as any).matning?.antalFrisk)).toEqual([12]);
+    await ko.laggTill({ typ: 'provytahopp', rundaId: R, provytaId: 'y1', skal: 'blött', tid: 't' });
+    expect((await ko.poster(R)).map((p) => p.typ)).toEqual(['provytahopp']);
+  });
+
+  it('skärmen visar den väntande mätningen; tom kommentar blir ingen kommentar', () => {
+    const yta = { id: 'y1', antal_frisk: null, antal_skadad: null, stickvagsbredd_m: null, stickvagsavstand_m: null, grundyta_m2_ha: null, markt_i_falt: null, noggrannhet_m: null, kommentar: null, overhoppad: false, overhoppad_skal: null, matt: null } as any;
+    const p = [{ ...matning(9), nyckel: 'k', seq: 1, skapad: 1, forsok: 0, nastaForsok: 0, fel: null }] as KoPost[];
+    const [r] = medVantandeProvytor([yta], p);
+    expect([r.antal_frisk, r.antal_skadad, r.kommentar, r.matt]).toEqual([9, 1, null, 't']);
+  });
+
+  it('två provytor skickas oberoende — en som väntar blockerar inte den andra', async () => {
+    const { ko, skickade } = rigg(async (p) => ((p as any).provytaId === 'y1' ? { typ: 'igen' } : { typ: 'ok' }));
+    await ko.laggTill(matning(1));
+    await ko.laggTill({ ...(matning(2) as any), provytaId: 'y2' });
+    await ko.kor(true);
+    expect(skickade.filter((p) => (p as any).provytaId === 'y2').length).toBe(1);
+    expect((await ko.poster(R)).map((p) => (p as any).provytaId)).toEqual(['y1']);
+  });
+});
+
+describe('noteringar på kartan', () => {
+  const ny: NyPost = { typ: 'notering', rundaId: R, noteringId: 'n1', fotoId: null, ntyp: 'linje', pil: false, etikett: 'Stenmur', avsikt: 'blev', koordinater: [[14, 56], [14.1, 56.1]], dx: null, dy: null };
+
+  it('en ändrad text på en väntande notering ändrar den — ingen andra post', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(ny);
+    await ko.laggTill({ typ: 'noteringandra', rundaId: R, noteringId: 'n1', fotoId: null, etikett: 'Stenmur, skadad', avsikt: 'skulle', dx: null, dy: null });
+    const p = await ko.poster(R);
+    expect(p.map((x) => [x.typ, (x as any).etikett, (x as any).avsikt])).toEqual([['notering', 'Stenmur, skadad', 'skulle']]);
+  });
+
+  it('borttagen innan den lämnat telefonen: försvinner helt', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(ny);
+    expect(await ko.laggTill({ typ: 'noteringbort', rundaId: R, noteringId: 'n1', fotoId: null })).toBe(false);
+    expect(await ko.poster(R)).toEqual([]);
+  });
+
+  it('skärmen: en ny notering syns som väntande, en ändrad med sin nya text, en borttagen inte alls', () => {
+    const pa = (p: object, seq: number) => ({ ...p, nyckel: `k${seq}`, seq, skapad: 1_700_000_000_000, forsok: 0, nastaForsok: 0, fel: null });
+    const server = [
+      { id: 'a', egenkontroll_id: R, underlag: 'karta', foto_id: null, typ: 'punkt', pil: false, etikett: 'A', avsikt: 'blev', koordinater: [[1, 1]], etikett_dx: null, etikett_dy: null, skapad: 'x', andrad: 'x' },
+      { id: 'b', egenkontroll_id: R, underlag: 'karta', foto_id: null, typ: 'punkt', pil: false, etikett: 'B', avsikt: 'blev', koordinater: [[2, 2]], etikett_dx: null, etikett_dy: null, skapad: 'x', andrad: 'x' },
+    ] as any[];
+    const poster = [
+      pa(ny, 1),
+      pa({ typ: 'noteringandra', rundaId: R, noteringId: 'a', fotoId: null, etikett: 'A2', avsikt: 'blev', dx: null, dy: null }, 2),
+      pa({ typ: 'noteringbort', rundaId: R, noteringId: 'b', fotoId: null }, 3),
+      pa({ ...ny, rundaId: 'annan', noteringId: 'x' }, 4),
+    ] as KoPost[];
+    const r = medVantandeNoteringar(server, poster, R);
+    expect(r.map((n: any) => [n.id, n.etikett, !!n.vantar])).toEqual([['a', 'A2', false], ['n1', 'Stenmur', true]]);
+  });
+});
+
+describe('stubbehandlingen', () => {
+  const stubbe = (fotoId: string, t: number): NyPost => ({
+    typ: 'stubbe', rundaId: R, punktId: 'm1', fotoId, sokvag: `${R}/m1-${fotoId}.jpg`, buf: new ArrayBuffer(2), mime: 'image/jpeg',
+    tackningsgrad: t, lat: null, lng: null, tagen: 't', uppladdad: false,
+  });
+
+  it('varje stubbe är ett eget foto — två stubbar på samma punkt slås aldrig ihop', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(stubbe('a', 80));
+    await ko.laggTill(stubbe('b', 90));
+    expect((await ko.poster(R)).length).toBe(2);
+    expect(vantandeStubbar(await ko.poster(R))).toEqual({ m1: [80, 90] });
+  });
+
+  it('ett svar på mätpunkten tar inte bort en väntande stubbe', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(stubbe('a', 80));
+    await ko.laggTill(svar('m1', 'bra'));
+    expect((await ko.poster(R)).map((p) => p.typ).sort()).toEqual(['stubbe', 'svar']);
+  });
+
+  it('en stubbe räknas som ett foto som väntar', async () => {
+    const { ko } = rigg(async () => ({ typ: 'igen' }));
+    await ko.laggTill(stubbe('a', 80));
+    expect(koLage(await ko.poster(R)).fotoVantar).toBe(1);
   });
 });

@@ -13,6 +13,8 @@ const STEG = { titel: 26, svar: 17, rubrik: 13, text: 11, micro: 9 };
 const FOT_Y = A4.h - MARG;
 /** Bredd för status till höger om titeln; längre status hamnar på egen rad. */
 const STATUS_B = 150;
+/** Höjd på en stapel under en rad (DokRad.stapel). */
+const STAPEL_H = 6;
 
 function hex(h: string): [number, number, number] {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h.trim());
@@ -113,6 +115,18 @@ export async function skapaArbetsmiljoPdf(dok: Dokument, karta?: PdfKarta): Prom
   // ── Avsnitt ───────────────────────────────────────────────────────────────────────────────────────────────────────
   for (const s of dok.sektioner) {
     const underRader = s.under ? bryt(s.under, STEG.text, normal, B) : [];
+    const radH = (r: (typeof s.rader)[number]) => {
+      const statusBredd = r.status ? bredd(r.status, STEG.text, fet) : 0;
+      const statusHoger = !!r.status && statusBredd <= STATUS_B;
+      const n = bryt(r.titel, STEG.text, fet, statusHoger ? B - STATUS_B - 12 : B).length
+        + (r.text ? bryt(r.text, STEG.text, normal, B).length : 0)
+        + (r.status && !statusHoger ? bryt(r.status, STEG.text, fet, B).length : 0);
+      return n * STEG.text * 1.4 + 10 + (r.stapel !== undefined ? STAPEL_H + 4 : 0);
+    };
+    const huvudH = STEG.rubrik + 6 + underRader.length * STEG.text * 1.4 + 12;
+    const helaH = huvudH + s.rader.reduce((a, r) => a + radH(r), 0);
+    // Ett avsnitt som ska hållas ihop börjar på ny sida om det inte ryms här men ryms på en tom sida.
+    if (s.hall && helaH <= FOT_Y - STEG.micro - 16 - MARG) plats(helaH);
     plats(STEG.rubrik + underRader.length * STEG.text * 1.4 + 40);
     text(s.rubrik, MARG, y, STEG.rubrik, fet, F.text);
     y += STEG.rubrik + 6;
@@ -128,7 +142,7 @@ export async function skapaArbetsmiljoPdf(dok: Dokument, karta?: PdfKarta): Prom
       const titelRader = bryt(r.titel, STEG.text, fet, titelMax);
       const textRader = r.text ? bryt(r.text, STEG.text, normal, B) : [];
       const statusRader = r.status && !statusHoger ? bryt(r.status, STEG.text, fet, B) : [];
-      const h = (titelRader.length + textRader.length + statusRader.length) * STEG.text * 1.4 + 8;
+      const h = (titelRader.length + textRader.length + statusRader.length) * STEG.text * 1.4 + 8 + (r.stapel !== undefined ? STAPEL_H + 4 : 0);
       plats(h);
       const top = y;
       titelRader.forEach((t, i) => text(t, MARG, y + i * STEG.text * 1.4, STEG.text, fet, F.text));
@@ -136,6 +150,14 @@ export async function skapaArbetsmiljoPdf(dok: Dokument, karta?: PdfKarta): Prom
       y += titelRader.length * STEG.text * 1.4;
       for (const t of textRader) { text(t, MARG, y, STEG.text, normal, F.text); y += STEG.text * 1.4; }
       for (const t of statusRader) { text(t, MARG, y, STEG.text, fet, tonFarg(r.ton)); y += STEG.text * 1.4; }
+      if (r.stapel !== undefined) {
+        // Stapeln: grå bana över hela bredden, mörk del = andelen. Talet står redan i status — färgen är bara stöd.
+        y += 2;
+        sida.drawRectangle({ x: MARG, y: A4.h - y - STAPEL_H, width: B, height: STAPEL_H, color: F.kort });
+        const b = Math.max(0, Math.min(1, r.stapel)) * B;
+        if (b > 0) sida.drawRectangle({ x: MARG, y: A4.h - y - STAPEL_H, width: b, height: STAPEL_H, color: F.text });
+        y += STAPEL_H + 2;
+      }
       y += 4;
       linje(y);
       y += 6;

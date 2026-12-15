@@ -7,6 +7,7 @@ import { markeringNamn } from '../app/oversikt/markeringar';
 // page.tsx körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga sidan (testsele, se PR).
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const page = las('../app/planering/page.tsx');
+const ritPekare = las('./karta/ritPekare.ts'); // frihandens och trycksläppets historik flyttades hit (steg 2B-6b)
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);
   expect(a, `hittar inte "${fran}"`).toBeGreaterThan(-1);
@@ -162,8 +163,8 @@ describe('telefonbredd: texten får plats bredvid tre knappar', () => {
 describe('↩ i Rita ångrar senaste handlingen — inte ett fast antal punkter', () => {
   it('historik av koordinater före varje handling: ett tryck = en punkt, ett frihandsdrag = hela draget', () => {
     expect(page).toContain("const [ritaHistoria, setRitaHistoria] = useState<[number, number][][]>([]);");
-    expect(page).toContain("setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort just den här punkten\n        setCurrentDrawCoords([...currentDrawCoords, lastCoord]);");
-    expect(page).toContain("setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort hela draget\n        setCurrentDrawCoords(simplified);");
+    expect(ritPekare).toContain("setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort just den här punkten\n      setCurrentDrawCoords([...currentDrawCoords, lastCoord]);");
+    expect(ritPekare).toContain("setRitaHistoria(h => [...h, currentDrawCoords]);   // ↩ tar bort hela draget\n      setCurrentDrawCoords(simplified);");
     const f = mellan(page, 'const undoLastSegment = () => {', '  const cancelDrawing = () => {');
     expect(f).toContain('if (ritaHistoria.length === 0) return;');
     expect(f).toContain('setCurrentDrawCoords(ritaHistoria[ritaHistoria.length - 1]);');

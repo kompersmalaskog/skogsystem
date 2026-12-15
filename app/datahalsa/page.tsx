@@ -7,7 +7,9 @@
 //  1. Överst svaret: "Allt fungerar" eller "N saker är fel" + en rad
 //     per problem, i ord, med vad man gör. EN sanning: listan kommer
 //     ur lib/datahalsa/felNu och är samma som startsidans prick räknar.
-//  2. Ett kort syns bara när det har ett problem NU. Resten ligger
+//  2. Ett kort syns bara när det har ett problem NU, eller en uppgift
+//     (koordinater, lass att granska: att göra, inget fel — Martin
+//     2026-12-09, "larma bara när något är trasigt"). Resten ligger
 //     bakom EN grå rad längst ner ("Visa allt · 7 kontroller").
 //  3. Historiken (läkta fel) står bara där, grått, i ord.
 //
@@ -21,9 +23,10 @@ import Rad from '@/components/design/Rad'
 import Ikon from '@/components/design/Ikon'
 import SkotarLassKort from './SkotarLassKort'
 import { AVSTAND, FARG, FONT, KNAPP, KORT, RADIE, TRAFFYTA, TYP, medSafeBotten, underTopbar } from '@/lib/design/tokens'
-import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, narText } from '@/lib/datahalsa/status'
+import { IMPORT_LIVE, importLiveVy, kontrollRader, kontrollerSenastKord, molnKontrollRader, molnKontrollerSenastKord, narText, type KontrollVy } from '@/lib/datahalsa/status'
+import { maskinRad } from '@/lib/datahalsa/maskiner'
 import { SEKTIONER, laktText, serieNamn, serieVad, type Problem, type SektionId } from '@/lib/datahalsa/felNu'
-import { useDatahalsa, type Besked, type Datahalsa, type LeveransRad } from './useDatahalsa'
+import { useDatahalsa, type Besked, type Datahalsa } from './useDatahalsa'
 
 const MANADER = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 const datumKort = (d: string) => `${Number(d.slice(8, 10))} ${MANADER[Number(d.slice(5, 7)) - 1] ?? ''}`
@@ -49,19 +52,11 @@ const PRICK: Record<Besked['niva'], string> = {
   gron: FARG.gron, rod: FARG.rod, gul: FARG.orange, okant: FARG.text3, laddar: FARG.text3,
 }
 
-/** Leveransen i ord. Aldrig en färg: tystnad kan vara semester och är inget fel. */
-function levText(m: LeveransRad): { text: string; dampad: boolean } {
-  if (m.aktivTill) return { text: `ur drift ${m.aktivTill.slice(0, 10)}`, dampad: true }
-  if (!m.sanderFiler) return { text: 'skickar inga filer', dampad: true }
-  if (m.senasteData == null || m.dagarSedan == null) return { text: 'ingen data än', dampad: true }
-  return { text: m.dagarSedan <= 0 ? 'i dag' : m.dagarSedan === 1 ? 'i går' : `${m.dagarSedan} dagar sedan`, dampad: false }
-}
-
 const SEKTION_RUBRIK: Record<SektionId, string> = {
-  filer: 'Kommer filerna in?',
-  leverans: 'Levererar maskinerna?',
+  filer: 'Går filerna in?',
+  leverans: 'Skickar maskinerna?',
   importfel: 'Tappades något vid import?',
-  invarianter: 'Är datan galen?',
+  invarianter: 'Stämmer siffrorna?',
   kontroller: 'Kontroller på importdatorn',
   koordinat: 'Objekt utan koordinat',
   skotarlass: 'Skotarens lass',
@@ -77,8 +72,8 @@ function Laser() {
 }
 
 // ── SVARET — det enda på sidan som lyser ──
-function Svar({ besked, problem, kontrollerat, onForsokIgen }: {
-  besked: Besked; problem: Problem[]; kontrollerat: string | null; onForsokIgen: () => void
+function Svar({ besked, problem, uppgifter, kontrollerat, onForsokIgen }: {
+  besked: Besked; problem: Problem[]; uppgifter: number; kontrollerat: string | null; onForsokIgen: () => void
 }) {
   return (
     <section data-testid="svar" data-niva={besked.niva} aria-live="polite"
@@ -105,6 +100,12 @@ function Svar({ besked, problem, kontrollerat, onForsokIgen }: {
       {besked.niva === 'gron' && kontrollerat && (
         <div data-testid="svar-kontrollerat" style={{ ...TYP.meta, color: FARG.text3 }}>{kontrollerat}</div>
       )}
+      {besked.niva !== 'laddar' && uppgifter > 0 && (
+        // En uppgift är inget fel: ingen färg, bara var den finns.
+        <div data-testid="svar-uppgifter" style={{ ...TYP.meta, color: FARG.text2 }}>
+          {uppgifter === 1 ? '1 sak att göra nedan' : `${uppgifter} saker att göra nedan`}
+        </div>
+      )}
     </section>
   )
 }
@@ -114,7 +115,7 @@ function Svar({ besked, problem, kontrollerat, onForsokIgen }: {
 function FilerKort({ d }: { d: Datahalsa }) {
   const live = importLiveVy((d.status.data ?? []).find((r) => r.id === IMPORT_LIVE) ?? null, Date.now())
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.filer}>
+    <Sektion rubrik={SEKTION_RUBRIK.filer} not="Molnet tar emot varje fil som maskinerna skickar. Har en fil inte gått in i appen efter två timmar blir det rött.">
       {d.status.laddar ? <Laser /> : d.status.fel || d.status.tabellSaknas ? <KundeInteLasa fel={d.status.fel ?? 'Statusraderna saknas'} /> : (
         <Rad titel="Importen just nu" attr={{ 'data-rad': 'import-live' }}
           under={<>{live.rader.map((r) => <div key={r} style={{ overflowWrap: 'anywhere' }}>{r}</div>)}{live.kontrollerad && <div>{live.kontrollerad}</div>}</>}
@@ -131,14 +132,15 @@ function FilerKort({ d }: { d: Datahalsa }) {
 }
 
 function LeveransKort({ d }: { d: Datahalsa }) {
-  const rader = d.leverans.data ?? []
+  const rader = d.maskiner.data ?? []
+  const nu = Date.now()
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.leverans} not="Senaste dag med data. Tystnad kan vara semester eller uppehåll och är inget fel.">
-      {d.leverans.laddar ? <Laser /> : d.leverans.fel ? <KundeInteLasa fel={d.leverans.fel} /> : rader.length === 0 ? <Rad sista dampad titel="Inga maskiner" /> : (
+    <Sektion rubrik={SEKTION_RUBRIK.leverans} not="Varje maskin jämförs med hur den brukar skicka de senaste fyra veckorna. Helg och vilodagar är inget fel.">
+      {d.maskiner.laddar ? <Laser /> : d.maskiner.fel ? <KundeInteLasa fel={d.maskiner.fel} /> : rader.length === 0 ? <Rad sista dampad titel="Inga maskiner som skickar filer" /> : (
         rader.map((m, i) => {
-          const l = levText(m)
-          return <Rad key={m.maskinId} sista={i === rader.length - 1} dampad={l.dampad} titel={m.namn}
-            under={m.bekraftad ? undefined : 'Ny maskin – inte bekräftad'} hoger={l.text} />
+          const r = maskinRad(m, nu)
+          return <Rad key={m.maskinId} sista={i === rader.length - 1} dampad={r.dampad} titel={m.namn}
+            attr={{ 'data-maskin': m.maskinId, 'data-lage': m.lage }} under={r.text} />
         })
       )}
     </Sektion>
@@ -201,8 +203,16 @@ function ImportfelKort({ d }: { d: Datahalsa }) {
 function InvarianterKort({ d }: { d: Datahalsa }) {
   const inv = d.invarianter.data
   const flytt = inv?.motorUtanArbete ?? []
+  const moln = molnKontrollRader(d.status.data ?? [])
+  const molnKord = narText(molnKontrollerSenastKord(d.status.data ?? []), Date.now())
   return (
-    <Sektion rubrik={SEKTION_RUBRIK.invarianter}>
+    <Sektion rubrik={SEKTION_RUBRIK.invarianter} not="Siffrorna kontrolleras i molnet varje timme, också när importdatorn är av.">
+      {d.status.laddar ? <Laser /> : d.status.fel ? <KundeInteLasa fel={d.status.fel} /> : moln.length === 0 ? null : (
+        <div data-testid="molnkontroller">
+          {moln.map((k) => <KontrollRad key={k.id} k={k} />)}
+          <Rad dampad titel="Senast kontrollerat" hoger={molnKord ?? '—'} />
+        </div>
+      )}
       {d.invarianter.laddar ? <Laser /> : d.invarianter.fel || !inv ? <KundeInteLasa fel={d.invarianter.fel ?? 'Ingen data'} /> : (
         <>
           <Rad titel="Dagar med mer än 24 timmar motortid" hoger={String(inv.over24h.length)} dampad={inv.over24h.length === 0}
@@ -218,6 +228,30 @@ function InvarianterKort({ d }: { d: Datahalsa }) {
   )
 }
 
+/** Importdatorns egen text (HTTP-koder, git status …): finns för den som felsöker, aldrig i förgrunden. */
+function Detaljer({ rader }: { rader: string[] }) {
+  return (
+    <details data-testid="detaljer" style={{ marginTop: AVSTAND.xs }}>
+      <summary style={{ ...TYP.meta, color: FARG.text3, cursor: 'pointer', minHeight: TRAFFYTA.min, display: 'flex', alignItems: 'center' }}>Visa detaljer</summary>
+      {rader.map((r) => <div key={r} style={{ ...TYP.meta, color: FARG.text3, overflowWrap: 'anywhere' }}>{r}</div>)}
+    </details>
+  )
+}
+
+function KontrollRad({ k, sista }: { k: KontrollVy; sista?: boolean }) {
+  return (
+    <Rad sista={sista} dampad={k.lage === 'ok'} titel={k.namn}
+      attr={{ 'data-kontroll': k.id, 'data-lage': k.lage }}
+      hoger={k.lage === 'ok' ? 'Inga larm' : k.lage === 'larm' ? (k.larmAntal > 1 ? `${k.larmAntal} larm` : 'Larm') : 'Okänt'}
+      under={k.klartext == null ? undefined : (
+        <>
+          <div>{k.klartext}</div>
+          {k.rader.length > 0 && <Detaljer rader={k.rader} />}
+        </>
+      )} />
+  )
+}
+
 function KontrollerKort({ d }: { d: Datahalsa }) {
   const kontroller = kontrollRader(d.status.data ?? [])
   const korda = narText(kontrollerSenastKord(d.status.data ?? []), Date.now())
@@ -228,12 +262,7 @@ function KontrollerKort({ d }: { d: Datahalsa }) {
       ) : (
         <div data-testid="kontroller">
           <Rad dampad titel="Senast körda" hoger={korda ?? '—'} />
-          {kontroller.map((k, i) => (
-            <Rad key={k.id} sista={i === kontroller.length - 1} dampad={k.lage === 'ok'} titel={k.namn}
-              attr={{ 'data-kontroll': k.id, 'data-lage': k.lage }}
-              hoger={k.lage === 'ok' ? 'Inga larm' : k.lage === 'larm' ? (k.larmAntal > 1 ? `${k.larmAntal} larm` : 'Larm') : 'Okänt'}
-              under={k.rader.length === 0 ? undefined : k.rader.map((r) => <div key={r} style={{ overflowWrap: 'anywhere' }}>{r}</div>)} />
-          ))}
+          {kontroller.map((k, i) => <KontrollRad key={k.id} k={k} sista={i === kontroller.length - 1} />)}
         </div>
       )}
     </Sektion>
@@ -244,14 +273,10 @@ function KoordinatKort({ d }: { d: Datahalsa }) {
   const k = d.koordinatLarm.data
   return (
     <Sektion rubrik={SEKTION_RUBRIK.koordinat} not="Utan koordinat kan vägen till objektet inte räknas, och dagen får 0 km i löneunderlaget.">
-      {d.koordinatLarm.laddar ? <Laser /> : d.koordinatLarm.fel || !k ? <KundeInteLasa fel={d.koordinatLarm.fel ?? 'Ingen data'} /> : k.koordlosa.length === 0 && k.dupTrakt.length === 0 ? (
+      {d.koordinatLarm.laddar ? <Laser /> : d.koordinatLarm.fel || !k ? <KundeInteLasa fel={d.koordinatLarm.fel ?? 'Ingen data'} /> : k.koordlosa.length === 0 ? (
         <Rad sista dampad titel="Alla objekt med arbetsdagar har koordinat" under="De senaste 60 dagarna." />
       ) : (
         <>
-          {k.dupTrakt.map((t) => (
-            <Rad key={`dup-${t.objektnr}`} titel={`Objektnr ${t.objektnr} ligger på flera VO-nummer`}
-              under={t.vo.map((v) => <div key={v.objekt_id}>VO {v.objekt_id} · {v.objektnamn} · {v.harKoord ? 'har koordinat' : 'saknar koordinat'}</div>)} />
-          ))}
           {k.koordlosa.map((x, i) => (
             <Rad key={`${x.medarbetare}-${x.datum}-${x.objekt_id}-${i}`} sista={i === k.koordlosa.length - 1}
               titel={x.objektnamn} under={`${datumKort(x.datum)} · ${x.medarbetare} · VO ${x.objekt_id}`} />
@@ -280,9 +305,10 @@ export default function DatahalsaPage() {
   const d = useDatahalsa()
   const [visaAllt, setVisaAllt] = useState(false)
 
-  // Kort med ett problem NU står uppe. Resten ligger bakom raden längst ner.
+  // Kort med ett problem NU står uppe, sedan kort med en uppgift (att göra, inget fel). Resten ligger bakom raden längst ner.
   const medProblem = SEKTIONER.filter((id) => d.problem.some((p) => p.sektion === id))
-  const utanProblem = SEKTIONER.filter((id) => !medProblem.includes(id))
+  const medUppgift = SEKTIONER.filter((id) => !medProblem.includes(id) && d.uppgifter.some((p) => p.sektion === id))
+  const utanProblem = SEKTIONER.filter((id) => !medProblem.includes(id) && !medUppgift.includes(id))
   const laddar = d.besked.niva === 'laddar'
 
   const nu = Date.now()
@@ -300,9 +326,10 @@ export default function DatahalsaPage() {
         maxWidth: 560, margin: '0 auto', boxSizing: 'border-box',
         padding: `${underTopbar(AVSTAND.l)} ${AVSTAND.sidmarginal}px ${medSafeBotten(AVSTAND.xxl)}`,
       }}>
-        <Svar besked={d.besked} problem={d.problem} kontrollerat={kontrollerat} onForsokIgen={d.lasOm} />
+        <Svar besked={d.besked} problem={d.problem} uppgifter={d.uppgifter.length} kontrollerat={kontrollerat} onForsokIgen={d.lasOm} />
 
         {!laddar && medProblem.map((id) => <Kortet key={id} id={id} d={d} />)}
+        {!laddar && medUppgift.map((id) => <Kortet key={id} id={id} d={d} />)}
 
         {!laddar && utanProblem.length > 0 && (
           <>

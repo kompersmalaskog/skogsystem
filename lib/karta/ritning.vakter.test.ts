@@ -11,8 +11,9 @@ const ritning = readFileSync(join(rot, 'lib/karta/ritning.ts'), 'utf8');
 describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
   it('byggarna och förhandsvisningen kommer från lib/karta/ritning', () => {
     expect(page).toContain("lib/karta/ritning'");
-    for (const namn of ['skapaRitAvslut(', 'nyLinje(', 'nyZon(', 'nyPil(', 'nyGransOmrade(', 'arPolygonRitning(', 'narFirstaPunkten(', 'tomRitForhandsvisning(', 'uppdateraRitForhandsvisning(', 'frihandsForhandsvisning(']) {
-      expect(page, namn).toContain(namn);
+    for (const namn of ['skapaRitAvslut(', 'nyLinje(', 'nyZon(', 'nyGransOmrade(', 'arPolygonRitning(', 'narFirstaPunkten(', 'tomRitForhandsvisning(', 'uppdateraRitForhandsvisning(', 'frihandsForhandsvisning(']) {
+      // narFirstaPunkten och frihandsForhandsvisning används av frihandens pekare, som sedan 2B-6b bor i lib/karta/ritPekare.ts
+      expect(page + '\n' + readFileSync(join(rot, 'lib/karta/ritPekare.ts'), 'utf8'), namn).toContain(namn);
     }
   });
   it('de gamla literalerna ligger inte kvar i sidan', () => {
@@ -26,23 +27,24 @@ describe('sidan har inga egna kopior av ritverktygens rena delar', () => {
     expect(page).not.toContain("lineType: 'boundary', nummer");
     expect(page).not.toContain('POLYGON_LINE_TYPES');
     expect(page).not.toMatch(/Math\.sqrt\(dx \* dx \+ dy \* dy\) < 15/);
-    // ritade pilar byggs av nyPil — den enkla pilen (isArrow + arrowType + rotation 0) skrivs inte för hand i ritningen
+    // den enkla ETT-tryckspilen är borttagen (Martins beslut): ingen byggare och inget spår av den i sidan
     expect(page).not.toMatch(/arrowType, x: svgPos\.x/);
+    expect(ritning).not.toContain('nyPil');
   });
   it('byggarna ligger i ritning.ts och sparar samma nycklar som förut', () => {
     expect(ritning).toContain("return { id, isLine: true, lineType: 'boundary', nummer, path,");
     expect(ritning).toContain("...(lineType === 'mainRoad' && opt.farg ? { farg: opt.farg } : {})");
-    expect(ritning).toContain('isArrow: true,');
     expect(ritning).toContain('isZone: true');
   });
   it('sidans anrop är de som golden/originalet bygger på (fel parameter ger fel sparad JSON eller fel förhandsvisning)', () => {
     expect(page).toContain('uppdateraRitForhandsvisning(map, currentDrawCoords, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
-    expect(page).toContain('frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
-    expect(page).toContain('narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])');
-    expect(page).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
+    const pekare = readFileSync(join(rot, 'lib/karta/ritPekare.ts'), 'utf8');   // frihandens pekare bor sedan 2B-6b i ritPekare.ts
+    expect(pekare).toContain('frihandsForhandsvisning(map, freehandCoordsRef.current, arPolygonRitning(isZoneMode, isDrawMode, drawType));');
+    expect(pekare).toContain('narFirstaPunkten((c) => map.project(c as any), simplified[0], simplified[simplified.length - 1])');
+    expect(pekare).toContain('narFirstaPunkten((c) => map.project(c as any), currentDrawCoords[0], lastCoord)');
     expect(page).toContain('nyGransOmrade(Date.now(), numreringRef.current.nastaGransNr, r.ring, { gpsRecorded: true })');
     expect(page).toContain('nyZon(Date.now(), zt, r.ring, { gpsRecorded: true })');
-    expect(page).toContain('nyPil(Date.now(), arrowType, svgPos, arrowLL)');
+    expect(readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8')).not.toContain('nyPil');
     expect(page).toContain('nyLinje(Date.now(), gpsLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('nyLinje(Date.now(), currentLineType, [...gpsPathRef.current], { gpsRecorded: true, farg: gpsFargRef.current })');
     expect(page).toContain('tomRitForhandsvisning(map);');

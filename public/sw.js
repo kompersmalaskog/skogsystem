@@ -121,7 +121,8 @@ self.addEventListener('notificationclick', (event) => {
 // "Om något händer" utan täckning (components/arbetsmiljo/OmNagotHander, components/NodStartare).
 // Appen ber om NOD_CACHA när den har nät: då hämtas sidan /om-nagot-hander och alla filer den laddar (/_next/static/…) och
 // sparas i NOD_CACHE. Sidan och dess filer hämtas sedan NÄT FÖRST — med nät är allt som vanligt, utan nät tas det sparade.
-// Utöver kartrutorna (nedan) går INGET annat i appen genom den här workern: bara själva nödsidan och filer som just den sidan begär.
+// Utöver kartrutorna och egenkontrollens runda (nedan) går INGET annat i appen genom den här workern: bara själva nödsidan och filer
+// som just den sidan begär.
 // En utloggad användare (sidan svarar med /login) sparar ingenting — då står den förra sparade kvar.
 const NOD_CACHE = 'nod-v1';
 const NOD_SIDA = '/om-nagot-hander';
@@ -177,11 +178,74 @@ async function nodNatForst(req, sida) {
   return fetch(req);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// EGENKONTROLLENS RUNDA UTAN TÄCKNING (2026-12-09, lib/egenkontrollSparad + app/egenkontroll/[objektId]/page.tsx).
+// Sidan ber om EK_CACHA (med sin egen sökväg) när den har läst rundan med nät: då sparas sidan och alla filer den laddar i EK_CACHE,
+// precis som nödsidan. Data om rundan sparar sidan själv (IndexedDB); här sparas bara sidan, så den går att ÖPPNA utan nät —
+// iOS laddar om appen när man kommer tillbaka från Kartor. Nät först, med 5 s gräns för sidan. Bara de EK_MAX senaste rundorna;
+// filer som ingen sparad runda behöver tas bort. En fil som saknas = inget nytt sparas (hellre den förra än en halv sida).
+const EK_CACHE = 'egenkontroll-sidor-v1';
+const EK_CACHA = 'ek-cacha';
+const EK_MAX = 12;
+const EK_INDEX = '/__ek-index';
+const EK_SIDA = /^\/egenkontroll\/[A-Za-z0-9_\-]+$/;
+
+async function ekIndex(cache) {
+  try { const r = await cache.match(EK_INDEX); if (r) { const j = JSON.parse(await r.text()); if (Array.isArray(j)) return j; } } catch (_) { /* */ }
+  return [];
+}
+
+async function ekCacha(sida) {
+  if (typeof sida !== 'string' || !EK_SIDA.test(sida)) return;
+  const svar = await fetch(sida, { credentials: 'same-origin', cache: 'no-store' });
+  let stig = '';
+  try { stig = new URL(svar.url).pathname; } catch (_) { return; }
+  if (!svar.ok || stig !== sida) return; // utloggad (/login) eller fel: spara inget
+  const html = await svar.clone().text();
+  const filer = nodFiler(html);
+  const hamtade = [];
+  for (const f of filer) {
+    const r = await fetch(f, { credentials: 'same-origin' });
+    if (!r.ok) return;
+    hamtade.push([f, r]);
+  }
+  const cache = await caches.open(EK_CACHE);
+  await cache.put(sida, svar);
+  for (const [f, r] of hamtade) await cache.put(f, r);
+  // Index: [{ sida, filer }], senast sparad sist. Äldsta utöver EK_MAX och filer ingen längre behöver tas bort.
+  const index = (await ekIndex(cache)).filter((x) => x && x.sida !== sida);
+  index.push({ sida, filer });
+  const bort = index.length > EK_MAX ? index.splice(0, index.length - EK_MAX) : [];
+  const kvar = new Set();
+  for (const x of index) for (const f of x.filer || []) kvar.add(f);
+  for (const x of bort) {
+    try { await cache.delete(x.sida); } catch (_) { /* */ }
+    for (const f of x.filer || []) if (!kvar.has(f)) { try { await cache.delete(f); } catch (_) { /* */ } }
+  }
+  await cache.put(EK_INDEX, new Response(JSON.stringify(index), { headers: { 'content-type': 'application/json' } }));
+}
+
+async function ekNatForst(req, sida) {
+  try {
+    const nat = sida
+      ? await Promise.race([fetch(req), new Promise((_, nej) => setTimeout(() => nej(new Error('tid')), NOD_SIDA_VANTA_MS))])
+      : await fetch(req);
+    if (nat.ok || !sida) return nat;
+  } catch (_) { /* ingen täckning — ta det sparade */ }
+  try {
+    const cache = await caches.open(EK_CACHE);
+    const sparad = await cache.match(sida ? new URL(req.url).pathname : req, { ignoreSearch: true });
+    if (sparad) return sparad;
+  } catch (_) { /* inget sparat */ }
+  return fetch(req);
+}
+
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.typ === NOD_CACHA) event.waitUntil(nodCacha().catch(() => undefined));
+  if (event.data && event.data.typ === EK_CACHA) event.waitUntil(ekCacha(event.data.sida).catch(() => undefined));
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -330,6 +394,12 @@ self.addEventListener('fetch', (event) => {
   }
   if (arKartruta(url)) { event.respondWith(kartruta(req)); return; }
   if (url.origin !== self.location.origin) return;
+  // Egenkontrollens runda (sidan och de filer den laddar): nät först, det sparade utan täckning.
+  const ekSida = req.mode === 'navigate' && EK_SIDA.test(url.pathname);
+  const ekFil = !ekSida && url.pathname.startsWith('/_next/static/') && typeof req.referrer === 'string' && (() => {
+    try { return EK_SIDA.test(new URL(req.referrer).pathname); } catch (_) { return false; }
+  })();
+  if (ekSida || ekFil) { event.respondWith(ekNatForst(req, ekSida)); return; }
   const sida = req.mode === 'navigate' && url.pathname === NOD_SIDA;
   const franSidan = !sida && (url.pathname.startsWith('/_next/static/') || NOD_EXTRA.indexOf(url.pathname) !== -1)
     && typeof req.referrer === 'string' && req.referrer.indexOf(NOD_SIDA) !== -1;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { readFileSync, readdirSync } from 'node:fs';
 import { GRIND_KOD_MAX, GRIND_NARA_M, GRIND_TYP, GRIND_UT_M, TOMT_GRIND, grindarUrMarkeringar, rensaGrindKod, stegaGrind, type GrindState } from './grind';
 import { byggRapportIndata } from './egenkontrollRapportIndata';
@@ -88,7 +89,7 @@ describe('koden hör aldrig hemma i A4-rapporten', () => {
 });
 
 describe('sidan', () => {
-  const page = readFileSync('app/planering/page.tsx', 'utf8');
+  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KORT_KALLA;
   it('kortet ligger högst upp, under larmkortet när det finns, och ger inget ljud', () => {
     expect(page).toContain('<GrindKortVy');
     expect(page).toMatch(/larm\.kort && !inst\.kort \? 96 : 0/);

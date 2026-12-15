@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  importLiveVy, problemRader, narText, kontrollRader, kontrollerSenastKord,
+  importLiveVy, problemRader, narText, kontrollRader, kontrollerSenastKord, molnKontrollRader,
   IMPORT_LIVE_GAMMAL_MIN, type StatusRad,
 } from './status'
 
@@ -123,7 +123,9 @@ describe('problemRader', () => {
 describe('kontrollRader', () => {
   it('importdatorns kontroller i fast ordning, utan import_live', () => {
     const rader = kontrollRader(PROD)
-    expect(rader.map((r) => r.id)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock', 'inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    expect(rader.map((r) => r.id)).toEqual(['inkommande_ko', 'parkerade_filer', 'deploy_drift'])
+    // Stammarna och sortimentet kontrolleras i molnet (varje timme) och står under "Stämmer siffrorna?".
+    expect(molnKontrollRader(PROD).map((r) => r.id)).toEqual(['stammar_utan_stockar', 'fakt_sortiment_mot_stock'])
     expect(rader.find((r) => r.id === 'parkerade_filer')).toMatchObject({ namn: 'Parkerade filer', lage: 'larm', larmAntal: 1 })
     expect(rader.find((r) => r.id === 'parkerade_filer')!.rader[0]).toMatch(/^OIMPORTERADE FILER i _vanta_stor_hpr: 5 st/)
   })
@@ -140,7 +142,9 @@ describe('kontrollRader', () => {
       { id: 'stammar_utan_stockar', kordTid: null, status: 'OKÄND', larmAntal: 0, sammanfattning: 'RPC saknas' },
     ])
     expect(rader.find((r) => r.id === 'inkommande_ko')).toMatchObject({ lage: 'ok', rader: [] })
-    expect(rader.find((r) => r.id === 'stammar_utan_stockar')).toMatchObject({ lage: 'okand', rader: ['RPC saknas'] })
+    expect(rader.find((r) => r.id === 'stammar_utan_stockar')).toBeUndefined()
+    expect(molnKontrollRader([{ id: 'stammar_utan_stockar', kordTid: null, status: 'OKÄND', larmAntal: 0, sammanfattning: 'RPC saknas' }])[0])
+      .toMatchObject({ lage: 'okand', rader: ['RPC saknas'] })
   })
 
   it('en ny kontroll som appen inte känner till syns ändå, sist, under sitt id', () => {

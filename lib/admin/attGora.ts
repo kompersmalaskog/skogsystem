@@ -55,6 +55,8 @@ export type AttGoraIndata = {
   /** Lagkontrollen för arbetstid (/api/lon/arbetstid): alla förare med data, sex gränser var. */
   arbetstid: Kalla<ArbetstidSvar>;
   leverans: Kalla<LeveransRad[]>;
+  /** Datahälsans uppgifter (dagar utan koordinat, lass att granska): att göra, inget fel. Saknas = inga. */
+  datahalsaUppgifter?: { id: string; text: string; gor: string | null }[];
 };
 
 const MANADER = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
@@ -256,6 +258,11 @@ export function byggAttGora(i: AttGoraIndata, idag: string): AttGoraUt {
         detalj: r.senasteData ? `Senaste data ${datumLangt(r.senasteData)}` : undefined, knapp: "Öppna", mal: { typ: "sida", href: "/datahalsa" },
       });
     }
+  }
+
+  // ── Datahälsans uppgifter: det som ska göras men inte är trasigt. Leder till Datahälsa, där korten står uppe. ──
+  for (const u of i.datahalsaUppgifter ?? []) {
+    saker.push({ id: `datahalsa-${u.id}`, rubrik: u.text, detalj: u.gor ?? undefined, knapp: "Öppna", mal: { typ: "sida", href: "/datahalsa" } });
   }
 
   return { saker, arbetstid, arbetstidVarningar };

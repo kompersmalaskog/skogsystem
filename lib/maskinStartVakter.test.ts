@@ -6,10 +6,14 @@
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
+import { KORVY_START_KALLA } from './testStod/korvyStartKalla';
 import path from 'path';
 
 const las = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 const page = las('app/planering/page.tsx');
+// Startsekvensen (steg 4A) bor i useKorvyStart; källvakterna som söker dess rader läser sidan + hooken.
+const pageOchStart = page + '\n' + KORVY_START_KALLA;
+const lada = las('components/maskin/MaskinLada.tsx');   // steg 3D: lådans JSX bor här
 const vakt = las('components/AppStartVakt.tsx');
 const layout = las('components/AppRamverk.tsx');   // rotlayoutens ramverk (app/layout.tsx renderar <AppRamverk>)
 
@@ -25,7 +29,7 @@ describe('rollen kommer ur maskinregistret — aldrig en tyst reserv', () => {
   it('enhetens roll räknas EN gång ur registret (rollForMaskin) och används av listval, volym och avstämning', () => {
     expect(page).toMatch(/const enhetRoll = enhetMaskinId \? rollForMaskin\(dimMaskiner, enhetMaskinId\) : null/);
     expect(page).toMatch(/oppnaKorvyPa\(obj, enhetRoll\)/);
-    expect(page).toMatch(/startM3Kvar = valtObjekt && enhetRoll \?/);
+    expect(pageOchStart).toMatch(/startM3Kvar = valtObjekt && enhetRoll \?/);
     expect(page).toMatch(/const roll = enhetRollRef\.current;/);
   });
   it('okänd roll vid listval öppnar INGENTING (meddelande i stället)', () => {
@@ -45,7 +49,8 @@ describe('hem-knappen i maskinläge öppnar maskinlådan; Byt objekt i lådan g�
     expect(page).toMatch(/<Link href="\/" aria-label="Hem"/);
   });
   it('lådan visas bara i maskinläge och dess Byt objekt kör tillObjektlistan', () => {
-    expect(page).toMatch(/\{maskinlage && \(maskinMenyOppen \|\| maskinMenyBegard\) && \(\s*<MaskinMeny[\s\S]*?onBytObjekt=\{tillObjektlistan\}/);
+    expect(lada).toMatch(/\{maskinlage && \(maskinMenyOppen \|\| maskinMenyBegard\) && \(\s*<MaskinMeny[\s\S]*?onBytObjekt=\{tillObjektlistan\}/);
+    expect(page).toMatch(/<MaskinLada[\s\S]*?tillObjektlistan=\{tillObjektlistan\}/);
   });
   it('tillObjektlistan stänger körvyn och nollar roll + objekt (som "Annat objekt")', () => {
     const m = /const tillObjektlistan = useCallback\(\(\) => \{([\s\S]*?)\}, \[\]\);/.exec(page);
@@ -83,8 +88,8 @@ describe('maskinfrågan och hindren i planeringsvyn', () => {
     expect(page).toMatch(/if \(maskinFragaSynlig\) return;/);
   });
   it('sekvensen startar inte medan ett hinder visas, och släpper svart om ett uppstår', () => {
-    expect(page).toMatch(/startSekvensStart != null \|\| harStartHinder\) return;/);
-    expect(page).toMatch(/if \(harStartHinder\) setStartIngenKarta\(true\)/);
+    expect(pageOchStart).toMatch(/startSekvensStart != null \|\| harStartHinder\) return;/);
+    expect(pageOchStart).toMatch(/if \(harStartHinder\) setStartIngenKarta\(true\)/);
   });
   it('maskinregistrets läsfel är ett FEL (status), inte ett tomt register', () => {
     expect(page).toMatch(/setDimMaskinerStatus\('fel'\)/);

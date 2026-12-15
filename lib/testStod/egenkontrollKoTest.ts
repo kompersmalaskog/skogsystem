@@ -32,19 +32,41 @@ async function skicka(p: KoPost): Promise<Utfall> {
         } as any) };
       case 'foto':
         await laddaUppFoto(p.sokvag, new Blob([p.buf], { type: p.mime }));
-        await ek.laggTillFoto({ egenkontrollId: p.rundaId, punktId: p.punktId, sokvag: p.sokvag, lat: p.lat, lng: p.lng });
+        if (p.provytaId) await ek.laggTillProvytaFoto({ egenkontrollId: p.rundaId, provytaId: p.provytaId, sokvag: p.sokvag, lat: p.lat, lng: p.lng });
+        else await ek.laggTillFoto({ egenkontrollId: p.rundaId, punktId: p.punktId as string, sokvag: p.sokvag, lat: p.lat, lng: p.lng });
         return { typ: 'ok' };
       case 'notering':
         await ek.skapaNotering({
           id: p.noteringId, egenkontrollId: p.rundaId, verktyg: p.ntyp === 'punkt' ? 'punkt' : p.pil ? 'pil' : 'linje', etikett: p.etikett,
           avsikt: p.avsikt as any, koordinater: p.koordinater,
-          foto: { fotoId: p.fotoId, bildHojd: 1, dx: p.dx, dy: p.dy, ruta: { bredd: 0, hojd: 0 } },
-        });
+          ...(p.fotoId ? { foto: { fotoId: p.fotoId, bildHojd: 1, dx: p.dx ?? 0, dy: p.dy ?? 0, ruta: { bredd: 0, hojd: 0 } } } : {}),
+        } as any);
         return { typ: 'ok' };
       case 'orsak':
         // Orsaken skrivs direkt mot tabellen i den riktiga kön; i testerna finns ingen tabell — den räknas som skickad.
         return { typ: 'ok' };
+      case 'obsandra':
+        return { typ: 'ok', rad: await ek.andraObservation(p.punktId, { ton: p.ton as any, typ: p.obsTyp as any, kommentar: p.kommentar, antalFoton: 1 }) };
+      case 'obsbort':
+        await ek.taBortObservation(p.punktId);
+        return { typ: 'ok', rad: { id: p.punktId, borttagen: true } };
+      case 'provyta':
+        return { typ: 'ok', rad: await ek.sparaProvyta(p.provytaId, { ...p.matning }) };
+      case 'provytahopp':
+        return { typ: 'ok', rad: await ek.hoppaOverProvyta(p.provytaId, p.skal) };
+      case 'stubbe': {
+        await laddaUppFoto(p.sokvag, new Blob([p.buf], { type: p.mime }));
+        const r = await ek.sparaStubbe({ egenkontrollId: p.rundaId, punktId: p.punktId, sokvag: p.sokvag, tackningsgrad: p.tackningsgrad, lat: p.lat, lng: p.lng });
+        return { typ: 'ok', rad: (r as any)?.punkt };
+      }
+      case 'noteringandra':
+        await ek.andraNotering(p.noteringId, { etikett: p.etikett, avsikt: p.avsikt as any });
+        return { typ: 'ok' };
+      case 'noteringbort':
+        await ek.taBortNotering(p.noteringId);
+        return { typ: 'ok' };
     }
+    return { typ: 'ok' };
   } catch (e) {
     const fel = e instanceof Error ? e.message : String(e);
     // "nät"/"network"/"fetch" i texten = täckningen saknas: posten väntar och försöker igen. Allt annat ger upp.

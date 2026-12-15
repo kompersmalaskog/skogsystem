@@ -70,7 +70,7 @@ export default function FordonSida({ id, kanRedigera }: { id: string; kanRediger
             <h1 style={{ ...TYP.titel, color: FARG.text, margin: `${AVSTAND.s}px 0 0` }}>{titel}</h1>
             <div style={{ ...TYP.meta, color: FARG.text2, marginTop: AVSTAND.xs }}>{underrad}</div>
 
-            <Svarsrad rubrik={vy.svar.rubrik} rad={vy.svar.rad} avvikelse={vy.svar.avvikelse} fri />
+            <Svarsrad rubrik={vy.svar.rubrik} rad={vy.svar.rad} avvikelse={vy.svar.avvikelse} varning={vy.korforbud} fri />
 
             {kanRedigera && vy.kontroller.length > 0 && (
               <button type="button" style={{ ...KNAPP.primar, marginBottom: AVSTAND.xl }} data-testid="registrera"
@@ -90,6 +90,16 @@ export default function FordonSida({ id, kanRedigera }: { id: string; kanRediger
                     sista={i === vy.kontroller.length - 1}
                     attr={{ 'data-kontrollrad': k.kontrollId }} />
                 ))}
+              </Sektion>
+            )}
+
+            {vy.hjul && (
+              <Sektion rubrik="Vinterhjul">
+                <Rad titel="Vinterhjul" hoger={vy.hjul.vinterhjul} sista={!vy.hjul.forvaring}
+                  attr={{ 'data-vinterhjul-rad': 'status' }} />
+                {vy.hjul.forvaring && (
+                  <Rad titel="Förvaring" hoger={vy.hjul.forvaring} sista attr={{ 'data-vinterhjul-rad': 'forvaring' }} />
+                )}
               </Sektion>
             )}
 

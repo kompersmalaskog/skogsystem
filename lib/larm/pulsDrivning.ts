@@ -11,27 +11,54 @@ export interface PulsKarta {
 /** Kartans förvalda övergång (MapLibre: 300 ms) — tillbaka till den när andningen slutar, så andra som ändrar samma egenskaper inte får vår. */
 const FORVALD_OVERGANG = { duration: 300, delay: 0 };
 
+export interface PulsVal {
+  /** Andas högst så här länge, sedan stilla på mitten. Utelämnad = andas tills `stop()` (som före 2026-12-15). Slutet kommer vid nästa ytterläge, så den faktiska tiden är upp till en halvperiod längre. */
+  maxMs?: number;
+  /** Andningen började. */
+  vidStart?: () => void;
+  /** Andningen slutade: `aktivMs` = hur länge kartan andades, `orsak` = 'tid' (maxMs gick ut, pulsen står kvar stilla) eller 'stopp' (stop() anropades medan den andades). */
+  vidKlar?: (aktivMs: number, orsak: 'tid' | 'stopp') => void;
+}
+
 export class PulsDrivning {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private igang = false;
+  private startMs = 0;
 
-  constructor(private readonly karta: PulsKarta, private readonly nu: () => number = Date.now) {}
+  constructor(private readonly karta: PulsKarta, private readonly nu: () => number = Date.now, private readonly val: PulsVal = {}) {}
 
   /** Startar andningen från det läge den har vid `nu()` (utan hopp: första övergången börjar där egenskapen står). */
   start(): void {
     if (this.igang) return;
     this.igang = true;
+    this.startMs = this.nu();
+    this.val.vidStart?.();
     this.nastaLeg();
   }
 
+  /** Stannar andningen. Pulsen står kvar där den är; kartans förvalda övergång sätts tillbaka. */
   stop(): void {
+    const andades = this.igang;
     this.igang = false;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.skriv((lager, k) => this.karta.setPaintProperty(lager, `${k}-transition`, FORVALD_OVERGANG, { validate: false }));
+    if (andades) this.val.vidKlar?.(this.nu() - this.startMs, 'stopp');
+  }
+
+  /** Tiden är ute: ett sista mjukt steg till mitten (kartans förvalda övergång, 300 ms) och sedan ingenting mer — inga övergångar, ingen omritning. */
+  private stilla(): void {
+    this.igang = false;
+    this.timer = null;
+    this.skriv((lager, k, [lo, hi]) => {
+      this.karta.setPaintProperty(lager, `${k}-transition`, FORVALD_OVERGANG, { validate: false });
+      this.karta.setPaintProperty(lager, k, (lo + hi) / 2, { validate: false });
+    });
+    this.val.vidKlar?.(this.nu() - this.startMs, 'tid');
   }
 
   private nastaLeg(): void {
     if (!this.igang) return;
+    if (this.val.maxMs != null && this.nu() - this.startMs >= this.val.maxMs) { this.stilla(); return; }
     const { mot, ms } = pulsLeg(this.nu());
     this.skriv((lager, k, [lo, hi]) => {
       this.karta.setPaintProperty(lager, `${k}-transition`, { duration: ms, delay: 0 }, { validate: false });

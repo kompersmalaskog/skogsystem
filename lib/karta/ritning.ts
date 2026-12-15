@@ -1,7 +1,7 @@
 // RITVERKTYGEN — de rena delarna (uppdelningen, steg 2B-5). Flyttat ordagrant ur app/planering/page.tsx; beteendet är oförändrat och låst av ritning.golden.test.ts
 // (golden inspelad ur originalkoden före flytten).
 //
-//  • nyLinje / nyZon / nyPil / nyGransOmrade bygger objektet som SPARAS (samma nycklar i samma ordning som förut — JSON:en är identisk),
+//  • nyLinje / nyZon / nyGransOmrade bygger objektet som SPARAS (samma nycklar i samma ordning som förut — JSON:en är identisk),
 //  • stangRitning avgör om en ritning är en yta (zon, eller linjetyp i POLYGON_LINE_TYPES) och tryck nära första punkten stänger den (FANG_PX),
 //  • uppdateraRitForhandsvisning / frihandsForhandsvisning / tomRitForhandsvisning skriver förhandsvisningen till kartans ritkällor.
 // Sidan äger tillståndet (setMarkers, historik, kartinstansen) — här finns inget React och ingen egen kartinstans.
@@ -48,21 +48,6 @@ export function nyZon(id: number, zoneType: string, path: any[], opt: { gallring
     path,
     isZone: true,
     ...(opt.gpsRecorded ? { gpsRecorded: true } : {}),
-  };
-}
-
-/** Den enkla pilen (körriktning, fällriktning …) som sätts med ett tryck: geo sparas direkt, x/y behålls för bakåtkompatibilitet. */
-export function nyPil(id: number, arrowType: string, svg: { x: number; y: number }, ll: { lat: number; lon: number }): any {
-  return {
-    id,
-    arrowType,
-    x: svg.x,
-    y: svg.y,
-    lng: ll.lon,
-    lat: ll.lat,
-    rotation: 0,
-    angle: 0,
-    isArrow: true,
   };
 }
 

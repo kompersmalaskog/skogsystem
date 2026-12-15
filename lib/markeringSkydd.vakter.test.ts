@@ -1,6 +1,7 @@
 // Symboler och kommentarer får aldrig försvinna eller dubbleras (Martin 2026-12-05): vakter mot sidans inkoppling. Beteendet bevisas av de rena testerna
 // (markeringSkydd*.test.ts, markeringSynkKo.radera.test.ts, SQL-testet); här låses att sidan faktiskt går genom dem — ingen raderingsväg förbi frågan, ingen utsättning förbi dubbeltrycksskyddet.
 import { join } from 'node:path';
+import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -17,7 +18,7 @@ describe('dubbeltryck', () => {
     expect(ps).toContain("loggaHamtning('markering:dubbeltryck'");
   });
   it('alla utsättningar går genom placeraSymbol (kartans tryck, räknarna, långtryck)', () => {
-    expect(sida).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');
+    expect(RIT_KLICK_KALLA).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');   // tryck på kartan (lib/karta/ritKlick.ts)
     expect(sida).toContain('if (punkt) placeraSymbol(post.id, punkt.lat, punkt.lng);');
     expect(sida).toContain("placeraSymbol(typ, kan.pos.lat, kan.pos.lon)");
   });

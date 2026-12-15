@@ -2339,14 +2339,56 @@ export async function skapaNotering(i: NoteringInmatning, options: KlientOptions
  */
 export async function skrivKoadFotoNotering(
   klient: SupabaseClient,
-  p: { noteringId: string; rundaId: string; fotoId: string; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
-    koordinater: [number, number][]; dx: number; dy: number },
+  p: { noteringId: string; rundaId: string; fotoId: string | null; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: string;
+    koordinater: [number, number][]; dx: number | null; dy: number | null },
 ) {
-  const klamd = { etikett_dx: p.dx, etikett_dy: p.dy };
+  // Kartan (fotoId null, 2026-12-09): ingen förskjutning, inget foto - samma rad som skapaNotering skriver för kartan.
+  const paFoto = !!p.fotoId;
   return klient.from('egenkontroll_notering').insert({
-    id: p.noteringId, egenkontroll_id: p.rundaId, underlag: 'foto', foto_id: p.fotoId, typ: p.ntyp, pil: p.pil, etikett: p.etikett,
-    avsikt: p.avsikt, koordinater: p.koordinater, ...klamd,
+    id: p.noteringId, egenkontroll_id: p.rundaId, underlag: paFoto ? 'foto' : 'karta', typ: p.ntyp, pil: p.pil, etikett: p.etikett,
+    avsikt: p.avsikt, koordinater: p.koordinater,
+    ...(paFoto ? { foto_id: p.fotoId, etikett_dx: p.dx, etikett_dy: p.dy } : {}),
   }).select('*').maybeSingle();
+}
+
+/**
+ * En ny notering som den läggs i KÖN (2026-12-09): samma kontroller som skapaNotering gör före sin INSERT, och förskjutningen klämd här
+ * med samma funktion som renderar - det som köas är det som skrivs. Kastar med förarens text när något saknas.
+ */
+export function noteringForKo(i: NoteringInmatning): {
+  noteringId: string; fotoId: string | null; ntyp: 'punkt' | 'linje'; pil: boolean; etikett: string; avsikt: NoteringAvsikt;
+  koordinater: [number, number][]; dx: number | null; dy: number | null;
+} {
+  const etikett = rensaEtikett(i.etikett);
+  if (etikett === '') throw new Error('Skriv vad noteringen ska säga.');
+  if (etikett.length > NOTERING_ETIKETT_MAX) throw new Error(`Texten är för lång (högst ${NOTERING_ETIKETT_MAX} tecken).`);
+  if (!arAvsikt(i.avsikt)) throw new Error('Välj om det blev så här eller skulle ha gjorts så här.');
+  const { typ, pil } = verktygTillForm(i.verktyg);
+  const iFoto = i.foto ?? null;
+  if (iFoto) {
+    if (!fotoKoordinaterGiltiga(typ, i.koordinater)) throw new Error('Platsen på bilden saknas — rita om noteringen.');
+    if (!(iFoto.bildHojd > 0) || !iFoto.fotoId) throw new Error('Bilden gick inte att läsa — stäng den och öppna den igen.');
+    const f = fotoForskjutningRad(typ, i.koordinater, iFoto);
+    return { noteringId: i.id, fotoId: iFoto.fotoId, ntyp: typ, pil, etikett, avsikt: i.avsikt, koordinater: i.koordinater, dx: f.etikett_dx, dy: f.etikett_dy };
+  }
+  if (!kartaKoordinaterGiltiga(typ, i.koordinater)) throw new Error('Platsen på kartan saknas — rita om noteringen.');
+  return { noteringId: i.id, fotoId: null, ntyp: typ, pil, etikett, avsikt: i.avsikt, koordinater: i.koordinater, dx: null, dy: null };
+}
+
+/**
+ * En ändrad notering som den läggs i kön: null = texten är tom, alltså en borttagning (som andraNotering). Förskjutningen klämd som där.
+ */
+export function noteringAndringForKo(
+  nytt: { etikett: string; avsikt: NoteringAvsikt; forskjutning?: NoteringForskjutning },
+): { etikett: string; avsikt: NoteringAvsikt; dx: number | null; dy: number | null } | null {
+  const etikett = rensaEtikett(nytt.etikett);
+  if (etikett === '') return null;
+  if (etikett.length > NOTERING_ETIKETT_MAX) throw new Error(`Texten är för lång (högst ${NOTERING_ETIKETT_MAX} tecken).`);
+  if (!arAvsikt(nytt.avsikt)) throw new Error('Välj om det blev så här eller skulle ha gjorts så här.');
+  if (!nytt.forskjutning) return { etikett, avsikt: nytt.avsikt, dx: null, dy: null };
+  const f = nytt.forskjutning;
+  const k = klamEtikett({ u: f.u, v: f.v, bildHojd: f.bildHojd, dx: f.dx, dy: f.dy, ruta: f.ruta });
+  return { etikett, avsikt: nytt.avsikt, dx: k.dx, dy: k.dy };
 }
 
 /** Etikettens plats pa ett foto (9b): ankaret, bildens form och etikettens matta ruta - allt som behovs for att klamma. */
@@ -2392,6 +2434,24 @@ export async function andraNotering(
   const sparad = tillNotering(data);
   if (sparad.etikett !== etikett || sparad.avsikt !== nytt.avsikt) throw new Error('Ändringen sparades inte som väntat. Ladda om sidan.');
   return sparad;
+}
+
+/**
+ * KÖN (2026-12-09): en ändrad notering som köats. Förskjutningen är redan klämd av noteringAndringForKo (klamEtikett) - dx/dy null =
+ * rör inte förskjutningen. Svaret returneras rått; kön tolkar det (lib/egenkontrollKoKopplad).
+ */
+export async function skrivKoadNoteringAndring(
+  klient: SupabaseClient,
+  p: { noteringId: string; etikett: string; avsikt: string; dx: number | null; dy: number | null },
+) {
+  const forskjutning = p.dx != null && p.dy != null ? { etikett_dx: p.dx, etikett_dy: p.dy } : {};
+  return klient.from('egenkontroll_notering').update({ etikett: p.etikett, avsikt: p.avsikt, ...forskjutning })
+    .eq('id', p.noteringId).select('*').maybeSingle();
+}
+
+/** KÖN: en borttagen notering. Noll rader = redan borta (kön räknar det som klart). */
+export async function taBortKoadNotering(klient: SupabaseClient, noteringId: string) {
+  return klient.from('egenkontroll_notering').delete().eq('id', noteringId).select('id');
 }
 
 /** Tar bort en notering medan rundan ar oppen. Kraver att EN rad forsvann - noll rader ar ett fel, inte en lyckad borttagning. */

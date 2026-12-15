@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 // Källkodsvakter: planeringssidan (22 000 rader) går inte att montera i vitest. Beteendet är bevisat i objektVal.test.ts, usePlaneringsObjekt.test.tsx och
 // ObjektLista.test.tsx; vakterna här larmar om KOPPLINGEN bryts — framför allt att maskinläget, /maskin och körvyn behåller sin gamla väg exakt som före listan.
 const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const lada = readFileSync(new URL('../components/maskin/MaskinLada.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // steg 3D
 
 describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — inte maskinläge, /maskin eller körvy', () => {
   it('ETT villkor (anvandObjektLista) styr alla ställen med ett valt objekt: pill, objektinfo-knapp, Kör hit, själva listan', () => {
@@ -39,7 +40,7 @@ describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — i
     expect(page).toContain("window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');");
     // tillbaka till objektlistan i maskinläge: hem öppnar maskinlådan, vars Byt objekt kör tillObjektlistan
     expect(page).toContain('data-testid="hem-maskinmeny"');
-    expect(page).toContain('onBytObjekt={tillObjektlistan}');
+    expect(lada).toContain('onBytObjekt={tillObjektlistan}');
     expect(page).toContain('const tillObjektlistan = useCallback(() => {');
   });
 

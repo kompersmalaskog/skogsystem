@@ -6254,46 +6254,5 @@
    "lineType": "boundary",
    "path": []
   }
- ],
- "pil": [
-  [
-   {
-    "id": 1700000000000,
-    "arrowType": "drivedirection",
-    "x": 12.5,
-    "y": 99,
-    "lng": 15.3,
-    "lat": 56.2,
-    "rotation": 0,
-    "angle": 0,
-    "isArrow": true
-   }
-  ],
-  [
-   {
-    "id": 1700000000000,
-    "arrowType": "fellingdirection",
-    "x": 12.5,
-    "y": 99,
-    "lng": 15.3,
-    "lat": 56.2,
-    "rotation": 0,
-    "angle": 0,
-    "isArrow": true
-   }
-  ],
-  [
-   {
-    "id": 1700000000000,
-    "arrowType": "ovrig",
-    "x": 12.5,
-    "y": 99,
-    "lng": 15.3,
-    "lat": 56.2,
-    "rotation": 0,
-    "angle": 0,
-    "isArrow": true
-   }
-  ]
  ]
 }

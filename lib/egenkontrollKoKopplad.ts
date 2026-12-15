@@ -6,7 +6,7 @@
 // egenkontroll_last, bucketens policy): på en avslutad runda avvisar den skrivningen, och felet blir då "Rundan är avslutad" och posten ger upp.
 
 import { supabase } from '@/lib/supabase';
-import { skrivKoadFotoNotering } from './egenkontroll';
+import { skrivKoadFotoNotering, skrivKoadNoteringAndring, stubbeDom, taBortKoadNotering, tillNarmaste5 } from './egenkontroll';
 import {
   skapaEgenkontrollKo, skapaIndexedDbKoLager, skapaMinnesKoLager,
   type EgenkontrollKo, type KoPost, type NyPost, type Utfall,
@@ -121,8 +121,10 @@ export async function skicka(p: KoPost): Promise<Utfall> {
         if (u !== 'ok') return { typ: 'ge_upp', fel: u.fel };
         uppladdad = true;
       }
+      // Ett foto hör till en punkt ELLER en provyta (constraintet foto_hor_till_en_sak), aldrig båda.
       const { data, error } = await supabase.from('egenkontroll_foto').insert({
-        id: p.fotoId, egenkontroll_id: p.rundaId, punkt_id: p.punktId, sokvag: p.sokvag, lat: p.lat, lng: p.lng, tagen: p.tagen,
+        id: p.fotoId, egenkontroll_id: p.rundaId, sokvag: p.sokvag, lat: p.lat, lng: p.lng, tagen: p.tagen,
+        ...(p.provytaId ? { provyta_id: p.provytaId } : { punkt_id: p.punktId }),
       }).select('*').maybeSingle();
       if (error?.code === '23505') return { typ: 'ok' };   // raden finns redan: förra försöket kom fram
       // Punkten finns inte än (en observation som väntar i kön): försök igen, ge inte upp.
@@ -150,6 +152,78 @@ export async function skicka(p: KoPost): Promise<Utfall> {
         return { typ: 'igen', orsak: 'orsaken väntar på observationen' };
       }
       return dbUtfall(error, data, 'Orsaken kunde inte läsas tillbaka.');
+    }
+    case 'obsandra': {
+      const { data, error } = await supabase.from('egenkontroll_punkt')
+        .update({ status: p.ton, avvikelse_typ: p.obsTyp, kommentar: p.kommentar })
+        .eq('id', p.punktId).eq('kalla', 'observation').select('*').maybeSingle();
+      return dbUtfall(error, data, 'Observationen finns inte längre.');
+    }
+    case 'obsbort': {
+      // Fotoraderna följer med raden (ON DELETE CASCADE). Filerna tas bort EFTER raden, best effort: en föräldralös fil är ofarlig,
+      // en rad som pekar på en borttagen fil är det inte.
+      const { data: foton } = await supabase.from('egenkontroll_foto').select('sokvag').eq('punkt_id', p.punktId);
+      const { error } = await supabase.from('egenkontroll_punkt').delete().eq('id', p.punktId).eq('kalla', 'observation').select('id');
+      if (error) return dbUtfall(error, null, '');
+      // Noll rader = redan borta (förra försöket kom fram): det är det vi ville.
+      const sokvagar = ((foton ?? []) as { sokvag?: string }[]).map((f) => f.sokvag).filter((x): x is string => !!x);
+      if (sokvagar.length > 0) { try { await supabase.storage.from(BUCKET).remove(sokvagar); } catch { /* */ } }
+      return { typ: 'ok', rad: { id: p.punktId, borttagen: true } };
+    }
+    case 'provyta': {
+      const m = p.matning;
+      const { data, error } = await supabase.from('egenkontroll_provyta').update({
+        antal_frisk: m.antalFrisk, antal_skadad: m.antalSkadad, stickvagsbredd_m: m.stickvagsbreddM, stickvagsavstand_m: m.stickvagsavstandM,
+        grundyta_m2_ha: m.grundytaM2Ha, markt_i_falt: m.markessnitslad, noggrannhet_m: m.noggrannhetM, kommentar: m.kommentar,
+        overhoppad: false, matt: p.tid,
+      }).eq('id', p.provytaId).select('*').maybeSingle();
+      return dbUtfall(error, data, 'Provytan finns inte längre i rundan.');
+    }
+    case 'provytahopp': {
+      const { data, error } = await supabase.from('egenkontroll_provyta')
+        .update({ overhoppad: true, kommentar: p.skal, matt: p.tid }).eq('id', p.provytaId).select('*').maybeSingle();
+      return dbUtfall(error, data, 'Provytan finns inte längre i rundan.');
+    }
+    case 'stubbe': {
+      // 1. Bilden, 2. fotoraden med sitt värde (appens id: 23505 = redan sparad), 3. punktens medelvärde ur ALLA stubbfoton på punkten.
+      // Ett omförsök efter steg 2 gör bara om steg 3, så medelvärdet kan aldrig glida ifrån sina foton.
+      let uppladdad = p.uppladdad;
+      if (!uppladdad) {
+        const { error } = await supabase.storage.from(BUCKET)
+          .upload(p.sokvag, new Blob([p.buf], { type: p.mime }), { contentType: p.mime, upsert: false });
+        const u = storageUtfall(error as StorageFel);
+        if (u === 'igen') return { typ: 'igen', orsak: error?.message };
+        if (u !== 'ok') return { typ: 'ge_upp', fel: u.fel };
+        uppladdad = true;
+      }
+      const { error: fotoFel } = await supabase.from('egenkontroll_foto').insert({
+        id: p.fotoId, egenkontroll_id: p.rundaId, punkt_id: p.punktId, sokvag: p.sokvag, tackningsgrad: p.tackningsgrad,
+        lat: p.lat, lng: p.lng, tagen: p.tagen,
+      }).select('id').maybeSingle();
+      if (fotoFel && fotoFel.code !== '23505') {
+        const u = dbUtfall(fotoFel, null, '');
+        return u.typ === 'igen' ? { ...u, uppladdad } : u;
+      }
+      const { data: alla, error: lasFel } = await supabase.from('egenkontroll_foto')
+        .select('tackningsgrad').eq('punkt_id', p.punktId).not('tackningsgrad', 'is', null);
+      if (lasFel) return { typ: 'igen', orsak: lasFel.message, uppladdad };
+      const varden = ((alla ?? []) as { tackningsgrad: number }[]).map((r) => Number(r.tackningsgrad)).filter((v) => Number.isFinite(v));
+      if (varden.length === 0) return { typ: 'igen', orsak: 'stubben kunde inte läsas tillbaka', uppladdad };
+      const medel = tillNarmaste5(varden.reduce((a, b) => a + b, 0) / varden.length);
+      const { data, error } = await supabase.from('egenkontroll_punkt')
+        .update({ status: stubbeDom(medel).status, varde_bekraftat: medel, besvarad: p.tagen })
+        .eq('id', p.punktId).eq('del', 'matning').select('*').maybeSingle();
+      if (error) { const u = dbUtfall(error, data, ''); return u.typ === 'igen' ? { ...u, uppladdad } : u; }
+      return data ? { typ: 'ok', rad: data } : { typ: 'ge_upp', fel: PUNKT_SAKNAS };
+    }
+    case 'noteringandra': {
+      const { data, error } = await skrivKoadNoteringAndring(supabase, p);
+      return dbUtfall(error, data, 'Noteringen finns inte längre.');
+    }
+    case 'noteringbort': {
+      const { error } = await taBortKoadNotering(supabase, p.noteringId);
+      // Noll rader = redan borta. Bara ett fel är ett fel.
+      return error ? dbUtfall(error, null, '') : { typ: 'ok', rad: { id: p.noteringId, borttagen: true } };
     }
   }
 }

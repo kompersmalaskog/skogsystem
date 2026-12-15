@@ -33,6 +33,7 @@ import {
 import { inknappningsText, kanHaEgenSkotning } from '@/lib/startaJobbLage';
 import { grupperaJobb, lasJobbLista, sokJobb, type JobbVy } from '@/lib/startaJobbLista';
 import { sparaSkotning } from '@/lib/startaJobbSkotning';
+import { kanTaBort, taBortJobb } from '@/lib/startaJobbTaBort';
 import { useCurrentMedarbetare } from '@/lib/CurrentMedarbetareContext';
 import {
   arVantaVidaJobb, arVidaObjekt, forslagText, hittaSlaIhopForslag, type JobbForSla, type SlaIhopForslag, type SparPunkt, type VidaObjektForSla,
@@ -59,7 +60,7 @@ interface DimObjekt {
 }
 
 type Forslag = SlaIhopForslag & { jobb: JobbForSla; vida: { id: string; namn: string | null; vo_nummer: string | null } };
-type ArkLage = null | 'nytt' | 'maskinobjekt' | 'skotning' | { bekrafta: DimObjekt };
+type ArkLage = null | 'nytt' | 'maskinobjekt' | 'skotning' | 'tabort' | { bekrafta: DimObjekt };
 
 const MASKIN_GPS_MS = 15000;
 const GRANS_KM = 30;
@@ -130,6 +131,8 @@ export default function StartaJobbPage() {
   const [varning, setVarning] = useState<string | null>(null);
   const [skotningSparar, setSkotningSparar] = useState(false);
   const [skotningFel, setSkotningFel] = useState('');
+  const [taBortSparar, setTaBortSparar] = useState(false);
+  const [taBortFel, setTaBortFel] = useState('');
 
   // ── Maskindator ──
   const [maskin, setMaskin] = useState<{ id: string; namn: string; roll: JobbRoll | null } | null>(null);
@@ -309,6 +312,19 @@ export default function StartaJobbPage() {
     setSkotningSparar(false);
     if (!r.ok) { setSkotningFel(r.fel); return; }
     setArk(null);
+    await ladda();
+  };
+
+  // Ta bort ett jobb som startats av misstag (bara admin, bara utan maskindata). Kontrollen mot databasen görs i taBortJobb.
+  const taBort = async (j: JobbVy) => {
+    if (taBortSparar || !j.jobbId) return;
+    setTaBortFel('');
+    setTaBortSparar(true);
+    const r = await taBortJobb(supabase as any, { jobbId: j.jobbId, dimIds: j.dimIds });
+    setTaBortSparar(false);
+    if (!r.ok) { setTaBortFel(r.fel); return; }
+    setArk(null);
+    tillListan();
     await ladda();
   };
 
@@ -544,6 +560,10 @@ export default function StartaJobbPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: AVSTAND.s }}>
           {j.jobbId && <a href={`/planering?objekt=${encodeURIComponent(j.jobbId)}`} data-testid="planera" style={{ ...KNAPP.sekundar, textDecoration: 'none', boxSizing: 'border-box' }}>Planera på kartan</a>}
           {arNyss && <button type="button" className="sj-bara-smal" data-testid="klar" onClick={tillListan} style={KNAPP.primar}>Klar</button>}
+          {kanTaBort(j, arAdmin) && (
+            <button type="button" data-testid="ta-bort" onClick={() => { setTaBortFel(''); setArk('tabort'); }}
+              style={{ ...KNAPP.tertiar, color: FARG.rod, justifyContent: 'center', marginTop: AVSTAND.l }}>Ta bort jobbet</button>
+          )}
         </div>
       </div>
     );
@@ -660,6 +680,28 @@ export default function StartaJobbPage() {
     );
   })();
 
+  // ── Ark: ta bort jobbet (bara admin, bara utan maskindata) ──
+  const taBortArk = ark === 'tabort' && valtJobb && (() => {
+    const j = valtJobb;
+    return (
+      <Ark rubrik="Ta bort jobbet" onStang={() => setArk(null)} stang="Avbryt"
+        fot={
+          <>
+            {taBortFel && <div role="alert" data-testid="ta-bort-fel" style={{ ...TYP.meta, color: FARG.rod }}>{taBortFel}</div>}
+            <div style={taBortSparar ? INAKTIV : undefined}>
+              <button type="button" data-testid="ta-bort-bekrafta" onClick={() => void taBort(j)}
+                style={{ ...KNAPP.sekundar, color: FARG.rod }}>{taBortSparar ? 'Tar bort …' : `Ta bort ${j.vo}`}</button>
+            </div>
+          </>
+        }>
+        <Sektion rubrik={j.namn} kort={false} not="Jobbet försvinner ur listan. Det går inte att ångra.">
+          <Rad titel="VO" hoger={j.vo} />
+          <Rad titel="Typ" hoger={j.typ ? jobbTypLabel(j.typ) : 'Okänd typ'} sista />
+        </Sektion>
+      </Ark>
+    );
+  })();
+
   return (
     // Typsnittet inline: FONT har citattecken och fungerar inte i en serverrenderad <style>.
     <div className={`sj-ram ${valtJobb ? 'sj-jobb-vy' : 'sj-lista-vy'}`} style={{ fontFamily: FONT, paddingBottom: medSafeBotten(0) }} data-starta-jobb="">
@@ -670,6 +712,7 @@ export default function StartaJobbPage() {
       {maskinobjektArk}
       {bekraftaArk}
       {skotningArk}
+      {taBortArk}
     </div>
   );
 }

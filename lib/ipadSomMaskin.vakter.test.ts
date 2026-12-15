@@ -2,8 +2,9 @@
  *  av EN modul (som begär om direkt), och "GPS saknas" är #956:s regel. */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { KORVY_START_KALLA } from './testStod/korvyStartKalla'
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8')
+const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_START_KALLA
 
 describe('iPad som maskin — koppling i page.tsx', () => {
   it('kortet visas bara för riktig admin och bara utan Web Serial (maskindatorn har sitt val i GPS-källa)', () => {

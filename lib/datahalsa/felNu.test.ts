@@ -2,9 +2,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
+import { GOR_VANTAR_PA_DATORN, KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
 import type { FilIn, ImportFelIn } from './lakt'
-import type { StatusRad } from './status'
+import { MOLNKONTROLLER, MOLNKONTROLLER_GAMLA_TIM, type StatusRad } from './status'
 
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '__fixtures__', 'importfel_prod_2026-11-25.json'), 'utf8')) as {
   nu: string; fel: ImportFelIn[]; filer: FilIn[]
@@ -32,6 +32,7 @@ const friskt = (over: Partial<FelNuIn> = {}): FelNuIn => ({
   koordinat: { fel: null, data: { koordlosa: 0, dupTrakt: 0 } },
   lass: { fel: null, data: { antal: 0, m3: 0 } },
   leverans: { fel: null },
+  maskiner: { fel: null, data: [] },
   maskinNamn: (id) => MASKIN[id] ?? id,
   ...over,
 })
@@ -52,15 +53,17 @@ describe('FACIT PROD 2026-11-25', () => {
   it('parkerade filer larmar tills gap check kört igen — det är det enda som då är fel', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('parkerade_filer', { status: 'LARM', larmAntal: 1, sammanfattning: 'LARM OIMPORTERADE FILER i _vanta_stor_hpr: 5 st (Ålshult)' }) } }))
     expect(r.problem).toHaveLength(1)
-    expect(r.problem[0]).toMatchObject({ sektion: 'kontroller', text: 'Parkerade filer: OIMPORTERADE FILER i _vanta_stor_hpr: 5 st (Ålshult)', lasfel: false })
+    expect(r.problem[0]).toMatchObject({ sektion: 'kontroller', text: 'Filer väntar i en parkeringsmapp', lasfel: false })
     expect(r.problem[0].gor).toMatch(/Inkommande/)
     expect(beskedAv(r.problem, false).rubrik).toBe('1 sak är fel')
   })
-  it('19 obekräftade lass (som i prod 2026-11-26) är ett problem tills de granskats', () => {
+  it('19 obekräftade lass (som i prod 2026-12-08) är en UPPGIFT, inget fel: pricken är grön', () => {
     const r = felNu(friskt({ lass: { fel: null, data: { antal: 19, m3: 380 } } }))
-    expect(r.problem).toEqual([{
+    expect(r.problem).toEqual([])
+    expect(beskedAv(r.problem, false).rubrik).toBe('Allt fungerar')
+    expect(r.uppgifter).toEqual([{
       id: 'lass:obekraftade', sektion: 'skotarlass', lasfel: false,
-      text: '19 lass väntar på granskning — 380 m³ räknas inte som skotat', gor: 'Bekräfta, slå ihop eller stryk dem nedan.',
+      text: '19 lass att granska', gor: 'Bekräfta, slå ihop eller stryk dem. Tills dess räknas 380 m³ inte som skotat.',
     }])
   })
 })
@@ -80,6 +83,13 @@ describe('import_live', () => {
     expect(r.problem).toHaveLength(1)
     expect(r.problem[0].gor).toBeNull()
   })
+  it('filer som ligger i molnet men inte gått in: säg att datorn ska startas', () => {
+    const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { status: 'LARM', larmAntal: 1,
+      sammanfattning: '3 filer väntar på importdatorn sedan kl 06:27\nLarmet startade 2026-12-09 08:30' }) } }))
+    expect(r.problem.map((p) => p.text)).toEqual(['3 filer väntar på importdatorn sedan kl 06:27'])
+    expect(r.problem[0].gor).toBe(GOR_VANTAR_PA_DATORN)
+    expect(r.problem[0].sektion).toBe('filer')
+  })
   it('kontrollen har stannat (äldre än 45 min): aldrig "Allt fungerar"', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { kordTid: '2026-11-25T18:00:00Z' }) } }))
     expect(r.problem).toHaveLength(1)
@@ -96,19 +106,57 @@ describe('kontrollerna på importdatorn', () => {
   it('bara rader med larm eller fel är problem', () => {
     const data = medStatus('inkommande_ko', { status: 'LARM', larmAntal: 4, sammanfattning: 'LARM fil A\nLARM fil B\nLARM fil C\nLARM fil D' })
     const r = felNu(friskt({ status: { fel: null, data } }))
-    expect(r.problem.map((p) => p.text)).toEqual(['Kön i Inkommande: fil A (och 3 till)'])
+    expect(r.problem.map((p) => p.text)).toEqual(['Filer har fastnat i kön'])
   })
   it('en kontroll som inte gick att köra är ett problem', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('stammar_utan_stockar', { status: 'OKÄND', sammanfattning: 'RPC gav timeout' }) } }))
-    expect(r.problem.map((p) => p.text)).toEqual(['Stammar utan stockar: kunde inte kontrolleras'])
+    expect(r.problem.map((p) => p.text)).toEqual(['Stammarna kunde inte kontrolleras'])
+    // Stammarna kontrolleras i molnet varje timme: de hör till "Stämmer siffrorna?".
+    expect(r.problem[0].gor).toMatch(/körs igen om en timme/)
+    expect(r.problem[0].sektion).toBe('invarianter')
+    // Importdatorns egen text står aldrig i svaret.
+    expect(JSON.stringify(r.problem)).not.toMatch(/RPC|timeout/)
+  })
+  it('prod 2026-12-08: HTTP 500 och git status blir vanlig svenska, och en lös backupfil är inget larm', () => {
+    const data = medStatus('fakt_sortiment_mot_stock', { status: 'OKÄND', larmAntal: 1, sammanfattning: 'LARM  kontroll_fakt_sortiment_mot_stock gick inte att läsa (HTTP 500): {"code":"57014","message":"canceling statement due to statement timeout"}' })
+      .map((x) => (x.id === 'deploy_drift' ? { ...x, status: 'LARM', larmAntal: 1, sammanfattning: 'LARM  DRIFT: working tree i drift är smutsigt (?? .env.local.bak-20261203) — handpatchar? Deploya om (deploy_import.ps1).' } : x))
+    const r = felNu(friskt({ status: { fel: null, data } }))
+    expect(r.problem.map((p) => p.text)).toEqual(['Sortimentet kunde inte kontrolleras'])
+    expect(JSON.stringify(r.problem)).not.toMatch(/HTTP|57014|DRIFT|working tree|handpatch/)
+  })
+  it('deploy_drift larmar fortfarande när en kodfil i drift är ändrad eller lös', () => {
+    for (const lista of ['M gap_check.py', '?? json.py', '?? .env.local.bak-20261203, M import_hpr.py']) {
+      const data = medStatus('deploy_drift', { status: 'LARM', larmAntal: 1, sammanfattning: `LARM  DRIFT: working tree i drift är smutsigt (${lista}) — handpatchar?` })
+      expect(felNu(friskt({ status: { fel: null, data } })).problem.map((p) => p.text), lista).toEqual(['Importdatorn kör inte samma kod som appen'])
+    }
+    const avvik = medStatus('deploy_drift', { status: 'LARM', larmAntal: 1, sammanfattning: 'LARM  DRIFT: skogsmaskin_import_version_6.py i drift avviker från origin/main' })
+    expect(felNu(friskt({ status: { fel: null, data: avvik } })).problem.map((p) => p.gor)).toEqual(['Kör deploy_import.ps1 på importdatorn.'])
   })
   it(`inte körda på ${KONTROLLER_GAMLA_TIM} timmar: ett problem, också när raderna säger OK`, () => {
-    const gamla = STATUS.map((r) => (r.id === 'import_live' ? r : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
+    const gamla = STATUS.map((r) => (r.id === 'import_live' || MOLNKONTROLLER.includes(r.id) ? r : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
     const r = felNu(friskt({ status: { fel: null, data: gamla } }))
     expect(r.problem.map((p) => p.text)).toEqual(['Kontrollerna på importdatorn har inte körts sedan 22 nov 20:02'])
     // precis innanför gränsen: inget problem
-    const farska = STATUS.map((x) => (x.id === 'import_live' ? x : { ...x, kordTid: new Date(NU - (KONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() }))
+    const farska = STATUS.map((x) => (x.id === 'import_live' || MOLNKONTROLLER.includes(x.id) ? x : { ...x, kordTid: new Date(NU - (KONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() }))
     expect(felNu(friskt({ status: { fel: null, data: farska } })).problem).toEqual([])
+  })
+  it('molnets kontroller räknas inte som att importdatorn har kört', () => {
+    // Datorn av sedan 22 nov, molnet körde nyss: datorn är fortfarande ett problem.
+    const data = STATUS.map((r) => (r.id === 'import_live' ? r : MOLNKONTROLLER.includes(r.id) ? { ...r, kordTid: new Date(NU - 60_000).toISOString() } : { ...r, kordTid: '2026-11-22T19:02:00Z' }))
+    expect(felNu(friskt({ status: { fel: null, data } })).problem.map((p) => p.id)).toEqual(['kontroller:gamla'])
+  })
+  it(`molnets kontroller som inte körts på ${MOLNKONTROLLER_GAMLA_TIM} timmar: "Siffrorna har inte kontrollerats"`, () => {
+    const data = STATUS.map((r) => (MOLNKONTROLLER.includes(r.id) ? { ...r, kordTid: new Date(NU - (MOLNKONTROLLER_GAMLA_TIM * 3_600_000 + 60_000)).toISOString() } : r))
+    const r = felNu(friskt({ status: { fel: null, data } }))
+    expect(r.problem.map((p) => p.id)).toEqual(['siffror:gamla'])
+    expect(r.problem[0].text).toMatch(/^Siffrorna har inte kontrollerats sedan /)
+    expect(r.problem[0].sektion).toBe('invarianter')
+    const innanfor = STATUS.map((x) => (MOLNKONTROLLER.includes(x.id) ? { ...x, kordTid: new Date(NU - (MOLNKONTROLLER_GAMLA_TIM * 3_600_000 - 60_000)).toISOString() } : x))
+    expect(felNu(friskt({ status: { fel: null, data: innanfor } })).problem).toEqual([])
+  })
+  it('molnet larmar: sortimentet hamnar under "Stämmer siffrorna?" med vad man gör', () => {
+    const r = felNu(friskt({ status: { fel: null, data: medStatus('fakt_sortiment_mot_stock', { status: 'LARM', larmAntal: 1, sammanfattning: 'FAKT_SORTIMENT MOT STOCK 123 X: …' }) } }))
+    expect(r.problem).toMatchObject([{ id: 'kontroll:fakt_sortiment_mot_stock', sektion: 'invarianter', text: 'Sortimentet stämmer inte med stockarna', gor: 'Sortimentet för objektet behöver byggas om.' }])
   })
   it('den gamla samlingsraden gap_check är aldrig ett problem', () => {
     const med = [...STATUS, { id: 'gap_check', kordTid: '2026-11-25T09:33:20Z', status: 'LARM', larmAntal: 101, sammanfattning: 'LARM gammalt' }]
@@ -148,22 +196,38 @@ describe('importfelen: ett fel tills det läkt', () => {
   })
 })
 
-describe('invarianter, koordinater, lass: bara när något finns', () => {
-  it('noll av allt ger inga problem', () => expect(felNu(friskt()).problem).toEqual([]))
-  it('varje sak som finns är ett eget problem med vad man gör', () => {
-    const r = felNu(friskt({
-      invarianter: { fel: null, data: { over24h: 1, dubbletter: 2, tomgang: 3 } },
-      koordinat: { fel: null, data: { koordlosa: 4, dupTrakt: 1 } },
-    }))
+describe('invarianter: bara när något finns · koordinater: en uppgift · trakt på flera VO: inget', () => {
+  it('noll av allt ger inga problem och inga uppgifter', () => {
+    const r = felNu(friskt())
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([])
+  })
+  it('invarianterna är fel, var sak för sig med vad man gör', () => {
+    const r = felNu(friskt({ invarianter: { fel: null, data: { over24h: 1, dubbletter: 2, tomgang: 3 } } }))
     expect(r.problem.map((p) => p.text)).toEqual([
       '1 dag med mer än 24 timmar motortid',
       '2 dagar där två förare har exakt samma tid',
       '3 rader där tomgången inte går ihop med motortiden',
-      '4 arbetsdagar på objekt utan koordinat — km blir 0 i lönen',
-      '1 trakt ligger på flera VO-nummer',
     ])
-    expect(r.problem.every((p) => !!p.gor)).toBe(true)
-    expect(r.problem.map((p) => p.sektion)).toEqual(['invarianter', 'invarianter', 'invarianter', 'koordinat', 'koordinat'])
+    expect(r.problem.every((p) => !!p.gor && p.sektion === 'invarianter')).toBe(true)
+  })
+  it('dagar utan koordinat (11 i prod 2026-12-08) är en uppgift, aldrig ett fel', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 11, dupTrakt: 0 } } }))
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([{
+      id: 'koord:losa', sektion: 'koordinat', lasfel: false,
+      text: '11 arbetsdagar saknar koordinat', gor: 'Lägg in koordinat på objektet, annars blir km 0 i lönen.',
+    }])
+  })
+  it('en trakt på flera VO-nummer (Rössmåla, båda med koordinat) larmar inte alls', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 0, dupTrakt: 1 } } }))
+    expect(r.problem).toEqual([])
+    expect(r.uppgifter).toEqual([])
+  })
+  it('prod 2026-12-08 utan bruset: lass + koordinater ger 0 fel och 2 uppgifter', () => {
+    const r = felNu(friskt({ koordinat: { fel: null, data: { koordlosa: 11, dupTrakt: 1 } }, lass: { fel: null, data: { antal: 19, m3: 380 } } }))
+    expect(beskedAv(r.problem, false)).toMatchObject({ niva: 'gron', rubrik: 'Allt fungerar' })
+    expect(r.uppgifter.map((u) => u.id)).toEqual(['koord:losa', 'lass:obekraftade'])
   })
 })
 
@@ -191,7 +255,7 @@ describe('ETT LÄSFEL ÄR ALLTID ETT PROBLEM — aldrig "Allt fungerar"', () => 
     expect(felNu(friskt({ invarianter: { fel: null, data: null } })).problem).toHaveLength(1)
   })
   it('läsfel tillsammans med ett riktigt fel: båda räknas, rubriken säger fel', () => {
-    const r = felNu(friskt({ koordinat: { fel: 'x', data: null }, lass: { fel: null, data: { antal: 2, m3: 40 } } }))
+    const r = felNu(friskt({ koordinat: { fel: 'x', data: null }, invarianter: { fel: null, data: { over24h: 1, dubbletter: 0, tomgang: 0 } } }))
     expect(beskedAv(r.problem, false)).toMatchObject({ niva: 'rod', rubrik: '2 saker är fel' })
   })
   it('när importfelen inte går att läsa finns ingen bedömning att visa', () => {
@@ -214,5 +278,20 @@ describe('beskedAv och texterna', () => {
     expect(serieVad({ ...s, antalFiler: 3 })).toBe('3 HPR-filer gick inte in helt')
     expect(laktText(s)).toBe('Läkt – nästa fil skrev in allt')
     expect(laktText({ ...s, filtyp: 'MOM' })).toBe('Läkt – en senare fil gick in utan fel')
+  })
+})
+
+describe('skickar maskinerna?', () => {
+  const maskin = (lage: string) => ({ maskinId: 'R64428', namn: 'H8E -26', lage: lage as any, senasteFil: '2026-11-25T11:00:00Z', filerIdag: 8, vanligDag: true, brukarBorja: '07:02:00', langstaPausDygn: 2, dygnSedan: 0.4 })
+  it('bara en TYST maskin är ett fel — vilar, klar och skickar är aldrig det', () => {
+    for (const lage of ['skickar', 'klar', 'inte_borjat', 'vilar', 'ingen_data']) {
+      expect(felNu(friskt({ maskiner: { fel: null, data: [maskin(lage)] } })).problem, lage).toEqual([])
+    }
+    const r = felNu(friskt({ maskiner: { fel: null, data: [maskin('tyst')] } }))
+    expect(r.problem).toEqual([{ id: 'maskin:R64428', sektion: 'leverans', text: 'H8E -26 har inte skickat sedan 12:00', gor: 'Ring föraren. Går maskinen: be hen starta om datorn i hytten.', lasfel: false }])
+  })
+  it('går läget inte att läsa är det ett läsfel, aldrig "Allt fungerar"', () => {
+    const r = felNu(friskt({ maskiner: { fel: 'timeout', data: null } }))
+    expect(r.problem.map((p) => [p.text, p.lasfel])).toEqual([['Kunde inte kontrollera om maskinerna skickar', true]])
   })
 })

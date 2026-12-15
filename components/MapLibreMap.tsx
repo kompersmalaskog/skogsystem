@@ -5,6 +5,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { laggTill, vyNamn } from '@/lib/fart/fartLogg'
 import { mataForstaKartbild } from '@/lib/fart/kartForstaBild'
 import { synlighet } from '@/lib/fart/synlighet'
+import WebglFelSkarm from '@/components/karta/WebglFelSkarm'
+import { WEBGL_ATERVAND_MS, arWebglFel, loggaWebglFel, webglDetalj, type WebglOrsak } from '@/lib/karta/webglFel'
 
 // Tid till första kartbild mäts EN gång per sidladdning (den första kartan som skapas), tyst i fart_logg. Se lib/fart/kartForstaBild.
 let forstaKartanMatt = false
@@ -49,6 +51,19 @@ export default function MapLibreMap({
   // felläge som SURFAS till föraren. Aldrig en tyst grå karta utan förklaring.
   const errTimesRef = useRef<number[]>([])
   const [tileError, setTileError] = useState<{ status?: number } | null>(null)
+  // Grafiken (WebGL) fungerar inte: kartan kunde inte skapas, grafiken tappades eller kartan rapporterade ett grafikfel.
+  // Skärmen ersätter en svart eller frusen karta utan förklaring, och felet loggas tyst i fart_logg (karta:webgl-*).
+  const [webglFel, setWebglFel] = useState<WebglOrsak | null>(null)
+
+  // Förarens enda knapp: skicka loggen först (ett tryck på Ladda om kastar annars raden som bara finns i minnet), sedan ladda om.
+  const laddaOm = useCallback(() => {
+    const klar = () => { try { window.location.reload() } catch { /* */ } }
+    try {
+      void import('@/components/FartLoggStartare')
+        .then((m) => Promise.race([m.skickaFart(), new Promise<void>((r) => setTimeout(r, 1500))]))
+        .then(klar, klar)
+    } catch { klar() }
+  }, [])
 
   // Försök igen — tvinga omhämtning av alla baskarte-rasterrutor.
   const retryTiles = useCallback(() => {
@@ -81,7 +96,9 @@ export default function MapLibreMap({
     // maplibre 5.x: global config (per-karta-option finns ej i typerna). Sätts före kart-init.
     try { (maplibregl.config as any).MAX_PARALLEL_IMAGE_REQUESTS = 6 } catch {}
 
-    const map = new maplibregl.Map({
+    let map: maplibregl.Map
+    try {
+      map = new maplibregl.Map({
       container: containerRef.current,
       style: mapStyle,
       center: initialCenter,
@@ -102,9 +119,38 @@ export default function MapLibreMap({
       touchPitch: true,
       renderWorldCopies: false,
       fadeDuration: 0,
-    })
+      })
+    } catch (fel) {
+      // Ett fel som inte gäller grafiken (t.ex. en trasig stil) ska märkas som förut; bara WebGL-felet får en egen skärm.
+      if (!arWebglFel(fel)) throw fel
+      console.error('[MapLibre] WebGL kunde inte startas:', fel)
+      loggaWebglFel('init', 0, webglDetalj(fel))
+      setWebglFel('init')
+      return
+    }
 
     mapRef.current = map
+
+    // Grafiken tappas (minnet slut, drivrutinen startas om, GPU:n delas med ett annat program). MapLibre försöker själv återställa;
+    // kommer grafiken tillbaka inom WEBGL_ATERVAND_MS syns ingenting, annars skärmen. Båda händelserna loggas.
+    let tappadVid = 0
+    let tappatTimer: ReturnType<typeof setTimeout> | null = null
+    const canvas = map.getCanvas()
+    const vidTappad = () => {
+      tappadVid = Date.now()
+      loggaWebglFel('forlorad', 0)
+      if (tappatTimer) clearTimeout(tappatTimer)
+      tappatTimer = setTimeout(() => setWebglFel('forlorad'), WEBGL_ATERVAND_MS)
+    }
+    const vidAtervand = () => {
+      if (tappatTimer) { clearTimeout(tappatTimer); tappatTimer = null }
+      if (tappadVid) loggaWebglFel('atervand', Date.now() - tappadVid)
+      tappadVid = 0
+      setWebglFel(null)
+    }
+    canvas.addEventListener('webglcontextlost', vidTappad)
+    canvas.addEventListener('webglcontextrestored', vidAtervand)
+    let renderFelLoggat = false
     let avbrytMatning: (() => void) | null = null
     if (!forstaKartanMatt) {
       forstaKartanMatt = true
@@ -159,6 +205,11 @@ export default function MapLibreMap({
     // (aldrig en tyst grå karta). Statuskoden gör fältfixen till sin egen diagnos.
     map.on('error', (e: any) => {
       console.error('[MapLibre] Error:', e?.error || e)
+      if (arWebglFel(e?.error)) {
+        if (!renderFelLoggat) { renderFelLoggat = true; loggaWebglFel('render', 0, webglDetalj(e.error)) }
+        setWebglFel(prev => prev ?? 'render')
+        return
+      }
       const sid: string | undefined = e?.sourceId
       if (!sid || IGNORE_SOURCE.test(sid)) return
       const now = Date.now()
@@ -184,6 +235,9 @@ export default function MapLibreMap({
     return () => {
       console.log('[MapLibre] === CLEANUP ===')
       window.removeEventListener('resize', onResize)
+      if (tappatTimer) clearTimeout(tappatTimer)
+      canvas.removeEventListener('webglcontextlost', vidTappad)
+      canvas.removeEventListener('webglcontextrestored', vidAtervand)
       avbrytMatning?.()
       map.remove()
       mapRef.current = null
@@ -194,6 +248,7 @@ export default function MapLibreMap({
   return (
     <div style={{ ...style, position: (style?.position as React.CSSProperties['position']) || 'relative' }}>
       <div ref={containerRef} style={{ position: 'absolute', inset: 0, willChange: 'transform', transform: 'translateZ(0)' }} />
+      {webglFel && <WebglFelSkarm orsak={webglFel} onLaddaOm={laddaOm} />}
       {tileError && (
         <div
           role="status"

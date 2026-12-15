@@ -21,8 +21,9 @@ describe('page.tsx har inga egna kopior av det som flyttats till lib/karta', () 
     for (const re of flyttat) expect(page, String(re)).not.toMatch(re);
   });
   it('sidan importerar dem från grunden', () => {
-    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'hyttsparGallring', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`lib/karta/${mod}'`);
+    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`lib/karta/${mod}'`);
     expect(page).toContain("components/karta/ArrowRotationControl'");
+    expect(readFileSync(join(process.cwd(), 'lib/hooks/useHyttsparLogg.ts'), 'utf8')).toContain("lib/karta/hyttsparGallring'");   // hyttspårets loggning bor i hooken sedan steg 3E-4
   });
 });
 
@@ -33,7 +34,7 @@ describe('EN väg för utsättning av symboler', () => {
     expect(page).toMatch(/const placeraSymbol = [\s\S]{0,1500}const m: any = nySymbolUtsattning\(typ, id, x, y\);/);
   });
   it('allt som sätter ut en symbol går genom placeraSymbol: tryck på kartan, räknare, plusrad, långtryck — och Lossa här-avlägget är det enda undantaget (nyMarkering direkt, känt)', () => {
-    expect(page).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');
+    expect(las('lib/karta/ritKlick.ts')).toContain('placeraSymbolRef.current?.(selectedSymbol, lngLat.lat, lngLat.lng);');   // tryck på kartan
     expect(page.match(/\bnyMarkering\(/g)).toHaveLength(1);
     expect(page).toMatch(/const skotarSkapaAvlagg = [\s\S]{0,600}nyMarkering\('landing', id, x, y\)/);
   });
