@@ -71,6 +71,12 @@ describe('useKorordningKarta — kor-source', () => {
     rita(); rita();
     expect(k.kallor['kor-source'].setData.mock.calls.length).toBe(n);
   });
+  it('ny lista med samma innehåll (ny array-identitet) skrivs inte om', () => {
+    const { k, st, rita } = kor();
+    const n = k.kallor['kor-source'].setData.mock.calls.length;
+    st.vagar = [vag('a', 1), vag('b', 2)]; rita();
+    expect(k.kallor['kor-source'].setData.mock.calls.length).toBe(n);
+  });
   it('en ändrad ordning skriver om källan', () => {
     const { k, st, rita } = kor();
     const n = k.kallor['kor-source'].setData.mock.calls.length;
@@ -106,6 +112,12 @@ describe('useKorordningKarta — klockan för de glidande pilarna', () => {
     expect(k.tillstand.length).toBeGreaterThan(tillstand);
     expect(k.kallor['kor-pil-source'].setData.mock.calls.length).toBe(dataAnrop);
   });
+  it('samma väg med ändrad riktning startar om klockan', () => {
+    const { k, st, rita } = kor();
+    const n = k.kallor['kor-pil-source'].setData.mock.calls.length;
+    st.vagar = [vag('a', 1, { bak: true }), vag('b', 2)]; rita();
+    expect(k.kallor['kor-pil-source'].setData.mock.calls.length).toBeGreaterThan(n);   // stopp (tom) + start med nya riktningen
+  });
   it('byte av nu-väg startar om klockan', () => {
     const { k, st, rita } = kor();
     st.vagar = [vag('a', 1, { klar: true }), vag('b', 2)]; rita();
@@ -123,6 +135,29 @@ describe('useKorordningKarta — vägen blir grå av sig själv', () => {
     expect(markersRef.current.find((x) => x.id === 'a').korKlar).toBeTruthy();
     expect(markersRef.current.find((x) => x.id === 'b').korKlar).toBeUndefined();
     expect(setMarkers).toHaveBeenCalledTimes(1);
+  });
+  it('glesa fixar (60 m isär) täcker sträckan mellan sig — förra fixen minns', () => {
+    const { sparade, fix } = kor();
+    for (const m of [0, 60, 120, 180, 200]) fix(m);
+    expect(sparade).toHaveLength(1);
+  });
+  it('en väg som redan är nästan körd (kort) sparas inte utan att maskinen varit på den', () => {
+    const kort = vag('a', 1, { coords: [[LNG0, LAT], [LNG0 + grader(8), LAT]] });
+    const { sparade, fix } = kor({ vagar: [kort, vag('b', 2)] });
+    fix(150);
+    expect(sparade).toHaveLength(0);
+  });
+  it('när nu-vägen byts sparas den NYA vägens markering, med egen täckning', () => {
+    const { st, rita, markersRef, sparade, fix } = kor();
+    for (let m = 0; m <= 160; m += 10) fix(m);
+    expect(sparade).toHaveLength(0);                           // 160 av 200 m räcker inte
+    st.vagar = [vag('a', 1, { klar: true }), vag('b', 2)]; rita();
+    fix(190); fix(200);                                        // b har samma form som a, men bara 190–200 m är täckt på b
+    expect(sparade).toHaveLength(0);
+    for (let m = 0; m <= 200; m += 10) fix(m);
+    expect(sparade).toHaveLength(1);
+    expect(sparade[0].id).toBe('b');
+    expect(markersRef.current.find((x) => x.id === 'b').korKlar).toBeTruthy();
   });
   it('en halv väg räcker inte', () => {
     const { sparade, fix } = kor();
