@@ -51,11 +51,3 @@ struct NodVy: View {
         m < 1000 ? "\(max(10, (m / 10) * 10)) m bort" : String(format: "%.1f km bort", Double(m) / 1000).replacingOccurrences(of: ".", with: ",")
     }
 }
-
-/// Länken längst ner på varje skärm. Grå och liten: den ska finnas, inte ta plats.
-struct NodLank: View {
-    var body: some View {
-        NavigationLink { NodVy() } label: { Text("Om något händer") }
-            .knapp(.tertiar)
-    }
-}
