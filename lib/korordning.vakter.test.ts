@@ -37,7 +37,7 @@ describe('sidan', () => {
     expect(sida).toContain("korEgenskap(korvyActive || korStatus.get(String(m.id)) === 'klar' ? korStatus.get(String(m.id)) : undefined)");
   });
   it('en körd väg sparas bara utanför testläget, och aldrig utan att något täckts', () => {
-    const f = mellan(sida, 'Vägen blir grå av sig själv', '// === Maskindator-startsekvens');
+    const f = mellan(sida, 'Vägen blir grå av sig själv', '// Maskindator-start, löpande position');
     expect(f).toContain('testlageAktivRef.current');
     expect(f).toContain('t.tackt.some(Boolean)');
     expect(f).toContain('saveMarkerToDb(nytt)');
