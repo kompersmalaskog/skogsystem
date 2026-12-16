@@ -9,7 +9,7 @@ export function kvarM3(o: UppfoljningObjekt): number {
   return paBackenKvar(o.volymSkordare, o.volymSkotare, o.egenSkotning === true);
 }
 
-export type Sektion = 'skordare' | 'oskotat' | 'ovrigt' | 'avslutade';
+export type Sektion = 'skordare' | 'oskotat' | 'ovrigt' | 'avslutade' | 'egenSkotning';
 
 // Brytdatum: historiken färdigmarkerades i DB detta datum. Objekt avverkade
 // FÖRE med 0 lass skotades utan lassregistrering → Övrigt; EFTER → genuint
@@ -17,6 +17,15 @@ export type Sektion = 'skordare' | 'oskotat' | 'ovrigt' | 'avslutade';
 export const LASSDATA_START = '2026-07-21';
 
 export function sektionAv(o: UppfoljningObjekt): Sektion {
+  // Egen skotning (markägaren skotar själv): virket är ALDRIG vårt väntande
+  // skotningsarbete (kvarM3 = 0), så det ska inte in bland volymerna att skota.
+  // Men skördaren är vår — vi vill se hur den går. Egen regel: skördningen klar
+  // → Avslutat; annars en egen sektion som visar skördat. "Klar" = skordning_-
+  // avslutad, satt av Avsluta-knappen ELLER av timjobbet när maskinen gått
+  // vidare till en annan trakt — båda skriver samma fält, så båda vägarna gäller.
+  if (o.egenSkotning) {
+    return o.skordningAvslutad ? 'avslutade' : 'egenSkotning';
+  }
   const seven = dagarFore(svenskIdag(), 7);
   const skordareAktiv = !!(o.skordareLastDate && o.skordareLastDate >= seven);
   // "Skördas ännu" bara när skördningen INTE är klar. skordareAktiv (fil senaste
@@ -26,7 +35,7 @@ export function sektionAv(o: UppfoljningObjekt): Sektion {
   // ett sånt objekt landar i oskotat (liggetid) i stället för "skördas ännu".
   if (skordareAktiv && !o.skotningAvslutad && !o.skordningAvslutad) return 'skordare';
   if (o.skotningAvslutad) return 'avslutade';
-  if (o.externSkotning || o.egenSkotning) return 'ovrigt';
+  if (o.externSkotning) return 'ovrigt';
   if (kvarM3(o) > 0) {
     if (o.antalLass > 0) return 'oskotat';
     if (o.sistaAvverkning && o.sistaAvverkning >= LASSDATA_START) return 'oskotat';

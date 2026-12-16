@@ -69,6 +69,21 @@ export function larmGrans(p: Frist): number {
   return Math.min(hem, k);
 }
 
+/** Hur nära passets start Farligt jobb måste ha börjat för att passet ska räknas som startat AV Farligt jobb. */
+export const FARLIGT_JOBB_STARTADE_SEK = 30;
+
+/**
+ * Startades passet av Farligt jobb / Motorsåg (inget pass pågick)? Då avslutar Klar hela passet (Martin 2026-12-16: "det är ju inte säkert
+ * jag kör hem så jag är där hemma vid den tiden" — en hemtid han aldrig bett om ska inte dyka upp). Var föraren redan ute (maskinen eller
+ * Ute utan maskin) står passet kvar. Ett pass med larm avslutas aldrig så här: där måste föraren svara.
+ */
+export function startadAvFarligtJobb(p: Pick<Pass, 'kalla' | 'startad_tid' | 'kontroll_orsak' | 'kontroll_start' | 'larm_tid'>): boolean {
+  if ((p.kalla ?? 'manuell') !== 'manuell' || p.larm_tid) return false;
+  if (p.kontroll_orsak !== 'riskjobb' && p.kontroll_orsak !== 'motorsag') return false;
+  if (!p.kontroll_start) return false;
+  return Math.abs(Date.parse(p.kontroll_start) - Date.parse(p.startad_tid)) <= FARLIGT_JOBB_STARTADE_SEK * 1000;
+}
+
 /** Läget i ord-ordning: ute (allt väl), sen (efter Hem senast men före larm), larm (larmet har gått eller ska gå), hemma. */
 export type Lage = 'ute' | 'sen' | 'larm' | 'hemma';
 

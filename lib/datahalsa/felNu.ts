@@ -102,6 +102,11 @@ const VANTAR_PA_DATORN = /väntar på importdatorn/i
 export const GOR_VANTAR_PA_DATORN =
   'Starta importdatorn, eller starta om den om den redan är på. Filerna ligger säkert i molnet och går in av sig själva.'
 
+/** Molnimporten (Railway) har slutat läsa OneDrive, eller en fil går inte att spara där (import_larm_kontroll). */
+const MOLNET = /^Molnet har|i molnet sedan/i
+export const GOR_MOLNET =
+  'Öppna Railway och kolla att molnimporten är igång. Står den still: tryck Restart, eller kolla att betalningen gått igenom. Filerna ligger kvar i OneDrive och läses ikapp av sig själva.'
+
 export function felNu(d: FelNuIn): FelNu {
   const problem: Problem[] = []
   const uppgifter: Problem[] = []
@@ -122,6 +127,7 @@ export function felNu(d: FelNuIn): FelNu {
         problem.push({
           id: `live:${i}`, sektion: 'filer', text: r,
           gor: VANTAR_PA_DATORN.test(r) ? GOR_VANTAR_PA_DATORN
+            : MOLNET.test(r) ? GOR_MOLNET
             : /kolla|väntar/i.test(r) ? null : `Kolla importdatorn om det inte går över med nästa fil.${startade && i === 0 ? ` ${startade}.` : ''}`,
           lasfel: false,
         })
