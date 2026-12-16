@@ -1,11 +1,12 @@
 // Kartan tydligare (Martin 2026-10-27): sidans koppling till reglagen och spåren. Källvakter — beteendet är prövat i kartBas/lagerOpacitet/LagerReglage-testerna och i kartanTydligare.hytt.test.ts.
 import fs from 'node:fs';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { IMMERSION_KALLA } from './testStod/immersionKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const lasa = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + IMMERSION_KALLA;
 
 describe('reglagen är inkopplade i planeringssidan (planering OCH körvy/maskinläge — samma Lager-lista)', () => {
   it('sidan hämtar reglagen ur useKartReglage och bakgrundens styrka sätts på alla fyra baslager via kartBasPaint', () => {
