@@ -84,7 +84,7 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
 
   // Sektioner — varje objekt i EXAKT en (invarianten från indexsidan).
   const sektioner = useMemo(() => {
-    const b: Record<Sektion, UppfoljningObjekt[]> = { skordare: [], oskotat: [], ovrigt: [], avslutade: [] };
+    const b: Record<Sektion, UppfoljningObjekt[]> = { skordare: [], oskotat: [], ovrigt: [], avslutade: [], egenSkotning: [] };
     for (const o of objekt) b[sektionAv(o)].push(o);
     return b;
   }, [objekt]);
@@ -134,6 +134,16 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
   // Samma urval som sidan /uppfoljning/i-skogen (EN funktion, lib/iSkogenSida).
   const skogen = useMemo(() => skogenAvObjekt(objekt, Date.now()).skogen, [objekt]);
   const skogenLangst = useMemo(() => langstLegat(skogen.rader), [skogen]);
+
+  // Egen skotning: markägaren skotar själv → aldrig i volymerna att skota (kvarM3=0),
+  // men skördaren är vår. Egen sektion som visar skördat; när skördningen är klar
+  // (skordning_avslutad) hamnar trakten i Avslutade via sektionAv.
+  const egenSkotningSynlig = useMemo(
+    () => sektioner.egenSkotning
+      .filter(o => matchTyp(o) && matchSok(o))
+      .sort((a, b) => (b.sistaAvverkning || '').localeCompare(a.sistaAvverkning || '')),
+    [sektioner, vald, sok],
+  );
 
   const risSynlig = useMemo(() => ris.kvar.filter(matchSok), [ris, sok]);
   const risHamtatSynlig = useMemo(() => ris.hamtat.filter(matchSok), [ris, sok]);
@@ -421,6 +431,19 @@ export default function UppfoljningMeny({ valt = null }: { valt?: string | null 
               ))}
               {grupper.length === 0 && (
                 <div style={{ ...TYP.meta, color: FARG.text3, padding: `${AVSTAND.s}px ${AVSTAND.m}px` }}>{vald ? 'Inget på backen av den typen.' : 'Inget på backen.'}</div>
+              )}
+
+              {/* Egen skotning: markägaren skotar själv. Visar skördat (volym), inte kvar. */}
+              {egenSkotningSynlig.length > 0 && (
+                <section style={{ marginBottom: AVSTAND.l }}>
+                  <div style={{ ...TYP.micro, color: FARG.text2, margin: `0 ${AVSTAND.m}px ${AVSTAND.s}px` }}>Egen skotning</div>
+                  <div style={{ background: FARG.kort, borderRadius: RADIE.kort, overflow: 'hidden' }}>
+                    {egenSkotningSynlig.map(o => rad(o, 'volym', 'Egen skotning · skördat'))}
+                  </div>
+                  <div style={{ ...TYP.micro, color: FARG.text3, margin: `${AVSTAND.s}px ${AVSTAND.m}px 0`, textTransform: 'none', letterSpacing: 0, lineHeight: 1.45 }}>
+                    Markägaren skotar själv. Visar skördat — räknas inte i volymerna att skota.
+                  </div>
+                </section>
               )}
             </>
           )}

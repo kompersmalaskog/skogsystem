@@ -13,7 +13,7 @@ import { summera, tempText, type VaderSumma, type VaderSvar } from './vader';
 
 /** Samma urval som kortet i menyn: allt virke som skördas eller ligger kvar + nyss framme. */
 export function skogenAvObjekt(objekt: UppfoljningObjekt[], nu: number) {
-  const b: Record<Sektion, UppfoljningObjekt[]> = { skordare: [], oskotat: [], ovrigt: [], avslutade: [] };
+  const b: Record<Sektion, UppfoljningObjekt[]> = { skordare: [], oskotat: [], ovrigt: [], avslutade: [], egenSkotning: [] };
   for (const o of objekt) b[sektionAv(o)].push(o);
   const skordas = new Set(b.skordare);
   const paBacken = [...b.skordare, ...b.oskotat].filter(o => !arRisjobb(o) && kvarM3(o) > 0);
