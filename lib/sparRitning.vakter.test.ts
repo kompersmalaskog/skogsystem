@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 import { HYTTSPAR_LOGG_KALLA, AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
 import { KORVY_SPAR_KALLA } from './testStod/korvySparKalla';
+import { IMMERSION_KALLA } from './testStod/immersionKalla';
 
 // Källkodsvakter: planeringssidan (23 000 rader) går inte att montera i vitest. Beteendet är bevisat i sparJamning.test.ts / sparStil.test.ts och i
 // testselens riktiga rendering — de här vakterna larmar om KOPPLINGEN bryts: ritningen ska vara utjämnad, men allt som SPARAS eller RÄKNAS ska
 // vara rådata ("bara ritningen, sparad data oförändrad. Avverkad areal och analyser använder rådata som idag").
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + HYTTSPAR_LOGG_KALLA + '\n' + AVVERKAT_KALLA + '\n' + KORVY_SPAR_KALLA;
+const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + HYTTSPAR_LOGG_KALLA + '\n' + AVVERKAT_KALLA + '\n' + KORVY_SPAR_KALLA + '\n' + IMMERSION_KALLA;
 
 const forekomster = (re: RegExp) => (page.match(re) || []).length;
 
@@ -33,7 +34,7 @@ describe('RITNINGEN går genom körspårskedjan (lib/korspar) — på exakt rits
     expect(page).toContain("import { cachadeKorspar } from '../../lib/korspar'");   // planspåren; körvyns ritning (korsparLinjer + cachadeKorspar) bor i lib/hooks/useKorvySpar (steg 4D)
     expect(KORVY_SPAR_KALLA).toContain("import { korsparLinjer, cachadeKorspar } from '../korspar'");
     expect(page).toContain("import { delaKlart, delaUtanfor } from '../../lib/korsparKlart'");
-    expect(page).toMatch(/import \{[^}]*\bkartSpar\b[^}]*\} from '\.\.\/\.\.\/lib\/sparStil'/);
+    expect(page).toMatch(/import \{[^}]*\bkartSpar\b[^}]*\} from '(?:\.\.\/\.\.\/lib|\.\.)\/sparStil'/);
   });
 });
 
