@@ -35,6 +35,8 @@ final class Vakt: NSObject, ObservableObject {
 
     @Published private(set) var tillstand: Tillstand = .av
     @Published private(set) var orsak: KontrollOrsak?
+    /// När vakten startade på klockan ("Farligt jobb · sedan 10:20").
+    @Published private(set) var startad: Date?
 
     /// Modellen skickar handlingarna till servern.
     var skicka: ((Handling) async -> Void)?
@@ -62,6 +64,7 @@ final class Vakt: NSObject, ObservableObject {
     func starta(_ o: KontrollOrsak) {
         orsak = o
         guard pass == nil else { return }
+        startad = .now
         let konfig = HKWorkoutConfiguration()
         konfig.activityType = .other
         konfig.locationType = .outdoor
@@ -99,6 +102,7 @@ final class Vakt: NSObject, ObservableObject {
         pass?.end()
         pass = nil
         orsak = nil
+        startad = nil
         sallskapTill = nil
         tillstand = .av
     }
