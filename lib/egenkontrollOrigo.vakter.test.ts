@@ -100,7 +100,6 @@ describe('kartbild_bounds skrivs aldrig för att "lösa" objekt som saknar dem',
     'app/api/import-trakt/route.ts',
     'app/egenkontroll/RundKarta.tsx',
     'app/egenkontroll/[objektId]/page.tsx',
-    'app/planering/page.tsx',
     'lib/egenkontroll.ts',
     'lib/egenkontrollOrigo.ts',
     'lib/objektoversikt/lasKarta.ts',   // Objektöversiktens karta: läser bara kartbild_bounds (select) och ger det till beslutaOrigo — skriver aldrig
@@ -118,6 +117,7 @@ describe('kartbild_bounds skrivs aldrig för att "lösa" objekt som saknar dem',
     'lib/faktura/lasSkotningsrapport.ts',
     // Klockans karta: läser kolumnen (select) och ger den till beslutaOrigo, skickar bara egna markeringar när origot är styrkt. Skriver den aldrig.
     'lib/hemkomst/trakter.ts',
+    'lib/hooks/useKartBasSynk.ts',   // Vidas kartbild: läser bara kartbild_bounds (hörnen till bildkällan) — skriver aldrig; flyttad ordagrant ur app/planering/page.tsx (4F-1)
   ];
 
   it('inga andra filer (app, components, lib, scripts, supabase) nämner kartbild_bounds än de granskade', () => {

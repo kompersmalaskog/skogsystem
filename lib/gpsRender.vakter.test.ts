@@ -6,8 +6,9 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
+import { KARTBAS_KALLA } from '@/lib/testStod/kartBasKalla';
 
-const sida = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA;
+const sida = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + KARTBAS_KALLA;
 const rader = sida.split('\n');
 
 describe('planeringssidan: en GPS-fix renderar inte om sidan', () => {
