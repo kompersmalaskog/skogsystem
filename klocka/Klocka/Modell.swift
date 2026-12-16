@@ -23,6 +23,15 @@ final class Modell: ObservableObject {
     /// Larmplatserna byts sällan: hämtas högst så här ofta i bakgrunden (alltid när skärmen öppnas).
     private static let NOD_MELLAN_SEK = 15 * 60.0
 
+    /// Kartan: trakterna som inte är avslutade, närmast först. Sparas som fil på klockan, så linjerna syns utan täckning.
+    @Published private(set) var trakter: [KartTrakt] = []
+    /// Trakterna ändras sällan under en dag: hämtas högst så här ofta i bakgrunden.
+    private static let TRAKTER_MELLAN_SEK = 30 * 60.0
+    private var trakterHamtade: Date?
+    private static var trakterFil: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("trakter.json")
+    }
+
     let vakt = Vakt()
     var pass: PassSvar? { laget?.pass }
 
@@ -41,6 +50,20 @@ final class Modell: ObservableObject {
         }
         vakt.skicka = { [weak self] h in await self?.skickaFranVakt(h) }
         if let d = UserDefaults.standard.data(forKey: Self.nodNyckel) { nod = try? Api.avkodaNod(d) }
+        if let d = try? Data(contentsOf: Self.trakterFil), let t = TrakterSvar.avkoda(d) { trakter = t.trakter ?? [] }
+    }
+
+    /// Hämtar trakterna runt klockan. Ingen täckning eller läsfel: det sparade står kvar (aldrig en tom karta för att nätet föll bort).
+    func hamtaTrakter(tvinga: Bool = false) async {
+        guard let token else { return }
+        if !tvinga, let h = trakterHamtade, Date.now.timeIntervalSince(h) < Self.TRAKTER_MELLAN_SEK { return }
+        let pos = await Platser.delad.nu(sekunder: 4)
+        guard let data = try? await Api.trakter(token: token, position: pos), let svar = TrakterSvar.avkoda(data) else { return }
+        trakter = svar.trakter ?? []
+        trakterHamtade = .now
+        let fil = Self.trakterFil
+        try? FileManager.default.createDirectory(at: fil.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: fil, options: .atomic)
     }
 
     /// Hämtar larmplatserna närmast där klockan (eller maskinen) är. Ingen täckning: det sparade står kvar.
@@ -94,6 +117,7 @@ final class Modell: ObservableObject {
             // Ingen täckning: behåll det vi visade senast.
         }
         await hamtaNod()
+        await hamtaTrakter()
     }
 
     // MARK: Tryck

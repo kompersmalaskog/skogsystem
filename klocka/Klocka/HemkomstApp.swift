@@ -4,6 +4,7 @@
 import SwiftUI
 import UserNotifications
 import HealthKit
+import CoreLocation
 
 @main
 struct HemkomstApp: App {
@@ -67,29 +68,58 @@ final class AppDelegat: NSObject, WKApplicationDelegate, UNUserNotificationCente
 struct RotVy: View {
     @EnvironmentObject var modell: Modell
     @EnvironmentObject var vakt: Vakt
+    @Environment(\.scenePhase) private var fas
+
+    enum Sida: Hashable { case larm, karta }
+    @State private var sida: Sida = .larm
 
     var body: some View {
-        NavigationStack {
-          Group {
+        Group {
             switch vakt.tillstand {
             case .fragar, .larmat:
-                FragaVy()
+                // "Allt bra?" och larmet tar hela klockan. Ingen karta att svepa till.
+                NavigationStack { FragaVy() }
             default:
                 if !modell.kopplad {
-                    KopplaVy()
-                } else if let pass = modell.pass {
-                    PassVy(pass: pass)
-                } else if !modell.last && modell.vantande == nil {
-                    VStack(spacing: Avstand.s) {
-                        ProgressView()
-                        Text("Hämtar ditt pass …").font(Typ.meta).foregroundStyle(Farg.text2)
-                    }
+                    NavigationStack { KopplaVy() }
                 } else {
-                    StartVy()
+                    // Svep åt vänster: kartan. Kommer också själv när du står i en trakt (inte i maskinen).
+                    TabView(selection: $sida) {
+                        NavigationStack { larmSkarm }.tag(Sida.larm)
+                        KartVy().tag(Sida.karta)
+                    }
+                    .tabViewStyle(.page)
                 }
             }
-          }
         }
         .animation(.timingCurve(0.2, 0, 0, 1, duration: 0.25), value: modell.pass)
+        .onChange(of: fas) { ny in
+            if ny == .active { Task { await valjSida() } }
+        }
+        .task { await valjSida() }
+    }
+
+    @ViewBuilder private var larmSkarm: some View {
+        if let pass = modell.pass {
+            PassVy(pass: pass)
+        } else if !modell.last && modell.vantande == nil {
+            VStack(spacing: Avstand.s) {
+                ProgressView()
+                Text("Hämtar ditt pass …").font(Typ.meta).foregroundStyle(Farg.text2)
+            }
+        } else {
+            StartVy()
+        }
+    }
+
+    /// När appen öppnas: står du i en trakt och inte vid maskinen → kartan. "Svara nu" och larm går alltid före.
+    private func valjSida() async {
+        if let l = modell.pass?.lage, l == .sen || l == .larm { sida = .larm; return }
+        guard !modell.trakter.isEmpty, let p = await Platser.delad.nu(sekunder: 3) else { return }
+        let c = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng)
+        guard Kartregler.tillGransen(trakt: Kartregler.aktuellTrakt(modell.trakter, c), pos: c) != nil else { return }
+        if let m = modell.laget?.maskin, Date.now.timeIntervalSince(m.tid) < 10 * 60,
+           CLLocation(latitude: m.lat, longitude: m.lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 30 { return }
+        sida = .karta
     }
 }

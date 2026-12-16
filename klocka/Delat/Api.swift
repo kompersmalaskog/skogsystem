@@ -161,6 +161,21 @@ struct Api {
         return (try avkodaNod(data), data)
     }
 
+    /// Klockans karta: trakterna som inte är avslutade, närmast först, som färdiga koordinater (app/api/hemkomst/trakter).
+    /// Rå data tillbaka: anroparen avkodar och sparar, så kartan fungerar utan täckning.
+    static func trakter(token: String, position p: Position?) async throws -> Data {
+        var u = URLComponents(url: bas.appendingPathComponent("api/hemkomst/trakter"), resolvingAgainstBaseURL: false)!
+        if let p { u.queryItems = [URLQueryItem(name: "lat", value: String(p.lat)), URLQueryItem(name: "lng", value: String(p.lng))] }
+        var r = URLRequest(url: u.url!)
+        r.timeoutInterval = 30
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, svar) = try? await URLSession.shared.data(for: r) else { throw ApiFel.ingenTackning }
+        let status = (svar as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { throw ApiFel.inteKopplad }
+        if status != 200 { throw ApiFel.ingenTackning }
+        return data
+    }
+
     static func avkodaNod(_ data: Data) throws -> Nod {
         guard let n = try? avkodare.decode(Nod.self, from: data), n.ok else { throw ApiFel.ingenTackning }
         return n
