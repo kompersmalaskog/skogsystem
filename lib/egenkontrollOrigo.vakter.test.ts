@@ -116,6 +116,8 @@ describe('kartbild_bounds skrivs aldrig för att "lösa" objekt som saknar dem',
     // Skotningsrapporten: läser kolumnen (select) och ger den till beslutaOrigo/origoPerMarkering för att
     // avgöra om planerarens hänsyn får ritas på kartan. Skriver den aldrig.
     'lib/faktura/lasSkotningsrapport.ts',
+    // Klockans karta: läser kolumnen (select) och ger den till beslutaOrigo, skickar bara egna markeringar när origot är styrkt. Skriver den aldrig.
+    'lib/hemkomst/trakter.ts',
   ];
 
   it('inga andra filer (app, components, lib, scripts, supabase) nämner kartbild_bounds än de granskade', () => {
