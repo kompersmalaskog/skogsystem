@@ -72,7 +72,7 @@ targets:
         WKCompanionAppBundleIdentifier: se.kompersmalaskog.skogsystem
         WKRunsIndependentlyOfCompanionApp: true
         WKBackgroundModes: [workout-processing]
-        NSLocationWhenInUseUsageDescription: "Positionen skickas med larmet, så att den som får det vet var du är."
+        NSLocationWhenInUseUsageDescription: "Positionen skickas med larmet, så att den som får det vet var du är. Kartan visar var du står i trakten."
         NSHealthShareUsageDescription: "Vakten körs som ett träningspass så att klockan kan känna efter rörelse medan du jobbar."
         NSHealthUpdateUsageDescription: "Vakten körs som ett träningspass så att klockan kan känna efter rörelse medan du jobbar."
     settings:
