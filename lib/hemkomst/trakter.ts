@@ -123,16 +123,24 @@ function linjeStrackor(g: Geo | null | undefined): Ll[][] {
   return [];
 }
 
-/** Vidas geometri → traktgränsen (L_TRAKTDEL), hänsyn/nyckelbiotop/fornlämning som ytor och kraftledning som linje. Ren. */
-export function vidasGeometri(vida: VidaGrans): Pick<KartTrakt, 'linjer' | 'ytor'> {
-  const linjer: KartLinje[] = [], ytor: KartYta[] = [];
-  if (vida.typ !== 'ok') return { linjer, ytor };
+/**
+ * Vidas geometri → traktgränsen (L_TRAKTDEL), hänsyn/nyckelbiotop/fornlämning som ytor, fornlämningar som är en punkt (RAÄ) som punkter
+ * och kraftledning som linje. Ren.
+ */
+export function vidasGeometri(vida: VidaGrans): Pick<KartTrakt, 'linjer' | 'ytor' | 'punkter'> {
+  const linjer: KartLinje[] = [], ytor: KartYta[] = [], punkter: KartPunkt[] = [];
+  if (vida.typ !== 'ok') return { linjer, ytor, punkter };
   for (const r of vida.ringar ?? []) {
     const p = tunna(r.flatMap((c) => (arTal(c[0]) && arTal(c[1]) ? [ll(c[1], c[0])] : [])));
     if (p.length >= 2) linjer.push({ slag: 'grans', farg: GRUPPER.fara.farg, punkter: p });
   }
   for (const f of (vida.ytor ?? []) as Feature[]) {
     const k = klassaTraktFeature(f?.properties ?? null).kategori;
+    const g = f?.geometry;
+    if (k === 'lamning' && g?.type === 'Point' && Array.isArray(g.coordinates) && arTal(g.coordinates[0]) && arTal(g.coordinates[1])) {
+      punkter.push({ namn: VIDA.raa_punkt.namn, farg: GRUPPER[VIDA.raa_punkt.grupp].farg, lat: avrunda(g.coordinates[1]), lng: avrunda(g.coordinates[0]) });
+      continue;
+    }
     const slag = k === 'hansyn' ? VIDA.hansynsyta : k === 'nyckelbiotop' ? VIDA.nyckelbiotop : k === 'lamning' ? VIDA.raa_yta : null;
     if (!slag) continue;
     for (const ring of polygonRingar(f?.geometry)) {
@@ -148,7 +156,7 @@ export function vidasGeometri(vida: VidaGrans): Pick<KartTrakt, 'linjer' | 'ytor
       if (t.length >= 2) linjer.push({ slag: 'fara', farg: GRUPPER.fara.farg, punkter: t });
     }
   }
-  return { linjer, ytor };
+  return { linjer, ytor, punkter };
 }
 
 type ObjektRad = { id: string; namn: string | null; status: string | null; lat: number | null; lng: number | null; kartbild_bounds: unknown };
@@ -171,7 +179,7 @@ export async function lasTrakter(sb: SupabaseClient, nara: { lat: number; lng: n
   return Promise.all(objekt.map(async (r): Promise<KartTrakt> => {
     const vida = await lasVidaGrans(sb, r.id);
     const v = vidasGeometri(vida);
-    const trakt: KartTrakt = { id: r.id, namn: (r.namn ?? '').trim() || 'Trakt', mitt: ll(r.lat as number, r.lng as number), linjer: [...v.linjer], ytor: [...v.ytor], punkter: [] };
+    const trakt: KartTrakt = { id: r.id, namn: (r.namn ?? '').trim() || 'Trakt', mitt: ll(r.lat as number, r.lng as number), linjer: [...v.linjer], ytor: [...v.ytor], punkter: [...v.punkter] };
     const m = await sb.from('planering_markeringar').select('typ, data').eq('objekt_id', r.id);
     if (m.error || !Array.isArray(m.data) || m.data.length === 0) return trakt;
     const rader = m.data as Rad[];

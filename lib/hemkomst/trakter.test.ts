@@ -47,7 +47,12 @@ describe('vidasGeometri', () => {
     const v = vidasGeometri({ typ: 'ok', gran: [[56, 15], [57, 16]], ringar: [[[15.1, 56.1], [15.2, 56.2]]] });
     expect(v.linjer[0]).toMatchObject({ slag: 'grans', punkter: [[56.1, 15.1], [56.2, 15.2]] });
   });
-  it('ingen geometri = inget', () => expect(vidasGeometri({ typ: 'saknas' })).toEqual({ linjer: [], ytor: [] }));
+  it('ingen geometri = inget', () => expect(vidasGeometri({ typ: 'saknas' })).toEqual({ linjer: [], ytor: [], punkter: [] }));
+  it('fornlämning som är en punkt (RAÄ) blir en punkt, inte en yta', () => {
+    const v = vidasGeometri({ typ: 'ok', gran: [[56, 15], [57, 16]], ytor: [{ properties: { _lager: 'L_RAA_POINT_101', _typ: 'fornlämning' }, geometry: { type: 'Point', coordinates: [14.9, 56.5] } }] });
+    expect(v.ytor).toEqual([]);
+    expect(v.punkter[0]).toMatchObject({ namn: 'Fornlämning (RAÄ)', lat: 56.5, lng: 14.9 });
+  });
   it('hänsynsyta ur Vidas tilläggsytor', () => {
     const v = vidasGeometri({ typ: 'ok', gran: [[56, 15], [57, 16]], ytor: [{ properties: { _lager: 'L_TILLAGGSYTOR' }, geometry: { type: 'Polygon', coordinates: [[[15, 56], [15.1, 56], [15.1, 56.1]]] } }] });
     expect(v.ytor[0].namn).toBe('Hänsyn');
