@@ -138,3 +138,17 @@ describe('korHemSenast', () => {
     expect(korHemSenast({ hem_senast: '2026-12-08T14:00:00.000Z', larm_tid: '2026-12-08T14:20:00.000Z' }, pos, hem, nu)).toBeNull();
   });
 });
+
+import { startadAvFarligtJobb } from './regler';
+
+describe('startadAvFarligtJobb (Klar avslutar passet som Farligt jobb startade)', () => {
+  const bas = { kalla: 'manuell' as const, startad_tid: '2026-12-16T08:00:00.000Z', kontroll_orsak: 'riskjobb' as const, kontroll_start: '2026-12-16T08:00:00.200Z', larm_tid: null };
+  it('pass som Farligt jobb startade', () => expect(startadAvFarligtJobb(bas)).toBe(true));
+  it('motorsåg likaså', () => expect(startadAvFarligtJobb({ ...bas, kontroll_orsak: 'motorsag' })).toBe(true));
+  it('redan ute (Farligt jobb långt efter passets start) står kvar', () =>
+    expect(startadAvFarligtJobb({ ...bas, kontroll_start: '2026-12-16T09:15:00.000Z' })).toBe(false));
+  it('maskinens pass står kvar', () => expect(startadAvFarligtJobb({ ...bas, kalla: 'maskin' })).toBe(false));
+  it('borta från maskinen avslutar aldrig', () => expect(startadAvFarligtJobb({ ...bas, kontroll_orsak: 'borta' })).toBe(false));
+  it('larmet har gått: avslutas inte', () => expect(startadAvFarligtJobb({ ...bas, larm_tid: '2026-12-16T08:20:00.000Z' })).toBe(false));
+  it('ingen vakt: inget att avsluta', () => expect(startadAvFarligtJobb({ ...bas, kontroll_orsak: null, kontroll_start: null })).toBe(false));
+});

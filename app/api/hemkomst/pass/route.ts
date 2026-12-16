@@ -20,7 +20,7 @@
 // avblåser det: alla som fick larmet får veta (hemkomst_hemma).
 import { NextRequest, NextResponse } from 'next/server';
 import { klockansMedarbetare, serviceKlient } from '@/lib/hemkomst/klocka';
-import { forlangd, giltigPosition, hemSenastFel, korHemSenast, larmGrans, nastaKontroll, passLage, type Pass } from '@/lib/hemkomst/regler';
+import { forlangd, giltigPosition, hemSenastFel, korHemSenast, larmGrans, nastaKontroll, passLage, startadAvFarligtJobb, type Pass } from '@/lib/hemkomst/regler';
 import { HANDLINGAR, andringFor, type Handling } from '@/lib/hemkomst/handlingar';
 import { HEMKOMST_HEMMA, HEMKOMST_LARM, koaTillMottagare } from '@/lib/hemkomst/larm';
 
@@ -154,7 +154,11 @@ export async function PATCH(req: NextRequest) {
 
   const nu = Date.now();
   const nuIso = new Date(nu).toISOString();
-  const andring: Record<string, unknown> = { senast_hord_tid: nuIso, ...positionFalt(body, nuIso), ...andringFor(handling, pass, nu) };
+  // Klar efter Farligt jobb som själv startade passet: hela passet är slut (ingen hemtid som ingen bett om).
+  const avslutar = handling === 'hemma' || (handling === 'tillbaka' && startadAvFarligtJobb(pass));
+  const andring: Record<string, unknown> = {
+    senast_hord_tid: nuIso, ...positionFalt(body, nuIso), ...andringFor(avslutar ? 'hemma' : handling, pass, nu),
+  };
   // Bil på väg: Hem senast följer med framåt, så att ingen larmas medan föraren kör hem.
   if (handling === 'kor') {
     const pos = giltigPosition(body?.lat, body?.lng);
@@ -189,5 +193,5 @@ export async function PATCH(req: NextRequest) {
     const k = await koaTillMottagare(sb, ny, HEMKOMST_HEMMA, nuIso);
     if (k.fel) console.error('[hemkomst] svar efter larm:', k.fel);
   }
-  return svar(handling === 'hemma' ? null : ny, b);
+  return svar(avslutar ? null : ny, b);
 }
