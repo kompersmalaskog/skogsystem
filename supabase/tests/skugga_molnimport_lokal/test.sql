@@ -155,4 +155,14 @@ select pg_temp.kolla((:'n'::jsonb -> 'jamforelse') ? 'lika', 'natten jämförde'
 select pg_temp.kolla((:'n'::jsonb -> 'ny_omgang' ->> 'omgang')::int = 4, 'natten började en ny omgång');
 select pg_temp.kolla((select count(*) from skugga.jamforelse where omgang = 3) = 1, 'jämförelsen sparades på omgången den gällde');
 
+-- En kopia ur datorns Behandlade (namnkrocks-suffix) är samma fil som datorn läste under basnamnet: med i kopian.
+insert into public.meta_importerade_filer (filnamn, filtyp, maskin_id, status, importerad_tid) values
+  ('basfil.mom', 'MOM', 'GIANT', 'OK', now());
+insert into public.maskinfil_inkorg (sha256, filnamn, filtyp, storlek_byte, kalla, lagring_sokvag, mottagen_tid, packad) values
+  (repeat('d', 64), 'basfil_20261216_093000.mom', 'mom', 12, 'onedrive', 'dd/d.mom.gz', now(), true);
+select skugga.aterstall() as svar \gset
+select pg_temp.kolla(not exists (select 1 from skugga.nasta_filer() where filnamn like 'basfil%'), 'Behandlade-kopian räknas som läst av datorn');
+select pg_temp.kolla(skugga.basnamn('a_20261215_154256_2.fpr') = 'a.fpr' and skugga.basnamn('x_PONS_20261130075650.hpr') = 'x_PONS_20261130075650.hpr',
+                     'basnamnet tar bara bort namnkrocks-suffixet');
+
 select 'ALLA KONTROLLER OK';

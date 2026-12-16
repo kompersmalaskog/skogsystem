@@ -67,6 +67,15 @@ class OneDrive:
                 url = d.get("@odata.nextLink")
         return ut
 
+    def barn(self, mapp: str) -> Iterator[dict]:
+        """Allt direkt under en mapp (filer och mappar), med namn, storlek och tider."""
+        url: Optional[str] = (f"{GRAPH}/drives/{self.drive_id}/items/{mapp}/children"
+                              "?$select=id,name,size,folder,file,eTag,createdDateTime,fileSystemInfo&$top=999")
+        while url:
+            d = self._get(url).json()
+            yield from d.get("value", [])
+            url = d.get("@odata.nextLink")
+
     def bevakade_mappar(self, sokvagar) -> set[str]:
         """Id:n för de bevakade mapparna och allt under dem. Läses vid start; nya mappar följs sedan i delta-svaren."""
         ut: set[str] = set()

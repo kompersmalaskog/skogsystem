@@ -6,9 +6,11 @@
 Ett varv:
   1. Fråga databasen vilka inkorgsfiler omgången inte läst (skugga.nasta_filer). Datorns redan lästa filer är med i
      nattens kopia och kommer inte hit.
-  2. Ladda ner dem ur bucketen, packa upp dem i en tillfällig MOM-filer/Inkommande — en version per filnamn och varv,
-     eftersom kumulativa filer heter likadant.
-  3. Kör skogsmaskin_import_version_6.py genom vakten (molnimport/skugga_vakt.py), precis som datorn kör den.
+  2. Se till att skuggans egen Behandlade hör till omgången (molnimport/arkiv.py: kopia av datorns arkiv från
+     SharePoint — importen räknar om tiden ur alla gamla MOM-filer där).
+  3. En fil i taget, som datorn: lägg den i MOM-filer/Inkommande under namnet datorn läste den (utan Behandlade-
+     suffixet), kör skogsmaskin_import_version_6.py genom vakten (molnimport/skugga_vakt.py). Importen flyttar
+     själv filen till Behandlade. En version per filnamn och varv, eftersom kumulativa filer heter likadant.
   4. Läs skuggans meta_importerade_filer och skriv utfallet per fil i skugga.korning (ok, fel med orsak, hoppad).
 
 Natten (jämförelsen och omstarten) sköts av pg_cron i databasen, 01:30 UTC. Runt den tiden startar inget varv,
@@ -17,11 +19,13 @@ då om i den nya omgången.
 
 Appens riktiga data rörs aldrig: databasen svarar bara i schemat skugga, och vakten stoppar allt annat.
 
-Miljövariabler: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Valfri: SKUGGA_IMPORT (sökväg till importen).
+Miljövariabler: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET,
+GRAPH_DRIVE_ID (samma som mottagningen). Valfria: SKUGGA_MAPP (arbetsmapp, standard /tmp/skugga).
 """
 from __future__ import annotations
 
 import argparse
+import re
 import gzip
 import logging
 import os
@@ -36,6 +40,9 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import requests
+
+from .arkiv import Arkiv, tunna_ut
+from .onedrive import OneDrive
 
 SCHEMA = "skugga"
 BUCKET = "maskinfiler"
@@ -83,6 +90,12 @@ class Databas:
         d = r.json()
         return int(d[0]["id"]) if d else None
 
+    def omgang_start(self, omgang: int) -> datetime:
+        r = self.s.get(f"{self.url}/rest/v1/omgang", headers=self.h,
+                       params={"select": "startad", "id": f"eq.{omgang}"}, timeout=30)
+        self._kolla(r)
+        return datetime.fromisoformat(r.json()[0]["startad"].replace("Z", "+00:00"))
+
     def nasta_filer(self, antal: int) -> list:
         r = self.s.post(f"{self.url}/rest/v1/rpc/nasta_filer", headers=self.h, json={"p_max": antal}, timeout=30)
         self._kolla(r)
@@ -112,11 +125,17 @@ class Databas:
         self._kolla(r)
 
 
+def basnamn(filnamn: str) -> str:
+    """Filens namn som datorn läste den. Kopior ur Behandlade bär datorns namnkrocks-suffix _YYYYMMDD_HHMMSS (ibland
+    _2, _3 …); datorn läste samma fil under namnet utan suffix, och så måste molnet också göra för att jämföras."""
+    return re.sub(r"_\d{8}_\d{6}(?:_\d+)?(?=\.[^.]+$)", "", Path(filnamn).name)
+
+
 def valj_filer(filer: list, max_antal: int = MAX_FILER) -> list:
     """En version per filnamn (den äldsta först — nästa varv tar nästa version), högst max_antal."""
     valda, sedda = [], set()
     for f in filer:
-        nyckel = f.filnamn.lower()
+        nyckel = basnamn(f.filnamn).lower()
         if nyckel in sedda:
             continue
         sedda.add(nyckel)
@@ -161,9 +180,9 @@ def kor_import(mom_mapp: Path, importfil: Path = STANDARD_IMPORT) -> subprocess.
                           encoding="utf-8", errors="replace", timeout=IMPORT_TIMEOUT_SEK)
 
 
-def ett_varv(db: Databas, kor: Callable[[Path], subprocess.CompletedProcess] = kor_import,
+def ett_varv(db: Databas, arkiv: Arkiv, kor: Callable[[Path], subprocess.CompletedProcess] = kor_import,
              nu: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> dict:
-    """Ett varv. Ger räknare för loggen."""
+    """Ett varv: en fil i taget, som datorn (den kör importen en gång per fil som kommer). Ger räknare för loggen."""
     raknare = {"ok": 0, "fel": 0, "hoppad": 0}
     if i_nattpausen(nu()):
         return raknare
@@ -174,59 +193,55 @@ def ett_varv(db: Databas, kor: Callable[[Path], subprocess.CompletedProcess] = k
     filer = valj_filer(db.nasta_filer(MAX_FILER * 3))
     if not filer:
         return raknare
+    arkiv.forbered(omgang, db.omgang_start(omgang))
 
-    with tempfile.TemporaryDirectory(prefix="skugga-") as tmp:
-        mom = Path(tmp) / "MOM-filer"
-        ink = mom / "Inkommande"
-        ink.mkdir(parents=True)
-        (mom / "Behandlade").mkdir()
-        nedladdade, rader = [], []
-        for f in filer:
-            mal = ink / Path(f.filnamn).name
+    for f in filer:
+        if i_nattpausen(nu()):
+            break
+        for gammal in arkiv.inkommande.iterdir():  # en fil som inte gick att läsa ligger kvar: bort med den
+            if gammal.is_file():
+                gammal.unlink()
+        namn = basnamn(f.filnamn)
+        mal = arkiv.inkommande / namn
+        try:
+            with tempfile.TemporaryFile() as ra:
+                db.ladda_ner(f.lagring_sokvag, ra)
+                ra.seek(0)
+                with open(mal, "wb") as ut:
+                    shutil.copyfileobj(gzip.GzipFile(fileobj=ra) if f.packad else ra, ut, 1 << 20)
             try:
-                with tempfile.TemporaryFile() as ra:
-                    db.ladda_ner(f.lagring_sokvag, ra)
-                    ra.seek(0)
-                    with open(mal, "wb") as ut:
-                        shutil.copyfileobj(gzip.GzipFile(fileobj=ra) if f.packad else ra, ut, 1 << 20)
-                try:
-                    t = datetime.fromisoformat(f.mottagen_tid.replace("Z", "+00:00")).timestamp()
-                    os.utime(mal, (t, t))  # som OneDrive: filens tid = när den kom
-                except ValueError:
-                    pass
-                nedladdade.append(f)
-            except Exception as e:  # noqa: BLE001 — en fil som inte går att hämta ska bara gälla den filen
-                rader.append({"omgang": omgang, "inkorg_id": f.inkorg_id, "filnamn": f.filnamn, "status": "fel",
-                              "fel": f"kunde inte hämtas ur bucketen: {type(e).__name__}: {e}"[:1000]})
-
-        start = nu()
-        t0 = time.monotonic()
-        if nedladdade:
+                t = datetime.fromisoformat(f.mottagen_tid.replace("Z", "+00:00")).timestamp()
+                os.utime(mal, (t, t))  # som OneDrive: filens tid = när den kom
+            except ValueError:
+                pass
+        except Exception as e:  # noqa: BLE001 — en fil som inte går att hämta ska bara gälla den filen
+            rad = {"omgang": omgang, "inkorg_id": f.inkorg_id, "filnamn": f.filnamn, "status": "fel",
+                   "fel": f"kunde inte hämtas ur bucketen: {type(e).__name__}: {e}"[:1000]}
+        else:
+            start = nu()
+            t0 = time.monotonic()
             try:
-                res = kor(mom)
+                res = kor(arkiv.mom_mapp)
                 # Importens logg går till stderr (logging), dess utskrifter till stdout.
                 svans = "\n".join(((res.stderr or "") or (res.stdout or "")).strip().splitlines()[-20:])
                 if res.returncode != 0:
-                    log.warning("Importen slutade med kod %s:\n%s", res.returncode, svans)
+                    log.warning("Importen slutade med kod %s för %s:\n%s", res.returncode, namn, svans)
                 else:
-                    log.info("Importen klar:\n%s", svans)
+                    log.info("Importen klar för %s:\n%s", namn, svans)
             except subprocess.TimeoutExpired:
-                log.error("Importen tog mer än %s s och stoppades.", IMPORT_TIMEOUT_SEK)
-        sekunder = round(time.monotonic() - t0, 1)
+                log.error("Importen av %s tog mer än %s s och stoppades.", namn, IMPORT_TIMEOUT_SEK)
+            tunna_ut(arkiv.behandlade)
+            status, fel = utfall(db.meta(namn), start)
+            rad = {"omgang": omgang, "inkorg_id": f.inkorg_id, "filnamn": f.filnamn, "status": status,
+                   "fel": (fel or None) and str(fel)[:1000], "sekunder": round(time.monotonic() - t0, 1)}
 
-        for f in nedladdade:
-            status, fel = utfall(db.meta(Path(f.filnamn).name), start)
-            rader.append({"omgang": omgang, "inkorg_id": f.inkorg_id, "filnamn": f.filnamn, "status": status,
-                          "fel": (fel or None) and str(fel)[:1000], "sekunder": sekunder})
-
-    if db.omgang() != omgang:
-        log.warning("Omgången byttes under körningen — utfallet sparas inte; filerna läses om i den nya omgången.")
-        return raknare
-    db.spara_korning(rader)
-    for r in rader:
-        raknare[r["status"]] += 1
-        if r["status"] == "fel":
-            log.warning("Fel i skuggan: %s: %s", r["filnamn"], r["fel"])
+        if db.omgang() != omgang:
+            log.warning("Omgången byttes under körningen — utfallet sparas inte; filerna läses om i den nya omgången.")
+            return raknare
+        db.spara_korning([rad])
+        raknare[rad["status"]] += 1
+        if rad["status"] == "fel":
+            log.warning("Fel i skuggan: %s: %s", rad["filnamn"], rad["fel"])
     return raknare
 
 
@@ -243,10 +258,12 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [skugga] %(message)s")
     db = Databas(miljo("SUPABASE_URL"), miljo("SUPABASE_SERVICE_ROLE_KEY"))
+    od = OneDrive(miljo("GRAPH_TENANT_ID"), miljo("GRAPH_CLIENT_ID"), miljo("GRAPH_CLIENT_SECRET"), miljo("GRAPH_DRIVE_ID"))
+    arkiv = Arkiv(Path(os.environ.get("SKUGGA_MAPP", "/tmp/skugga")), od)
     senast_saknas = 0.0
     while True:
         try:
-            r = ett_varv(db)
+            r = ett_varv(db, arkiv)
             if any(r.values()):
                 log.info("Varv klart: %d ok, %d fel, %d hoppade.", r["ok"], r["fel"], r["hoppad"])
         except SkuggaSaknas as e:
