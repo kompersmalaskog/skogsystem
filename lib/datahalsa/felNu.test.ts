@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { GOR_VANTAR_PA_DATORN, KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
+import { GOR_MOLNET, GOR_VANTAR_PA_DATORN, KONTROLLER_GAMLA_TIM, beskedAv, felNu, laktText, serieNamn, serieVad, type FelNuIn } from './felNu'
 import type { FilIn, ImportFelIn } from './lakt'
 import { MOLNKONTROLLER, MOLNKONTROLLER_GAMLA_TIM, type StatusRad } from './status'
 
@@ -89,6 +89,13 @@ describe('import_live', () => {
     expect(r.problem.map((p) => p.text)).toEqual(['3 filer väntar på importdatorn sedan kl 06:27'])
     expect(r.problem[0].gor).toBe(GOR_VANTAR_PA_DATORN)
     expect(r.problem[0].sektion).toBe('filer')
+  })
+  it('molnet har slutat läsa filerna: säg att Railway ska kollas, aldrig importdatorn', () => {
+    const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { status: 'LARM', larmAntal: 2,
+      sammanfattning: 'Molnet har inte läst maskinfilerna sedan 14/12 kl 05:39\n1 fil har inte gått att spara i molnet sedan kl 05:39\nLarmet startade 2026-12-16 08:45' }) } }))
+    expect(r.problem.map((p) => p.text)).toEqual(['Molnet har inte läst maskinfilerna sedan 14/12 kl 05:39', '1 fil har inte gått att spara i molnet sedan kl 05:39'])
+    expect(r.problem.every((p) => p.gor === GOR_MOLNET && p.sektion === 'filer')).toBe(true)
+    expect(GOR_MOLNET).not.toMatch(/importdatorn/i)
   })
   it('kontrollen har stannat (äldre än 45 min): aldrig "Allt fungerar"', () => {
     const r = felNu(friskt({ status: { fel: null, data: medStatus('import_live', { kordTid: '2026-11-25T18:00:00Z' }) } }))
