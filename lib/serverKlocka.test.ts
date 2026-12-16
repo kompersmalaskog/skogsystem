@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { HYTTSPAR_LOGG_KALLA } from "./testStod/hyttsparLoggKalla";
+import { KORVY_SPAR_KALLA } from "./testStod/korvySparKalla";
 import {
   beraknaOffset, synkaKlocka, startaKlockSynk, serverNu, klockaKorr, aterstallKlocka,
   KLOCKA_SYNK_MS, KLOCKA_MAX_RTT_MS, KLOCKA_URL,
@@ -122,7 +123,7 @@ describe("kopplingen: hyttspårets tid, drivern och rutten", () => {
   });
   it("hyttspårets radets datum (skapa/återuppta + dagens-filtret) räknas på verklig tid", () => {
     expect(HYTTSPAR_LOGG_KALLA).toContain("const datum = lokaltDatumStockholm(serverNu());");
-    expect(page).toContain("idag = lokaltDatumStockholm(serverNu());");
+    expect(KORVY_SPAR_KALLA).toContain("idag = lokaltDatumStockholm(serverNu());");   // dagens-filtret bor sedan steg 4D i useKorvySpar
   });
   it("drivern ger nmeaStateTillFix och matNmeaRad den uppmätta klockkorrigeringen, i serial-loopen och i portprovningen", () => {
     expect(kalla).toContain("state = matNmeaRad(state, rad, nuMs, kk);");
