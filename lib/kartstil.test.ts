@@ -27,6 +27,7 @@ import { ZONE_COLORS } from './zone-colors';
 import { symbolDef } from './symboler';
 import { MAPLIBRE_SPACING_FAKTOR, KRAFTLEDNING_KANT_EXTRA, KRAFTLEDNING_STOLPE_AVSTAND_PX, KRAFTLEDNING_STOLPE_BILD, KRAFTLEDNING_SYMBOL_AVSTAND_PX, kraftledningLager, BASVAG_STRECK_DASH, linjeLager, DIKE } from './kartstil';
 import { FARG_FARA, FARG_KULTUR, FARG_NATUR, FARG_STENMUR } from './larm/grupper';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 // Radslut normaliseras: filen kan ha CRLF pa Windows och LF pa Vercel, och
 // vakten ska ge samma svar bada stallena.
@@ -320,7 +321,7 @@ describe('kraftledningen ser ut som en ledning (kraftledningLager)', () => {
     expect(symbolDef('powerline')).toMatchObject({ form: 'triangel', farg: FARG_FARA });
   });
   it('sidan ritar Vidas kraftledning med EXAKT den här funktionen (ingen egen, streckad variant kvar), och en ledning är ett undantag från zoom-klippet', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/kartaGrund.ts', 'utf8');
+    const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/kartaGrund.ts', 'utf8') + '\n' + TRAKT_GEOMETRI_KALLA;
     expect(sida).toContain("kraftledningLager('trakt-geo-source', 'trakt-kraftledning'");
     expect(sida).not.toMatch(/id: 'trakt-kraftledning-line', type: 'line'/);
     expect(sida).toContain('ritaStolpeIkon()');

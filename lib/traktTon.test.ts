@@ -7,6 +7,7 @@ import { NARA_TRAKT_M } from './traktNara';
 import { lagerRang } from './lagerOrdning';
 import { INGEN_TON, UTANFOR_TON_AVSTAND_M, UTANFOR_TON_FARG, UTANFOR_TON_OPACITET, arNedtonad, byggTonYta, traktPolygoner, tonPolygonerMedEgna, type TonPolygon } from './traktTon';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 const fx = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lib/__fixtures__/skalviken_2026-10-27.json'), 'utf8'));
 const SKALVIKEN: TonPolygon = [fx.trakt];
@@ -155,7 +156,7 @@ describe('byggTonYta — andra former', () => {
   });
 });
 
-const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA);
+const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + TRAKT_GEOMETRI_KALLA);
 describe('page.tsx — kopplingen', () => {
   it('lagret har nedtoningens färg och opacitet ur lib/traktTon och börjar dolt', () => {
     expect(sida).toMatch(/id: UTANFOR_TON_LAGER, type: 'fill', source: UTANFOR_TON_KALLA, paint: \{ 'fill-color': UTANFOR_TON_FARG, 'fill-opacity': UTANFOR_TON_OPACITET/);

@@ -8,6 +8,7 @@ import { GRUPPER } from './larm/grupper';
 import { LINJE_FORKLARING, LINJE_KORT_TYPER, VIDA_FORKLARING, linjeKort } from './symboler';
 import { KLICK_LAGER, kategoriForLager, valjKlickKategori } from './klickPrioritet';
 import { LINJE_TYP_IDN } from './kartstil';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 // Skärmen = vanliga pixlar: projiceringen är identitet, så koordinaterna ÄR pixlar.
 const proj = (lng: number, lat: number) => ({ x: lng, y: lat });
@@ -101,7 +102,7 @@ describe('tryck på VARJE linjetyp öppnar rätt kort', () => {
     expect(linjeAtgard({ layer: { id: EGNA_LINJER_TRAFFLAGER }, properties: { id: 'finns-inte' } }, [egna('ditch')])).toBeNull();
   });
   it('varje linjetyp som kan ritas har ett kort: kartstilens och planeringens listor', () => {
-    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
+    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA);
     const ids = new Set<string>(LINJE_TYP_IDN);   // kartstilens linjer (egenkontrollens karta)
     const lt = sida.slice(sida.indexOf('const lineTypes = ['), sida.indexOf('const zoneTypes = ['));
     for (const m of lt.matchAll(/\{ id: '([A-Za-z]+)', name:/g)) ids.add(m[1]);   // planeringens linjer
@@ -123,7 +124,7 @@ describe('träfflagren i klickprioriteten och sidan', () => {
     expect(valjKlickKategori(['markers-hit', 'trakt-linje-hit'])).toBe('symbol');   // en symbol på linjen vinner fortfarande
     expect(KLICK_LAGER.find((k) => k.kategori === 'linje')!.lager).toContain('trakt-raa-line');
   });
-  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
+  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA);
   it('sidan: båda träfflagren är LINJE_TRAFF_PX breda och osynliga', () => {
     expect(sida).toMatch(/id: 'line-hitbox', type: 'line', source: 'lines-source', paint: \{ 'line-color': 'rgba\(0,0,0,0\)', 'line-width': LINJE_TRAFF_PX \}/);
     expect(sida).toMatch(/id: 'trakt-linje-hit', type: 'line', source: 'trakt-geo-source', filter: \['==', \['get', '_typ'\], 'linje'\], paint: \{ 'line-color': 'rgba\(0,0,0,0\)', 'line-width': LINJE_TRAFF_PX \}/);

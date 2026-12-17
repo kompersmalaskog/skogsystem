@@ -11,6 +11,7 @@ import { byggTraktKort, klassaTraktFeature } from './traktGeometri';
 import { medFokus } from './fokusTrakt';
 import { FARG_KULTUR } from './larm/grupper';
 import { KORVY_SKYDDSLAGER } from './korvySkyddslager';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
@@ -139,7 +140,7 @@ describe('lagren: tydliga, alltid synliga, aldrig tonade', () => {
 });
 
 describe('aldrig dämpad eller släckt', () => {
-  const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+  const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
   it('fokus på trakten sätter ingen _fokus på RAÄ-punkt och -linje, men på ytan', () => {
     const traktdel = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[14.4, 56.2], [14.401, 56.2], [14.401, 56.201], [14.4, 56.201], [14.4, 56.2]]] }, properties: { _lager: 'L_TRAKTDEL' } };
     const langt = (f: any) => ({ ...f, geometry: f.geometry.type === 'Point' ? { type: 'Point', coordinates: [14.5, 56.3] } : { type: 'LineString', coordinates: [[14.5, 56.3], [14.5005, 56.3]] } });
