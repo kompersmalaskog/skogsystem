@@ -1,0 +1,54 @@
+// Mutationskontroll för kartbasens hooks (steg 4F-1: lib/hooks/useKartBasSynk.ts + lib/hooks/useKartLagerVisning.ts + sidans anrop): varje beteende ska bli RÖTT när EN sak ändras.
+// Motorn: scripts/mutationsmotor.mjs.
+//
+// Kör:  node scripts/mutationskontroll-kartbas.mjs   (EN tung körning åt gången: inte tillsammans med tsc/build/dev-server)
+import { kor } from "./mutationsmotor.mjs";
+
+const SYNK = "lib/hooks/useKartBasSynk.ts";
+const VIS = "lib/hooks/useKartLagerVisning.ts";
+const SIDA = "app/planering/page.tsx";
+const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];
+
+const M = [
+  // kamerasynk
+  ["move-lyssnaren tas inte bort vid avmontering", "map.off('move', onMove);", "", SYNK],
+  ["varje move ger en egen omrendering (ingen throttle)", "if (rafIdRef.current === null) {", "if (true) {", SYNK],
+  ["kartMoveRenderRef ignoreras", "if (!kartMoveRenderRef.current) return;", "", SYNK],
+  ["kartMoveRenderRef börjar falsk", "const kartMoveRenderRef = useRef(true);", "const kartMoveRenderRef = useRef(false);", SYNK],
+  ["väntande bildruta avbryts inte", "if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);", "", SYNK],
+  // bakgrund
+  ["satellit följer fel typ", "setVis('satellite-layer', mapType === 'satellite');", "setVis('satellite-layer', mapType === 'osm');", SYNK],
+  ["Lantmäteri följer fel typ", "setVis('lm-layer', mapType === 'lantmateriet');", "setVis('lm-layer', mapType === 'terrain');", SYNK],
+  ["OSM tänds aldrig", "setVis('osm-layer', mapType === 'osm');", "setVis('osm-layer', false);", SYNK],
+  ["terrängen tänds aldrig", "setVis('terrain-layer', mapType === 'terrain');", "setVis('terrain-layer', false);", SYNK],
+  ["bakgrundsbyte körs inte om vid ny karta", "}, [mapType, mapLibreReady]);", "}, [mapType]);", SYNK],
+  // Vidas kartbild
+  ["Vidas bild signeras inte", "const signeradUrl = await signeraKartfil(valtObjekt.kartbild_url);", "const signeradUrl = valtObjekt.kartbild_url;", SYNK],
+  ["avbruten signering skapar ändå källan", "if (avbruten || !signeradUrl) return;", "if (!signeradUrl) return;", SYNK],
+  ["kartbilden placeras fel (hörn)", "[b[1][1], b[1][0]], // top-right", "[b[0][1], b[1][0]], // top-right", SYNK],
+  ["den gamla bilden göms inte vid byte", "if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'none');\n      const b", "const b", SYNK],
+  ["bilden uppdateras inte när källan finns", "(map.getSource('vida-overlay') as any).updateImage({", "(map.getSource('vida-overlay') as any).uppdateraInte({", SYNK],
+  ["lagret läggs ovanpå ritade features", "}, firstLineLayer?.id);", "});", SYNK],
+  ["lagret tänds aldrig efter laddning", "if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'visible');\n      })();", "})();", SYNK],
+  ["bilden göms inte när lagret är av", "} else {\n      if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'none');\n    }", "} else {\n    }", SYNK],
+  ["hooken lämnar inte tillbaka kartMoveRenderRef", "return { kartMoveRenderRef };", "return { kartMoveRenderRef: { current: true } };", SYNK],
+  // WMS / högar / GROT
+  ["fastighetsgränsens WMS styrs även här", "if (id === 'fastighetsgranser') return;", "", VIS],
+  ["lager utan rad kan tändas", "overlays[id] && !LAGER_UTAN_RAD.has(id) ? 'visible' : 'none'", "overlays[id] ? 'visible' : 'none'", VIS],
+  ["skyddslagen följer inte förarens val i körvyn", "if (korvyActive) tillampaSkyddslager(map, skyddSlackta);", "", VIS],
+  ["skyddslagen tillämpas även utanför körvyn", "if (korvyActive) tillampaSkyddslager(map, skyddSlackta);", "tillampaSkyddslager(map, skyddSlackta);", VIS],
+  ["skyddsvalet i beroendena saknas", "}, [overlays, mapLibreReady, lagerTick, korvyActive, skyddSlackta]);", "}, [overlays, mapLibreReady, lagerTick, korvyActive]);", VIS],
+  ["lagerTick saknas i WMS-beroendena", "}, [overlays, mapLibreReady, lagerTick, korvyActive, skyddSlackta]);", "}, [overlays, mapLibreReady, korvyActive, skyddSlackta]);", VIS],
+  ["tårtorna kan tändas", "const tartor = 'none';", "const tartor = vis;", VIS],
+  ["högarnas träffyta följer inte hogarPa", "if (map.getLayer('hogar-hit')) map.setLayoutProperty('hogar-hit', 'visibility', vis);", "if (map.getLayer('hogar-hit')) map.setLayoutProperty('hogar-hit', 'visibility', 'visible');", VIS],
+  ["klustren kan tändas", "if (map.getLayer('hogar-cluster')) map.setLayoutProperty('hogar-cluster', 'visibility', tartor);", "if (map.getLayer('hogar-cluster')) map.setLayoutProperty('hogar-cluster', 'visibility', vis);", VIS],
+  ["GROT-skuggan följer inte lagret", "if (map.getLayer('grot-shadow')) map.setLayoutProperty('grot-shadow', 'visibility', vis);", "", VIS],
+  ["GROT-cirkeln följer inte lagret", "if (map.getLayer('grot-circle')) map.setLayoutProperty('grot-circle', 'visibility', vis);", "", VIS],
+  ["GROT-effekten kör inte om vid lagerTick", "}, [overlays.grothogar, mapLibreReady, lagerTick]);", "}, [overlays.grothogar, mapLibreReady]);", VIS],
+  // sidan
+  ["sidan ropar inte kamerasynken", "const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });", "const kartMoveRenderRef = { current: true };", SIDA],
+  ["sidan ropar inte lagervisningen", "  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "", SIDA],
+  ["sidan skickar fel hogarPa", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa: true, skotarKorvy });", SIDA],
+];
+
+kor({ filer: [SYNK, VIS, SIDA], tester: TESTER, standardFil: SYNK, mutationer: M });

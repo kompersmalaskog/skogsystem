@@ -16,7 +16,6 @@ import { larmpunkterUr, valjLarmpunkt, larmVisning, POS_FARSK_MS, type Larmpunkt
 import { fragaOm, punktNyckel as larmPunktNyckel } from '@/lib/larmKontroll'
 import { useLarmKontroll } from '@/lib/hooks/useLarmKontroll'
 import { useGpsSaknasLang } from '@/lib/hooks/useGpsSaknasLang'
-import { signeraKartfil } from '@/lib/kartfiler'
 import { avslutaObjekt } from '@/lib/avslutaObjekt'
 import DokumentChips, { harDokument } from '@/components/DokumentChips'
 import ObjektValjare from './ObjektValjare'
@@ -152,7 +151,9 @@ import { kompletteraNamn } from '../../lib/medarbetarNamn'
 import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/enhetMaskin'
 import KortRader from '../../components/planering/KortRader'
 import { RAA_LAGER_ALLTID, raaLinjeLager, raaPunktLager } from '../../lib/raaStil'
-import { KORVY_SKYDDSLAGER, skyddslagerSynligt, tillampaSkyddslager } from '../../lib/korvySkyddslager'
+import { KORVY_SKYDDSLAGER, skyddslagerSynligt } from '../../lib/korvySkyddslager'
+import { useKartBasSynk } from '../../lib/hooks/useKartBasSynk'
+import { useKartLagerVisning } from '../../lib/hooks/useKartLagerVisning'
 import { KORVY_BASE_ZOOM, narhetsZoom } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
 import { useKorvyTjocklek, useKorvyKartlage } from '../../lib/hooks/useKorvyKartval'
@@ -3395,112 +3396,13 @@ export default function PlannerPage() {
     return baseSize * 0.5;
   };
 
-  // === MapLibre: Synkronisera React-state från MapLibre-kamera ===
-  // MapLibre är nu master för kameran. Vi lyssnar på 'move' och triggar
-  // re-render via rAF-throttle (max 1 per frame) så SVG-overlayen uppdateras.
-  const mapMoveCounterRef = useRef(0);
-  const [mapMoveCounter, setMapMoveCounter] = useState(0);
-  const rafIdRef = useRef<number | null>(null);
-  // Behöver SVG-overlayen följa kamerarörelsen? Sätts vid varje rendering längre ner (`kartMoveRenderRef.current = …`). I körvyn rör sig kameran av följet efter varje GPS-fix, och då ritar overlayen
-  // inget synligt — en omrendering av hela sidan per kartbild (ca 2 per fix, uppmätt 2026-12-03) var bara bortkastad. Planeringsvyn och alla lägen med synligt SVG-innehåll renderar som förut.
-  const kartMoveRenderRef = useRef(true);
-
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    const onMove = () => {
-      mapMoveCounterRef.current++;
-      if (!kartMoveRenderRef.current) return;   // inget synligt SVG-innehåll att flytta med kartan
-      // Throttle till max 1 React re-render per animationsframe
-      if (rafIdRef.current === null) {
-        rafIdRef.current = requestAnimationFrame(() => {
-          setMapMoveCounter(mapMoveCounterRef.current);
-          rafIdRef.current = null;
-        });
-      }
-    };
-
-    map.on('move', onMove);
-    return () => {
-      map.off('move', onMove);
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [mapLibreReady]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // === MapLibre: Byt bakgrundskarta ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    const setVis = (id: string, vis: boolean) => {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis ? 'visible' : 'none');
-    };
-    setVis('osm-layer', mapType === 'osm');
-    setVis('satellite-layer', mapType === 'satellite');
-    setVis('terrain-layer', mapType === 'terrain');
-    setVis('lm-layer', mapType === 'lantmateriet');
-  }, [mapType, mapLibreReady]);
-
+  // === Kartans bas: kamerasynk, byte av bakgrundskarta, Vidas kartbild → lib/hooks/useKartBasSynk (steg 4F-1) ===
+  const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });
 
 
   // === MapLibre: GeoJSON sync useEffects placerade efter alla state-deklarationer (undvik TDZ) ===
   // Se längre ner i filen för: lines sync, zones sync, TMA sync, layer visibility
 
-  // === MapLibre: VIDA kartbild som image source ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-
-    const hasVida = valtObjekt?.kartbild_url && valtObjekt?.kartbild_bounds && overlays.vidaKartbild;
-
-    if (hasVida) {
-      // Ny kartbild (annat objekt): göm den gamla direkt — den syns igen när den nya är signerad och laddad.
-      if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'none');
-      const b = valtObjekt.kartbild_bounds; // [[south, west], [north, east]]
-      const coordinates: any = [
-        [b[0][1], b[1][0]], // top-left: [west_lng, north_lat]
-        [b[1][1], b[1][0]], // top-right: [east_lng, north_lat]
-        [b[1][1], b[0][0]], // bottom-right: [east_lng, south_lat]
-        [b[0][1], b[0][0]], // bottom-left: [west_lng, south_lat]
-      ];
-
-      // Privat bucket — signera läs-URL:en innan MapLibre får den
-      let avbruten = false;
-      (async () => {
-        const signeradUrl = await signeraKartfil(valtObjekt.kartbild_url);
-        if (avbruten || !signeradUrl) return; // kunde inte signeras -> ingen overlay (loggat i helpern)
-        if (map.getSource('vida-overlay')) {
-          try {
-            (map.getSource('vida-overlay') as any).updateImage({
-              url: signeradUrl,
-              coordinates
-            });
-          } catch {}
-        } else {
-          try {
-            map.addSource('vida-overlay', {
-              type: 'image',
-              url: signeradUrl,
-              coordinates
-            });
-            // Lägg vida-lagret ovanpå bakgrundskartan men under ritade features
-            const firstLineLayer = map.getStyle().layers?.find((l: any) => l.id.startsWith('zone-') || l.id.startsWith('line-'));
-            map.addLayer({
-              id: 'vida-layer',
-              type: 'raster',
-              source: 'vida-overlay',
-              paint: { 'raster-opacity': 0.8 }
-            }, firstLineLayer?.id);
-          } catch (e) { console.error('[MapLibre] VIDA layer error:', e); }
-        }
-        if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'visible');
-      })();
-
-      return () => { avbruten = true; };
-    } else {
-      if (map.getLayer('vida-layer')) map.setLayoutProperty('vida-layer', 'visibility', 'none');
-    }
-  }, [valtObjekt?.kartbild_url, valtObjekt?.kartbild_bounds, overlays.vidaKartbild, mapLibreReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // === Körvyns skyddslager: tända från start, förarens knapp fungerar (lib/korvySkyddslager) ===
   // Valet hänger på maskin + objekt + lager och sparas lokalt i maskinen. Värdet läses SYNKRONT när objektet byts, så lagret aldrig
@@ -3512,48 +3414,10 @@ export default function PlannerPage() {
   const { klara: klaraSymboler, vaxla: vaxlaKlarSymbol } = useKorvyKlar(enhetMaskinId ?? maskinSomParam ?? null, valtObjekt?.id ? String(valtObjekt.id) : null);
   const dampaPa = korvyActive && !skotarKorvy;
 
-  // === MapLibre: Toggle WMS overlay visibility ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-
-    const allWmsIds = ['nyckelbiotoper', 'naturvarde', 'sumpskog', 'wetlands', 'biotopskydd', 'naturvardsavtal', 'skoghistoria', 'avverkningsanmalan', 'utfordavverkning', 'fornlamningar', 'naturreservat', 'natura2000', 'vattenskydd', 'oversvamning', 'jordarter', 'barighet', 'kraftledningar', 'sks_markfuktighet', 'sks_diken', 'sks_virkesvolym', 'sks_tradhojd', 'sks_lutning', 'sks_gallringsindex', 'korbarhet', 'lm_skuggning', 'lm_ortofoto', 'lm_ortofoto_ir', 'nmd_tradslag', 'fastighetsgranser', 'hydrografi'];
-
-    allWmsIds.forEach(id => {
-      if (id === 'fastighetsgranser') return;   // Lantmäteri-gränsen styrs av lagret "Fastighetsgränser" (effekten ovan), tillsammans med sin kant
-      const layerId = `wms-layer-${id}`;
-      if (map.getLayer(layerId)) {
-        // Ett lager utan rad i menyn (dubbletterna som togs bort) är aldrig tänt — ett gammalt sparat "på" går annars inte att släcka.
-        map.setLayoutProperty(layerId, 'visibility', overlays[id] && !LAGER_UTAN_RAD.has(id) ? 'visible' : 'none');
-      }
-    });
-    // Körvyn: de kurerade skyddslagren är tända från start (defer-effekten) och går att släcka per objekt — förarens val gäller (lib/korvySkyddslager).
-    if (korvyActive) tillampaSkyddslager(map, skyddSlackta);
-  }, [overlays, mapLibreReady, lagerTick, korvyActive, skyddSlackta]);
-
-  // === Produktionshögar: Toggle visibility ===
   // Skotarläget: PÅ från början (lib/skotarHogar.ts). Alla andra vyer: lagret `produktionshogar` som förut.
   const hogarPa = hogarSynliga(overlays, skotarKorvy);
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const vis = hogarPa ? 'visible' : 'none';
-    // Högarna ritas som PRICKAR överallt (skotar-hogar-dots, effekten efter useSkotarLass) — också i skördarens maskinläge (Martin 2026-11-13:
-    // tårtorna täckte hela trakten och såg inte ut som i planeringen). Tårtorna och klustren är därför alltid släckta.
-    const tartor = 'none';
-    if (map.getLayer('hogar-hit')) map.setLayoutProperty('hogar-hit', 'visibility', vis);
-    if (map.getLayer('hogar-circle')) map.setLayoutProperty('hogar-circle', 'visibility', tartor);
-    if (map.getLayer('hogar-cluster')) map.setLayoutProperty('hogar-cluster', 'visibility', tartor);
-  }, [hogarPa, skotarKorvy, korvyActive, mapLibreReady, lagerTick]);
-
-  // === GROT-högar: Toggle visibility ===
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !mapLibreReady) return;
-    const vis = overlays.grothogar ? 'visible' : 'none';
-    if (map.getLayer('grot-circle')) map.setLayoutProperty('grot-circle', 'visibility', vis);
-    if (map.getLayer('grot-shadow')) map.setLayoutProperty('grot-shadow', 'visibility', vis);
-  }, [overlays.grothogar, mapLibreReady, lagerTick]);
+  // === Kartans lagersynlighet: WMS-överlägg, produktionshögar, GROT-högar → lib/hooks/useKartLagerVisning (steg 4F-1) ===
+  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });
 
   // === Trakt-geometri: hämta objekt_geometri, pumpa in + zooma till geometrins utsträckning ===
   const [geoOmTick, setGeoOmTick] = useState(0);   // det sparade gällde utan att servern svarat: fråga igen (lib/geometriCache)
