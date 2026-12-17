@@ -86,7 +86,7 @@ struct RotVy: View {
                     // Svep åt vänster: kartan. Kommer också själv när du står i en trakt (inte i maskinen).
                     TabView(selection: $sida) {
                         NavigationStack { larmSkarm }.tag(Sida.larm)
-                        KartVy().tag(Sida.karta)
+                        KartVy(lageFarg: lageFarg, tillLarm: { withAnimation { sida = .larm } }).tag(Sida.karta)
                     }
                     .tabViewStyle(.page)
                 }
@@ -97,6 +97,15 @@ struct RotVy: View {
             if ny == .active { Task { await valjSida() } }
         }
         .task { await valjSida() }
+    }
+
+    /// Larmets läge som prick på kartan: samma färg som larmskärmens prick (rött larm, orange svara nu, grönt larm på, grått larm av).
+    private var lageFarg: Color {
+        switch modell.pass?.lage {
+        case .larm: return Farg.rod
+        case .sen: return Farg.orange
+        default: return vakt.igang ? Farg.gron : Farg.text3
+        }
     }
 
     @ViewBuilder private var larmSkarm: some View {
