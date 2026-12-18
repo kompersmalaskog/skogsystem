@@ -1,17 +1,34 @@
 // "Var är jag i trakten?" (Apple-designen, Martin 2026-12-16: hemkomst/klocka-karta-apple.png). Lyft handen och se:
-//  - Kartan vrider sig med dig (näsan uppåt), kronan zoomar. Ingen panorering: svep går till nästa skärm, och du är alltid i mitten.
-//  - Traktgränsen, basvägen och stickvägarna i planeringens färger, hänsyn som tonade ytor, faror som prickar.
+//  - Du är ALLTID i mitten och kartan vrider sig med dig (Martin 2026-12-17: "kartan centrerar inte"). Kronan ändrar bara hur nära,
+//    aldrig var: klockan lägger själv kameran på varje ny position, i stället för MapKits "följ mig" som släppte vid första zoomen.
+//  - Dra med fingret flyttar kartan, och den går att vrida (Martin 2026-12-17). Efter FOLJ_IGEN_SEK utan tryck, eller ett tryck på
+//    knappen, är du i mitten igen. Klockan har ingen nypning med två fingrar — kronan är zoomen.
+//  - Eftersom dra flyttar kartan går det inte att svepa tillbaka: pricken uppe till höger är larmets läge och tar dig dit.
+//  - Traktgränsen röd med gula streck som i planeringen, basvägen och stickvägarna i sina färger, hänsyn som tonade ytor, faror som prickar.
 //  - Text BARA när något avviker ("8 m till gränsen", "Hänsynsyta", "GPS ±30 m"). Allt normalt = ingen text.
-//  - Efter solnedgången blir hela kartan röd (nattläge), så ögonen behåller mörkerseendet.
+//  - Inget nattläge (Martin 2026-12-17: det röda efter solnedgången var inte bra).
 //  - Linjerna finns på klockan och syns utan täckning. Bakgrundskartan (Apple Maps) behöver nät.
 import SwiftUI
 import MapKit
 
 struct KartVy: View {
+    /// Larmets läge som prick uppe till höger (samma färg som larmskärmens prick).
+    let lageFarg: Color
+    /// Till larmskärmen.
+    let tillLarm: () -> Void
+
     @EnvironmentObject var modell: Modell
     @StateObject private var pos = KartPosition()
-    @State private var kamera: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
-    @State private var natt = false
+    @State private var kamera: MapCameraPosition = .userLocation(fallback: .automatic)
+    /// Hur nära kartan visar (meter från kameran). Kronan ändrar den; följningen behåller den.
+    @State private var avstand: Double = 600
+    /// När föraren senast flyttade eller vred kartan själv. Nil = kartan följer dig.
+    @State private var flyttad: Date?
+    /// Det klockan själv senast satte kameran till, för att skilja egna flyttar från förarens.
+    @State private var satt: MapCamera?
+
+    /// Så länge står kartan kvar där föraren drog den, sedan är hen i mitten igen.
+    static let FOLJ_IGEN_SEK = 10.0
 
     private var koordinat: CLLocationCoordinate2D? { pos.senaste?.coordinate }
     private var trakt: KartTrakt? { koordinat.flatMap { Kartregler.aktuellTrakt(modell.trakter, $0) } }
@@ -28,11 +45,17 @@ struct KartVy: View {
         guard let l = pos.senaste else { return Avvikelse(text: "Söker GPS", farg: Farg.text2) }
         return Kartregler.avvikelse(trakt: trakt, pos: l.coordinate, noggrannhet: l.horizontalAccuracy)
     }
+    /// Åt vilket håll kartan vrids: klockans kompass, annars gångriktningen, annars norr.
+    private var kurs: Double {
+        if let r = pos.riktning { return r }
+        if let c = pos.senaste?.course, c >= 0 { return c }
+        return 0
+    }
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
-                Map(position: $kamera, interactionModes: [.zoom]) {
+                Map(position: $kamera, interactionModes: [.pan, .zoom, .rotate]) {
                     UserAnnotation()
                     ForEach(synliga) { t in
                         ForEach(Array(t.ytor.enumerated()), id: \.offset) { _, y in
@@ -43,6 +66,11 @@ struct KartVy: View {
                         ForEach(Array(t.linjer.enumerated()), id: \.offset) { _, l in
                             MapPolyline(coordinates: l.punkter.koordinater)
                                 .stroke(Color(serverHex: l.farg), style: Self.streck(l.slag))
+                            if l.slag == "grans" {
+                                // Gula streck ovanpå den röda linjen, som traktgränsen i planeringen.
+                                MapPolyline(coordinates: l.punkter.koordinater)
+                                    .stroke(Kartstil.gransGul, style: StrokeStyle(lineWidth: 3, lineCap: .butt, dash: [6, 6]))
+                            }
                         }
                         ForEach(t.punkter) { p in
                             Annotation("", coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng)) {
@@ -54,34 +82,82 @@ struct KartVy: View {
                     }
                 }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+                .mapControls { }
+                .onMapCameraChange(frequency: .onEnd) { ctx in kameranAndrad(ctx.camera) }
 
-                if let a = avvikelse {
-                    HStack(spacing: Avstand.s) {
-                        Circle().fill(a.farg).frame(width: 8, height: 8)
-                        Text(a.text).font(Typ.listtitel).foregroundStyle(Farg.text).lineLimit(1).minimumScaleFactor(0.7)
+                VStack(spacing: Avstand.s) {
+                    if flyttad != nil {
+                        // Bara när kartan inte står på dig: ett tryck och du är i mitten igen.
+                        Button { folj() } label: {
+                            Image(systemName: "location.fill").font(Typ.listtitel).foregroundStyle(Farg.bla)
+                                .frame(width: 44, height: 44)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, Avstand.s)
+                        .accessibilityLabel("Visa var jag är")
                     }
-                    .padding(.horizontal, Avstand.m)
-                    .padding(.vertical, Avstand.s)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.bottom, Avstand.s)
-                    .accessibilityElement(children: .combine)
-                    .transition(.opacity)
+                    if let a = avvikelse {
+                        HStack(spacing: Avstand.s) {
+                            Circle().fill(a.farg).frame(width: 8, height: 8)
+                            Text(a.text).font(Typ.listtitel).foregroundStyle(Farg.text).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .padding(.horizontal, Avstand.m)
+                        .padding(.vertical, Avstand.s)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .accessibilityElement(children: .combine)
+                        .transition(.opacity)
+                    }
                 }
+                .padding(.bottom, Avstand.s)
             }
             .animation(.easeInOut(duration: 0.25), value: avvikelse?.text)
-            // Nattläge: allt i rött (gråskala × röd), som en röd pannlampa.
-            .grayscale(natt ? 1 : 0)
-            .colorMultiply(natt ? Farg.rod : .white)
+            .animation(.easeInOut(duration: 0.25), value: flyttad != nil)
             .ignoresSafeArea(edges: .bottom)
             .nodHorn()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: tillLarm) {
+                        Circle().fill(lageFarg).frame(width: 12, height: 12).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Till larmet")
+                }
+            }
         }
         .onAppear { pos.starta(); Task { await modell.hamtaTrakter() } }
         .onDisappear { pos.stoppa() }
-        .onReceive(pos.$senaste) { l in
-            guard let l else { return }
-            natt = Sol.arNere(l.coordinate)
+        .onReceive(pos.$senaste) { _ in folj(omFoljer: true) }
+        .onReceive(pos.$riktning) { _ in folj(omFoljer: true) }
+        .task {
+            // Tillbaka till dig när föraren låtit kartan vara en stund.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if let f = flyttad, Date.now.timeIntervalSince(f) >= Self.FOLJ_IGEN_SEK { folj() }
+            }
         }
         .accessibilityLabel(trakt.map { "Karta över \($0.namn)" } ?? "Karta")
+    }
+
+    /// Lägger kameran på dig, vriden efter kursen, på samma avstånd som nu. `omFoljer`: bara om kartan inte är flyttad för hand.
+    private func folj(omFoljer: Bool = false) {
+        if omFoljer, flyttad != nil { return }
+        flyttad = nil
+        guard let c = koordinat else { return }
+        let ny = MapCamera(centerCoordinate: c, distance: avstand, heading: kurs, pitch: 0)
+        satt = ny
+        withAnimation(.easeInOut(duration: 0.4)) { kamera = .camera(ny) }
+    }
+
+    /// En kameraändring som klockan inte själv gjorde är förarens: kronan (bara avståndet) behåller följningen, drag och vridning pausar den.
+    private func kameranAndrad(_ k: MapCamera) {
+        avstand = k.distance
+        guard let s = satt else { return }
+        let flytt = CLLocation(latitude: k.centerCoordinate.latitude, longitude: k.centerCoordinate.longitude)
+            .distance(from: CLLocation(latitude: s.centerCoordinate.latitude, longitude: s.centerCoordinate.longitude))
+        let vrid = abs(((k.heading - s.heading + 540).truncatingRemainder(dividingBy: 360)) - 180)
+        // Gränserna är generösa: zoom kring mitten flyttar mitten några meter, och kompassen darrar.
+        if flytt > max(5, k.distance * 0.05) || vrid > 15 { flyttad = .now }
     }
 
     /// Gränsen och basvägen heldragna och tjocka, stickvägarna streckade som snitslarna, faror streckade.

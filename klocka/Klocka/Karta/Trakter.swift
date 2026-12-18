@@ -192,27 +192,9 @@ enum Kartregler {
     }
 }
 
-// MARK: - Nattläge
+// MARK: - Traktgränsens gula streck
 
-enum Sol {
-    /// Är solen nere (under −0,833°, vanlig solnedgång) just nu på platsen? Enkel solposition (NOAA), minutnoggrann — räcker för ett nattläge.
-    static func arNere(_ pos: CLLocationCoordinate2D, _ tid: Date = .now) -> Bool {
-        hojd(pos, tid) < -0.833
-    }
-
-    static func hojd(_ pos: CLLocationCoordinate2D, _ tid: Date) -> Double {
-        let r = Double.pi / 180
-        let jd = tid.timeIntervalSince1970 / 86_400 + 2_440_587.5
-        let n = jd - 2_451_545.0
-        let L = (280.460 + 0.9856474 * n).truncatingRemainder(dividingBy: 360)
-        let g = (357.528 + 0.9856003 * n).truncatingRemainder(dividingBy: 360) * r
-        let lambda = (L + 1.915 * sin(g) + 0.020 * sin(2 * g)) * r
-        let eps = (23.439 - 0.0000004 * n) * r
-        let dek = asin(sin(eps) * sin(lambda))
-        let ra = atan2(cos(eps) * sin(lambda), cos(lambda))
-        let gmst = (280.46061837 + 360.98564736629 * n).truncatingRemainder(dividingBy: 360) * r
-        let h = gmst + pos.longitude * r - ra
-        let lat = pos.latitude * r
-        return asin(sin(lat) * sin(dek) + cos(lat) * cos(dek) * cos(h)) / r
-    }
+enum Kartstil {
+    /// Traktgränsen är röd med gula streck, som i planeringen (lib/kartstil.ts: boundary = LEGEND.fara + LEGEND.gul, striped).
+    static let gransGul = Color(hex: 0xFBBF24)
 }
