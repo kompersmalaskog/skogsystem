@@ -35,7 +35,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -131,6 +131,24 @@ def basnamn(filnamn: str) -> str:
     return re.sub(r"_\d{8}_\d{6}(?:_\d+)?(?=\.[^.]+$)", "", Path(filnamn).name)
 
 
+def _tid(s) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def redan_i_kopian(meta: Optional[dict], mottagen_tid: str, startad: datetime) -> bool:
+    """Samma regel som skugga.aterstall(): datorn läste filen (OK) tidigast 30 min före att den kom till inkorgen,
+    och det var före nattens kopia."""
+    if not meta or (meta.get("status") or "").upper() != "OK":
+        return False
+    importerad, mottagen = _tid(meta.get("importerad_tid")), _tid(mottagen_tid)
+    if importerad is None or mottagen is None:
+        return False
+    return mottagen - timedelta(minutes=30) <= importerad <= startad
+
+
 def valj_filer(filer: list, max_antal: int = MAX_FILER) -> list:
     """En version per filnamn (den äldsta först — nästa varv tar nästa version), högst max_antal."""
     valda, sedda = [], set()
@@ -183,7 +201,7 @@ def kor_import(mom_mapp: Path, importfil: Path = STANDARD_IMPORT) -> subprocess.
 def ett_varv(db: Databas, arkiv: Arkiv, kor: Callable[[Path], subprocess.CompletedProcess] = kor_import,
              nu: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> dict:
     """Ett varv: en fil i taget, som datorn (den kör importen en gång per fil som kommer). Ger räknare för loggen."""
-    raknare = {"ok": 0, "fel": 0, "hoppad": 0}
+    raknare = {"ok": 0, "fel": 0, "hoppad": 0, "i_kopian": 0}
     if i_nattpausen(nu()):
         return raknare
     omgang = db.omgang()
@@ -193,7 +211,8 @@ def ett_varv(db: Databas, arkiv: Arkiv, kor: Callable[[Path], subprocess.Complet
     filer = valj_filer(db.nasta_filer(MAX_FILER * 3))
     if not filer:
         return raknare
-    arkiv.forbered(omgang, db.omgang_start(omgang))
+    startad = db.omgang_start(omgang)
+    arkiv.forbered(omgang, startad)
 
     for f in filer:
         if i_nattpausen(nu()):
@@ -203,6 +222,14 @@ def ett_varv(db: Databas, arkiv: Arkiv, kor: Callable[[Path], subprocess.Complet
                 gammal.unlink()
         namn = basnamn(f.filnamn)
         mal = arkiv.inkommande / namn
+        if namn != Path(f.filnamn).name and redan_i_kopian(db.meta(namn), f.mottagen_tid, startad):
+            # Kopia ur datorns Behandlade av en fil datorn läste före nattens kopia: den finns redan i skuggan.
+            rad = {"omgang": omgang, "inkorg_id": f.inkorg_id, "filnamn": f.filnamn, "status": "i_kopian"}
+            if db.omgang() != omgang:
+                return raknare
+            db.spara_korning([rad])
+            raknare["i_kopian"] += 1
+            continue
         try:
             with tempfile.TemporaryFile() as ra:
                 db.ladda_ner(f.lagring_sokvag, ra)
@@ -265,7 +292,8 @@ def main(argv=None) -> None:
         try:
             r = ett_varv(db, arkiv)
             if any(r.values()):
-                log.info("Varv klart: %d ok, %d fel, %d hoppade.", r["ok"], r["fel"], r["hoppad"])
+                log.info("Varv klart: %d ok, %d fel, %d hoppade, %d redan i kopian.",
+                         r["ok"], r["fel"], r["hoppad"], r["i_kopian"])
         except SkuggaSaknas as e:
             if time.monotonic() - senast_saknas > 600:
                 log.warning("Väntar: databasen visar inte schemat skugga än (migrationen och Exposed schemas). %s", e)

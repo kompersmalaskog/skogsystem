@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from molnimport.arkiv import Arkiv
-from molnimport.skugga import Fil, basnamn, ett_varv, i_nattpausen, utfall, valj_filer
+from molnimport.skugga import Fil, basnamn, ett_varv, i_nattpausen, redan_i_kopian, utfall, valj_filer
 
 NU = datetime(2026, 12, 15, 14, 0, tzinfo=timezone.utc)
 
@@ -24,7 +24,7 @@ class FalskDatabas:
         return self.omg[0] if len(self.omg) == 1 else self.omg.pop(0)
 
     def omgang_start(self, omgang):
-        return NU - timedelta(hours=12)
+        return getattr(self, "start", NU - timedelta(hours=12))
 
     def nasta_filer(self, antal):
         self.fragade = antal
@@ -87,7 +87,7 @@ def test_filerna_packas_upp_och_lases_med_mottagningstiden(arkiv):
                       {"x/1.gz": gzip.compress(b"<mom/>"), "x/2.gz": b"<hpr/>"})
     imp = FalskImport(db)
     r = ett_varv(db, arkiv, imp, nu=lambda: NU)
-    assert r == {"ok": 2, "fel": 0, "hoppad": 0}
+    assert r == {"ok": 2, "fel": 0, "hoppad": 0, "i_kopian": 0}
     assert imp.sag["a.mom"][0] == b"<mom/>" and imp.sag["b.hpr"][0] == b"<hpr/>"
     assert imp.sag["a.mom"][1] == datetime(2026, 12, 15, 13, 0, tzinfo=timezone.utc).timestamp()
     assert {(k["inkorg_id"], k["status"], k["omgang"]) for k in db.korning} == {(1, "ok", 1), (2, "ok", 1)}
@@ -104,7 +104,7 @@ def test_fel_och_avvisade_filer_far_orsaken(arkiv):
     imp = FalskImport(db, svar={"a.mom": ("FEL", "Kunde inte spara till databas"),
                                 "b.fpr": ("AVVISAD", "datakalla='manuell'"), "c.hpr": (None, None)})
     r = ett_varv(db, arkiv, imp, nu=lambda: NU)
-    assert r == {"ok": 0, "fel": 2, "hoppad": 1}
+    assert r == {"ok": 0, "fel": 2, "hoppad": 1, "i_kopian": 0}
     per = {k["filnamn"]: k for k in db.korning}
     assert per["a.mom"]["fel"] == "Kunde inte spara till databas"
     assert per["b.fpr"]["status"] == "hoppad"
@@ -138,13 +138,13 @@ def test_byttes_omgangen_under_korningen_sparas_inget(arkiv):
     db = FalskDatabas([fil(1, "a.mom")], {"x/1.gz": gzip.compress(b"x")})
     db.omg = [1, 2]
     r = ett_varv(db, arkiv, FalskImport(db), nu=lambda: NU)
-    assert db.korning == [] and r == {"ok": 0, "fel": 0, "hoppad": 0}
+    assert db.korning == [] and r == {"ok": 0, "fel": 0, "hoppad": 0, "i_kopian": 0}
 
 
 def test_ingen_omgang_gor_ingenting(arkiv):
     db = FalskDatabas([fil(1, "a.mom")], {})
     db.omg = [None]
-    assert ett_varv(db, arkiv, FalskImport(db), nu=lambda: NU) == {"ok": 0, "fel": 0, "hoppad": 0}
+    assert ett_varv(db, arkiv, FalskImport(db), nu=lambda: NU) == {"ok": 0, "fel": 0, "hoppad": 0, "i_kopian": 0}
     assert db.fragade is None
 
 
@@ -206,3 +206,25 @@ def test_arkivet_byggs_en_gang_per_omgang(arkiv):
     db.omg = [2]
     ett_varv(db, arkiv, FalskImport(db), nu=lambda: NU)
     assert len(arkiv.byggen) == 2
+
+
+def test_behandlade_kopia_som_datorn_last_fore_kopian_kors_inte(arkiv):
+    # Datorn läste Brokamåla.mom 14:42 (med i nattens kopia); kopian ur Behandlade kom till inkorgen 14:43.
+    f = Fil(1, "Brokamåla_20261215_154256.mom", "x/1.gz", True, "2026-12-15T14:43:01+00:00")
+    db = FalskDatabas([f], {"x/1.gz": gzip.compress(b"x")})
+    db.start = NU + timedelta(hours=11)  # nattens kopia gjordes efter datorns import
+    db.metarader["Brokamåla.mom"] = {"status": "OK", "felmeddelande": None, "importerad_tid": "2026-12-15T14:42:57+00:00"}
+    imp = FalskImport(db)
+    r = ett_varv(db, arkiv, imp, nu=lambda: NU)
+    assert r["i_kopian"] == 1 and imp.per_korning == []
+    assert db.korning[0]["status"] == "i_kopian"
+
+
+def test_behandlade_kopia_som_datorn_inte_last_lases():
+    start = datetime(2026, 12, 18, 1, 30, tzinfo=timezone.utc)
+    ok = {"status": "OK", "importerad_tid": "2026-12-17T18:01:00Z"}
+    assert redan_i_kopian(ok, "2026-12-17T18:01:20Z", start)
+    assert not redan_i_kopian(ok, "2026-12-17T19:00:00Z", start)  # en senare version: läses
+    assert not redan_i_kopian({"status": "OK", "importerad_tid": "2026-12-18T02:00:00Z"}, "2026-12-18T02:00:10Z", start)
+    assert not redan_i_kopian({"status": "FEL", "importerad_tid": "2026-12-17T18:01:00Z"}, "2026-12-17T18:01:20Z", start)
+    assert not redan_i_kopian(None, "2026-12-17T18:01:20Z", start)

@@ -165,4 +165,15 @@ select pg_temp.kolla(not exists (select 1 from skugga.nasta_filer() where filnam
 select pg_temp.kolla(skugga.basnamn('a_20261215_154256_2.fpr') = 'a.fpr' and skugga.basnamn('x_PONS_20261130075650.hpr') = 'x_PONS_20261130075650.hpr',
                      'basnamnet tar bara bort namnkrocks-suffixet');
 
+-- Förarens nyckel (MOM och FPR säger olika) fäller inte jämförelsen; namnet gör det.
+insert into public.dim_operator (operator_id, operator_key, operator_namn, maskin_id) values ('W_3', '1', 'Max', 'W');
+insert into skugga.dim_operator (operator_id, operator_key, operator_namn, maskin_id) values ('W_3', '3', 'Max', 'W');
+select skugga.jamfor() as j \gset
+select pg_temp.kolla((select (t->>'bara_dator')::int + (t->>'bara_moln')::int from jsonb_array_elements(:'j'::jsonb -> 'tabeller') t
+                      where t->>'tabell' = 'dim_operator') = 0, 'operator_key jämförs inte');
+update skugga.dim_operator set operator_namn = 'Maxx' where operator_id = 'W_3';
+select skugga.jamfor() as j \gset
+select pg_temp.kolla((select (t->>'bara_moln')::int from jsonb_array_elements(:'j'::jsonb -> 'tabeller') t
+                      where t->>'tabell' = 'dim_operator') = 1, 'namnet jämförs fortfarande');
+
 select 'ALLA KONTROLLER OK';
