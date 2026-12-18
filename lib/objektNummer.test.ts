@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 import { resolve } from 'node:path';
 import {
   altNummerAttSkriva, delaIgnorerade, hamtaAltNummer, ignoreradNyckel, nummerbyten, hogarObjektIds, namnLika, namnUrHprFilnamn, nyckelDelar, nyckelHorTillObjekt, okopplatJobb, stamObjektId, troligaObjekt,
@@ -161,7 +162,7 @@ describe('hamtaAltNummer — fel är aldrig ett kast', () => {
 });
 
 describe('källvakt: planeringsvyn läser objektets extra nummer', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
   it('produktionshögarna läses på vo + extra nummer, inte bara vo', () => {
     expect(page).toContain("const altNr = await hamtaAltNummer(supabase, valtObjekt.id);");
     expect(page).toContain("const hogarIds = hogarObjektIds(vo, altNr);");
