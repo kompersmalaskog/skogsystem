@@ -3,8 +3,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
-const kalla = (readFileSync(join(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+const kalla = (readFileSync(join(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA);
 const rader = kalla.split('\n');
 // Vidas etikettlager läser en egen punktkälla (`trakt-etikett-source`, en etikett per yta, lib/ytaEtikett) vars punkter kopierar ytans egenskaper inkl. `_fokus`.
 const lagerRader = rader.filter((r) => r.includes('map.addLayer({') && (r.includes("source: 'trakt-geo-source'") || r.includes("source: 'trakt-etikett-source'")));

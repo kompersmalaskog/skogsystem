@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VidaSaknasRad } from './VidaSaknasRad';
 import { arVidaVo, lasVidaLager } from '@/lib/larm/vidaLager';
 import { VIDA_FORSOK_MS, useVidaLagerFel } from '@/lib/hooks/useVidaLagerFel';
+import { TRAKT_GEOMETRI_KALLA } from '../../lib/testStod/traktGeometriKalla';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let rot: Root | null = null;
@@ -110,7 +111,7 @@ describe('tomt svar utan fel: Vida-trakt vs P-VO', () => {
 });
 
 describe('sidan: kopplingen (källvakt)', () => {
-  const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA;
+  const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
   it('hämtningen går genom lasVidaLager och fel rapporteras — det gamla "error || !fc" som slog ihop fel och saknas är borta', () => {
     expect(sida).toContain('lasVidaLager(');
     expect(sida).toContain('vidaFel.rapportera(svar.status)');

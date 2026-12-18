@@ -4,9 +4,10 @@ import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { IMMERSION_KALLA } from './testStod/immersionKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 const lasa = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + IMMERSION_KALLA;
+const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + IMMERSION_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
 
 describe('reglagen är inkopplade i planeringssidan (planering OCH körvy/maskinläge — samma Lager-lista)', () => {
   it('sidan hämtar reglagen ur useKartReglage och bakgrundens styrka sätts på alla fyra baslager via kartBasPaint', () => {

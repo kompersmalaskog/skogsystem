@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 // Källkodsvakter för prickarna på kartan: planeringssidan (22 000 rader) går inte att montera i vitest. Beteendet är bevisat i objektKarta.test.ts,
 // useObjektPrickar.test.tsx, ObjektLista.karta.test.tsx och ObjektKartaTom.test.tsx; vakterna här larmar om KOPPLINGEN bryts — framför allt att
 // maskinläget, /maskin och körvyn (som aldrig öppnar listan) förblir helt orörda.
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + TRAKT_GEOMETRI_KALLA;
 const lista = readFileSync(new URL('../components/planering/ObjektLista.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const hook = readFileSync(new URL('./hooks/useObjektPrickar.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 

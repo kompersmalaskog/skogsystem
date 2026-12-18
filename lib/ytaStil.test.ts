@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { GRUPPER, VIDA, YTA } from './larm/grupper';
 import { FORBJUDNA_ZONTYPER, SNEDSTRECK_GRUPPER, SNEDSTRECK_PX, YTA_ETIKETT, VIDA_ETIKETT, snedstreckBild, snedstreckId } from './ytaStil';
 import { zonSnedstreckLager } from './kartstil';
+import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 
 describe('ytor man inte får köra in i är snedstreckade i gruppens färg', () => {
   it('Hänsyn, Fornlämning och Ej framkomlig (egna) samt Vidas hänsynsyta, nyckelbiotop och fornlämning — och inga andra', () => {
@@ -48,7 +49,7 @@ describe('ytor man inte får köra in i är snedstreckade i gruppens färg', () 
 });
 
 describe('planeringens kartlager', () => {
-  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8') + '\n' + KARTA_GRUND_KALLA;   // markeringarnas lager bor i markorLager (steg 2B-3)
+  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;   // markeringarnas lager bor i markorLager (steg 2B-3)
   it('egna ytor: snedstrecklager per grupp, ytnamnet ur YTA_ETIKETT, ingen vit streckning på kanten', () => {
     expect(page).toContain("id: `zone-hatch-${grupp}`");
     expect(page).toContain('FORBJUDNA_ZONTYPER(grupp)');
