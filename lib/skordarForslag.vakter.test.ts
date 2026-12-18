@@ -1,9 +1,10 @@
 // Vakter för skördarförslaget i planeringsvyn: P-VO-spärren som gav Max inga produktionshögar får inte komma tillbaka, och förslaget får inte visas för skördarens egen körvy.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 import path from 'node:path';
 
-const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8');
+const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + PRODUKTIONSHOGAR_KALLA;
 
 describe('produktionshögar och Kvar att köra för jobb utan Vida-nummer (P-VO)', () => {
   it('högarna ger upp först när vo inte är siffror OCH inga extra nummer finns', () => {

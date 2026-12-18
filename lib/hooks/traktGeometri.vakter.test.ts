@@ -6,10 +6,10 @@ import { TRAKT_GEOMETRI_KALLA } from '../testStod/traktGeometriKalla';
 const sida = readFileSync('app/planering/page.tsx', 'utf8');
 
 describe('trakt-geometrins hook (4F-2)', () => {
-  it('sidan anropar hooken EN gång, efter lagervisningen och före högarnas klick-effekt, och tar emot de fem värdena andra delar läser', () => {
+  it('sidan anropar hooken EN gång, efter lagervisningen och före produktionshögarnas hook, och tar emot de fem värdena andra delar läser', () => {
     const a = sida.indexOf('useKartLagerVisning({');
     const b = sida.indexOf('} = useTraktGeometri({');
-    const c = sida.indexOf('=== Produktionshögar: Klick');
+    const c = sida.indexOf('} = useProduktionshogar({');
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);

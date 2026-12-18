@@ -6,7 +6,8 @@ import golden from './__fixtures__/hogTarta_golden.json';
 import { ritaHogTarta } from './hogTarta';
 import { HOG_TRADSLAG_FARG } from '../tradslag';
 
-const page = readFileSync('app/planering/page.tsx', 'utf8');
+import { PRODUKTIONSHOGAR_KALLA } from '../testStod/produktionshogarKalla';
+const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
 const FALL = [
   { sv: { 'Gran Timmer: X': 5, 'Gran Massa: Y': 3, 'Björk Massa: Z': 1 }, size: 48, fb: '#6b7c3a' },
   { sv: {}, size: 48, fb: HOG_TRADSLAG_FARG['BJÖRK'] },
