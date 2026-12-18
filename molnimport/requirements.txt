@@ -1,0 +1,3 @@
+requests>=2.31,<3
+# Datorns import (skogsmaskin_import_version_6.py) läses in i skuggläget och kräver watchdog vid start.
+watchdog>=4,<7
