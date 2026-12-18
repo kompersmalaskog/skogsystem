@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
 import { KORORDNING_KARTA_KALLA } from './testStod/korordningKartaKalla';
+import { KART_SYNK_KALLA } from './testStod/kartSynkKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + KORORDNING_KARTA_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + KORORDNING_KARTA_KALLA + '\n' + KART_SYNK_KALLA;
 /** Texten från och med en rubrik till nästa effekt-rubrik/kommentar på kolumn 2 (en effekts hela källa). */
 function effekt(startText: string): string {
   const i = page.indexOf(startText);
@@ -59,7 +60,7 @@ describe('2. linjerna byggs inte om vid varje GPS-position', () => {
     expect(lin).not.toContain('haversineM');
   });
   it('avståndsberäkningen är den rena linjerNaraNyckel (lib/linjerNara)', () => {
-    expect(page).toContain("import { linjerNaraNyckel as linjerNaraNyckelUr } from '../../lib/linjerNara'");
+    expect(page).toContain("import { linjerNaraNyckel as linjerNaraNyckelUr } from '../linjerNara'");   // importen bor sedan 4F-4 i useKartSynk
     expect(page).toContain('linjerNaraNyckelUr(linjeLatLon');
   });
 });
