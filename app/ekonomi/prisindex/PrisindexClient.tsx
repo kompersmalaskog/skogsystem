@@ -14,6 +14,7 @@ import Ark from '@/components/design/Ark';
 import Falt from '@/components/design/Falt';
 import Flikkontroll from '@/components/design/Flikkontroll';
 import PdfForhandsvisning from '@/app/helikopter/_components/PdfForhandsvisning';
+import { ackordDokument, ackordKvot, basmanadFor, nyAckordslista, type AckordPris, type AckordTillagg } from '@/lib/ekonomi/ackordIndex';
 import {
   SERIER, serieNamn, manadText, justering, justeringText, prisjusteringAllaDokument,
   type IndexAvtal, type IndexVarde, type IndexDel,
@@ -38,6 +39,8 @@ export default function PrisindexClient() {
   const [arkFel, setArkFel] = useState<string | null>(null);
   const [delar, setDelar] = useState<IndexDel[]>([]);
   const [visaPdf, setVisaPdf] = useState(false);
+  const [ackord, setAckord] = useState<{ priser: AckordPris[]; tillagg: AckordTillagg } | null>(null);
+  const [visaAckordPdf, setVisaAckordPdf] = useState(false);
 
   const ladda = useCallback(async () => {
     const [a, v, d] = await Promise.all([
@@ -53,6 +56,32 @@ export default function PrisindexClient() {
     setDelar(d.error ? [] : ((d.data || []) as IndexDel[]).map(x => ({ ...x, varde: Number(x.varde), andel: Number(x.andel) })));
   }, []);
   useEffect(() => { ladda(); }, [ladda]);
+
+  // Ackordslistan (slutavverkning) som den gäller nu. Går den inte att läsa visas ingen ackordsdel — timpengen påverkas inte.
+  useEffect(() => {
+    (async () => {
+      const [p, a, t, te, so, ov] = await Promise.all([
+        supabase.from('acord_priser').select('medelstam, pris_skordare, pris_skotare, giltig_fran').is('giltig_till', null).order('medelstam'),
+        supabase.from('acord_skotningsavstand').select('grundavstand_m, kr_per_100m').is('giltig_till', null).not('grundavstand_m', 'is', null).order('giltig_fran', { ascending: false }).limit(1),
+        supabase.from('acord_traktstorlek').select('fran_m3fub, till_m3fub, tillagg_kr_per_m3fub').is('giltig_till', null).order('fran_m3fub'),
+        supabase.from('acord_terrang').select('namn, tillagg_kr_per_m3fub').is('giltig_till', null).order('namn'),
+        supabase.from('acord_sortiment_tillagg').select('grundantal, kr_per_extra_sortiment').is('giltig_till', null).not('grundantal', 'is', null).order('giltig_fran', { ascending: false }).limit(1),
+        supabase.from('acord_ovrigt').select('nyckel, varde').is('giltig_till', null).eq('nyckel', 'massa_3m_tillagg'),
+      ]);
+      if (p.error || !p.data?.length) { setAckord(null); return; }
+      const n = (x: unknown) => (x == null ? null : Number(x));
+      setAckord({
+        priser: (p.data as AckordPris[]).map(r => ({ ...r, medelstam: Number(r.medelstam), pris_skordare: Number(r.pris_skordare), pris_skotare: Number(r.pris_skotare) })),
+        tillagg: {
+          avstand: a.data?.[0] ? { grundavstand_m: Number(a.data[0].grundavstand_m), kr_per_100m: Number(a.data[0].kr_per_100m) } : null,
+          traktstorlek: (t.data || []).map(r => ({ fran_m3fub: Number(r.fran_m3fub), till_m3fub: n(r.till_m3fub), tillagg_kr_per_m3fub: Number(r.tillagg_kr_per_m3fub) })),
+          terrang: (te.data || []).map(r => ({ namn: r.namn as string, tillagg_kr_per_m3fub: Number(r.tillagg_kr_per_m3fub) })),
+          sortiment: so.data?.[0] ? { grundantal: Number(so.data[0].grundantal), kr_per_extra_sortiment: Number(so.data[0].kr_per_extra_sortiment) } : null,
+          massa3m: n(ov.data?.[0]?.varde),
+        },
+      });
+    })();
+  }, []);
 
   const sparaAvtal = async () => {
     if (!avtalArk) return;
@@ -117,6 +146,24 @@ export default function PrisindexClient() {
               <p style={{ margin: `${AVSTAND.xs}px 0 0`, ...TYP.meta, color: FARG.text2 }}>
                 {kanDela ? 'Alla maskiner i ett dokument, med vad som blivit dyrare.' : 'Skriv in indexvärden först.'}
               </p>
+            </>);
+          })()}
+
+          {ackord && (() => {
+            const bas = basmanadFor(ackord.priser);
+            const sk = bas ? ackordKvot('T23_skordare', bas, varden) : null, so = bas ? ackordKvot('T23_skotare', bas, varden) : null;
+            const lista = sk && so ? nyAckordslista(ackord.priser, sk, so) : null;
+            const forsta = lista?.[0], sista = lista?.[lista.length - 1];
+            return (<>
+              <div style={{ height: AVSTAND.xl }} />
+              <Sektion rubrik="Ackord slutavverkning" not="Skördarens och skotarens del följer sitt index. Dieseln ingår i indexet, ingen dieselklausul ovanpå.">
+                <Rad titel={forsta && sista ? `${visaTal(forsta.total)} → ${visaTal(forsta.nyTotal)} kr per m³fub` : 'Inget nytt indexvärde än'}
+                  under={forsta && sista ? `Medelstam ${visaTal(forsta.medelstam)} · vid ${visaTal(sista.medelstam)}: ${visaTal(sista.total)} → ${visaTal(sista.nyTotal)} kr` : bas ? `Prislistan gäller från ${manadText(bas)}` : undefined}
+                  sista />
+              </Sektion>
+              <button type="button" style={{ ...KNAPP.sekundar, marginTop: AVSTAND.m, ...(lista ? {} : INAKTIV) }} disabled={!lista} onClick={() => setVisaAckordPdf(true)}>
+                Dela ackordslista
+              </button>
             </>);
           })()}
 
@@ -188,6 +235,21 @@ export default function PrisindexClient() {
           </Sektion>
         </Ark>
       )}
+
+      {visaAckordPdf && ackord && (() => {
+        const bas = basmanadFor(ackord.priser);
+        const nu = ['T23_skordare', 'T23_skotare'].map(s => bas ? ackordKvot(s, bas, varden)?.nuManad : undefined).filter(Boolean).sort().pop();
+        if (!nu) return null;
+        const [ar, m] = nu.split('-').map(Number);
+        const giltigFran = `1 ${manadText(`${m === 12 ? ar + 1 : ar}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`)}`;
+        const dok = ackordDokument(ackord.priser, ackord.tillagg, varden, delar, giltigFran);
+        if (!dok) return null;
+        return (
+          <PdfForhandsvisning
+            skapa={async () => { const { skapaArbetsmiljoPdf } = await import('@/lib/arbetsmiljo/pdf'); return skapaArbetsmiljoPdf(dok); }}
+            filnamn={dok.filnamn} titel={dok.titel} onStang={() => setVisaAckordPdf(false)} />
+        );
+      })()}
 
       {visaPdf && avtal && (() => {
         const nu = avtal.map(a => justering(a, varden)).filter(j => j.status === 'ok').map(j => (j as { nuManad: string }).nuManad).sort().pop();
