@@ -13,6 +13,17 @@ final class TelefonLank: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
+    /// Klockan säger till telefonen att den tagits av handleden (eller satts på igen). Telefonen visar beskedet i fickan.
+    func klockanAv(_ av: Bool) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let data: [String: Any] = ["klocka": av ? "av" : "pa", "tid": Date.now.timeIntervalSince1970]
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage(data, replyHandler: nil) { _ in WCSession.default.transferUserInfo(data) }
+        } else {
+            WCSession.default.transferUserInfo(data)
+        }
+    }
+
     private func ta(_ data: [String: Any]) {
         let token = data["token"] as? String
         let vakt = data["vakt"] as? String

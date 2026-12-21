@@ -1,6 +1,7 @@
 // Ute. Läget kommer från servern; färgen förstärker bara ordet.
 //  - Larmet har gått (servern): röd blinkande kant, "Larm skickat", Jag är ok (ett tryck).
 //  - Sen (Hem senast har passerat): orange kant, "Svara nu", Jag är ok (ett tryck).
+//  - Klockan av handleden under vakten: orange kant, "Sätt på klockan". Ingen knapp — det enda som hjälper är att sätta på den.
 //  - Farligt jobb / motorsåg / borta från maskinen: "Larm på" (grön prick), DRA för Klar, Har sällskap.
 //  - Annars: "Ute till" + tiden, Farligt jobb (vit) och DRA för Jag är hemma.
 import SwiftUI
@@ -20,7 +21,9 @@ struct PassVy: View {
             case .sen:
                 sen.larmKant(Farg.orange)
             default:
-                if let o = vaktOrsak, vakt.igang || pass.kontroll_orsak != nil {
+                if vakt.igang && vakt.avHandleden {
+                    avHandleden.larmKant(Farg.orange)
+                } else if let o = vaktOrsak, vakt.igang || pass.kontroll_orsak != nil {
                     vaktLage(o)
                 } else {
                     vanligt
@@ -68,6 +71,16 @@ struct PassVy: View {
         }
     }
 
+    private var avHandleden: some View {
+        VStack(spacing: Avstand.s) {
+            Text("Sätt på klockan").font(Typ.titel).foregroundStyle(Farg.text)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.7)
+            Text("Vakten ser dig inte").font(Typ.meta).foregroundStyle(Farg.text2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     private func namn(_ o: KontrollOrsak) -> String {
         switch o {
         case .motorsag: "Motorsåg"
@@ -81,7 +94,7 @@ struct PassVy: View {
             VStack(alignment: .leading, spacing: Avstand.s) {
                 status
                 LageRubrik(farg: Farg.gron, text: "Larm på")
-                Text(vakt.startad.map { "\(namn(o)) · sedan \(Klocka.text($0))" } ?? namn(o))
+                Text(vakt.paIgen ? "Vakten ser dig igen" : (vakt.startad.map { "\(namn(o)) · sedan \(Klocka.text($0))" } ?? namn(o)))
                     .font(Typ.meta).foregroundStyle(Farg.text2)
                     .padding(.bottom, Avstand.s)
                 // Borta från maskinen slutar av sig självt när föraren är tillbaka, därför ingen Klar där.

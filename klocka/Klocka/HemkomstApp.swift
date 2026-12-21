@@ -104,7 +104,7 @@ struct RotVy: View {
         switch modell.pass?.lage {
         case .larm: return Farg.rod
         case .sen: return Farg.orange
-        default: return vakt.igang ? Farg.gron : Farg.text3
+        default: return vakt.igang ? (vakt.avHandleden ? Farg.orange : Farg.gron) : Farg.text3
         }
     }
 
