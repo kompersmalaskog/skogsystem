@@ -149,6 +149,14 @@ struct Api {
         return try laget(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
     }
 
+    /// Huggaren under Farligt jobb / Motorsåg: skickar positionen och får maskinerna i trakten tillbaka, närmast först
+    /// (app/api/hemkomst/plats). Nil maskiner = servern kunde inte läsa dem (då säger klockan ingenting, aldrig "inga maskiner").
+    static func plats(token: String, lat: Double, lng: Double) async throws -> [MaskinNara]? {
+        let data = try await anrop("POST", "api/hemkomst/plats", token: token, kropp: ["lat": lat, "lng": lng])
+        guard let s = try? avkodare.decode(PlatsSvar.self, from: data), s.ok else { throw ApiFel.ingenTackning }
+        return s.maskiner
+    }
+
     /// "Om något händer": de närmaste larmplatserna. Svaret sparas av anroparen, så skärmen fungerar utan täckning.
     static func nod(token: String, position p: Position?) async throws -> (nod: Nod, data: Data) {
         var u = URLComponents(url: bas.appendingPathComponent("api/hemkomst/nod"), resolvingAgainstBaseURL: false)!
@@ -197,4 +205,16 @@ struct Nod: Decodable, Equatable {
     let ok: Bool
     let hamtad: Date
     let larmplatser: [Larmplats]
+}
+
+/// En maskin i trakten, sedd från huggarens klocka.
+struct MaskinNara: Decodable, Equatable {
+    let maskin_id: String
+    let namn: String
+    let avstand_m: Int
+}
+
+private struct PlatsSvar: Decodable {
+    let ok: Bool
+    let maskiner: [MaskinNara]?
 }

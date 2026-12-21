@@ -2,6 +2,7 @@
 //  - Larmet har gått (servern): röd blinkande kant, "Larm skickat", Jag är ok (ett tryck).
 //  - Sen (Hem senast har passerat): orange kant, "Svara nu", Jag är ok (ett tryck).
 //  - Klockan av handleden under vakten: orange kant, "Sätt på klockan". Ingen knapp — det enda som hjälper är att sätta på den.
+//  - En maskin inom 70 m under Farligt jobb: röd blinkande kant och "Maskinen 45 m" överst (HuggarLank).
 //  - Farligt jobb / motorsåg / borta från maskinen: "Larm på" (grön prick), DRA för Klar, Har sällskap.
 //  - Annars: "Ute till" + tiden, Farligt jobb (vit) och DRA för Jag är hemma.
 import SwiftUI
@@ -9,6 +10,7 @@ import SwiftUI
 struct PassVy: View {
     @EnvironmentObject var modell: Modell
     @EnvironmentObject var vakt: Vakt
+    @EnvironmentObject var huggar: HuggarLank
     let pass: PassSvar
 
     private var vaktOrsak: KontrollOrsak? { vakt.orsak ?? pass.kontroll_orsak }
@@ -24,7 +26,11 @@ struct PassVy: View {
                 if vakt.igang && vakt.avHandleden {
                     avHandleden.larmKant(Farg.orange)
                 } else if let o = vaktOrsak, vakt.igang || pass.kontroll_orsak != nil {
-                    vaktLage(o)
+                    if huggar.nara != nil {
+                        vaktLage(o).larmKant(Farg.rod, blinkar: true)
+                    } else {
+                        vaktLage(o)
+                    }
                 } else {
                     vanligt
                 }
@@ -93,7 +99,13 @@ struct PassVy: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Avstand.s) {
                 status
-                LageRubrik(farg: Farg.gron, text: "Larm på")
+                if let m = huggar.nara {
+                    // Huggaren i maskinen: en maskin är inom 70 m. Går före allt annat på skärmen.
+                    LageRubrik(farg: Farg.rod, text: "Maskinen \(max(5, Int((Double(m.avstand_m) / 5).rounded()) * 5)) m")
+                    Text(m.namn).font(Typ.meta).foregroundStyle(Farg.text2)
+                        .padding(.bottom, Avstand.s)
+                }
+                LageRubrik(farg: Farg.gron, text: "Larm på", stor: huggar.nara == nil)
                 Text(vakt.paIgen ? "Vakten ser dig igen" : (vakt.startad.map { "\(namn(o)) · sedan \(Klocka.text($0))" } ?? namn(o)))
                     .font(Typ.meta).foregroundStyle(Farg.text2)
                     .padding(.bottom, Avstand.s)

@@ -17,6 +17,7 @@ struct HemkomstApp: App {
             RotVy()
                 .environmentObject(modell)
                 .environmentObject(modell.vakt)
+                .environmentObject(modell.huggar)
                 .onAppear {
                     delegat.modell = modell
                     TelefonLank.delad.modell = modell
