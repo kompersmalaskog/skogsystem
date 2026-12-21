@@ -28,7 +28,7 @@ export const TRAKT_MAX_KM = 60;
 /** Fler punkter än så här per linje tunnas ut: klockan ritar bättre med färre, och en stickväg behöver inte 2 000 punkter. */
 export const MAX_PUNKTER_PER_LINJE = 300;
 /** Status som räknas som avslutad: trakten skickas inte. */
-const AVSLUTAD = new Set(['avslutat', 'klar']);
+export const AVSLUTAD = new Set(['avslutat', 'klar']);
 
 const avrunda = (v: number) => Math.round(v * 1e6) / 1e6;
 const ll = (lat: number, lng: number): Ll => [avrunda(lat), avrunda(lng)];

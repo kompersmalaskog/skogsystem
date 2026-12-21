@@ -7,6 +7,7 @@
 //  - Traktgränsen röd med gula streck som i planeringen, basvägen och stickvägarna i sina färger, hänsyn som tonade ytor, faror som prickar.
 //  - Text BARA när något avviker ("8 m till gränsen", "Hänsynsyta", "GPS ±30 m"). Allt normalt = ingen text.
 //  - Inget nattläge (Martin 2026-12-17: det röda efter solnedgången var inte bra).
+//  - En vit + nere till höger i en trakt: Markera här (Fara, Hänsyn, Kultur, Blött → planeringen). Se MarkeraVy.
 //  - Linjerna finns på klockan och syns utan täckning. Bakgrundskartan (Apple Maps) behöver nät.
 import SwiftUI
 import MapKit
@@ -26,6 +27,8 @@ struct KartVy: View {
     @State private var flyttad: Date?
     /// Det klockan själv senast satte kameran till, för att skilja egna flyttar från förarens.
     @State private var satt: MapCamera?
+    /// Markera här är öppet, för den trakt du stod i när du tryckte (byts inte om GPS:en hoppar under tiden).
+    @State private var markeraTrakt: KartTrakt?
 
     /// Så länge står kartan kvar där föraren drog den, sedan är hen i mitten igen.
     static let FOLJ_IGEN_SEK = 10.0
@@ -86,18 +89,30 @@ struct KartVy: View {
                 .onMapCameraChange(frequency: .onEnd) { ctx in kameranAndrad(ctx.camera) }
 
                 VStack(spacing: Avstand.s) {
-                    if flyttad != nil {
-                        // Bara när kartan inte står på dig: ett tryck och du är i mitten igen.
-                        Button { folj() } label: {
-                            Image(systemName: "location.fill").font(Typ.listtitel).foregroundStyle(Farg.bla)
-                                .frame(width: 44, height: 44)
-                                .background(.ultraThinMaterial, in: Circle())
+                    HStack {
+                        if flyttad != nil {
+                            // Bara när kartan inte står på dig: ett tryck och du är i mitten igen.
+                            Button { folj() } label: {
+                                Image(systemName: "location.fill").font(Typ.listtitel).foregroundStyle(Farg.bla)
+                                    .frame(width: 44, height: 44)
+                                    .background(.ultraThinMaterial, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Visa var jag är")
                         }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, Avstand.s)
-                        .accessibilityLabel("Visa var jag är")
+                        Spacer(minLength: 0)
+                        if trakt != nil {
+                            // Markera här (Martin 2026-12-21): bara i en trakt. En vit knapp, inget annat nytt på kartan.
+                            Button { markeraTrakt = trakt } label: {
+                                Image(systemName: "plus").font(Typ.rubrik).foregroundStyle(Farg.bg)
+                                    .frame(width: 48, height: 48)
+                                    .background(Farg.text, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Markera här")
+                        }
                     }
+                    .padding(.horizontal, Avstand.s)
                     if let a = avvikelse {
                         HStack(spacing: Avstand.s) {
                             Circle().fill(a.farg).frame(width: 8, height: 8)
@@ -124,6 +139,9 @@ struct KartVy: View {
                     .accessibilityLabel("Till larmet")
                 }
             }
+        }
+        .sheet(item: $markeraTrakt) { t in
+            MarkeraVy(trakt: t, pos: pos) { markeraTrakt = nil }
         }
         .onAppear { pos.starta(); Task { await modell.hamtaTrakter() } }
         .onDisappear { pos.stoppa() }

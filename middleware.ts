@@ -32,6 +32,7 @@ const API_UTAN_SESSION = new Set<string>([
   '/api/hemkomst/nod',
   '/api/hemkomst/trakter',
   '/api/hemkomst/plats',   // huggarens klocka under Farligt jobb (bearer-token)
+  '/api/hemkomst/markera', // Markera här från klockan (bearer-token)
 ]);
 
 const AUTH_TIMEOUT_MS = 3000;

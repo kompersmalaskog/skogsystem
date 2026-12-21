@@ -117,6 +117,8 @@ describe('kartbild_bounds skrivs aldrig för att "lösa" objekt som saknar dem',
     'lib/faktura/lasSkotningsrapport.ts',
     // Klockans karta: läser kolumnen (select) och ger den till beslutaOrigo, skickar bara egna markeringar när origot är styrkt. Skriver den aldrig.
     'lib/hemkomst/trakter.ts',
+    'lib/hemkomst/markera.ts',   // Markera här från klockan: läser bara kartbild_bounds via objektStartKamera (samma origo som planeringen skriver med) — skriver aldrig kartbild_bounds
+    'app/api/hemkomst/markera/route.ts',   // läser bara kartbild_bounds (select) och ger det till byggMarkering — skriver aldrig kartbild_bounds
     'lib/hooks/useKartBasSynk.ts',   // Vidas kartbild: läser bara kartbild_bounds (hörnen till bildkällan) — skriver aldrig; flyttad ordagrant ur app/planering/page.tsx (4F-1)
   ];
 

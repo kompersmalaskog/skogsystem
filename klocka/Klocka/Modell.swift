@@ -33,6 +33,9 @@ final class Modell: ObservableObject {
     }
 
     let vakt = Vakt()
+    /// Markera här: markeringar som inte kommit fram än (ingen täckning). Skickas igen var 15:e sekund.
+    @Published private(set) var markeringarKo: [VantandeMarkering] = []
+    private static let markeringNyckel = "markeringarKo"
     /// Huggaren i maskinen: position var 15:e sekund under Farligt jobb / Motorsåg, och maskinerna i trakten tillbaka.
     let huggar = HuggarLank()
     private var huggarSlinga: Task<Void, Never>?
@@ -54,9 +57,13 @@ final class Modell: ObservableObject {
         vakt.skicka = { [weak self] h in await self?.skickaFranVakt(h) }
         if let d = UserDefaults.standard.data(forKey: Self.nodNyckel) { nod = try? Api.avkodaNod(d) }
         if let d = try? Data(contentsOf: Self.trakterFil), let t = TrakterSvar.avkoda(d) { trakter = t.trakter ?? [] }
+        if let d = UserDefaults.standard.data(forKey: Self.markeringNyckel), let k = try? JSONDecoder().decode([VantandeMarkering].self, from: d) {
+            markeringarKo = k
+        }
         huggarSlinga = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                await self.skickaMarkeringar()
                 let o = self.vakt.igang ? self.vakt.orsak : nil
                 await self.huggar.tick(aktiv: o == .riskjobb || o == .motorsag, token: self.token)
                 try? await Task.sleep(nanoseconds: UInt64(HuggarLank.SKICKA_SEK * 1_000_000_000))
@@ -113,6 +120,57 @@ final class Modell: ObservableObject {
         token = t
         kopplad = true
         fel = nil
+    }
+
+    // MARK: Markera här
+
+    /// Lägger markeringen i kön och skickar direkt: klar, väntar på nät, eller serverns nej (med texten).
+    enum MarkeraSvar: Equatable { case klar, vantar, nej(String) }
+
+    func markera(_ m: VantandeMarkering) async -> MarkeraSvar {
+        sparaMarkeringar(markeringarKo + [m])
+        guard let token else { return .vantar }
+        do {
+            try await Api.markera(token: token, m)
+            sparaMarkeringar(markeringarKo.filter { $0.id != m.id })
+            await hamtaTrakter(tvinga: true)
+            return .klar
+        } catch ApiFel.nej(let text) {
+            sparaMarkeringar(markeringarKo.filter { $0.id != m.id })
+            return .nej(text)
+        } catch {
+            return .vantar
+        }
+    }
+
+    /// Ångra: ligger den kvar i kön tas den bara bort; annars ber vi servern ta bort den.
+    func angra(_ m: VantandeMarkering) async {
+        if markeringarKo.contains(where: { $0.id == m.id }) {
+            sparaMarkeringar(markeringarKo.filter { $0.id != m.id })
+            return
+        }
+        guard let token else { return }
+        try? await Api.angraMarkering(token: token, objektId: m.objektId, id: m.id)
+        await hamtaTrakter(tvinga: true)
+    }
+
+    private func skickaMarkeringar() async {
+        guard let token, !markeringarKo.isEmpty else { return }
+        for m in markeringarKo {
+            do {
+                try await Api.markera(token: token, m)
+                sparaMarkeringar(markeringarKo.filter { $0.id != m.id })
+            } catch ApiFel.nej {
+                sparaMarkeringar(markeringarKo.filter { $0.id != m.id })
+            } catch {
+                return   // fortfarande inget nät: försök igen nästa varv
+            }
+        }
+    }
+
+    private func sparaMarkeringar(_ k: [VantandeMarkering]) {
+        markeringarKo = k
+        if let d = try? JSONEncoder().encode(k) { UserDefaults.standard.set(d, forKey: Self.markeringNyckel) }
     }
 
     // MARK: Läsa
