@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT, VAPID_SAKNAS, vapidPrivatNyckel } from '@/lib/push/vapid';
 import { createClient } from '@supabase/supabase-js';
+import { sparaNotiser } from '@/lib/notiser/inkorg';
 import webpush from 'web-push';
 import { kravRoll, ADMIN_ROLLER } from '@/lib/auth/server';
 
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
     );
+
+    // Notislistan: en push som admin skickar för hand sparas också (best effort).
+    await sparaNotiser(supabase, [{ medarbetare_id, typ: 'manuell', titel: title || 'Kompersmåla Skog', text: body || '', url: url || '/arbetsrapport' }]);
 
     const { data: subs, error } = await supabase
       .from('push_subscriptions')

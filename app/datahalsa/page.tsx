@@ -60,6 +60,7 @@ const SEKTION_RUBRIK: Record<SektionId, string> = {
   kontroller: 'Kontroller på importdatorn',
   koordinat: 'Objekt utan koordinat',
   skotarlass: 'Skotarens lass',
+  databas: 'Svarar databasen?',
 }
 
 /** En rad som säger att kortet inte gick att läsa — aldrig ett tomt kort som ser ut som "inget". */
@@ -287,6 +288,21 @@ function KoordinatKort({ d }: { d: Datahalsa }) {
   )
 }
 
+function DatabasKort({ d }: { d: Datahalsa }) {
+  const g = d.dbFel.data ?? []
+  return (
+    <Sektion rubrik={SEKTION_RUBRIK.databas} not="Appen sparar varje gång en fråga mot databasen inte går igenom. Kommer samma fel flera gånger blir det rött och admin får en notis.">
+      {d.dbFel.laddar ? <Laser /> : d.dbFel.fel ? <KundeInteLasa fel={d.dbFel.fel} /> : g.length === 0
+        ? <Rad dampad titel="Inga fel senaste dygnet" />
+        : g.map((x, i) => (
+          <Rad key={`${x.tabell}-${x.status}-${x.kod}`} sista={i === g.length - 1} titel={x.tabell}
+            under={`${x.status}${x.kod ? ` · ${x.kod}` : ''}${x.meddelande ? ` · ${x.meddelande}` : ''} · senast ${narText(x.senast, Date.now())}`}
+            hoger={`${x.antal} st`} />
+        ))}
+    </Sektion>
+  )
+}
+
 function Kortet({ id, d }: { id: SektionId; d: Datahalsa }) {
   return (
     <div data-kort={id}>
@@ -296,6 +312,7 @@ function Kortet({ id, d }: { id: SektionId; d: Datahalsa }) {
         : id === 'invarianter' ? <InvarianterKort d={d} />
         : id === 'kontroller' ? <KontrollerKort d={d} />
         : id === 'koordinat' ? <KoordinatKort d={d} />
+        : id === 'databas' ? <DatabasKort d={d} />
         : <SkotarLassKort vidGranskat={d.lasOmLass} />}
     </div>
   )

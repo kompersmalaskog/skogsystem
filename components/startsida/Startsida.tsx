@@ -12,6 +12,7 @@
 // väljer själv under "Ändra" — de sparas per användare (lib/startsidaFavoriter.ts) och följer med mellan enheter.
 
 import MinaUtskick from '@/components/info/MinaUtskick'
+import NotisKnapp from '@/components/notiser/NotisKnapp'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Ikon from '@/components/design/Ikon'
@@ -468,6 +469,8 @@ export default function Startsida({ roll, skyddsombud = false, marken, egnaUppgi
               <h1 style={{ ...TYP.titel, margin: `${AVSTAND.xs}px 0 0` }}>Kompersmåla Skog</h1>
             </div>
           )}
+          <div style={{ display: 'flex', gap: AVSTAND.s, flexShrink: 0 }}>
+          <NotisKnapp />
           <button type="button" onClick={() => setKonto(true)}
             aria-label={merPrick && datahalsa ? `Mer: datahälsa – ${datahalsa.rubrik}` : 'Mer: konto, inställningar, datahälsa, feedback, om appen'}
             style={{ position: 'relative', width: TRAFFYTA.min, height: TRAFFYTA.min, borderRadius: RADIE.cirkel, border: 'none', background: FARG.upphojt, color: FARG.text, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
@@ -476,6 +479,7 @@ export default function Startsida({ roll, skyddsombud = false, marken, egnaUppgi
               <span data-mer-prick aria-hidden="true" style={{ position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: RADIE.cirkel, background: merPrick, border: `2px solid ${FARG.bg}` }} />
             )}
           </button>
+          </div>
         </header>
         {huvud?.under}
         <MinaUtskick />

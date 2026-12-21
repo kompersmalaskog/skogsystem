@@ -149,6 +149,33 @@ struct Api {
         return try laget(try await anrop("PATCH", "api/hemkomst/pass", token: token, kropp: kropp))
     }
 
+    /// Huggaren under Farligt jobb / Motorsåg: skickar positionen och får maskinerna i trakten tillbaka, närmast först
+    /// (app/api/hemkomst/plats). Nil maskiner = servern kunde inte läsa dem (då säger klockan ingenting, aldrig "inga maskiner").
+    static func plats(token: String, lat: Double, lng: Double) async throws -> [MaskinNara]? {
+        let data = try await anrop("POST", "api/hemkomst/plats", token: token, kropp: ["lat": lat, "lng": lng])
+        guard let s = try? avkodare.decode(PlatsSvar.self, from: data), s.ok else { throw ApiFel.ingenTackning }
+        return s.maskiner
+    }
+
+    /// Markera här: en symbol i planeringen där klockan står (app/api/hemkomst/markera). `id` sätts av klockan, så ett nytt försök
+    /// skriver samma markering igen i stället för en till.
+    static func markera(token: String, _ m: VantandeMarkering) async throws {
+        var kropp: [String: Any] = ["objekt_id": m.objektId, "slag": m.slag.rawValue, "lat": m.lat, "lng": m.lng, "id": m.id]
+        if let n = m.noggrannhet { kropp["noggrannhet"] = n }
+        try svarOk(try await anrop("POST", "api/hemkomst/markera", token: token, kropp: kropp))
+    }
+
+    /// Ångra en markering från klockan (bara nyss satt, av samma person).
+    static func angraMarkering(token: String, objektId: String, id: Int64) async throws {
+        try svarOk(try await anrop("DELETE", "api/hemkomst/markera", token: token, kropp: ["objekt_id": objektId, "id": id]))
+    }
+
+    private static func svarOk(_ data: Data) throws {
+        struct S: Decodable { let ok: Bool; let fel: String? }
+        guard let s = try? avkodare.decode(S.self, from: data) else { throw ApiFel.ingenTackning }
+        if !s.ok { throw ApiFel.nej(s.fel ?? "Gick inte") }
+    }
+
     /// "Om något händer": de närmaste larmplatserna. Svaret sparas av anroparen, så skärmen fungerar utan täckning.
     static func nod(token: String, position p: Position?) async throws -> (nod: Nod, data: Data) {
         var u = URLComponents(url: bas.appendingPathComponent("api/hemkomst/nod"), resolvingAgainstBaseURL: false)!
@@ -197,4 +224,35 @@ struct Nod: Decodable, Equatable {
     let ok: Bool
     let hamtad: Date
     let larmplatser: [Larmplats]
+}
+
+/// En maskin i trakten, sedd från huggarens klocka.
+struct MaskinNara: Decodable, Equatable {
+    let maskin_id: String
+    let namn: String
+    let avstand_m: Int
+}
+
+private struct PlatsSvar: Decodable {
+    let ok: Bool
+    let maskiner: [MaskinNara]?
+}
+
+/// Klockans fyra val i Markera här. Samma ord och färger som planeringens grupper (lib/larm/grupper.ts).
+enum MarkeraSlag: String, Codable, CaseIterable, Identifiable {
+    case fara, hansyn, kultur, blott
+    var id: String { rawValue }
+    var namn: String {
+        switch self { case .fara: "Fara"; case .hansyn: "Hänsyn"; case .kultur: "Kultur"; case .blott: "Blött" }
+    }
+}
+
+/// En markering som ska till servern. Sparas på klockan tills den kommit fram.
+struct VantandeMarkering: Codable, Equatable {
+    let id: Int64
+    let objektId: String
+    let slag: MarkeraSlag
+    let lat: Double
+    let lng: Double
+    let noggrannhet: Int?
 }

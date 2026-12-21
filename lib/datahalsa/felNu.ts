@@ -17,13 +17,14 @@
 // Rena funktioner: tiden och alla data kommer in som argument.
 import { IMPORT_LIVE, MOLNKONTROLLER_GAMLA_TIM, importLiveVy, kontrollRader, kontrollerSenastKord, molnKontrollRader, molnKontrollerSenastKord, narText, type StatusRad } from './status'
 import { maskinProblem, type MaskinLeverans } from './maskiner'
+import { dbFelGor, dbFelNu, dbFelText, type DbFelGrupp } from '@/lib/dbFel/regel'
 import { bedomFel, importFelKlass, perSerie, type FelBedomning, type FelSerie, type FilIn, type ImportFelIn } from './lakt'
 
 /** Gap check går 06:30 och 18:30. Tre missade körningar = kontrollerna står still. */
 export const KONTROLLER_GAMLA_TIM = 36
 
 /** Korten på sidan, i den ordning de står under "Visa allt". */
-export const SEKTIONER = ['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass'] as const
+export const SEKTIONER = ['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass', 'databas'] as const
 export type SektionId = (typeof SEKTIONER)[number]
 
 export type Problem = {
@@ -57,6 +58,8 @@ export type FelNuIn = {
   /** Skickar maskinerna som de brukar? (RPC maskin_leverans). En maskin som är tyst när den borde skicka är ett fel. */
   maskiner: Last<MaskinLeverans[]>
   maskinNamn: (maskinId: string) => string
+  /** Databasfel som appen fått senaste dygnet (lib/dbFel). Utelämnad = inte kontrollerat (äldre anropare). */
+  dbFel?: Last<DbFelGrupp[]>
 }
 
 export type FelNu = {
@@ -245,6 +248,14 @@ export function felNu(d: FelNuIn): FelNu {
     }
   }
   if (d.leverans.fel) lasfel('leverans', 'leverans', 'maskinernas leverans')
+
+  // ── Svarar databasen? Ett fel som en sida tyst sväljer (lib/dbFel) ──
+  if (d.dbFel) {
+    if (d.dbFel.fel || !d.dbFel.data) lasfel('dbfel', 'databas', 'databasens fel')
+    else for (const g of dbFelNu(d.dbFel.data)) {
+      problem.push({ id: `db:${g.tabell}:${g.status}:${g.kod ?? ''}`, sektion: 'databas', text: `${dbFelText(g)} senaste dygnet`, gor: dbFelGor(g), lasfel: false })
+    }
+  }
 
   return { problem, uppgifter, importfel }
 }

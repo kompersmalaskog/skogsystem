@@ -48,10 +48,24 @@ describe('texter', () => {
     expect(v.under).toBe('Du · 14:05 · 1 av 2 har sett')
     expect(v.ton).toBe('orange')
     expect(v.sett).toEqual([{ id: 'da', namn: 'Daniel', tid: '14:20' }])
-    expect(v.inteSett).toEqual([{ id: 'st', namn: 'Stefan', telefon: '070', paminnd: null }])
+    expect(v.inteSett).toEqual([{ id: 'st', namn: 'Stefan', telefon: '070', paminnd: null, ingenNotis: false }])
     expect(v.kanTaBort).toBe(true)
     const j = utskickVy(u, 'jo', () => 'Martin', '2026-11-30')
     expect(j.under.startsWith('Martin · ')).toBe(true)
     expect(j.kanTaBort).toBe(false)
+  })
+
+  it('utskickVy: ingen notis bara när det är KÄNT att personen saknar telefon med notiser', () => {
+    const bas = { telefon: '070', uppfattat_at: null, paminnd_at: null }
+    const u: Utskick = {
+      id: 'u1', text: 'x', grupp: 'alla', skapad_av: 'ma', skapad_at: '2026-11-30T13:05:00Z',
+      mottagare: [
+        { medarbetare_id: 'a', namn: 'Anna', ...bas, harNotis: false },
+        { medarbetare_id: 'b', namn: 'Bo', ...bas, harNotis: true },
+        { medarbetare_id: 'c', namn: 'Cia', ...bas, harNotis: null },
+      ],
+    }
+    const v = utskickVy(u, 'ma', () => 'Martin', '2026-11-30')
+    expect(v.inteSett.map(p => [p.id, p.ingenNotis])).toEqual([['a', true], ['b', false], ['c', false]])
   })
 })

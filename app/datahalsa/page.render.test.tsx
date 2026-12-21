@@ -64,18 +64,18 @@ describe('FACIT PROD 2026-11-25: "Allt fungerar"', () => {
     expect(c.textContent).not.toMatch(/UPDATE requires/)
   })
 
-  it('EN grå rad längst ner: "Visa allt · 7 kontroller"', () => {
+  it('EN grå rad längst ner: "Visa allt · 8 kontroller"', () => {
     rita()
     const knapp = q('[data-testid="visa-allt"]')!
-    expect(knapp.querySelector('span')!.textContent).toBe('Visa allt · 7 kontroller')
+    expect(knapp.querySelector('span')!.textContent).toBe('Visa allt · 8 kontroller')
     expect(knapp.getAttribute('aria-expanded')).toBe('false')
     expect(q('[data-testid="allt"]')).toBeNull()
   })
 
-  it('raden fäller ut dagens sju kort — och inget av dem lyser', () => {
+  it('raden fäller ut dagens åtta kort — och inget av dem lyser', () => {
     rita()
     tryck(q('[data-testid="visa-allt"]')!)
-    expect(kort()).toEqual(['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass'])
+    expect(kort()).toEqual(['filer', 'leverans', 'importfel', 'invarianter', 'kontroller', 'koordinat', 'skotarlass', 'databas'])
     expect(q('[data-testid="visa-allt"]')!.getAttribute('aria-expanded')).toBe('true')
     expect(harLarmfarg(q('[data-testid="allt"]')!)).toBe(false)
     // en maskin som vilar är ingen varning, bara en rad
@@ -157,9 +157,9 @@ describe('ett fel som INTE läkt står i svaret', () => {
     expect(kort()).toEqual(['importfel'])
     expect(qa('[data-rad="importfel-nu"]')).toHaveLength(2)
     expect(q('[data-kort="importfel"]')!.textContent).toContain('Skrevs inte: detalj_stam, detalj_stock')
-    expect(q('[data-testid="visa-allt"] span')!.textContent).toBe('Visa det som fungerar · 6 kontroller')
+    expect(q('[data-testid="visa-allt"] span')!.textContent).toBe('Visa det som fungerar · 7 kontroller')
     tryck(q('[data-testid="visa-allt"]')!)
-    expect(kort()).toEqual(['importfel', 'filer', 'leverans', 'invarianter', 'kontroller', 'koordinat', 'skotarlass'])
+    expect(kort()).toEqual(['importfel', 'filer', 'leverans', 'invarianter', 'kontroller', 'koordinat', 'skotarlass', 'databas'])
   })
 
   it('en kontroll som larmar: problemraden och kortet', () => {
@@ -231,5 +231,20 @@ describe('färgen bär aldrig ensam', () => {
       expect(q('[data-testid="svar-rubrik"]')!.textContent!.length).toBeGreaterThan(5)
       expect(q('[data-testid="svar-prick"]')!.getAttribute('aria-hidden')).toBe('true')
     }
+  })
+})
+
+describe('svarar databasen? (lib/dbFel)', () => {
+  it('ett återkommande databasfel står i svaret med vad man gör', () => {
+    rita({ dbFel: [{ tabell: 'info_utskick_mottagare', status: 300, kod: 'PGRST201', meddelande: 'more than one relationship', antal: 52, senast: '2026-11-25T19:30:00Z' }] })
+    expect(kort()).toEqual(['databas'])
+    const p = c.querySelector('[data-problem="db:info_utskick_mottagare:300:PGRST201"]')
+    expect(p?.textContent).toContain('info_utskick_mottagare')
+    expect(p?.textContent).toContain('52 gånger')
+    expect(p?.textContent).toContain('Säg till Claude')
+  })
+  it('enstaka fel (under tre) är inget fel nu', () => {
+    rita({ dbFel: [{ tabell: 'detalj_stam', status: 500, kod: '57014', meddelande: null, antal: 2, senast: '2026-11-25T19:30:00Z' }] })
+    expect(c.querySelector('[data-problem^="db:"]')).toBeNull()
   })
 })

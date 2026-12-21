@@ -65,6 +65,8 @@ const pageNames: Record<string, string> = {
   '/sa-gor-vi': 'Så gör vi',
   '/avtal': 'Avtal & Abonnemang',
   '/personal': 'Personal',
+  '/notiser': 'Notiser',
+  '/notiser/katalog': 'Alla notiser',
   '/om': 'Om appen',
   // Ekonomin: toppfältet säger vilken flik man är på — ingen flik har en egen rubrik i sidan.
   '/ekonomi': 'Ekonomi',

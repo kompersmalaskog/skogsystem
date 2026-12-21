@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     let levererad = false;
     for (const m of mottagare || []) {
       try {
-        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/avtal", tag: `avtal-pamin-${a.id}-${steg}` });
+        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/avtal", tag: `avtal-pamin-${a.id}-${steg}` }, { typ: "avtal_pamin", kalla: `avtal-pamin:${a.id}:${steg}:${m.id}` });
         utskick.push({ avtal_id: a.id, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
         if (u.ok) levererad = true;
       } catch (e: any) {

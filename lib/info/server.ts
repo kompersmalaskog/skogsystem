@@ -3,6 +3,7 @@
 import webpush from 'web-push'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT, vapidPrivatNyckel } from '@/lib/push/vapid'
+import { sparaNotiser } from '@/lib/notiser/inkorg'
 import { notisText, type InfoRad, type InfoTyp, type Person } from './vy'
 
 export const MAX_TEXT = 500
@@ -76,11 +77,16 @@ export function kontrollera(indata: unknown, personer: Person[], idag: string): 
  * fälla själva skrivningen. Döda prenumerationer (410/404) städas, som i /api/notify.
  */
 export async function pushaTillAndra(sb: SupabaseClient, rad: NyRad & { id: string }, fran: Person, personer: Person[], idag: string): Promise<number> {
+  const mottagare = personer.filter(p => p.id !== fran.id)
+  if (mottagare.length === 0) return 0
+  // Notislistan: en rad per mottagare (inte per enhet), också om ingen enhet nås.
+  await sparaNotiser(sb, mottagare.map(p => {
+    const { title, body } = notisText(rad, fran.namn, p.id, idag)
+    return { medarbetare_id: p.id, typ: 'info_besked', titel: title, text: body, url: '/info', kalla: `info:${rad.id}:${p.id}` }
+  }))
   const privat = vapidPrivatNyckel()
   if (!privat) return 0
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, privat)
-  const mottagare = personer.filter(p => p.id !== fran.id)
-  if (mottagare.length === 0) return 0
   const { data: subs, error } = await sb.from('push_subscriptions')
     .select('id, subscription, medarbetare_id')
     .in('medarbetare_id', mottagare.map(p => p.id))

@@ -21,6 +21,8 @@ import { arBesokPaminnelse, byggBesokNotis, type HamtaBesokObjekt } from "@/lib/
 import { koaBesokPaminnelser } from "@/lib/besok/paminnelse-ko";
 import { arGodkannNotis, byggGodkannNotis } from "@/lib/lastbil/godkannNotis";
 import { koaGodkannPaminnelse, lasVantandeUnderlag } from "@/lib/lastbil/godkannKo";
+import { DB_FEL, arDbFelNotis, byggDbFelNotis } from "@/lib/dbFel/regel";
+import { koaDbFel } from "@/lib/dbFel/ko";
 import { arBesokEjSett, byggEjSettNotis, type HamtaEjSett } from "@/lib/besok/ejsett";
 import { koaBesokEjSett } from "@/lib/besok/ejsett-ko";
 import { maskinEtikett } from "@/lib/besok/maskinerPaBesok";
@@ -40,6 +42,7 @@ import { larmpunkterUr, SAMMA_PUNKT_M } from "@/lib/larmpunkter";
 import { avstandPunktM } from "@/lib/larm/geo";
 import { HEMKOMST_TYPER, arHemkomstNotis, byggHemkomstNotis, koaHemkomstLarm, lasPass } from "@/lib/hemkomst/larm";
 import { hemkomstAutomatik } from "@/lib/hemkomst/automatik";
+import { sparaNotiser } from "@/lib/notiser/inkorg";
 
 /**
  * Medarbetarens notis-växlar — sätts i appen (Inställningar) men lästes ALDRIG
@@ -126,6 +129,14 @@ async function flush() {
     console.error("[notis/flush] godkänn-påminnelse:", e);
   }
 
+  // Databasen svarar fel (lib/dbFel): ett fel som återkommer ger EN push per dag till admin, så en sida som tyst visar ingenting syns.
+  try {
+    const df = await koaDbFel(supabase);
+    if (!df.ok) console.error("[notis/flush] db-fel:", df.fel);
+  } catch (e) {
+    console.error("[notis/flush] db-fel:", e);
+  }
+
   // Arbetsmiljö: olycka som inte markerats anmäld till Arbetsmiljöverket 2 h efter rapporten → en påminnelse till admin (lib/arbetsmiljo/anmalNotis).
   try {
     const an = await koaAnmalPaminnelse(supabase);
@@ -198,7 +209,7 @@ async function flush() {
     // production (som skickar okända typer som generiska pushar) aldrig tar dem. Åldersregeln står i byggLedighetNotis.
     // Lassfrågan ("Vilken maskin?") köas på samma sätt (lib/lastbil/lass/notis.ts), liksom lönenotiserna (lib/lonesystem/granskaNotis.ts).
     // Importlarmet (import_larm / import_ok) köas av databasen med skickas_at = now(); typerna står här så de tas även om det ändras till 'infinity'.
-    .or(flushUrval(nu, [LASS_MASKIN, EGENKONTROLL_STICKPROV, INVENTARIE_UNDER_MIN, AM_STOPP, AM_TILLBUD, AM_KEMIKALIE, AM_ANMAL, AM_LAGAT, AM_ARSHJUL, LARMPLATS_NEJ, MASKIN_KOD_SPAR, MASKIN_KOD_VAL, KALIB_MATDON, KALIB_VADER, ATK_PAMINN, ...LON_NOTIS_TYPER, ...IMPORT_NOTIS_TYPER, ...HEMKOMST_TYPER]))
+    .or(flushUrval(nu, [LASS_MASKIN, EGENKONTROLL_STICKPROV, INVENTARIE_UNDER_MIN, AM_STOPP, AM_TILLBUD, AM_KEMIKALIE, AM_ANMAL, AM_LAGAT, AM_ARSHJUL, LARMPLATS_NEJ, MASKIN_KOD_SPAR, MASKIN_KOD_VAL, KALIB_MATDON, KALIB_VADER, ATK_PAMINN, ...LON_NOTIS_TYPER, ...IMPORT_NOTIS_TYPER, ...HEMKOMST_TYPER, DB_FEL]))
     .is("skickad_at", null)
     .limit(200);
 
@@ -273,11 +284,12 @@ async function flush() {
       // Månadens stickprov: samma regler, plus en bestämd tid (payload.skicka_efter, 07:00 svensk tid) före vilken den skjuts upp.
       // Lönenotiserna ("Granska din september", lib/lonesystem/granskaNotis): redan godkänd/skickad månad, företagsledare och för gamla hoppas över.
       // Inventarier ("Börjar ta slut"): samma regler — raden läses färskt, beställd/påfylld/borta → hoppas över.
-      if (arLedighetNotis(n.typ) || arLassNotis(n.typ) || arStickprovNotis(n.typ) || arInventarieNotis(n.typ) || arLonNotis(n.typ) || arAtkNotis(n.typ) || arBesokPaminnelse(n.typ) || arBesokEjSett(n.typ) || arGodkannNotis(n.typ) || arStoppNotis(n.typ) || arTillbudNotis(n.typ) || arKemikalieNotis(n.typ) || arAnmalNotis(n.typ) || arLagatNotis(n.typ) || arArshjulNotis(n.typ) || arLarmplatsNejNotis(n.typ) || arMaskinKodNotis(n.typ) || arKodValNotis(n.typ) || arMatdonNotis(n.typ) || arVaderNotis(n.typ) || arImportNotis(n.typ) || arHemkomstNotis(n.typ)) {
+      if (arLedighetNotis(n.typ) || arLassNotis(n.typ) || arStickprovNotis(n.typ) || arInventarieNotis(n.typ) || arLonNotis(n.typ) || arAtkNotis(n.typ) || arBesokPaminnelse(n.typ) || arBesokEjSett(n.typ) || arGodkannNotis(n.typ) || arStoppNotis(n.typ) || arTillbudNotis(n.typ) || arKemikalieNotis(n.typ) || arAnmalNotis(n.typ) || arLagatNotis(n.typ) || arArshjulNotis(n.typ) || arLarmplatsNejNotis(n.typ) || arMaskinKodNotis(n.typ) || arKodValNotis(n.typ) || arMatdonNotis(n.typ) || arVaderNotis(n.typ) || arImportNotis(n.typ) || arHemkomstNotis(n.typ) || arDbFelNotis(n.typ)) {
         // Maskinen ska stå (lib/arbetsmiljo/stoppNotis): borta, åtgärdad eller inte längre stopp → hoppas över.
         // Tillbud/olycka (lib/arbetsmiljo/tillbudNotis): borta eller redan åtgärdad → hoppas över.
         // Importlarmet (lib/datahalsa/importLarmNotis): databasens text som den står; för gammal → hoppas över.
-        const u = arHemkomstNotis(n.typ) ? await byggHemkomstNotis(n, lasPass(supabase))
+        const u = arDbFelNotis(n.typ) ? byggDbFelNotis(n)
+          : arHemkomstNotis(n.typ) ? await byggHemkomstNotis(n, lasPass(supabase))
           : arImportNotis(n.typ) ? byggImportNotis(n)
           : arVaderNotis(n.typ) ? await byggVaderNotis(n, lasVader(supabase))
           : arMatdonNotis(n.typ) ? await byggMatdonNotis(n, lasMatdon(supabase))
@@ -321,6 +333,13 @@ async function flush() {
         await supabase.from("notis_kö").update({ skickad_at: new Date().toISOString(), fel_meddelande: okandTypOrsak(n.typ) }).eq("id", n.id);
         skippade++;
         continue;
+      }
+
+      // Notislistan: sparas FÖRE utskicket, så notisen går att läsa igen också när telefonen inte fick den eller tagit bort den.
+      // Best effort (fäller aldrig utskicket). Kalla = köns rad, så en omkörning sparar den inte två gånger.
+      // Koden för maskinen ("Välj din kod") är personens och sparas som alla andra.
+      if (n.mottagare_id) {
+        await sparaNotiser(supabase, [{ medarbetare_id: n.mottagare_id, typ: n.typ, titel: meddelande.title, text: meddelande.body, url: meddelande.url, kalla: `ko:${n.id}` }]);
       }
 
       // Prenumerationer ur push_subscriptions-TABELLEN (alla enheter) — inte

@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     let levererad = false;
     for (const m of mottagare || []) {
       try {
-        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/kontroller", tag: `fordon-pamin-${(k as any).id}-${steg}` });
+        const u = await skickaPushTillMedarbetare(supabase, m.id, { title, body, url: "/kontroller", tag: `fordon-pamin-${(k as any).id}-${steg}` }, { typ: "fordon_pamin", kalla: `fordon-pamin:${(k as any).id}:${steg}:${m.id}` });
         utskick.push({ kontroll_id: (k as any).id, datum, dagar_fore: steg, mottagare: m.namn, ok: u.ok, skickat: u.skickat, fel: u.fel });
         if (u.ok) levererad = true;
       } catch (e: any) {
