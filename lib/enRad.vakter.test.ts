@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { markeringNamn } from '../app/oversikt/markeringar';
+import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 
 // Vakt för "ett läge i taget, en rad, en uppsättning knappar": när man placerar, ritar, mäter eller ritar ett nytt område finns EXAKT EN rad
 // längst ner (vad som pågår) och EN uppsättning knappar (↩ ✓ ×). Inget överst, inga dubbla texter, inga dubbla stäng-knappar.
@@ -91,7 +92,7 @@ describe('inget överst, inga dubbletter', () => {
 
 describe('ett läge i taget', () => {
   it('ett verktyg som väljs avslutar det som pågår (placera, rita, pil, mät, Nytt område) — annars skulle två rader visas', () => {
-    const f = mellan(page, 'const avslutaPagaendeLage = () => {', '  // ── PLUSRADENS TRYCK ──');
+    const f = mellan(RIT_MAT_KALLA, 'const avslutaPagaendeLage = () => {', '  // Mät via KLICK (geo)');
     for (const s of ['avslutaFigur()', 'cancelDrawing()', 'setSelectedSymbol(null)', 'setIsArrowMode(false)', 'setOmradeRitning(false)', 'setKorLage(false)']) expect(f, s).toContain(s);
     const tryck = mellan(page, 'const trycktPlusPost = ', 'const placeraListSynlig');
     expect(tryck).toContain('avslutaPagaendeLage();');
@@ -110,14 +111,14 @@ describe('ett läge i taget', () => {
 
 describe('mät: Klar visar talet, inget sparas', () => {
   it('Klar låser punkterna (setMeasureLocked) — ingen markering skrivs', () => {
-    const f = mellan(page, 'const lasMatning = ', '  // ↩ tar bort senaste punkten');
+    const f = mellan(RIT_MAT_KALLA, 'const lasMatning = ', '  // ↩ tar bort senaste punkten');
     expect(f).toContain('setMeasureLocked({ yta: figur.yta })');
     for (const s of ['setMarkers', 'saveMarkerToDb', 'Supabase', 'supabase']) expect(f, s).not.toContain(s);
   });
   it('låst = inga fler punkter (klickeffekten och korset), ↩ öppnar igen och tar bort senaste punkten', () => {
-    expect(page).toContain('if ((!measureMode && !measureAreaMode) || measureLocked) return;');
-    expect(page).toContain("if (!map || !mapLibreReady || !(measureMode || measureAreaMode) || measureLocked) return;");
-    expect(page).toContain('const angraMatning = () => { setMeasureLocked(null); angraSista(); };');
+    expect(RIT_MAT_KALLA).toContain('if ((!measureMode && !measureAreaMode) || measureLocked) return;');
+    expect(RIT_MAT_KALLA).toContain("if (!map || !mapLibreReady || !(measureMode || measureAreaMode) || measureLocked) return;");
+    expect(RIT_MAT_KALLA).toContain('const angraMatning = () => { setMeasureLocked(null); angraSista(); };');
     expect(page).toContain('av: klar || n < (figur.yta ? 3 : 2)');
   });
 });

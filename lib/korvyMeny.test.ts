@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
+import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, existsSync } from 'node:fs';
 import { lagerRang } from './lagerOrdning';
@@ -170,7 +171,7 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
     expect(page).not.toContain('else if (korvyActive) startaFigur(yta);');
     expect(page.split('startaFigur(').length - 1).toBe(1);   // enda anropet: Mät sträcka/yta i trycktPlusPost
     expect(page).not.toContain("onClick={() => startaFigur(false)}");   // den gamla Mätning-menyn är borta
-    expect(page.match(/startaMatning\(/g)?.length).toBe(1);   // bara startaFigur anropar den
+    expect(RIT_MAT_KALLA.match(/startaMatning\(/g)?.length).toBe(1);   // bara startaFigur anropar den
   });
   it('ett tryck medan man mäter eller har valt en symbol öppnar INGET kort (ytkort, larm, symbolkort …) — alla tryckvakter', () => {
     const vakt = 'hornEditActiveRef.current || korvyFigurAktivRef.current || selectedSymbolRef.current || plusRadOppenRef.current';
@@ -187,12 +188,12 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
     expect(page).toContain('langtryckSlukTillRef.current = Date.now() + 400;');
   });
   it('pekaren är ett kors medan man mäter (klass på kartans container + !important i stilblocket)', () => {
-    expect(page).toContain("c.classList.add('mat-kors');");
+    expect(RIT_MAT_KALLA).toContain("c.classList.add('mat-kors');");
     expect(page).toContain('.maplibregl-canvas-container.mat-kors .maplibregl-canvas { cursor: crosshair !important; }');
   });
   it('tryck på första punkten stänger ytan; dubbeltryck på sista punkten avslutar sträckan', () => {
-    expect(page).toContain('if (yta && geo.length >= 3 && nara(geo[0])) { figurKlarRef.current(); return; }');
-    expect(page).toContain('if (geo.length >= minPunkterNu && nu - sistaPaSista < DUBBELTRYCK_MS) { sistaPaSista = 0; figurKlarRef.current(); return; }');
+    expect(RIT_MAT_KALLA).toContain('if (yta && geo.length >= 3 && nara(geo[0])) { figurKlarRef.current(); return; }');
+    expect(RIT_MAT_KALLA).toContain('if (geo.length >= minPunkterNu && nu - sistaPaSista < DUBBELTRYCK_MS) { sistaPaSista = 0; figurKlarRef.current(); return; }');
   });
   it('Klar är stor och grön i listen', () => {
     expect(page).toContain("gron: true, testid: 'figur-klar'");
@@ -207,7 +208,7 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
     expect(las('../components/planering/ObjektKort.tsx')).not.toMatch(/högstubb/i);   // kortet visar dem inte (ingen dubblett)
   });
   it('Klar låser mätningen och visar talet — ingenting sparas (Spara som finns inte längre)', () => {
-    expect(page).toContain("const lasMatning = () => { if (figur && measureGeoRef.current.length >= (figur.yta ? 3 : 2)) setMeasureLocked({ yta: figur.yta }); };");
+    expect(RIT_MAT_KALLA).toContain("const lasMatning = () => { if (figur && measureGeoRef.current.length >= (figur.yta ? 3 : 2)) setMeasureLocked({ yta: figur.yta }); };");
     expect(page).toContain("{ etikett: '✓', aria: 'Klar', onClick: lasMatning,");
     for (const s of ['byggFigurMarkering', 'SPARA_SOM', 'sparaFigurSom', 'KorvySparaSom', "from '../../lib/sparSom'"]) expect(page, s).not.toContain(s);
     expect(existsSync(new URL('./sparSom.ts', import.meta.url))).toBe(false);
