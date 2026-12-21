@@ -18,6 +18,7 @@ struct HemkomstApp: App {
                 .environmentObject(modell)
                 .environmentObject(modell.vakt)
                 .environmentObject(modell.huggar)
+                .environmentObject(modell.vader)
                 .onAppear {
                     delegat.modell = modell
                     TelefonLank.delad.modell = modell
@@ -69,6 +70,7 @@ final class AppDelegat: NSObject, WKApplicationDelegate, UNUserNotificationCente
 struct RotVy: View {
     @EnvironmentObject var modell: Modell
     @EnvironmentObject var vakt: Vakt
+    @EnvironmentObject var vader: VaderLank
     @Environment(\.scenePhase) private var fas
 
     enum Sida: Hashable { case larm, karta }
@@ -83,6 +85,9 @@ struct RotVy: View {
             default:
                 if !modell.kopplad {
                     NavigationStack { KopplaVy() }
+                } else if let v = vader.visa {
+                    // Farligt väder: en skärm tills man trycker OK. "Allt bra?" och larmet går före (ovan).
+                    NavigationStack { VaderVy(v: v).nodHorn() }
                 } else {
                     // Svep åt vänster: kartan. Kommer också själv när du står i en trakt (inte i maskinen).
                     TabView(selection: $sida) {
