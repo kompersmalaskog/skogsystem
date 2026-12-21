@@ -5,7 +5,7 @@
 // measureLocked, measureGeo m.fl.) och skickar in det; mätlagrets ritningseffekt (uppdateraMatlager på measureGeo) ligger kvar i sidan, efter
 // risa-effekterna, så effektordningen är oförändrad. Returnerar det sidan anropar: startaFigur, avslutaFigur, lasMatning, angraMatning,
 // avslutaPagaendeLage och uppdateraMatlager.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { tillatIRitlage } from '../ritlageSparr';
 
 type Ref = { current: any };
@@ -16,7 +16,7 @@ export function useRitMatLage(p: {
   measureMode: boolean; setMeasureMode: (v: boolean) => void;
   measureAreaMode: boolean; setMeasureAreaMode: (v: boolean) => void;
   measureLocked: { yta: boolean } | null; setMeasureLocked: (v: { yta: boolean } | null) => void;
-  measureGeo: [number, number][]; setMeasureGeo: (v: any) => void;
+  measureGeo: [number, number][]; setMeasureGeo: Dispatch<SetStateAction<[number, number][]>>;
   setKorvyFollowPaused: (v: boolean) => void;
   setMenuOpen: (v: boolean) => void; setMenuHeight: (v: number) => void; setActiveCategory: (v: any) => void;
   isDrawMode: boolean; isZoneMode: boolean; currentDrawCoords: any[]; cancelDrawing: () => void;
