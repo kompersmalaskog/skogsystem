@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 
 const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 const sida = las('app/planering/page.tsx');
@@ -25,12 +26,12 @@ describe('spärren sitter på kartan och gäller alla ritlägen', () => {
 describe('vilka lyssnare som är märkta', () => {
   it('i sidan: ritverktygets klick (dubbelklicket bor i ritPekare.ts), mätningen, risa-delen och hörnen runt högarna (Högar i ett område) — och inga andra', () => {
     const traffar = sida.match(/= tillatIRitlage\(/g) ?? [];
-    expect(traffar).toHaveLength(4);
+    expect(traffar).toHaveLength(3);   // + mätningens klick, som bor i lib/hooks/useRitMatLage.ts (4J)
     expect(sida).toContain("const onClick = tillatIRitlage((e: any) => {\n      if (langtryckNereRef.current || Date.now() < langtryckSlukTillRef.current) return;");
     expect(sida).toContain('const onClick = tillatIRitlage(skapaRitKlick({');   // ritverktygets klick: hanteraren bor i lib/karta/ritKlick.ts, sidan märker den
     expect(las('lib/karta/ritKlick.ts')).toContain('if (larmPlacering) {');
     expect(las('lib/karta/ritPekare.ts')).toContain('const onDblClick = tillatIRitlage((e: any) => {');   // dubbelklicket bor i lib/karta/ritPekare.ts (2B-6b)
-    expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      const geo = measureGeoRef.current;');
+    expect(RIT_MAT_KALLA).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      const geo = measureGeoRef.current;');   // mätningens klick (4J)
     expect(sida).toContain('const onClick = tillatIRitlage((e: any) => {\n      const ll = e?.lngLat;\n      if (!ll) return;\n      setRisaTaps(');
   });
   it('symbol-, linje-, yt-, hög-, GROT-, larm- och avläggskorten är INTE märkta (de ska tystna i ritläge)', () => {
