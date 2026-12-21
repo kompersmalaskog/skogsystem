@@ -63,7 +63,7 @@ export async function lasNotiser(sb: SupabaseClient, jagId: string): Promise<Not
       .eq('medarbetare_id', jagId).gte('skapad_at', fran)
       .order('skapad_at', { ascending: false }).limit(300),
     sb.from('info_utskick_mottagare')
-      .select('uppfattat_at, utskick:info_utskick!inner(id, text, skapad_at, fran:medarbetare(namn))')
+      .select('uppfattat_at, utskick:info_utskick!inner(id, text, skapad_at, fran:medarbetare!info_utskick_skapad_av_fkey(namn))')
       .eq('medarbetare_id', jagId).gte('utskick.skapad_at', fran),
     // Det jag själv skickat till förarna: avsändaren är aldrig mottagare, men ska hitta sitt besked igen.
     sb.from('info_utskick')

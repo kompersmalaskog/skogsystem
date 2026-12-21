@@ -62,3 +62,21 @@ describe('lasNotiser', () => {
     await expect(lasNotiser(sb, 'm')).rejects.toThrow('nere')
   })
 })
+
+describe('frågorna mot PostgREST', () => {
+  it('avsändaren pekas ut med sin FK (utan den finns två vägar till medarbetare och PostgREST svarar 300)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const kod = readFileSync('lib/notiser/inkorg.ts', 'utf8')
+    expect(kod).toContain('medarbetare!info_utskick_skapad_av_fkey(namn)')
+    expect(kod).not.toMatch(/fran:medarbetare\(/)
+  })
+})
+
+describe('förarnas besked på startsidan', () => {
+  it('samma FK-hint i mina besked (utan den svarade PostgREST 300 och kortet visades aldrig)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const kod = readFileSync('lib/info/utskickServer.ts', 'utf8')
+    expect(kod).not.toMatch(/fran:medarbetare\(/)
+    expect(kod).toContain('medarbetare!info_utskick_skapad_av_fkey(namn)')
+  })
+})

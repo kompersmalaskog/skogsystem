@@ -113,7 +113,7 @@ export async function namnFor(sb: SupabaseClient, id: string): Promise<string> {
 /** Det jag inte tryckt Uppfattat på (de senaste VISA_DAGAR dagarna), äldst först. */
 export async function lasMinaUtskick(sb: SupabaseClient, jagId: string): Promise<MittUtskick[]> {
   const { data, error } = await sb.from('info_utskick_mottagare')
-    .select('utskick:info_utskick!inner(id, text, skapad_at, skapad_av, fran:medarbetare(namn))')
+    .select('utskick:info_utskick!inner(id, text, skapad_at, skapad_av, fran:medarbetare!info_utskick_skapad_av_fkey(namn))')
     .eq('medarbetare_id', jagId)
     .is('uppfattat_at', null)
     .gte('utskick.skapad_at', dagarSedan(VISA_DAGAR))
