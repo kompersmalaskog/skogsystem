@@ -40,6 +40,7 @@ import { larmpunkterUr, SAMMA_PUNKT_M } from "@/lib/larmpunkter";
 import { avstandPunktM } from "@/lib/larm/geo";
 import { HEMKOMST_TYPER, arHemkomstNotis, byggHemkomstNotis, koaHemkomstLarm, lasPass } from "@/lib/hemkomst/larm";
 import { hemkomstAutomatik } from "@/lib/hemkomst/automatik";
+import { sparaNotiser } from "@/lib/notiser/inkorg";
 
 /**
  * Medarbetarens notis-växlar — sätts i appen (Inställningar) men lästes ALDRIG
@@ -321,6 +322,13 @@ async function flush() {
         await supabase.from("notis_kö").update({ skickad_at: new Date().toISOString(), fel_meddelande: okandTypOrsak(n.typ) }).eq("id", n.id);
         skippade++;
         continue;
+      }
+
+      // Notislistan: sparas FÖRE utskicket, så notisen går att läsa igen också när telefonen inte fick den eller tagit bort den.
+      // Best effort (fäller aldrig utskicket). Kalla = köns rad, så en omkörning sparar den inte två gånger.
+      // Koden för maskinen ("Välj din kod") är personens och sparas som alla andra.
+      if (n.mottagare_id) {
+        await sparaNotiser(supabase, [{ medarbetare_id: n.mottagare_id, typ: n.typ, titel: meddelande.title, text: meddelande.body, url: meddelande.url, kalla: `ko:${n.id}` }]);
       }
 
       // Prenumerationer ur push_subscriptions-TABELLEN (alla enheter) — inte

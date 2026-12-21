@@ -1,6 +1,7 @@
 // SKICKA BILDEN TILL FÖRAREN — servern. ENDAST via /api/egenkontroll/skicka-forare, som börjar med kravRoll(ADMIN_ROLLER).
 // Mottagaren avgörs HÄR, aldrig av klienten: maskinen måste ha kört inom 15 m före fotot (avvikelse_korspar_fore), och föraren
 // är Opti/schemats förare då (forare_for_maskin). Klienten skickar bara vilken av maskinerna och raden.
+import { sparaNotiser } from '@/lib/notiser/inkorg';
 import webpush from 'web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT, vapidPrivatNyckel } from '@/lib/push/vapid';
@@ -94,6 +95,7 @@ export async function skickaFotoTillForare(sb: SupabaseClient, inn: SkickaIn, av
       avsandare, text: inn.text, omdome: punkt.status as 'bra' | 'avvikelse',
       objektNamn: rad.objekt_namn, kordeDatum, regnMm: rad.regn_mm,
     });
+    await sparaNotiser(sb, [{ medarbetare_id: forareId, typ: 'egenkontroll_bild', titel: title, text: body, url: bildUrl(id), kalla: `ek-bild:${id}` }]);
     notiser = await pushaTill(sb, forareId, { title, body, url: bildUrl(id), tag: `ek-bild-${id}` });
   } catch { /* sparat ändå — föraren ser bilden i appen */ }
   return { ok: true, id, forare: fornamn(forare.namn) ?? 'föraren', notiser };
