@@ -103,7 +103,7 @@ struct MarkeraVy: View {
         switch s {
         case .fara: Farg.rod
         case .hansyn: Farg.gron
-        case .kultur: Color(hex: 0xB5651D)
+        case .kultur: Farg.kultur
         case .blott: Farg.bla
         }
     }
