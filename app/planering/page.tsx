@@ -313,6 +313,7 @@ import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
 import { createPortal } from 'react-dom'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
 import { LarmRam } from '../../components/planering/LarmRam'
+import { HuggareIKorvyn } from '../../components/maskin/HuggareIKorvyn'
 import { larmRamFarg } from '../../lib/larm/ram'
 import type { MatDok } from '../../lib/larm/synlighet'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
@@ -10769,6 +10770,8 @@ export default function PlannerPage() {
 
       {/* === LARMET (körvy + skotarläge): ETT kort överst, "Sett <Namn>" nederst. Se lib/larm och useKorvyLarm. ===
           Raderna överst, fara-ytans kant och det stora larmkortet: components/maskin/KorvyKort (steg 3A, ordagrann flytt). === */}
+      {/* Huggaren i körvyn (Martin 2026-12-21): orange prick, inom 70 m röd ram + "Huggare 45 m". components/maskin/HuggareIKorvyn. */}
+      <HuggareIKorvyn aktiv={oversiktAktiv} gps={gps} mapRef={mapInstanceRef} mapRedo={mapLibreReady} miniDok={mini.kartaIMini ? mini.handtag?.doc ?? null : null} />
       <KorvyKortOverst
         korvyActive={korvyActive} vidaFel={vidaFel} markSaknasVisas={markSaknasVisas} markers={markers} testlage={testlage} vidaRadH={vidaRadH}
         radOverstPx={radOverstPx} nyttFran={nyttFran} larm={larm} inst={inst} mini={mini} gps={gps} korvyHeading={korvyHeading} korvyRiktning={korvyRiktning}

@@ -3,6 +3,7 @@
 import Foundation
 import WatchConnectivity
 import HealthKit
+import UserNotifications
 
 final class KlockLank: NSObject, WCSessionDelegate {
     static let delad = KlockLank()
@@ -45,6 +46,27 @@ final class KlockLank: NSObject, WCSessionDelegate {
             WCSession.default.transferUserInfo(data)
         }
     }
+
+    /// Klockan har tagits av handleden under vakten (eller satts på igen). Ett besked i fickan, så att den som lagt klockan
+    /// i bilen eller på en stubbe får veta. Gamla besked (kom fram sent, telefonen var utom räckhåll) visas inte.
+    private func ta(_ data: [String: Any]) {
+        guard let klocka = data["klocka"] as? String else { return }
+        let c = UNUserNotificationCenter.current()
+        let id = "klocka-av"
+        c.removeDeliveredNotifications(withIdentifiers: [id])
+        c.removePendingNotificationRequests(withIdentifiers: [id])
+        guard klocka == "av" else { return }
+        if let t = data["tid"] as? Double, Date.now.timeIntervalSince1970 - t > 10 * 60 { return }
+        let inn = UNMutableNotificationContent()
+        inn.title = "Klockan är av handleden"
+        inn.body = "Larmet är på, men vakten ser dig inte förrän klockan sitter på igen."
+        inn.sound = .default
+        inn.interruptionLevel = .timeSensitive
+        c.add(UNNotificationRequest(identifier: id, content: inn, trigger: nil))
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { ta(message) }
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { ta(userInfo) }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if activationState == .activated, let t = Nyckelring.las() { skickaToken(t) }

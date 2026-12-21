@@ -33,6 +33,9 @@ final class Modell: ObservableObject {
     }
 
     let vakt = Vakt()
+    /// Huggaren i maskinen: position var 15:e sekund under Farligt jobb / Motorsåg, och maskinerna i trakten tillbaka.
+    let huggar = HuggarLank()
+    private var huggarSlinga: Task<Void, Never>?
     var pass: PassSvar? { laget?.pass }
 
     private var token: String?
@@ -51,6 +54,14 @@ final class Modell: ObservableObject {
         vakt.skicka = { [weak self] h in await self?.skickaFranVakt(h) }
         if let d = UserDefaults.standard.data(forKey: Self.nodNyckel) { nod = try? Api.avkodaNod(d) }
         if let d = try? Data(contentsOf: Self.trakterFil), let t = TrakterSvar.avkoda(d) { trakter = t.trakter ?? [] }
+        huggarSlinga = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let o = self.vakt.igang ? self.vakt.orsak : nil
+                await self.huggar.tick(aktiv: o == .riskjobb || o == .motorsag, token: self.token)
+                try? await Task.sleep(nanoseconds: UInt64(HuggarLank.SKICKA_SEK * 1_000_000_000))
+            }
+        }
     }
 
     /// Hämtar trakterna runt klockan. Ingen täckning eller läsfel: det sparade står kvar (aldrig en tom karta för att nätet föll bort).
