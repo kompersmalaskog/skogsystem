@@ -36,9 +36,10 @@ final class HuggarLank: NSObject, ObservableObject, CLLocationManagerDelegate {
         if !igang { igang = true; lm.startUpdatingLocation() }
         if let t = svarTid, Date.now.timeIntervalSince(t) > Self.FARSK_SEK { satt(nil) }
         guard let p = senaste, abs(p.timestamp.timeIntervalSinceNow) < 60, p.horizontalAccuracy >= 0, p.horizontalAccuracy <= 50 else { return }
-        guard let maskiner = try? await Api.plats(token: token, lat: p.coordinate.latitude, lng: p.coordinate.longitude) else { return }
+        let svar: [MaskinNara]?
+        do { svar = try await Api.plats(token: token, lat: p.coordinate.latitude, lng: p.coordinate.longitude) } catch { return }
         svarTid = .now
-        guard let maskiner else { satt(nil); return }
+        guard let maskiner = svar else { satt(nil); return }
         let forsta = maskiner.first
         let grans = nara == nil ? Self.NARA_M : Self.UT_IGEN_M
         satt(forsta.flatMap { $0.avstand_m <= grans ? $0 : nil })
