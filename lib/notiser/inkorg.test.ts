@@ -39,9 +39,22 @@ describe('lasNotiser', () => {
     const sb = { from: (t: string) => kedja(t === 'notis_inkorg'
       ? { data: null, error: { code: 'PGRST205', message: 'Could not find the table public.notis_inkorg in the schema cache' } }
       : { data: [{ uppfattat_at: '2026-12-20T10:00:00Z', utskick: { id: 'u1', text: 'Lediga 22–24 dec', skapad_at: '2026-12-20T09:00:00Z', fran: { namn: 'Martin Lindqvist' } } }], error: null }) } as any
-    expect(await lasNotiser(sb, 'm')).toEqual([
+    const resultat = await lasNotiser(sb, 'm')
+    expect(resultat.filter(n => !n.id.startsWith('skickat:'))).toEqual([
       { id: 'utskick:u1', typ: 'info_utskick', titel: 'Från Martin', text: 'Lediga 22–24 dec', url: null, grupp: null, skapad_at: '2026-12-20T09:00:00Z', oppnad_at: '2026-12-20T10:00:00Z' },
     ])
+  })
+
+  it('det jag själv skickat syns, som läst, med hur många som sett det', async () => {
+    const sb = { from: (t: string) => kedja(
+      t === 'notis_inkorg' ? { data: [], error: null }
+      : t === 'info_utskick_mottagare' ? { data: [], error: null }
+      : { data: [{ id: 'u1', text: 'Vi är lediga', skapad_at: '2026-12-16T17:51:00Z', mottagare: [{ uppfattat_at: '2026-12-17T07:00:00Z' }, { uppfattat_at: null }, { uppfattat_at: '2026-12-17T08:00:00Z' }] }], error: null }) } as any
+    const r = await lasNotiser(sb, 'm')
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ id: 'skickat:u1', text: 'Vi är lediga', url: '/info', oppnad_at: '2026-12-16T17:51:00Z' })
+    expect(r[0].titel).toMatch(/^Du skickade · /)
+    expect(r[0].titel).toContain('2')
   })
 
   it('ett riktigt läsfel kastar', async () => {

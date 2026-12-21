@@ -7,6 +7,7 @@
 // lasNotiser: mina sparade notiser + beskeden till förarna (Info › Till förarna, läses ur sin egen tabell så att
 // också de som skickades innan notislistan fanns syns — t.ex. veckans ledighetsbesked).
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { settText } from '@/lib/info/utskick'
 import { VISA_DAGAR, grupperFor, type Notis } from './vy'
 
 export type NyNotis = {
@@ -56,7 +57,7 @@ function saknasTabell(e: { code?: string; message?: string } | null): boolean {
 
 export async function lasNotiser(sb: SupabaseClient, jagId: string): Promise<Notis[]> {
   const fran = sedan(VISA_DAGAR)
-  const [ink, ut] = await Promise.all([
+  const [ink, ut, egna] = await Promise.all([
     sb.from('notis_inkorg')
       .select('id, typ, titel, text, url, grupp, skapad_at, oppnad_at')
       .eq('medarbetare_id', jagId).gte('skapad_at', fran)
@@ -64,9 +65,14 @@ export async function lasNotiser(sb: SupabaseClient, jagId: string): Promise<Not
     sb.from('info_utskick_mottagare')
       .select('uppfattat_at, utskick:info_utskick!inner(id, text, skapad_at, fran:medarbetare(namn))')
       .eq('medarbetare_id', jagId).gte('utskick.skapad_at', fran),
+    // Det jag själv skickat till förarna: avsändaren är aldrig mottagare, men ska hitta sitt besked igen.
+    sb.from('info_utskick')
+      .select('id, text, skapad_at, mottagare:info_utskick_mottagare(uppfattat_at)')
+      .eq('skapad_av', jagId).gte('skapad_at', fran),
   ])
   if (ink.error && !saknasTabell(ink.error)) throw new Error(ink.error.message)
   if (ut.error) throw new Error(ut.error.message)
+  if (egna.error) throw new Error(egna.error.message)
   const sparade: Notis[] = ((ink.error ? [] : ink.data) ?? []).map((r: any) => ({
     id: `inkorg:${r.id}`, typ: r.typ, titel: r.titel, text: r.text ?? '', url: r.url ?? null,
     grupp: r.grupp ?? null, skapad_at: r.skapad_at, oppnad_at: r.oppnad_at ?? null,
@@ -78,7 +84,16 @@ export async function lasNotiser(sb: SupabaseClient, jagId: string): Promise<Not
       id: `utskick:${r.utskick!.id}`, typ: 'info_utskick', titel: `Från ${fornamn(r.utskick!.fran?.namn)}`,
       text: r.utskick!.text, url: null, grupp: null, skapad_at: r.utskick!.skapad_at, oppnad_at: r.uppfattat_at,
     }))
-  return [...sparade, ...besked]
+  type EgenRad = { id: string; text: string; skapad_at: string; mottagare: { uppfattat_at: string | null }[] | null }
+  const skickat: Notis[] = ((egna.data ?? []) as unknown as EgenRad[]).map(u => {
+    const m = u.mottagare ?? []
+    return {
+      id: `skickat:${u.id}`, typ: 'info_utskick', titel: `Du skickade · ${settText(m.filter(x => x.uppfattat_at).length, m.length)}`,
+      // Mitt eget besked är aldrig "nytt" för mig. Ett tryck öppnar Info, där jag ser vem som inte sett det.
+      text: u.text, url: '/info', grupp: null, skapad_at: u.skapad_at, oppnad_at: u.skapad_at,
+    }
+  })
+  return [...sparade, ...besked, ...skickat]
 }
 
 /** Markera en sparad notis som öppnad. Bara min egen; redan öppnad ändras inte. */
