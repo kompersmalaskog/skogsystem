@@ -1,0 +1,106 @@
+# Golden-riggen (ABAB mot riktig webbläsare)
+
+Bevisar att en ändring som ska vara "bara flytt" (uppdelningen av `app/planering/page.tsx`) inte ändrar något som syns eller sparas.
+Riggen kör den RIKTIGA appen (`next dev`) i en riktig Chromium mot en **mock-Supabase** med Brokamåla-data, tar ögonblicksbilder av kartans
+och sidans tillstånd efter varje steg, och jämför **FÖRE** (en git-ref, normalt `origin/main`) mot **EFTER** (arbetsträdet).
+
+**Inte i CI.** Den tar timmar, kräver Chromium och startar en dev-server. Den körs för hand före varje PR i uppdelningen.
+Inga resultat, bilder eller loggar läggs i repot — bara koden och fixturerna den läser. Utdata hamnar i `/tmp/golden-ut/` (eller `$GOLDEN_UT`).
+
+## Vad som ingår
+
+| Fil | Gör |
+|---|---|
+| `mock-supabase.mjs` | Låtsas vara Supabase (PostgREST, Auth, Storage). Svarar ur `fixtures/`, loggar alla skrivningar (sparar inget). Inga beroenden. |
+| `fixtures/` | Rader ur prod (bara SELECT) för Brokamåla 1:5 V-H -26, avidentifierade. Skapas av `bygg-fixturer.mjs` (utom `objekt.json`, handtrimmad). |
+| `fixtures-kalla/hyttspar.txt` | Hyttspår nedsamplade ur prod (var 14:e punkt), indata till `bygg-fixturer.mjs`. |
+| `rigg.mjs` | Startar Chromium, loggar in, hittar kartan, tar `bild()`, tryckhjälpare som fungerar likadant med mus och finger. |
+| `scenarier.mjs` | Scenarierna (start, plus, symboltryck, info, panorera, position). Nya PR:er lägger sina scenarier här. |
+| `golden.mjs` | Kör scenarier i ETT läge med EN inmatning → en JSON-fil. |
+| `abab.sh` | Kör FÖRE och EFTER omväxlande i samma dev-server över alla lägen och inmatningar, och jämför. |
+| `jamfor.mjs` | Jämför JSON-filerna cell för cell (se nedan). |
+| `server.sh` | `start`/`stop`/`status` för mock-Supabase (54399) och `next dev` (3123). |
+
+## Lägena
+
+De **sex** som CLAUDE.md kräver av varje PR i uppdelningen = tre lägen × två inmatningar: `planering`, `maskin` (testläget
+`/maskin?som=A130743`, Elefant 26, skotare) och `skordare` (`/maskin?som=PONS20SDJAA270231`, Giant, skördaren som är tilldelad trakten), var och en med **mus** (1280×800) och **touch**
+(390×844, riktigt finger via Playwright/CDP). Touch ska alltid vara med.
+
+Därtill två lägen med **riktig `navigator.geolocation`** (riggen ställer positionen med `setGeolocation`), som behövs när en ändring rör GPS-flödet
+(testlägena spärrar GPS-fixar): `enhetsk` och `enhetsko` (enhetens maskin satt till Giant resp. A130743 i `localStorage`), också med mus och touch.
+`abab.sh` kör alla fem lägen × två inmatningar som standard; välj färre med `--lagen`.
+
+## Köra
+
+```bash
+npm ci                                   # en gång
+scripts/golden/server.sh start           # mock-Supabase + next dev (dev-servern kompilerar sidorna första gången, ~1 min)
+
+# Hela ABAB mot main (FÖRE = origin/main, EFTER = ditt arbetsträd), två par, alla lägen, mus och touch:
+scripts/golden/abab.sh --fore origin/main --par 2
+
+# Smalare:
+scripts/golden/abab.sh --lagen "planering enhetsk" --inmatningar touch --scen start,symboltryck --par 1
+
+# En enda körning (utan FÖRE/EFTER), t.ex. för att utveckla ett scenario:
+node scripts/golden/golden.mjs --lage maskin --inmatning touch --scen start,plus --ut /tmp/g/x.json
+```
+
+* `--byt "app/planering/page.tsx lib/hooks/x.ts"` anger vilka filer som byts mellan FÖRE och EFTER (standard: bara sidan). Filer som bara finns EFTER
+  (de nya hookarna) ligger kvar och är oanvända i FÖRE.
+* **Kör inget annat tungt medan `abab.sh` pågår** (tsc, vitest, bygge, andra webbläsare): filen byts under benen på dem, och maskinen räcker inte.
+  `abab.sh` återställer arbetsträdet själv (trap), också om du avbryter.
+* Tid: ca 1,5–3 minuter per läge × inmatning × variant. Alla 10 kombinationer × 4 körningar (2 par) ≈ 1,5–2 timmar.
+* `server.sh stop` när du är klar.
+
+## Så läser du resultatet (`JAMFOR.txt`)
+
+Varje steg delas i *celler*: kartans läge, varje lager (filter, layout, paint, zoomgränser), lagerordningen, varje GeoJSON-källa (antal + hash),
+sidans knappar och testid:n med läge och storlek (avrundat till 4 px), adress, localStorage-nycklar, brödtexten, och **vad som skrevs till databasen**
+(mockens journal). Tider, uuid:n och epoch-värden i skrivningarna maskeras (`<tid>`, `<uuid>`, `<ms>`) — det är sådant som aldrig är lika mellan två körningar.
+
+* **brus** = cellen skiljer mellan de *två FÖRE-körningarna* (samma kod två gånger). Så mycket varierar resultatet av sig självt.
+* **SKILLNAD** = EFTER har ett värde som *ingen* FÖRE-körning har. Det är ändringen. Utgångskod 1.
+* Inga SKILLNADER betyder att varje EFTER-värde finns bland FÖRE-värdena — inte att brus-cellerna är bevisat lika. Brus-cellerna listas, så att man ser
+  vad riggen inte kan avgöra. Ett brus som återkommer i varje PR är en rigg-fråga: normalisera det i `jamfor.mjs` med en kommentar om varför.
+
+## Hur kartan hittas (utan att ändra appen)
+
+Appen exponerar ingen kartinstans. Riggen installerar `window.__gm()` före sidans kod: den går uppåt i React-trädet från `.maplibregl-map` och letar
+efter en hook vars värde är en MapLibre-karta. Sidan byter karta när den går från planeringen till körvyn, så funktionen letar upp den som lever *just nu*.
+Det kräver `next dev` (produktionsbygget minifierar inte bort fiber-nycklarna, men har inte provats).
+
+## Klockan och nätet
+
+* Klockan startar 2026-12-17 07:30 svensk tid och går som vanligt (`clock.install`), så "idag", hyttspårsdag och ålder blir lika varje körning.
+* All trafik utanför localhost avbryts (inget nät behövs). `/api/forarkarta` och `/api/wms-proxy` svarar direkt med en transparent PNG.
+* Realtime (websocket) finns inte i mocken; klienten försöker och misslyckas lika varje gång.
+
+## Fixturerna
+
+Hämtade ur prod 2026-12-21 (bara SELECT) eller från de befintliga `lib/__fixtures__/brokamala_*.json`. Inga personuppgifter: markägare, inköpare och användare är
+påhittade ("Golden …"). `objekt.json` är trimmad och satt till `pagaende`/`skordas`. Ändras indata: kör `node scripts/golden/bygg-fixturer.mjs` (samma indata → samma utdata).
+`GET /__okanda` på mocken listar tabeller och rpc som appen frågat efter utan fixtur (svaret blir då `[]`).
+
+## Lägga till ett scenario
+
+I `scenarier.mjs`: en `async (h, steg) => { … await steg('namn'); }` i `SCENARIER` och en rad i `ORDNING`. Regler:
+1. Beror inte på ett annat scenario. Lämnar inget öppet (stäng med appens egna knappar, `stangAllt(h)`).
+2. Väntar på ett *villkor* (`R.finns`, `R.lugn`, `startFardig`), inte på "tills det borde vara klart".
+3. Hittar det inte sin knapp: låt felet kastas — golden.mjs loggar `FEL` som ett steg, och samma fel FÖRE och EFTER räknas som lika.
+4. Mus och touch går samma väg (`R.tryckXY`, `R.tryckSel`, `R.tryckPaKarta`, `R.dra`, `R.hall`).
+
+## Begränsningar (ärligt)
+
+* Programvaru-GL (SwiftShader): kartbilder ritas på hundratals ms. Siffror om prestanda (renderingar, långa tasks) är bara jämförbara FÖRE mot EFTER, aldrig mot en riktig dator.
+* Ingen riktig GPS, ingen Web Serial, inget Picture-in-Picture-fönster (minikartan kan bara provas på en riktig dator), ingen riktig iPhone.
+* Mocken sparar inte skrivningar: ett scenario som skriver och sedan läser tillbaka ser aldrig sin egen skrivning.
+* Laddningsrace i appen (markeringar, högar, kommentarer läses asynkront) ger *brus* i första steget; jämförelsen räknar med det via de två FÖRE-körningarna.
+
+## Läsa JAMFOR.txt
+
+- **brus** = cellen skiljer redan mellan de två FÖRE-körningarna. **SKILLNAD** = EFTER har ett värde ingen FÖRE-körning har (felkod 1).
+- Appen har bistabila race (se "Fel hittade vid flytt" i CLAUDE.md). Med två körningar per variant kan båda FÖRE hamna i ett utfall och båda EFTER i det andra. **En enstaka SKILLNAD är en anledning att köra om det läget med större `--par`, inte ett bevis.**
+- Normaliseringar i `jamfor.mjs` får bara läggas till med en kommentar om varför samma kod ger två utfall.
+- Rör inte `app/planering/page.tsx` medan `abab.sh` kör, och kör inget annat tungt samtidigt.
