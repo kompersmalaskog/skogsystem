@@ -7,6 +7,7 @@ import { byggMarkorFeatures, markersLayerSpec, markersPrickSpec, markersHitSpec,
 import { scenarier } from './markorLager.indata';
 import { MiniStil } from '../minikarta/miniStil';
 import { svgTillLatLon } from './markorLager.indata';
+import { KART_SYNK_KALLA } from '../testStod/kartSynkKalla';
 
 const G = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/karta/__fixtures__/markorLager_golden.json'), 'utf8'));
 const json = (v: any) => JSON.parse(JSON.stringify(v));
@@ -42,7 +43,7 @@ describe('lagrens specar: exakt som originalet', () => {
 });
 
 describe('källvakter: sidan har inga egna kopior', () => {
-  const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_SYNK_KALLA;   // markers-source skrivs sedan 4F-4 av useKartSynk
   const grund = readFileSync(path.join(process.cwd(), 'lib/karta/kartaGrund.ts'), 'utf8');   // lagren läggs sedan steg 2B-4 av kartaGrund
   it('lagerspecarna och feature-bygget kommer ur lib/karta/markorLager', () => {
     expect(grund).toContain("map.addLayer(markersLayerSpec())");
