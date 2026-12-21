@@ -91,13 +91,17 @@ export function UtskickDetaljArk({ u, onStang, onAndrad }: { u: UtskickVy; onSta
                 <div key={p.id} style={{ ...RAD, borderBottom: i === u.inteSett.length - 1 ? 'none' : RAD.borderBottom, padding: `${AVSTAND.s}px 0`, gap: AVSTAND.s }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', ...TYP.listtitel }}>{p.namn}</span>
-                    {(pamind || p.paminnd) && <span style={{ display: 'block', ...TYP.meta, color: FARG.text2 }}>Påmind {pamind ? 'nu' : p.paminnd}</span>}
+                    {p.ingenNotis
+                      ? <span style={{ display: 'block', ...TYP.meta, color: FARG.orange }} data-testid={`utskick-ingen-notis-${p.id}`}>Får ingen notis{p.telefon ? ' – ring' : ''}</span>
+                      : (pamind || p.paminnd) && <span style={{ display: 'block', ...TYP.meta, color: FARG.text2 }}>Påmind {pamind ? 'nu' : p.paminnd}</span>}
                   </span>
                   {p.telefon && (
                     <a href={`tel:${p.telefon.replace(/\s/g, '')}`} style={{ ...KNAPP.lank, minHeight: TRAFFYTA.min, display: 'flex', alignItems: 'center', textDecoration: 'none' }}>Ring</a>
                   )}
-                  <button type="button" onClick={() => paminn(p.id)} disabled={pamind} data-testid={`utskick-paminn-${p.id}`}
-                    style={{ ...KNAPP.lank, minHeight: TRAFFYTA.min, opacity: pamind ? 0.4 : 1 }}>Påminn</button>
+                  {!p.ingenNotis && (
+                    <button type="button" onClick={() => paminn(p.id)} disabled={pamind} data-testid={`utskick-paminn-${p.id}`}
+                      style={{ ...KNAPP.lank, minHeight: TRAFFYTA.min, opacity: pamind ? 0.4 : 1 }}>Påminn</button>
+                  )}
                 </div>
               );
             })}

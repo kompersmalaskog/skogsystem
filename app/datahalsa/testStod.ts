@@ -6,6 +6,7 @@ import { beskedAv, felNu } from '@/lib/datahalsa/felNu'
 import type { FilIn, ImportFelIn } from '@/lib/datahalsa/lakt'
 import type { StatusRad } from '@/lib/datahalsa/status'
 import type { MaskinLeverans } from '@/lib/datahalsa/maskiner'
+import type { DbFelGrupp } from '@/lib/dbFel/regel'
 import type { Datahalsa, InvarianterData, KoordinatLarmData, LeveransRad } from './useDatahalsa'
 
 export const FX = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lib', 'datahalsa', '__fixtures__', 'importfel_prod_2026-11-25.json'), 'utf8')) as {
@@ -56,6 +57,7 @@ export type Over = {
   lass?: { antal: number; m3: number } | { fel: string }
   leverans?: LeveransRad[] | { fel: string }
   maskiner?: MaskinLeverans[] | { fel: string }
+  dbFel?: DbFelGrupp[] | { fel: string }
   lasOm?: () => void
   lasOmLass?: () => void
 }
@@ -78,6 +80,7 @@ export function byggDatahalsa(o: Over = {}): Datahalsa {
   const lass = sek<{ antal: number; m3: number }>(o.lass ?? { antal: 0, m3: 0 }, laddar)
   const leverans = sek<LeveransRad[]>(o.leverans ?? LEVERANS, laddar)
   const maskiner = sek<MaskinLeverans[]>(o.maskiner ?? MASKINER, laddar)
+  const dbFel = sek<DbFelGrupp[]>(o.dbFel ?? [], laddar)
   const gamla = FX.gamlaFilfel.filter((f) => f.importeradTid >= '2026-08-01')
   const filer = {
     laddar, fel: filerRa.fel,
@@ -98,11 +101,12 @@ export function byggDatahalsa(o: Over = {}): Datahalsa {
     leverans: { fel: leverans.fel },
     maskiner: { fel: maskiner.fel, data: maskiner.data },
     maskinNamn: (id) => namn.get(id.toUpperCase()) ?? id,
+    dbFel: { fel: dbFel.fel, data: dbFel.data },
   })
   const problem = bedomt?.problem ?? []
   const uppgifter = bedomt?.uppgifter ?? []
   return {
-    filer, leverans, maskiner, invarianter, importFel, koordinatLarm, lass,
+    filer, leverans, maskiner, invarianter, importFel, koordinatLarm, lass, dbFel,
     status: { ...status, tabellSaknas: false },
     problem, uppgifter, importfel: bedomt?.importfel ?? null, besked: beskedAv(problem, laddar),
     lasOm: o.lasOm ?? (() => {}), lasOmLass: o.lasOmLass ?? (() => {}),

@@ -24,6 +24,7 @@ import { type StatusRad } from '@/lib/datahalsa/status'
 import { franRpc, type MaskinLeverans } from '@/lib/datahalsa/maskiner'
 import { FEL_NU_DYGN, type FilIn, type ImportFelIn } from '@/lib/datahalsa/lakt'
 import { beskedAv, felNu, type FelNu, type Problem } from '@/lib/datahalsa/felNu'
+import type { DbFelGrupp } from '@/lib/dbFel/regel'
 import { lasObekraftade } from '@/lib/skotarLass/granskaKopplad'
 import { obekraftadeGrupper } from '@/lib/skotarLass/granskning'
 
@@ -124,6 +125,8 @@ export type Datahalsa = {
   importFel: Sektion<ImportFelRad[]>
   koordinatLarm: Sektion<KoordinatLarmData>
   lass: Sektion<LassData>
+  /** Databasfel senaste dygnet (lib/dbFel). Tom lista när funktionen inte finns än. */
+  dbFel: Sektion<DbFelGrupp[]>
   /** Det som är fel just nu, en rad per problem — samma lista som beskedet räknar. */
   problem: Problem[]
   /** Det någon ska göra men som inte är trasigt (koordinater, lass att granska). Aldrig i beskedet eller pricken. */
@@ -164,12 +167,13 @@ export function useDatahalsa(): Datahalsa {
   const [importFel, setImportFel] = useState<Sektion<ImportFelRad[]>>({ laddar: true, fel: null, data: null })
   const [koordinatLarm, setKoordinatLarm] = useState<Sektion<KoordinatLarmData>>({ laddar: true, fel: null, data: null })
   const [lass, setLass] = useState<Sektion<LassData>>({ laddar: true, fel: null, data: null })
+  const [dbFel, setDbFel] = useState<Sektion<DbFelGrupp[]>>({ laddar: true, fel: null, data: null })
   const [omgang, setOmgang] = useState(0)
   const [lassOmgang, setLassOmgang] = useState(0)
   const lasOmLass = useCallback(() => setLassOmgang((n) => n + 1), [])
   const lasOm = useCallback(() => {
     const tom = { laddar: true, fel: null, data: null }
-    setFiler(tom); setLeverans(tom); setMaskiner(tom); setInvarianter(tom); setImportFel(tom); setKoordinatLarm(tom); setLass(tom)
+    setFiler(tom); setLeverans(tom); setMaskiner(tom); setInvarianter(tom); setImportFel(tom); setKoordinatLarm(tom); setLass(tom); setDbFel(tom)
     setStatus({ ...tom, tabellSaknas: false })
     setOmgang((n) => n + 1)
   }, [])
@@ -561,10 +565,28 @@ export function useDatahalsa(): Datahalsa {
     return () => { avbruten = true }
   }, [omgang, lassOmgang])
 
+  // ── Databasfel senaste dygnet (lib/dbFel). Saknas funktionen (migrationen ej körd) är listan tom, inte ett fel. ──
+  useEffect(() => {
+    let avbruten = false
+    ;(async () => {
+      let data: unknown = null, error: { code?: string } | null = null
+      try { ({ data, error } = await supabase.rpc('db_fel_sammanfattning', { p_timmar: 24 })) } catch { error = { code: 'kastade' } }
+      if (avbruten) return
+      if (error) {
+        const saknas = error.code === 'PGRST202' || error.code === '42883'
+        setDbFel(saknas ? { laddar: false, fel: null, data: [] } : { laddar: false, fel: 'Kunde inte läsa databasens fel', data: null })
+        return
+      }
+      setDbFel({ laddar: false, fel: null, data: ((data ?? []) as { tabell: string; status: number; kod: string | null; meddelande: string | null; antal: number; senast: string }[])
+        .map(r => ({ tabell: r.tabell, status: r.status, kod: r.kod, meddelande: r.meddelande, antal: Number(r.antal), senast: r.senast })) })
+    })()
+    return () => { avbruten = true }
+  }, [omgang])
+
   // ── Beskedet — EN sammanvägning, samma överallt: listan med det som är fel NU
   //    (lib/datahalsa/felNu). Leverans (maskintystnad) är aldrig ett fel: semester
   //    ser ut som fel. Ett läsfel är alltid ett problem, aldrig "Allt fungerar". ──
-  const laddar = filer.laddar || leverans.laddar || maskiner.laddar || invarianter.laddar || status.laddar || importFel.laddar || koordinatLarm.laddar || lass.laddar
+  const laddar = filer.laddar || leverans.laddar || maskiner.laddar || invarianter.laddar || status.laddar || importFel.laddar || koordinatLarm.laddar || lass.laddar || dbFel.laddar
   const maskinNamnMap = useMemo(
     () => new Map((leverans.data ?? []).map((m) => [m.maskinId.toUpperCase(), m.namn])), [leverans.data])
   const bedomt = useMemo(() => laddar ? null : felNu({
@@ -587,10 +609,11 @@ export function useDatahalsa(): Datahalsa {
     leverans: { fel: leverans.fel },
     maskiner: { fel: maskiner.fel, data: maskiner.data },
     maskinNamn: (id) => maskinNamnMap.get(id.toUpperCase()) ?? id,
-  }), [laddar, status, filer, importFel, invarianter, koordinatLarm, lass, leverans.fel, maskiner, maskinNamnMap])
+    dbFel: { fel: dbFel.fel, data: dbFel.data },
+  }), [laddar, status, filer, importFel, invarianter, koordinatLarm, lass, leverans.fel, maskiner, maskinNamnMap, dbFel])
   const problem = bedomt?.problem ?? []
   const uppgifter = bedomt?.uppgifter ?? []
   const besked: Besked = beskedAv(problem, laddar)
 
-  return { filer, leverans, maskiner, invarianter, status, importFel, koordinatLarm, lass, problem, uppgifter, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
+  return { filer, leverans, maskiner, invarianter, status, importFel, koordinatLarm, lass, dbFel, problem, uppgifter, importfel: bedomt?.importfel ?? null, besked, lasOm, lasOmLass }
 }

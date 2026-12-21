@@ -89,6 +89,7 @@ export const KATALOG: KatalogPost[] = [
 
   // Importen
   { typ: 'import_larm', namn: 'Importen fungerar inte', vem: 'Admin', nar: 'Var 15:e minut tills det är lagat', omrade: 'Importen' },
+  { typ: 'db_fel', namn: 'Databasen svarar fel', vem: 'Admin', nar: 'En gång per dag när en sida får fel från databasen flera gånger', omrade: 'Importen' },
   { typ: 'import_ok', namn: 'Importen fungerar igen', vem: 'Admin', nar: 'När felet är borta', omrade: 'Importen' },
 
   // Säker hemkomst
