@@ -48,6 +48,8 @@ export type UtskickMottagare = {
   telefon: string | null
   uppfattat_at: string | null
   paminnd_at: string | null
+  /** Har personen en telefon som tar emot notiser? null = gick inte att läsa (då säger vyn ingenting). */
+  harNotis?: boolean | null
 }
 
 export type Utskick = {
@@ -68,7 +70,7 @@ export type UtskickVy = {
   alla: boolean
   kanTaBort: boolean
   sett: { id: string; namn: string; tid: string }[]
-  inteSett: { id: string; namn: string; telefon: string | null; paminnd: string | null }[]
+  inteSett: { id: string; namn: string; telefon: string | null; paminnd: string | null; ingenNotis: boolean }[]
 }
 
 function fornamn(namn: string): string {
@@ -87,7 +89,7 @@ export function utskickVy(u: Utskick, jagId: string, namnPa: (id: string) => str
     .map(m => ({ id: m.medarbetare_id, namn: fornamn(m.namn), tid: tidText(m.uppfattat_at!, idag) }))
   const inteSett = u.mottagare.filter(m => !m.uppfattat_at)
     .sort((a, b) => a.namn.localeCompare(b.namn, 'sv'))
-    .map(m => ({ id: m.medarbetare_id, namn: fornamn(m.namn), telefon: m.telefon, paminnd: m.paminnd_at ? tidText(m.paminnd_at, idag) : null }))
+    .map(m => ({ id: m.medarbetare_id, namn: fornamn(m.namn), telefon: m.telefon, paminnd: m.paminnd_at ? tidText(m.paminnd_at, idag) : null, ingenNotis: m.harNotis === false }))
   const totalt = u.mottagare.length
   const alla = sett.length === totalt
   const fran = u.skapad_av === jagId ? 'Du' : namnPa(u.skapad_av)

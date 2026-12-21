@@ -34,6 +34,14 @@ function dagarSedan(n: number): string {
   return new Date(Date.now() - n * 86400000).toISOString()
 }
 
+/** Vilka av personerna har en egen telefon som tar emot notiser (maskinens enhet räknas inte)? null = läsfel. */
+export async function lasHarNotis(sb: SupabaseClient, ids: string[]): Promise<Set<string> | null> {
+  if (ids.length === 0) return new Set()
+  const { data, error } = await sb.from('push_subscriptions').select('medarbetare_id').in('medarbetare_id', ids).is('maskin_id', null)
+  if (error) return null
+  return new Set(((data ?? []) as { medarbetare_id: string | null }[]).map(r => r.medarbetare_id).filter((x): x is string => !!x))
+}
+
 /** Beskeden de senaste VISA_DAGAR dagarna, nyast först, med mottagarna. */
 export async function lasUtskick(sb: SupabaseClient): Promise<Utskick[]> {
   const { data, error } = await sb.from('info_utskick')
@@ -43,11 +51,14 @@ export async function lasUtskick(sb: SupabaseClient): Promise<Utskick[]> {
     .limit(100)
   if (error) throw new Error(error.message)
   type Rad = Omit<Utskick, 'mottagare'> & { mottagare: { medarbetare_id: string; uppfattat_at: string | null; paminnd_at: string | null; person: { namn: string | null; telefon: string | null } | null }[] }
-  return ((data ?? []) as unknown as Rad[]).map(u => ({
+  const rader = (data ?? []) as unknown as Rad[]
+  const harNotis = await lasHarNotis(sb, [...new Set(rader.flatMap(u => u.mottagare.map(m => m.medarbetare_id)))])
+  return rader.map(u => ({
     ...u,
     mottagare: u.mottagare.map(m => ({
       medarbetare_id: m.medarbetare_id, uppfattat_at: m.uppfattat_at, paminnd_at: m.paminnd_at,
       namn: m.person?.namn ?? 'Okänd', telefon: m.person?.telefon ?? null,
+      harNotis: harNotis ? harNotis.has(m.medarbetare_id) : null,
     })),
   }))
 }
