@@ -45,6 +45,17 @@ async function vantaNagon(h, sels, ms = 6000) {
   return null;
 }
 
+/** Trycker på `sel` tills något av de förväntade elementen syns (ett tryck kan falla på en animation eller en dold knapp). Högst 4 försök; kastar inte. */
+async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 5000 } = {}) {
+  const lista = Array.isArray(forvantat) ? forvantat : [forvantat];
+  for (let i = 0; i < forsok; i++) {
+    if (await vantaNagon(h, lista, 250)) return true;
+    await R.tryckSel(h, sel, { timeout: 8000 }).catch(() => {});
+    if (await vantaNagon(h, lista, ms)) return true;
+  }
+  return false;
+}
+
 /** Väntar tills startsekvensen i körvyn (svart täcke, flygning) är klar. */
 async function startFardig(h) {
   const t0 = Date.now();
