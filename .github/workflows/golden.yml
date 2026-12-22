@@ -1,17 +1,26 @@
 # Golden-riggen (scripts/golden/) körd i GitHub Actions: ABAB mot en FÖRE-ref och en EFTER-ref, i riktig Chromium mot en
 # mock-Supabase med Brokamålas data. Se scripts/golden/README.md.
 #
-# KÖRS ALDRIG AUTOMATISKT — bara för hand (Actions → "Golden" → Run workflow). Ingen push, ingen PR. Den kostar upp till sex timmar.
+# Två sätt att starta, inga andra:
+#  1. För hand: Actions → "Golden" → Run workflow (workflow_dispatch, inputs nedan).
+#  2. Genom att pusha en branch som heter golden-kor/<något>. Inställningarna läses då ur scripts/golden/kor.json PÅ DEN BRANCHEN:
+#       { "fore_ref": "main", "efter_ref": "", "lagen": "planering maskin", "inmatningar": "mus touch", "par": 2 }
+#     Alla fält är valfria. efter_ref utelämnad eller tom = själva den pushade commiten. Den pushade branchen måste alltså innehålla
+#     både den här workflow-filen (push kör filen som ligger på den pushade commiten) och scripts/golden/.
+# Aldrig på andra pushar och aldrig på PR:ar. Den kostar upp till sex timmar per körning.
 # Resultatet ligger som artifact (golden-<run>), aldrig i repot, och sammanfattningen (JAMFOR.txt) står i körningens Summary.
 #
 # efter_ref måste innehålla scripts/golden/ (riggen). fore_ref läses bara med `git show` (filerna som byts, standard
-# app/planering/page.tsx), så den behöver inte innehålla riggen. Lika ref på båda = riggens egenkontroll (ska ge 0 SKILLNAD).
+# app/planering/page.tsx), så den behöver inte innehålla riggen. Lika kod på båda = riggens egenkontroll (ska ge 0 SKILLNAD).
 #
-# Sex timmar räcker inte för alla lägen med mus och touch: dela upp i flera körningar med `lagen`, t.ex. "planering maskin" och sedan
-# "skordare enhetsk enhetsko". Varje körning har egen utdatamapp, och brusreferensen gäller bara inom en körning (en session).
+# Sex timmar räcker inte för alla lägen med mus och touch: dela upp i flera körningar (flera golden-kor-brancher eller flera
+# dispatch med olika `lagen`). Varje körning har egen utdatamapp, och brusreferensen gäller bara inom en körning (en session).
 name: Golden
 
 on:
+  push:
+    branches:
+      - "golden-kor/**"
   workflow_dispatch:
     inputs:
       fore_ref:
@@ -46,28 +55,55 @@ jobs:
   golden:
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    env:
-      GOLDEN_FORE: ${{ inputs.fore_ref }}
-      GOLDEN_EFTER: ${{ inputs.efter_ref }}
-      GOLDEN_LAGEN: ${{ inputs.lagen }}
-      GOLDEN_INMATNINGAR: ${{ inputs.inmatningar }}
-      GOLDEN_PAR: ${{ inputs.par }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.efter_ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.efter_ref || github.sha }}
           fetch-depth: 0
+      - name: Inställningar
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_FORE: ${{ inputs.fore_ref }}
+          IN_LAGEN: ${{ inputs.lagen }}
+          IN_INM: ${{ inputs.inmatningar }}
+          IN_PAR: ${{ inputs.par }}
+          IN_EFTER: ${{ inputs.efter_ref }}
+        run: |
+          set -eu
+          if [ "$EVENT" = "push" ]; then
+            test -f scripts/golden/kor.json || { echo "scripts/golden/kor.json saknas på den pushade branchen"; exit 1; }
+            FORE="$(jq -r '.fore_ref // "main"' scripts/golden/kor.json)"
+            EFTER="$(jq -r '.efter_ref // ""' scripts/golden/kor.json)"
+            LAGEN="$(jq -r '.lagen // "planering maskin skordare enhetsk enhetsko"' scripts/golden/kor.json)"
+            INM="$(jq -r '.inmatningar // "mus touch"' scripts/golden/kor.json)"
+            PAR="$(jq -r '.par // 2' scripts/golden/kor.json)"
+            # EFTER är den pushade commiten om inte kor.json pekar på en annan ref
+            if [ -n "$EFTER" ]; then
+              if git rev-parse --verify -q "origin/$EFTER^{commit}" >/dev/null; then git checkout -q --detach "origin/$EFTER"
+              else git checkout -q --detach "$EFTER"; fi
+            else EFTER="${GITHUB_REF_NAME} (pushad commit)"; fi
+          else
+            FORE="$IN_FORE"; EFTER="$IN_EFTER"; LAGEN="$IN_LAGEN"; INM="$IN_INM"; PAR="$IN_PAR"
+          fi
+          case "$PAR" in ''|*[!0-9]*) echo "par måste vara ett heltal, fick: $PAR"; exit 1;; esac
+          {
+            echo "GOLDEN_FORE=$FORE"
+            echo "GOLDEN_EFTER=$EFTER"
+            echo "GOLDEN_LAGEN=$LAGEN"
+            echo "GOLDEN_INMATNINGAR=$INM"
+            echo "GOLDEN_PAR=$PAR"
+            echo "GOLDEN_UT=$RUNNER_TEMP/golden-ut"
+          } >> "$GITHUB_ENV"
+          echo "Start: $EVENT på ${GITHUB_REF_NAME}  FÖRE=$FORE  EFTER=$EFTER  lägen=$LAGEN  inmatningar=$INM  par=$PAR"
       - name: Rigg och FÖRE-ref finns
         run: |
           set -eu
-          test -f scripts/golden/abab.sh || { echo "efter_ref saknar scripts/golden/abab.sh — välj en ref som innehåller riggen"; exit 1; }
+          test -f scripts/golden/abab.sh || { echo "EFTER saknar scripts/golden/abab.sh — välj en ref som innehåller riggen"; exit 1; }
           if git rev-parse --verify -q "origin/$GOLDEN_FORE^{commit}" >/dev/null; then FORE="origin/$GOLDEN_FORE"
           elif git rev-parse --verify -q "$GOLDEN_FORE^{commit}" >/dev/null; then FORE="$GOLDEN_FORE"
           else echo "hittar inte fore_ref $GOLDEN_FORE"; exit 1; fi
           echo "GOLDEN_FORE_REF=$FORE" >> "$GITHUB_ENV"
           echo "FÖRE=$FORE ($(git rev-parse --short "$FORE"))  EFTER=$GOLDEN_EFTER ($(git rev-parse --short HEAD))"
-      - name: Utdatamapp
-        run: echo "GOLDEN_UT=$RUNNER_TEMP/golden-ut" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -91,6 +127,7 @@ jobs:
           U="$GOLDEN_UT/körning"
           {
             echo "### Golden"
+            echo "Startad av \`${{ github.event_name }}\` på \`${{ github.ref_name }}\`"
             echo "FÖRE \`$GOLDEN_FORE\`, EFTER \`$GOLDEN_EFTER\`, lägen \`$GOLDEN_LAGEN\`, inmatningar \`$GOLDEN_INMATNINGAR\`, par $GOLDEN_PAR"
             echo "abab/jamfor avslutades med kod ${{ steps.abab.outputs.kod }} (1 = minst en SKILLNAD)"
             echo '```'
