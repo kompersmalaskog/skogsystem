@@ -65,6 +65,8 @@ for l in $LAGEN; do for i in $INM; do for p in $(seq 1 "$PAR"); do
       echo "$SESS" > "$UT/.halv/$id/session.txt"
       mv "$UT/.halv/$id" "$UT/par/$id"   # atomiskt: paret finns helt eller inte alls
       echo "   (par $id klart, $(( $(date +%s) - t0 )) s, session $SESS)"
+      # delresultat efter varje par: avbryts körningen (tidsgräns, container) finns ändå en JAMFOR.txt över de par som blev klara
+      node scripts/golden/jamfor.mjs "$UT" --tyst > "$UT/JAMFOR.txt" 2>&1 || true
       break
     fi
     echo "   (par $id: servern byttes eller en körning saknas — kastar och kör om, omgång $omgang)"

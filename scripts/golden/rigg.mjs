@@ -31,6 +31,10 @@ export const INMATNINGAR = {
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 export const sov = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Tidsfaktor för ALLA väntetider i riggen (GOLDEN_TIDSFAKTOR). På en långsam körare (Actions: delad CPU, mjukvaru-GL) tar allt 5–10 gånger längre än
+ *  lokalt (lokalt: 16 steg på ~350 s; Actions: ~50 min per par) — ett steg som faller på en tidsgräns är då ett riggfel, inte ett kodfel. */
+export const TF = Math.max(1, Number(process.env.GOLDEN_TIDSFAKTOR || (process.env.CI ? 4 : 1))); // CI=true (GitHub Actions) → 4 om inget annat sägs
+export const T = (ms) => Math.round(ms * TF);
 
 /** Startar webbläsaren, loggar in (cookie), kopplar bort allt som inte är localhost och öppnar sidan. */
 export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14.473077 }, tid = '2026-12-17T07:30:00+01:00', extraLs = {} }) {
@@ -56,10 +60,15 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   await ctx.route((u) => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), (r) => r.abort());
   await ctx.route(/\/api\/(forarkarta|wms-proxy)/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
   const page = await ctx.newPage();
+  page.setDefaultTimeout(T(30000));
   const fel = [];
+  const h = { browser, ctx, page, lage, inmatning, fel, start, nav: [], konsol: [], ostabil: 0, krasch: false };
   page.on('pageerror', (e) => fel.push('PAGEERROR ' + String(e.message).slice(0, 200)));
-  await page.goto(BAS + L.url, { waitUntil: 'domcontentloaded', timeout: 180000 });
-  const h = { browser, ctx, page, lage, inmatning, fel, start };
+  // Diagnos: varje navigering (omladdning mitt i en körning byter ut sidan under scenariot), krasch och konsolfel sparas så att ett fallet steg går att förklara
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) h.nav.push({ t: Date.now(), url: f.url().replace(BAS, '') }); });
+  page.on('crash', () => { h.krasch = true; });
+  page.on('console', (m) => { if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
+  await page.goto(BAS + L.url, { waitUntil: 'domcontentloaded', timeout: T(180000) });
   await vantaKarta(h);
   return h;
 }
@@ -89,11 +98,11 @@ const HITTA_KARTA = () => {
   };
 };
 
-export async function vantaKarta(h, maxMs = 90000) {
+export async function vantaKarta(h, maxMs = T(90000)) {
   const t0 = Date.now();
   while (Date.now() - t0 < maxMs) {
     if (await h.page.evaluate(() => !!(window.__gm && window.__gm()))) {
-      await h.page.waitForFunction(() => { const m = window.__gm(); return m && m.isStyleLoaded && m.isStyleLoaded(); }, null, { timeout: 60000 }).catch(() => {});
+      await h.page.waitForFunction(() => { const m = window.__gm(); return m && m.isStyleLoaded && m.isStyleLoaded(); }, null, { timeout: T(60000) }).catch(() => {});
       return;
     }
     await sov(500);
@@ -101,11 +110,12 @@ export async function vantaKarta(h, maxMs = 90000) {
   throw new Error('kartan hittades inte');
 }
 
-/** Väntar tills kartan står still och sidan lugnat sig. */
+/** Väntar tills kartan står still och sidan lugnat sig. Returnerar false om det inte blev lugnt inom tidsgränsen (räknas i h.ostabil, aldrig tyst). */
 export async function lugn(h, ms = 800) {
   await sov(ms);
   // Kartan står still OCH stilen har varit tyst ett tag (appens effekter sätter om lager på timers och på `styledata` — ett ögonblicksbild
   // som tas mitt i det ger ett övergående läge som inte är något kodfel; se "Fel hittade vid flytt" i CLAUDE.md)
+  let lugnt = true;
   await h.page.waitForFunction(() => {
     const m = window.__gm && window.__gm();
     if (!m) return true;
@@ -113,8 +123,59 @@ export async function lugn(h, ms = 800) {
     // paneler och kort glider in/ut med CSS-övergångar: under programvaru-GL tar de längre än 250 ms, så vänta in alla ändliga animationer
     const gar = document.getAnimations().some((a) => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().iterations));
     return !m.isMoving() && !m.isZooming() && !m.isRotating() && Date.now() - m.__sdT > 1200 && !gar;
-  }, null, { timeout: 20000, polling: 250 }).catch(() => {});
+  }, null, { timeout: T(20000), polling: 250 }).catch(() => { lugnt = false; });
+  if (!lugnt) h.ostabil++;
   await sov(300);
+  return lugnt;
+}
+
+/** Villkoret för en ögonblicksbild: kartan står still (inga övergångar, ingen kamerarörelse, stilen tyst), inga ändliga CSS-animationer pågår OCH
+ *  elementens lägen i sidan är desamma i två avläsningar med 400 ms emellan (en panel som glider in har olika läge i avläsningarna).
+ *  Returnerar false om det inte blev stabilt inom tidsgränsen — då märks bilden `ostabil` och jamfor.mjs räknar det som riggfel, aldrig som skillnad. */
+export async function stabil(h, maxMs = T(45000)) {
+  const t0 = Date.now();
+  const las = () => h.page.evaluate(() => {
+    const m = window.__gm && window.__gm();
+    const kartaStill = !m || (!m.isMoving() && !m.isZooming() && !m.isRotating());
+    if (m && !m.__sdT) { m.__sdT = Date.now(); m.on('styledata', () => { m.__sdT = Date.now(); }); }
+    const stilTyst = !m || Date.now() - m.__sdT > 1200;
+    const gar = document.getAnimations().some((a) => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().iterations));
+    const lagen = [];
+    for (const e of document.querySelectorAll('[data-testid], button, [role="button"], [role="dialog"], [role="switch"], input, select')) {
+      if (e.closest('.maplibregl-canvas-container, .maplibregl-ctrl')) continue;
+      const r = e.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) continue;
+      lagen.push(`${e.getAttribute('data-testid') || e.tagName}:${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`);
+    }
+    return { karta: kartaStill && stilTyst, gar, sig: lagen.join('|') };
+  }).catch(() => null);
+  // Två krav. HÅRT: inga ändliga CSS-animationer och samma lägen på sidans element i två avläsningar 400 ms isär (en panel som glider in har olika läge) — saknas det
+  // blir bilden `ostabil` och räknas som riggfel. MJUKT: kartan still och stilen tyst; körvyn håller i vissa lägen (position nära ett larm, testpositionen som skickas om var 3:e s)
+  // kartan i ständig lätt rörelse, så det väntas på högst 12 s och sedan tas bilden ändå (kartans läge i position-stegen jämförs grovt i jamfor.mjs).
+  const mjukSlut = t0 + T(12000);
+  let forra = null, sistaOrsak = '';
+  while (Date.now() - t0 < maxMs) {
+    const a = await las();
+    if (a) {
+      const hart = !a.gar && forra !== null && a.sig === forra;
+      if (hart && (a.karta || Date.now() > mjukSlut)) return true;
+      sistaOrsak = a.gar ? 'animation pågår' : forra !== null && a.sig !== forra ? 'lägen ändras mellan två avläsningar' : a.karta ? '' : 'kartan eller stilen rör sig';
+      forra = a.gar ? null : a.sig;
+    } else forra = null;
+    await sov(400);
+  }
+  h.ostabil++;
+  h.ostabilOrsak = sistaOrsak;
+  return false;
+}
+
+/** Läget i sidan just nu — för att kunna förklara ett steg som föll. */
+export async function diagnos(h) {
+  const d = await h.page.evaluate(() => ({
+    gm: !!(window.__gm && window.__gm()), kartor: document.querySelectorAll('.maplibregl-map').length,
+    url: location.pathname + location.search, redo: document.readyState,
+    svart: !!document.querySelector('[data-testid="svart-innehall"]'),
+  })).catch((e) => ({ utvärdering: 'misslyckades: ' + String(e.message).split('\n')[0].slice(0, 80) }));
+  return { ...d, stangd: h.page.isClosed(), krasch: h.krasch, navigeringar: h.nav.length, konsol: h.konsol.slice(-3), sidfel: h.fel.slice(-2), ostabil: h.ostabil };
 }
 
 // ── Tryck: mus och finger ger samma sak för anroparen ───────────────────────────────────────────────────────
@@ -128,13 +189,13 @@ export async function tryckPaKarta(h, lng, lat) {
   await tryckXY(h, p.x, p.y);
   return p;
 }
-export async function tryckSel(h, sel, { timeout = 8000 } = {}) {
+export async function tryckSel(h, sel, { timeout = T(10000) } = {}) {
   const el = h.page.locator(sel).first();
   await el.waitFor({ state: 'visible', timeout });
   const b = await el.boundingBox();
   await tryckXY(h, b.x + b.width / 2, b.y + b.height / 2);
 }
-export async function tryckText(h, text, { exakt = true, timeout = 8000 } = {}) {
+export async function tryckText(h, text, { exakt = true, timeout = T(10000) } = {}) {
   const el = h.page.getByText(text, { exact: exakt }).first();
   await el.waitFor({ state: 'visible', timeout });
   const b = await el.boundingBox();
@@ -185,7 +246,7 @@ export async function gpsFram(h, lat, lng, ms = 12000, tolM = 8) {
     if (!f || !f.geometry || !f.geometry.coordinates) return false;
     const [x, y] = f.geometry.coordinates;
     return Math.hypot((y - la) * 111320, (x - ln) * 111320 * Math.cos(la * Math.PI / 180)) < tol;
-  }, [lat, lng, tolM], { timeout: ms, polling: 300 }).catch(() => {});
+  }, [lat, lng, tolM], { timeout: T(ms), polling: 300 }).catch(() => {});
 }
 
 export async function skrivningar(h, nollstall = true) {
@@ -197,7 +258,9 @@ export async function skrivningar(h, nollstall = true) {
 // ── Ögonblicksbild ───────────────────────────────────────────────────────────────────────────────────────────
 /** Allt som jämförs mellan FÖRE och EFTER. Rått (utom avrundning av flyttal); jämför.mjs gör normaliseringen. */
 export async function bild(h, namn, extra = {}) {
-  await h.page.waitForFunction(() => window.__gm && window.__gm(), null, { timeout: 30000 });
+  await h.page.waitForFunction(() => window.__gm && window.__gm(), null, { timeout: T(60000) });
+  // Ögonblicksbilden tas först när allt står still (se stabil); blir det inte stilla inom tidsgränsen märks bilden så att det inte kan läsas som en kodskillnad
+  const ostabil = !(await stabil(h));
   const data = await h.page.evaluate(() => {
     const m = window.__gm();
     const rund = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v);
@@ -233,5 +296,5 @@ export async function bild(h, namn, extra = {}) {
     };
   });
   const sk = await skrivningar(h);
-  return { namn, ...data, skriv: sk.map((x) => ({ m: x.m, p: x.p, q: x.q, body: x.body })), ...extra };
+  return { namn, ...data, ...(ostabil ? { ostabil: h.ostabilOrsak || true } : {}), skriv: sk.map((x) => ({ m: x.m, p: x.p, q: x.q, body: x.body })), ...extra };
 }

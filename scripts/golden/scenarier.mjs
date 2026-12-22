@@ -29,11 +29,11 @@ async function stangAllt(h) {
   for (let varv = 0; varv < 3; varv++) {
     for (const sel of ['[data-testid="kartkort-stang"]', '[data-testid="info-stang"]', '[data-testid="plus-alla-stang"]', 'button[aria-label="Stäng meny"]']) {
       // Knappen kan försvinna (utgångsanimation) mellan kontrollen och trycket: ett uteblivet tryck är då inget fel
-      for (let i = 0; i < 3 && (await R.finns(h, sel)); i++) { await R.tryckSel(h, sel, { timeout: 1500 }).catch(() => {}); await R.sov(700); }
+      for (let i = 0; i < 3 && (await R.finns(h, sel)); i++) { await R.tryckSel(h, sel, { timeout: R.T(1500) }).catch(() => {}); await R.sov(700); }
     }
     await h.page.keyboard.press('Escape');
     const t0 = Date.now();
-    while (Date.now() - t0 < 5000 && (await nagotKvar())) await R.sov(250);
+    while (Date.now() - t0 < R.T(5000) && (await nagotKvar())) await R.sov(250);
     if (!(await nagotKvar())) return;
   }
 }
@@ -41,16 +41,16 @@ async function stangAllt(h) {
 /** Väntar (högst ms) tills något av väljarna syns; returnerar vilken. */
 async function vantaNagon(h, sels, ms = 6000) {
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) { for (const s of sels) if (await R.finns(h, s)) return s; await R.sov(250); }
+  while (Date.now() - t0 < R.T(ms)) { for (const s of sels) if (await R.finns(h, s)) return s; await R.sov(250); }
   return null;
 }
 
 /** Trycker på `sel` tills något av de förväntade elementen syns (ett tryck kan falla på en animation eller en dold knapp). Högst 4 försök; kastar inte. */
-async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 5000 } = {}) {
+async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 6000 } = {}) {
   const lista = Array.isArray(forvantat) ? forvantat : [forvantat];
   for (let i = 0; i < forsok; i++) {
     if (await vantaNagon(h, lista, 250)) return true;
-    await R.tryckSel(h, sel, { timeout: 8000 }).catch(() => {});
+    await R.tryckSel(h, sel, { timeout: R.T(10000) }).catch(() => {});
     if (await vantaNagon(h, lista, ms)) return true;
   }
   return false;
@@ -59,7 +59,7 @@ async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 5000 } = {}) {
 /** Väntar tills startsekvensen i körvyn (svart täcke, flygning) är klar. */
 async function startFardig(h) {
   const t0 = Date.now();
-  while (Date.now() - t0 < 25000 && (await R.finns(h, '[data-testid="svart-innehall"]'))) await R.sov(300);
+  while (Date.now() - t0 < R.T(25000) && (await R.finns(h, '[data-testid="svart-innehall"]'))) await R.sov(300);
   await R.lugn(h, 1500);
 }
 
@@ -74,7 +74,7 @@ export const SCENARIER = {
       await R.tryckSel(h, 'button:has-text("Ja")');
       await startFardig(h);
       // kameran flyger till maskinen (zoom 17,5): ta bilden först när flygningen är klar
-      await h.page.waitForFunction(() => { const m = window.__gm && window.__gm(); return m && m.getZoom() >= 17; }, null, { timeout: 25000 }).catch(() => {});
+      await h.page.waitForFunction(() => { const m = window.__gm && window.__gm(); return m && m.getZoom() >= 17; }, null, { timeout: R.T(25000) }).catch(() => {});
       await R.lugn(h, 1500);
       await steg('start-bekraftad');
     }

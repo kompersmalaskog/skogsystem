@@ -9,7 +9,13 @@
 // För varje läge × inmatning × steg × "cell" (kartans läge, varje lager, varje källa, sidans knappar, localStorage-nycklar …):
 //   brus     = cellen skiljer mellan FÖRE-körningarna i samma session (samma kod två gånger) — så mycket kan ett resultat variera av sig självt
 //   SKILLNAD = EFTER skiljer sig från FÖRE i samma par OCH värdet finns inte bland FÖRE-körningarna i samma session → något har ändrats av koden
-// Utgångskod 1 om någon SKILLNAD finns, annars 0.
+// Utgångskod 1 om någon SKILLNAD, ensidigt scenariofel eller riggfel finns, annars 0.
+//
+// SCENARIOFEL delas i tre (varje scenario bedöms per par, FÖRE mot EFTER):
+//   riggfel   = scenariot föll i BÅDA varianterna i paret (samma sak två gånger = riggens/körarens fel, aldrig en kodskillnad), och bilder märkta `ostabil`
+//               (sidan hann inte bli stilla inom tidsgränsen). Rapporteras separat och jämförs inte.
+//   ensidigt  = scenariot föll bara i ena varianten i paret. Kan vara en riktig skillnad och räknas som underkänt tills det är utrett.
+//   (steg som saknas men vars scenario inte föll = SKILLNAD som förut)
 //
 // Ett steg som saknas i en körning (scenariot föll, t.ex. en knapp som inte hann synas) är ett SCENARIOFEL, inget kodfel: den körningen
 // lämnas utanför just det steget och räknas i raden "scenariofel". Saknas steget i ALLA körningar av en variant men finns i den andra är det en SKILLNAD.
@@ -20,6 +26,7 @@
 //  - skrivningar jämförs EN gång per körning (unika "METOD tabell", utan fart_logg): en skrivning hamnar i det steg som råkar pågå, det avgör inte koden
 //  - localStorage jämförs på nyckelnamn, utan nycklar som bakgrundsjobb skriver efter en fördröjning (kartnedladdning, nödsidan, synk- och sett-loggar)
 //  - kort som hör till nätverksfel mot mocken (autospar-fel, brandrisk, markeringar-saknas) och "GPS saknas" jämförs inte i DOM; sidtexten jämförs inte alls (dom har id + text per element)
+//  - lagren huggare-* tas bort ur lagerordningen (flyttas till toppen av appen och läggs tillbaka först vid nästa styledata; plats jämförs inte)
 //  - cirkelkoordinaterna i textradiens filter (100 m runt maskinen) blir <xy>: de följer GPS-fixens exakta tidpunkt
 //  - fastighetsgränskortets avstånd i meter (följer positionen)
 //  - nedre kort i skotarläget (avlagg-forsta-lasset, larm-malbild, skotar-nedre-rad, lossa-knapp): läget uppåt följer vilka andra kort som råkar finnas, id och text jämförs
@@ -77,7 +84,9 @@ function celler(steg, lage) {
   }
   c.url = steg.url;
   c.hist = steg.hist;
-  c.ordning = JSON.stringify(steg.ordning);
+  // huggare-ring och huggare-prick (components/maskin/HuggareIKorvyn.tsx) flyttas till toppen med map.moveLayer vid varje uppdatering av huggarna och läggs tillbaka av lagerOrdning först vid nästa styledata:
+  // två körningar av samma kod står olika (uppmätt lokalt, i position/flytt-1 och -3). Bara det lagrets plats i ordningen jämförs inte; alla andra lager jämförs.
+  c.ordning = JSON.stringify((steg.ordning || []).filter((i) => !/^huggare-/.test(i)));
   for (const [id, v] of Object.entries(steg.lager || {})) c['lager:' + id] = gps && id === 'gps-radie-line' ? '<positionsberoende>' : lagerCell(id, v);
   for (const [id, v] of Object.entries(steg.kallor || {})) c['kalla:' + id] = JSON.stringify(gps && POSITIONSKALLOR.has(id) ? { n: v.n } : v);
   // avståndet på fastighetsgränskortet ("Fastighetsgräns 5 m") följer positionen och därmed fixens exakta tidpunkt
@@ -114,7 +123,7 @@ const grupper = new Map();
 for (const x of korningar) { if (!grupper.has(x.nyckel)) grupper.set(x.nyckel, []); grupper.get(x.nyckel).push(x); }
 const parNyckel = (x) => `${x.session}#${x.par}`;
 
-let skillnader = 0, totaltBrus = 0, totaltScenariofel = 0;
+let skillnader = 0, totaltBrus = 0, totaltScenariofel = 0, totaltRigg = 0, totaltEnsidiga = 0, totaltOmforsok = 0;
 for (const [nyckel, alla] of [...grupper].sort()) {
   const lage = nyckel.split('-')[0];
   const ok = (s) => s && !s.fel && !/\/FEL$/.test(s.namn);
@@ -126,17 +135,21 @@ for (const [nyckel, alla] of [...grupper].sort()) {
   for (const x of alla) for (const s of x.k.steg) namn.add(s.namn.replace(/\/FEL$/, '') === s.namn ? s.namn : null);
   namn.delete(null);
   const rader = [];
-  let brus = 0, skill = 0, jamforda = 0, scenariofel = 0;
+  const felSc = (x, sc) => x.k.steg.some((t) => t.namn === sc + '/FEL');
+  let brus = 0, skill = 0, jamforda = 0, scenariofel = 0, rigg = 0, ensidiga = 0, omforsok = 0;
   const cache = new Map(); // celler() är dyrt: en gång per körning och steg
   const stegIn = (x, sn) => {
     const nk = x.session + '#' + x.par + x.variant + '|' + sn;
-    if (!cache.has(nk)) { const s = x.k.steg.find((t) => t.namn === sn); cache.set(nk, ok(s) ? celler(s, lage) : null); }
+    if (!cache.has(nk)) { const s = x.k.steg.find((t) => t.namn === sn); cache.set(nk, ok(s) && !s.ostabil ? celler(s, lage) : null); }
     return cache.get(nk);
   };
   for (const sn of namn) {
     const Fok = fAlla.filter((x) => stegIn(x, sn)), Eok = eAlla.filter((x) => stegIn(x, sn));
-    scenariofel += (fAlla.length - Fok.length) + (eAlla.length - Eok.length);
     if (!Fok.length && !Eok.length) continue;
+    // saknas steget på ena sidan för att scenariot föll där är det ett ensidigt scenariofel (räknas på scenarionivå nedan), inte en skillnad i steget
+    const sc = sn.split('/')[0];
+    const felPaSidan = (lista) => lista.length && lista.every((x) => !stegIn(x, sn) && felSc(x, sc));
+    if ((!Fok.length && felPaSidan(fAlla)) || (!Eok.length && felPaSidan(eAlla))) continue;
     if (!Fok.length || !Eok.length) { skill++; rader.push(`   SKILLNAD ${sn} :: steg\n              EFTER: ${Eok.length ? 'finns' : '<saknas i alla körningar>'}\n              FÖRE : ${Fok.length ? 'finns' : '<saknas i alla körningar>'}`); continue; }
     const cellNamn = new Set();
     for (const x of [...Fok, ...Eok]) for (const k of Object.keys(stegIn(x, sn))) cellNamn.add(k);
@@ -160,6 +173,22 @@ for (const [nyckel, alla] of [...grupper].sort()) {
       }
     }
   }
+  // Scenariofel per par: båda varianterna = riggfel, en = ensidigt. Ostabila bilder = riggfel. Omförsök räknas (ett scenario som lyckades först andra gången).
+  const scNamn = new Set([...namn].map((n) => n.split('/')[0]));
+  for (const x of alla) { for (const t of x.k.steg) if (/\/FEL$/.test(t.namn)) scNamn.add(t.namn.replace(/\/FEL$/, '')); omforsok += (x.k.omforsok || []).length; }
+  for (const [, p] of par) {
+    if (!p.fore || !p.efter) continue;
+    for (const sc of [...scNamn].sort()) {
+      const ff = felSc(p.fore, sc), ef = felSc(p.efter, sc);
+      const fe = (x) => { const t = x.k.steg.find((y) => y.namn === sc + '/FEL'); return t ? `${t.fel}${t.diag ? ' ' + JSON.stringify(t.diag) : ''}` : ''; };
+      if (ff && ef) { rigg++; scenariofel += 2; rader.push(`   RIGGFEL  ${sc}  (par ${p.efter.par}): föll i FÖRE och EFTER\n              FÖRE : ${fe(p.fore).slice(0, 300)}\n              EFTER: ${fe(p.efter).slice(0, 300)}`); }
+      else if (ff || ef) { ensidiga++; scenariofel++; rader.push(`   ENSIDIGT ${sc}  (par ${p.efter.par}): föll bara i ${ff ? 'FÖRE' : 'EFTER'}\n              ${ff ? 'FÖRE ' : 'EFTER'}: ${fe(ff ? p.fore : p.efter).slice(0, 300)}`); }
+    }
+    for (const sn of namn) {
+      const of = p.fore.k.steg.find((t) => t.namn === sn && t.ostabil), oe = p.efter.k.steg.find((t) => t.namn === sn && t.ostabil);
+      if (of || oe) { rigg++; rader.push(`   RIGGFEL  ${sn}  (par ${p.efter.par}): sidan blev inte stilla inom tidsgränsen i ${of && oe ? 'FÖRE och EFTER' : of ? 'FÖRE' : 'EFTER'} — bilden jämfördes inte`); }
+    }
+  }
   // Skrivningar, en gång per körning, inom paret
   jamforda++;
   for (const ses of sessioner) { const v = new Set(fAlla.filter((x) => x.session === ses).map((x) => skrivningarKorning(x.k))); if (v.size > 1) { brus++; break; } }
@@ -172,9 +201,11 @@ for (const [nyckel, alla] of [...grupper].sort()) {
     skill++; rader.push(`   SKILLNAD (hela körningen) :: skrivningar  (par ${p.efter.par}, session ${p.efter.session})\n              EFTER: ${e.slice(0, 300)}\n              FÖRE : ${f.slice(0, 300)}`);
     break;
   }
-  skillnader += skill; totaltBrus += brus; totaltScenariofel += scenariofel;
-  console.log(`${nyckel.padEnd(18)} par ${par.size}  sessioner ${sessioner.size}  FÖRE×${fAlla.length} EFTER×${eAlla.length}  steg ${namn.size}  celler ${jamforda}  brus ${brus}  scenariofel ${scenariofel}  SKILLNAD ${skill}`);
+  skillnader += skill; totaltBrus += brus; totaltScenariofel += scenariofel; totaltRigg += rigg; totaltEnsidiga += ensidiga; totaltOmforsok += omforsok;
+  console.log(`${nyckel.padEnd(18)} par ${par.size}  sessioner ${sessioner.size}  FÖRE×${fAlla.length} EFTER×${eAlla.length}  steg ${namn.size}  celler ${jamforda}  brus ${brus}  SKILLNAD ${skill}  ensidiga ${ensidiga}  riggfel ${rigg}  omförsök ${omforsok}`);
   for (const r of rader) console.log(r);
 }
-console.log(skillnader ? `\n${skillnader} SKILLNADER — EFTER avviker från FÖRE i samma par och finns inte bland FÖRE i samma session` : `\nInga skillnader: varje EFTER-värde är lika med FÖRE i samma par eller finns bland FÖRE-körningarna i samma session (brus ${totaltBrus} celler som skiljer mellan FÖRE-körningar i samma session, ${totaltScenariofel} steg föll i enstaka körningar och lämnades utanför)`);
-process.exit(skillnader ? 1 : 0);
+const sammanlagt = `SKILLNAD ${skillnader} · ensidiga scenariofel ${totaltEnsidiga} · riggfel ${totaltRigg} (båda varianterna föll eller bilden aldrig blev stilla) · omförsök ${totaltOmforsok} · brus ${totaltBrus} celler`;
+const rent = !skillnader && !totaltEnsidiga && !totaltRigg;
+console.log(rent ? `\nGODKÄNT: ${sammanlagt}` : `\nINTE GODKÄNT: ${sammanlagt}`);
+process.exit(rent ? 0 : 1);
