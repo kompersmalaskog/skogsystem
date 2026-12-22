@@ -38,6 +38,8 @@ final class Modell: ObservableObject {
     private static let markeringNyckel = "markeringarKo"
     /// Huggaren i maskinen: position var 15:e sekund under Farligt jobb / Motorsåg, och maskinerna i trakten tillbaka.
     let huggar = HuggarLank()
+    /// Farligt väder: hård vind och åska där klockan står, var 10:e minut medan du är ute.
+    let vader = VaderLank()
     private var huggarSlinga: Task<Void, Never>?
     var pass: PassSvar? { laget?.pass }
 
@@ -66,6 +68,8 @@ final class Modell: ObservableObject {
                 await self.skickaMarkeringar()
                 let o = self.vakt.igang ? self.vakt.orsak : nil
                 await self.huggar.tick(aktiv: o == .riskjobb || o == .motorsag, token: self.token)
+                let ute = self.vakt.igang || (self.pass != nil && self.pass?.lage != .hemma)
+                await self.vader.tick(ute: ute, farligtJobb: o == .riskjobb || o == .motorsag, token: self.token)
                 try? await Task.sleep(nanoseconds: UInt64(HuggarLank.SKICKA_SEK * 1_000_000_000))
             }
         }

@@ -21,6 +21,8 @@ enum Farg {
     static let gron = Color(hex: 0x30D158)
     static let orange = Color(hex: 0xFF9F0A)
     static let rod = Color(hex: 0xFF453A)
+    /// Planeringens grupp Kultur (lib/larm/grupper.ts FARG_KULTUR). Bara för kartans Kultur-markeringar, aldrig status.
+    static let kultur = Color(hex: 0xB5651D)
 }
 
 /// Typstegen. Systemtypsnittet (SF) är samma som webbens stack (-apple-system). Vikter: normal, halvfet, fet — ingen 500.

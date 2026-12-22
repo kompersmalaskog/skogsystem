@@ -157,6 +157,20 @@ struct Api {
         return s.maskiner
     }
 
+    /// Farligt väder där klockan står (app/api/hemkomst/vader). Nil = servern kunde inte läsa prognosen.
+    static func vader(token: String, lat: Double, lng: Double) async throws -> FarligtVaderSvar? {
+        var u = URLComponents(url: bas.appendingPathComponent("api/hemkomst/vader"), resolvingAgainstBaseURL: false)!
+        u.queryItems = [URLQueryItem(name: "lat", value: String(format: "%.4f", lat)), URLQueryItem(name: "lng", value: String(format: "%.4f", lng))]
+        var r = URLRequest(url: u.url!)
+        r.timeoutInterval = 20
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, svar) = try? await URLSession.shared.data(for: r) else { throw ApiFel.ingenTackning }
+        let status = (svar as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { throw ApiFel.inteKopplad }
+        guard status == 200, let s = try? avkodare.decode(VaderSvarApi.self, from: data), s.ok else { throw ApiFel.ingenTackning }
+        return s.vader
+    }
+
     /// Markera här: en symbol i planeringen där klockan står (app/api/hemkomst/markera). `id` sätts av klockan, så ett nytt försök
     /// skriver samma markering igen i stället för en till.
     static func markera(token: String, _ m: VantandeMarkering) async throws {
@@ -231,6 +245,26 @@ struct MaskinNara: Decodable, Equatable {
     let maskin_id: String
     let namn: String
     let avstand_m: Int
+}
+
+/// Farligt väder (lib/hemkomst/vader.ts): lugnt, blåsigt senare idag, hård vind nu, risk för åska.
+enum VaderLage: String, Decodable { case lugnt, blasigt, hard_vind, aska }
+
+struct FarligtVaderSvar: Decodable, Equatable {
+    let lage: VaderLage
+    let byarNu: Int?
+    let byarMax: Int?
+    let fran: String?
+    let till: String?
+
+    var niva: Int {
+        switch lage { case .lugnt: 0; case .blasigt: 1; case .hard_vind: 2; case .aska: 3 }
+    }
+}
+
+private struct VaderSvarApi: Decodable {
+    let ok: Bool
+    let vader: FarligtVaderSvar?
 }
 
 private struct PlatsSvar: Decodable {
