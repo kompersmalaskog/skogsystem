@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 // Jämför golden-körningar från abab.sh.
 //   node scripts/golden/jamfor.mjs <katalog> [--tyst]
-// Filnamn: <variant><par>-<läge>-<inmatning>.json, variant = fore | efter.
+// Två layouter:
+//   par/<par>-<läge>-<inmatning>/{fore,efter}.json + session.txt   (abab.sh, återupptagbar: ett par = FÖRE och EFTER i samma next dev-session)
+//   <variant><par>-<läge>-<inmatning>.json, variant = fore | efter  (äldre körningar; alla räknas som EN session)
+// REGEL: FÖRE jämförs bara mot EFTER i SAMMA PAR. Brus (FÖRE som skiljer sig från FÖRE) bedöms bara mot FÖRE-körningar i samma SESSION,
+// aldrig över en omstart — en omstart är ny dev-server, ny kompilering och ny cache.
 // För varje läge × inmatning × steg × "cell" (kartans läge, varje lager, varje källa, sidans knappar, localStorage-nycklar …):
-//   brus     = cellen skiljer mellan FÖRE-körningarna (samma kod två gånger) — så mycket kan ett resultat variera av sig självt
-//   SKILLNAD = EFTER har ett värde som INGEN FÖRE-körning har → något har ändrats av koden
+//   brus     = cellen skiljer mellan FÖRE-körningarna i samma session (samma kod två gånger) — så mycket kan ett resultat variera av sig självt
+//   SKILLNAD = EFTER skiljer sig från FÖRE i samma par OCH värdet finns inte bland FÖRE-körningarna i samma session → något har ändrats av koden
 // Utgångskod 1 om någon SKILLNAD finns, annars 0.
 //
 // Ett steg som saknas i en körning (scenariot föll, t.ex. en knapp som inte hann synas) är ett SCENARIOFEL, inget kodfel: den körningen
@@ -90,50 +94,87 @@ function skrivningarKorning(k) {
   return JSON.stringify([...s].sort());
 }
 
-const filer = fs.readdirSync(katalog).filter((f) => /^(fore|efter)\d+-.+\.json$/.test(f)).sort();
-const grupper = new Map();
-for (const f of filer) {
-  const m = /^(fore|efter)(\d+)-(.+)\.json$/.exec(f);
-  const nyckel = m[3];
-  if (!grupper.has(nyckel)) grupper.set(nyckel, { fore: [], efter: [] });
-  grupper.get(nyckel)[m[1]].push(JSON.parse(fs.readFileSync(path.join(katalog, f), 'utf8')));
+// --- läs in: varje körning = { variant, par, session, k }
+const korningar = [];
+const parDir = path.join(katalog, 'par');
+if (fs.existsSync(parDir)) {
+  for (const id of fs.readdirSync(parDir).sort()) {
+    const m = /^(\d+)-(.+)$/.exec(id);
+    const d = path.join(parDir, id);
+    if (!m || !fs.existsSync(path.join(d, 'fore.json')) || !fs.existsSync(path.join(d, 'efter.json'))) continue;
+    const session = fs.existsSync(path.join(d, 'session.txt')) ? fs.readFileSync(path.join(d, 'session.txt'), 'utf8').trim() : 'okand';
+    for (const v of ['fore', 'efter']) korningar.push({ variant: v, par: Number(m[1]), nyckel: m[2], session, k: JSON.parse(fs.readFileSync(path.join(d, v + '.json'), 'utf8')) });
+  }
 }
+for (const f of fs.readdirSync(katalog).filter((f) => /^(fore|efter)\d+-.+\.json$/.test(f)).sort()) {
+  const m = /^(fore|efter)(\d+)-(.+)\.json$/.exec(f);
+  korningar.push({ variant: m[1], par: Number(m[2]), nyckel: m[3], session: 'aldre', k: JSON.parse(fs.readFileSync(path.join(katalog, f), 'utf8')) });
+}
+const grupper = new Map();
+for (const x of korningar) { if (!grupper.has(x.nyckel)) grupper.set(x.nyckel, []); grupper.get(x.nyckel).push(x); }
+const parNyckel = (x) => `${x.session}#${x.par}`;
 
 let skillnader = 0, totaltBrus = 0, totaltScenariofel = 0;
-for (const [nyckel, g] of [...grupper].sort()) {
+for (const [nyckel, alla] of [...grupper].sort()) {
   const lage = nyckel.split('-')[0];
   const ok = (s) => s && !s.fel && !/\/FEL$/.test(s.namn);
+  const fAlla = alla.filter((x) => x.variant === 'fore'), eAlla = alla.filter((x) => x.variant === 'efter');
+  const par = new Map(); // parNyckel -> { fore, efter }
+  for (const x of alla) { const n = parNyckel(x); if (!par.has(n)) par.set(n, {}); par.get(n)[x.variant] = x; }
+  const sessioner = new Set(alla.map((x) => x.session));
   const namn = new Set();
-  for (const k of [...g.fore, ...g.efter]) for (const s of k.steg) namn.add(s.namn.replace(/\/FEL$/, '') === s.namn ? s.namn : null);
+  for (const x of alla) for (const s of x.k.steg) namn.add(s.namn.replace(/\/FEL$/, '') === s.namn ? s.namn : null);
   namn.delete(null);
   const rader = [];
   let brus = 0, skill = 0, jamforda = 0, scenariofel = 0;
+  const cache = new Map(); // celler() är dyrt: en gång per körning och steg
+  const stegIn = (x, sn) => {
+    const nk = x.session + '#' + x.par + x.variant + '|' + sn;
+    if (!cache.has(nk)) { const s = x.k.steg.find((t) => t.namn === sn); cache.set(nk, ok(s) ? celler(s, lage) : null); }
+    return cache.get(nk);
+  };
   for (const sn of namn) {
-    const per = (lista) => lista.map((k) => k.steg.find((s) => s.namn === sn)).filter(ok).map((s) => celler(s, lage));
-    const F = per(g.fore), E = per(g.efter);
-    scenariofel += (g.fore.length - F.length) + (g.efter.length - E.length);
-    if (!F.length && !E.length) continue;
-    if (!F.length || !E.length) { skill++; rader.push(`   SKILLNAD ${sn} :: steg\n              EFTER: ${E.length ? 'finns' : '<saknas i alla körningar>'}\n              FÖRE : ${F.length ? 'finns' : '<saknas i alla körningar>'}`); continue; }
+    const Fok = fAlla.filter((x) => stegIn(x, sn)), Eok = eAlla.filter((x) => stegIn(x, sn));
+    scenariofel += (fAlla.length - Fok.length) + (eAlla.length - Eok.length);
+    if (!Fok.length && !Eok.length) continue;
+    if (!Fok.length || !Eok.length) { skill++; rader.push(`   SKILLNAD ${sn} :: steg\n              EFTER: ${Eok.length ? 'finns' : '<saknas i alla körningar>'}\n              FÖRE : ${Fok.length ? 'finns' : '<saknas i alla körningar>'}`); continue; }
     const cellNamn = new Set();
-    for (const x of [...F, ...E]) for (const k of Object.keys(x)) cellNamn.add(k);
+    for (const x of [...Fok, ...Eok]) for (const k of Object.keys(stegIn(x, sn))) cellNamn.add(k);
     for (const cn of cellNamn) {
-      const fv = new Set(F.map((x) => x[cn] ?? '<saknas>'));
       jamforda++;
-      if (fv.size > 1) { brus++; if (!tyst) rader.push(`   brus     ${sn} :: ${cn}`); }
-      for (const e of E) {
-        const ev = e[cn] ?? '<saknas>';
-        if (!fv.has(ev)) { skill++; rader.push(`   SKILLNAD ${sn} :: ${cn}\n              EFTER: ${String(ev).slice(0, 160)}\n              FÖRE : ${[...fv].map((x) => String(x).slice(0, 160)).join('\n                     ')}`); break; }
+      // brus: FÖRE-värden som skiljer sig inom en session
+      let harBrus = false;
+      for (const ses of sessioner) { const v = new Set(Fok.filter((x) => x.session === ses).map((x) => stegIn(x, sn)[cn] ?? '<saknas>')); if (v.size > 1) harBrus = true; }
+      if (harBrus) { brus++; if (!tyst) rader.push(`   brus     ${sn} :: ${cn}`); }
+      // jämförelse: bara inom paret; ett värde som skiljer räknas som brus om det finns bland FÖRE i samma session
+      for (const [, p] of par) {
+        if (!p.fore || !p.efter) continue;
+        const f = stegIn(p.fore, sn), e = stegIn(p.efter, sn);
+        if (!f || !e) continue;
+        const fv = f[cn] ?? '<saknas>', ev = e[cn] ?? '<saknas>';
+        if (ev === fv) continue;
+        const iSession = new Set(Fok.filter((x) => x.session === p.efter.session).map((x) => stegIn(x, sn)[cn] ?? '<saknas>'));
+        if (iSession.has(ev)) continue; // EFTER visar ett värde som FÖRE också visar i samma session = brus (räknat ovan)
+        skill++; rader.push(`   SKILLNAD ${sn} :: ${cn}  (par ${p.efter.par}, session ${p.efter.session})\n              EFTER: ${String(ev).slice(0, 160)}\n              FÖRE : ${String(fv).slice(0, 160)}${iSession.size > 1 ? '\n              (FÖRE i samma session: ' + [...iSession].map((x) => String(x).slice(0, 80)).join(' | ') + ')' : ''}`);
+        break;
       }
     }
   }
-  // Skrivningar, en gång per körning
-  const sf = new Set(g.fore.map(skrivningarKorning)), se = g.efter.map(skrivningarKorning);
+  // Skrivningar, en gång per körning, inom paret
   jamforda++;
-  if (sf.size > 1) brus++;
-  for (const e of se) if (!sf.has(e)) { skill++; rader.push(`   SKILLNAD (hela körningen) :: skrivningar\n              EFTER: ${e.slice(0, 300)}\n              FÖRE : ${[...sf].map((x) => x.slice(0, 300)).join('\n                     ')}`); break; }
+  for (const ses of sessioner) { const v = new Set(fAlla.filter((x) => x.session === ses).map((x) => skrivningarKorning(x.k))); if (v.size > 1) { brus++; break; } }
+  for (const [, p] of par) {
+    if (!p.fore || !p.efter) continue;
+    const f = skrivningarKorning(p.fore.k), e = skrivningarKorning(p.efter.k);
+    if (e === f) continue;
+    const iSession = new Set(fAlla.filter((x) => x.session === p.efter.session).map((x) => skrivningarKorning(x.k)));
+    if (iSession.has(e)) continue;
+    skill++; rader.push(`   SKILLNAD (hela körningen) :: skrivningar  (par ${p.efter.par}, session ${p.efter.session})\n              EFTER: ${e.slice(0, 300)}\n              FÖRE : ${f.slice(0, 300)}`);
+    break;
+  }
   skillnader += skill; totaltBrus += brus; totaltScenariofel += scenariofel;
-  console.log(`${nyckel.padEnd(18)} FÖRE×${g.fore.length} EFTER×${g.efter.length}  steg ${namn.size}  celler ${jamforda}  brus ${brus}  scenariofel ${scenariofel}  SKILLNAD ${skill}`);
+  console.log(`${nyckel.padEnd(18)} par ${par.size}  sessioner ${sessioner.size}  FÖRE×${fAlla.length} EFTER×${eAlla.length}  steg ${namn.size}  celler ${jamforda}  brus ${brus}  scenariofel ${scenariofel}  SKILLNAD ${skill}`);
   for (const r of rader) console.log(r);
 }
-console.log(skillnader ? `\n${skillnader} SKILLNADER — EFTER avviker från alla FÖRE-körningar` : `\nInga skillnader: varje EFTER-värde finns bland FÖRE-körningarna (brus ${totaltBrus} celler som skiljer mellan FÖRE-körningarna, ${totaltScenariofel} steg föll i enstaka körningar och lämnades utanför)`);
+console.log(skillnader ? `\n${skillnader} SKILLNADER — EFTER avviker från FÖRE i samma par och finns inte bland FÖRE i samma session` : `\nInga skillnader: varje EFTER-värde är lika med FÖRE i samma par eller finns bland FÖRE-körningarna i samma session (brus ${totaltBrus} celler som skiljer mellan FÖRE-körningar i samma session, ${totaltScenariofel} steg föll i enstaka körningar och lämnades utanför)`);
 process.exit(skillnader ? 1 : 0);

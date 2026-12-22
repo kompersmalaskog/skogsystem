@@ -17,7 +17,7 @@ Inga resultat, bilder eller loggar läggs i repot — bara koden och fixturerna 
 | `rigg.mjs` | Startar Chromium, loggar in, hittar kartan, tar `bild()`, tryckhjälpare som fungerar likadant med mus och finger. |
 | `scenarier.mjs` | Scenarierna (start, plus, symboltryck, info, panorera, position). Nya PR:er lägger sina scenarier här. |
 | `golden.mjs` | Kör scenarier i ETT läge med EN inmatning → en JSON-fil. |
-| `abab.sh` | Kör FÖRE och EFTER omväxlande i samma dev-server över alla lägen och inmatningar, och jämför. |
+| `abab.sh` | Kör FÖRE och EFTER omväxlande i samma dev-server över alla lägen och inmatningar, och jämför. **Återupptagbar** (se nedan). |
 | `jamfor.mjs` | Jämför JSON-filerna cell för cell (se nedan). |
 | `server.sh` | `start`/`stop`/`status` för mock-Supabase (54399) och `next dev` (3123). |
 
@@ -54,15 +54,34 @@ node scripts/golden/golden.mjs --lage maskin --inmatning touch --scen start,plus
 * Tid: ca 1,5–3 minuter per läge × inmatning × variant. Alla 10 kombinationer × 4 körningar (2 par) ≈ 1,5–2 timmar.
 * `server.sh stop` när du är klar.
 
+### Återupptagbar körning (om maskinen startas om mitt i)
+
+En full körning tar flera timmar. Dör maskinen eller containern mitt i är det inte rimligt att börja om från noll, så `abab.sh` sparar och hoppar över
+**hela par** — ingenting mindre:
+
+* **Ett par** = FÖRE och EFTER för samma läge × inmatning × par-nummer, körda efter varandra i *samma* `next dev`-session. Det är den minsta enhet som sparas
+  (`par/<par>-<läge>-<inmatning>/{fore,efter}.json` + `session.txt`). Mappen skapas med en atomisk `mv` först när båda halvorna är klara och dev-servern är
+  samma process hela vägen; annars kastas paret och körs om (högst tre omgångar).
+* **Dör körningen mitt i ett par** ligger halvparet kvar i `.halv/`. Det *kastas* vid nästa start (loggas i `kastade.log`) och paret körs om från början.
+  Ett halvt par används aldrig.
+* **Starta om med exakt samma kommando och samma `--ut`** — färdiga par hoppas över ("klart sedan tidigare"). `efter-kopia/` och `fore-kopia/` tas en gång
+  per utdatamapp, så en omstart som råkar ha FÖRE inbytt i arbetsträdet inte tar den för EFTER; arbetsträdet sätts tillbaka till EFTER vid varje start.
+* **Varje start skriver en rad i `starter.log`** med sessions-id. Slutraden i `KORNING.txt` och på skärmen säger hur många omstarter körningen fick och hur
+  många gånger halva par kastades — skriv det i PR-kommentaren.
+* **`jamfor.mjs` jämför bara FÖRE mot EFTER inom samma par, aldrig över en omstart.** Brus (FÖRE som skiljer sig från FÖRE) bedöms bara mot de FÖRE-körningar som
+  körts i samma session som paret. Ett par som ligger ensamt i sin session har alltså ingen brusreferens: där räknas varje skillnad mot paret som SKILLNAD.
+  Det gör en omstartad körning strängare, inte slappare — men det betyder också att fler enstaka SKILLNADER måste köras om (större `--par`).
+* **Kör aldrig om ett läge i en ny session och blanda in det i en gammal mapp** utan att det syns: sessionerna står i varje läges rad i `JAMFOR.txt`.
+
 ## Så läser du resultatet (`JAMFOR.txt`)
 
 Varje steg delas i *celler*: kartans läge, varje lager (filter, layout, paint, zoomgränser), lagerordningen, varje GeoJSON-källa (antal + hash),
 sidans knappar och testid:n med läge och storlek (avrundat till 4 px), adress, localStorage-nycklar, brödtexten, och **vad som skrevs till databasen**
 (mockens journal). Tider, uuid:n och epoch-värden i skrivningarna maskeras (`<tid>`, `<uuid>`, `<ms>`) — det är sådant som aldrig är lika mellan två körningar.
 
-* **brus** = cellen skiljer mellan de *två FÖRE-körningarna* (samma kod två gånger). Så mycket varierar resultatet av sig självt.
-* **SKILLNAD** = EFTER har ett värde som *ingen* FÖRE-körning har. Det är ändringen. Utgångskod 1.
-* Inga SKILLNADER betyder att varje EFTER-värde finns bland FÖRE-värdena — inte att brus-cellerna är bevisat lika. Brus-cellerna listas, så att man ser
+* **brus** = cellen skiljer mellan FÖRE-körningarna *i samma session* (samma kod två gånger). Så mycket varierar resultatet av sig självt.
+* **SKILLNAD** = EFTER skiljer sig från FÖRE *i samma par* och värdet finns inte bland FÖRE i samma session. Det är ändringen. Utgångskod 1.
+* Inga SKILLNADER betyder att varje EFTER-värde är lika med FÖRE i sitt par eller finns bland FÖRE-värdena i samma session — inte att brus-cellerna är bevisat lika. Brus-cellerna listas, så att man ser
   vad riggen inte kan avgöra. Ett brus som återkommer i varje PR är en rigg-fråga: normalisera det i `jamfor.mjs` med en kommentar om varför.
 
 ## Hur kartan hittas (utan att ändra appen)
@@ -100,7 +119,7 @@ I `scenarier.mjs`: en `async (h, steg) => { … await steg('namn'); }` i `SCENAR
 
 ## Läsa JAMFOR.txt
 
-- **brus** = cellen skiljer redan mellan de två FÖRE-körningarna. **SKILLNAD** = EFTER har ett värde ingen FÖRE-körning har (felkod 1).
+- **brus** = cellen skiljer redan mellan FÖRE-körningar i samma session. **SKILLNAD** = EFTER skiljer sig från FÖRE i samma par och värdet finns inte bland FÖRE i samma session (felkod 1). Jämförelsen går aldrig över en omstart.
 - Appen har bistabila race (se "Fel hittade vid flytt" i CLAUDE.md). Med två körningar per variant kan båda FÖRE hamna i ett utfall och båda EFTER i det andra. **En enstaka SKILLNAD är en anledning att köra om det läget med större `--par`, inte ett bevis.**
 - Normaliseringar i `jamfor.mjs` får bara läggas till med en kommentar om varför samma kod ger två utfall.
 - Rör inte `app/planering/page.tsx` medan `abab.sh` kör, och kör inget annat tungt samtidigt.
