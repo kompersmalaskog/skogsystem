@@ -1,0 +1,111 @@
+# Golden-riggen (scripts/golden/) körd i GitHub Actions: ABAB mot en FÖRE-ref och en EFTER-ref, i riktig Chromium mot en
+# mock-Supabase med Brokamålas data. Se scripts/golden/README.md.
+#
+# KÖRS ALDRIG AUTOMATISKT — bara för hand (Actions → "Golden" → Run workflow). Ingen push, ingen PR. Den kostar upp till sex timmar.
+# Resultatet ligger som artifact (golden-<run>), aldrig i repot, och sammanfattningen (JAMFOR.txt) står i körningens Summary.
+#
+# efter_ref måste innehålla scripts/golden/ (riggen). fore_ref läses bara med `git show` (filerna som byts, standard
+# app/planering/page.tsx), så den behöver inte innehålla riggen. Lika ref på båda = riggens egenkontroll (ska ge 0 SKILLNAD).
+#
+# Sex timmar räcker inte för alla lägen med mus och touch: dela upp i flera körningar med `lagen`, t.ex. "planering maskin" och sedan
+# "skordare enhetsk enhetsko". Varje körning har egen utdatamapp, och brusreferensen gäller bara inom en körning (en session).
+name: Golden
+
+on:
+  workflow_dispatch:
+    inputs:
+      fore_ref:
+        description: "FÖRE: branch, tagg eller sha (page.tsx läses ur den)"
+        required: true
+        default: main
+      efter_ref:
+        description: "EFTER: branch, tagg eller sha som checkas ut (måste innehålla scripts/golden)"
+        required: true
+        default: main
+      lagen:
+        description: "Lägen, mellanslagsseparerade: planering maskin skordare enhetsk enhetsko"
+        required: true
+        default: "planering maskin skordare enhetsk enhetsko"
+      inmatningar:
+        description: "mus touch"
+        required: true
+        default: "mus touch"
+      par:
+        description: "Antal FÖRE/EFTER-par per läge och inmatning"
+        required: true
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golden-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GOLDEN_FORE: ${{ inputs.fore_ref }}
+      GOLDEN_EFTER: ${{ inputs.efter_ref }}
+      GOLDEN_LAGEN: ${{ inputs.lagen }}
+      GOLDEN_INMATNINGAR: ${{ inputs.inmatningar }}
+      GOLDEN_PAR: ${{ inputs.par }}
+      GOLDEN_UT: ${{ runner.temp }}/golden-ut
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.efter_ref }}
+          fetch-depth: 0
+      - name: Rigg och FÖRE-ref finns
+        run: |
+          set -eu
+          test -f scripts/golden/abab.sh || { echo "efter_ref saknar scripts/golden/abab.sh — välj en ref som innehåller riggen"; exit 1; }
+          if git rev-parse --verify -q "origin/$GOLDEN_FORE^{commit}" >/dev/null; then FORE="origin/$GOLDEN_FORE"
+          elif git rev-parse --verify -q "$GOLDEN_FORE^{commit}" >/dev/null; then FORE="$GOLDEN_FORE"
+          else echo "hittar inte fore_ref $GOLDEN_FORE"; exit 1; fi
+          echo "GOLDEN_FORE_REF=$FORE" >> "$GITHUB_ENV"
+          echo "FÖRE=$FORE ($(git rev-parse --short "$FORE"))  EFTER=$GOLDEN_EFTER ($(git rev-parse --short HEAD))"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Riggen hämtar playwright via require() från repots package.json; det är inget beroende i appen, så det läggs bara på här (inte i lockfilen).
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: ABAB
+        id: abab
+        run: |
+          set -u
+          mkdir -p "$GOLDEN_UT"
+          set +e
+          bash scripts/golden/abab.sh --fore "$GOLDEN_FORE_REF" --par "$GOLDEN_PAR" --lagen "$GOLDEN_LAGEN" --inmatningar "$GOLDEN_INMATNINGAR" --ut "$GOLDEN_UT/körning"
+          echo "kod=$?" >> "$GITHUB_OUTPUT"
+          true
+      - name: Sammanfattning
+        if: always()
+        run: |
+          U="$GOLDEN_UT/körning"
+          {
+            echo "### Golden"
+            echo "FÖRE \`$GOLDEN_FORE\`, EFTER \`$GOLDEN_EFTER\`, lägen \`$GOLDEN_LAGEN\`, inmatningar \`$GOLDEN_INMATNINGAR\`, par $GOLDEN_PAR"
+            echo "abab/jamfor avslutades med kod ${{ steps.abab.outputs.kod }} (1 = minst en SKILLNAD)"
+            echo '```'
+            cat "$U/JAMFOR.txt" 2>/dev/null || echo "(ingen JAMFOR.txt)"
+            cat "$U/KORNING.txt" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golden-${{ github.run_id }}
+          path: ${{ runner.temp }}/golden-ut/körning
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Misslyckas om riggen inte kunde köras alls
+        if: steps.abab.outputs.kod != '0' && steps.abab.outputs.kod != '1'
+        run: |
+          echo "abab.sh avslutades med kod ${{ steps.abab.outputs.kod }} — riggen kördes inte klart"
+          exit 1
