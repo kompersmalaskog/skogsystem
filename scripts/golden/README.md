@@ -110,6 +110,18 @@ I `scenarier.mjs`: en `async (h, steg) => { … await steg('namn'); }` i `SCENAR
 3. Hittar det inte sin knapp: låt felet kastas — golden.mjs loggar `FEL` som ett steg, och samma fel FÖRE och EFTER räknas som lika.
 4. Mus och touch går samma väg (`R.tryckXY`, `R.tryckSel`, `R.tryckPaKarta`, `R.dra`, `R.hall`).
 
+## Stabilitet och scenariofel (2026-12-22)
+
+* **Före varje bild** väntar `rigg.mjs` `stabil()`: inga ändliga CSS-animationer och samma lägen på sidans element i två avläsningar 400 ms isär (hårt krav), och kartan still med tyst stil (mjukt krav, högst 12 s — körvyn
+  håller ibland kartan i lätt rörelse). Blir det inte stabilt märks bilden `ostabil` och räknas som **riggfel**, aldrig som SKILLNAD.
+* **Tidsfaktor:** `GOLDEN_TIDSFAKTOR` skalar alla väntetider (standard 1; 4 när `CI` är satt, dvs. i Actions). Lokalt tar en körning av ett läge ~9 min, i Actions ~50 min — ett steg som faller på en tidsgräns där är riggens fel.
+* **Ett omförsök per scenario** (`golden.mjs`): faller ett scenario görs det om en gång; stegen från det misslyckade försöket kastas. Faller det igen skrivs `<scenario>/FEL` med läget i sidan (`diag`: finns kartan,
+  antal navigeringar, krasch, konsolfel). `omforsok` i körningens JSON visar vilka scenarier som behövde ett andra försök.
+* **JAMFOR.txt** delar scenariofel i **riggfel** (föll i BÅDA varianterna i paret, eller bilden blev aldrig stilla — jämförs inte) och **ensidiga** (föll bara i ena varianten — kan vara en riktig skillnad, räknas som underkänt).
+  Godkänt = 0 SKILLNAD, 0 ensidiga, 0 riggfel (exit 0), annars exit 1. `abab.sh` skriver en delresultat-`JAMFOR.txt` efter varje klart par, så en avbruten körning (tidsgräns) ändå lämnar ett resultat.
+* Redigera aldrig `abab.sh` medan den kör (bash läser skriptet under körning).
+* Känd, normaliserad skillnad: lagren `huggare-*` flyttas av appen till toppen och läggs tillbaka först vid nästa styledata; deras plats i lagerordningen jämförs inte.
+
 ## Begränsningar (ärligt)
 
 * Programvaru-GL (SwiftShader): kartbilder ritas på hundratals ms. Siffror om prestanda (renderingar, långa tasks) är bara jämförbara FÖRE mot EFTER, aldrig mot en riktig dator.
