@@ -1,6 +1,7 @@
 // Klockans hela tillstånd. Servern bestämmer läget; klockan visar det och säger ärligt när något inte kommit fram.
 import Foundation
 import SwiftUI
+import WatchKit
 
 /// Ett tryck som inte kom fram (ingen täckning). Sparas, och skickas igen var 15:e sekund och när appen öppnas.
 enum Vantande: Codable, Equatable {
@@ -10,6 +11,9 @@ enum Vantande: Codable, Equatable {
 
 @MainActor
 final class Modell: ObservableObject {
+    /// EN modell för hela appen: Action-knappen (ActionKnapp.swift) kan starta appen och behöver samma vakt som skärmen.
+    static let delad = Modell()
+
     @Published private(set) var kopplad: Bool
     @Published private(set) var laget: Laget?
     @Published private(set) var vantande: Vantande?
@@ -207,6 +211,14 @@ final class Modell: ObservableObject {
     func borjaJobb(_ h: Handling) async {
         if h == .motorsag { vakt.starta(.motorsag) } else if h == .riskjobb { vakt.starta(.riskjobb) }
         await skicka(.svar(h))
+    }
+
+    /// Action-knappen: slår bara PÅ. Går vakten redan för Farligt jobb eller Motorsåg händer ingenting (aldrig av med knappen).
+    func actionKnapp() {
+        if vakt.igang, vakt.orsak == .riskjobb || vakt.orsak == .motorsag { return }
+        vakt.starta(.riskjobb)
+        WKInterfaceDevice.current().play(.start)
+        Task { await skicka(.svar(.riskjobb)) }
     }
 
     func klar() async {
