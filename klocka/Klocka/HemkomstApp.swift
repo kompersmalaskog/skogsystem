@@ -9,7 +9,7 @@ import CoreLocation
 @main
 struct HemkomstApp: App {
     @WKApplicationDelegateAdaptor(AppDelegat.self) private var delegat
-    @StateObject private var modell = Modell()
+    @StateObject private var modell = Modell.delad
     @Environment(\.scenePhase) private var fas
 
     var body: some Scene {
