@@ -135,6 +135,51 @@ jobs:
             cat "$U/KORNING.txt" 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Resultat i loggen (JAMFOR + scenariofel per steg)
+        if: always()
+        run: |
+          U="$GOLDEN_UT/körning"
+          echo "===== JAMFOR.txt ====="
+          cat "$U/JAMFOR.txt" 2>/dev/null || echo "(ingen JAMFOR.txt)"
+          echo "===== KORNING.txt ====="
+          cat "$U/KORNING.txt" 2>/dev/null || echo "(ingen KORNING.txt)"
+          echo "===== starter.log / kastade.log ====="
+          cat "$U/starter.log" 2>/dev/null || echo "(ingen starter.log)"
+          cat "$U/kastade.log" 2>/dev/null || echo "(ingen kastade.log)"
+          echo "===== Scenariofel per körning ====="
+          # JAMFOR.txt räknar bara scenariofel. Här skrivs varje steg ut som föll (namn/FEL) eller saknas i en körning
+          # men finns i någon annan körning av samma läge och inmatning, så man kan se om det föll i FÖRE, EFTER eller båda.
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const dir = path.join(process.argv[1], "par");
+            if (!fs.existsSync(dir)) { console.log("(inga par)"); process.exit(0); }
+            const kor = [];
+            for (const id of fs.readdirSync(dir).sort()) {
+              const m = /^(\d+)-(.+)$/.exec(id); if (!m) continue;
+              for (const v of ["fore", "efter"]) {
+                const f = path.join(dir, id, v + ".json"); if (!fs.existsSync(f)) continue;
+                const ses = fs.existsSync(path.join(dir, id, "session.txt")) ? fs.readFileSync(path.join(dir, id, "session.txt"), "utf8").trim() : "?";
+                kor.push({ par: m[1], nyckel: m[2], v, ses, k: JSON.parse(fs.readFileSync(f, "utf8")) });
+              }
+            }
+            const per = new Map();
+            for (const x of kor) { if (!per.has(x.nyckel)) per.set(x.nyckel, []); per.get(x.nyckel).push(x); }
+            let n = 0;
+            for (const [nyckel, alla] of [...per].sort()) {
+              const namn = new Set();
+              for (const x of alla) for (const s of x.k.steg) namn.add(s.namn.replace(/\/FEL$/, ""));
+              for (const sn of [...namn].sort()) {
+                for (const x of alla) {
+                  const s = x.k.steg.find((t) => t.namn === sn || t.namn === sn + "/FEL");
+                  if (s && !/\/FEL$/.test(s.namn) && !s.fel) continue;
+                  n++;
+                  console.log(`${nyckel}  par ${x.par}  ${x.v === "fore" ? "FÖRE " : "EFTER"}  steg ${sn}  ${s ? "föll: " + (s.fel || "") : "saknas i körningen"}`);
+                }
+              }
+              if (alla.some((x) => x.k.sidfel && x.k.sidfel.length)) console.log(`${nyckel}  sidfel i minst en körning: ` + JSON.stringify(alla.map((x) => (x.k.sidfel || []).length)));
+            }
+            console.log(n ? n + " scenariofel totalt" : "inga scenariofel");
+          ' "$U"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
