@@ -1,0 +1,216 @@
+// Scenarierna som golden.mjs kör. Ett scenario är en async-funktion (h, steg) → varje steg('namn') tar en ögonblicksbild.
+// Nya PR:er i uppdelningen av page.tsx lägger sina scenarier här (eller i egna filer under scenarier/ som importeras nedan).
+// Regler: ett scenario får inte bero på att ett annat körts före; ett scenario som inte hittar sin knapp loggar felet och
+// fortsätter (samma fel FÖRE och EFTER = lika). Ingen tidsstyrd gissning: vänta på ett villkor (lugn/finns), inte "tills det borde vara klart".
+import * as R from './rigg.mjs';
+
+const TESTLAGE = (h) => h.lage === 'maskin' || h.lage === 'skordare';
+const GPSLAGE = (h) => h.lage === 'enhetsk' || h.lage === 'enhetsko';
+
+// Punkter inne i traktgränsen (hyttspår 2026-12-04, skördare) — GPS-lägena kör längs dem.
+export const GPS_VAG = [
+  [56.30138, 14.473077], [56.301554, 14.473032], [56.301771, 14.473322], [56.302097, 14.473901], [56.302209, 14.474492], [56.301935, 14.474322],
+];
+
+/** Första symbolen i markers-source av en given typ (eller vilken som helst) → [lng, lat]. */
+async function symbol(h, typer) {
+  return h.page.evaluate((t) => {
+    const f = window.__gm().getStyle().sources['markers-source']?.data?.features || [];
+    const val = f.find((x) => x.geometry.type === 'Point' && t.includes(x.properties?.type)) || f.find((x) => x.geometry.type === 'Point');
+    return val ? val.geometry.coordinates : null;
+  }, typer);
+}
+
+/** Stänger det som kan stå öppet, med appens egna stängknappar (Escape stänger inte kort och paneler). */
+async function stangAllt(h) {
+  const kvar = ['plus-bakgrund', 'plus-alla-panel', 'plus-panel-docka', 'marker-kort', 'objekt-info'];
+  const nagotKvar = async () => { for (const id of kvar) if (await R.finns(h, `[data-testid="${id}"]`)) return true; return false; };
+  // Stäng, vänta in utgångsanimationerna och kontrollera: ett tryck kan falla på en animation eller på ett kort som precis öppnades
+  for (let varv = 0; varv < 3; varv++) {
+    for (const sel of ['[data-testid="kartkort-stang"]', '[data-testid="info-stang"]', '[data-testid="plus-alla-stang"]', 'button[aria-label="Stäng meny"]']) {
+      // Knappen kan försvinna (utgångsanimation) mellan kontrollen och trycket: ett uteblivet tryck är då inget fel
+      for (let i = 0; i < 3 && (await R.finns(h, sel)); i++) { await R.tryckSel(h, sel, { timeout: R.T(1500) }).catch(() => {}); await R.sov(700); }
+    }
+    await h.page.keyboard.press('Escape');
+    const t0 = Date.now();
+    while (Date.now() - t0 < R.T(5000) && (await nagotKvar())) await R.sov(250);
+    if (!(await nagotKvar())) return;
+  }
+}
+
+/** Väntar (högst ms) tills något av väljarna syns; returnerar vilken. */
+async function vantaNagon(h, sels, ms = 6000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < R.T(ms)) { for (const s of sels) if (await R.finns(h, s)) return s; await R.sov(250); }
+  return null;
+}
+
+/** Trycker på `sel` tills något av de förväntade elementen syns (ett tryck kan falla på en animation eller en dold knapp). Högst 4 försök; kastar inte. */
+async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 6000 } = {}) {
+  const lista = Array.isArray(forvantat) ? forvantat : [forvantat];
+  for (let i = 0; i < forsok; i++) {
+    if (await vantaNagon(h, lista, 250)) return true;
+    await R.tryckSel(h, sel, { timeout: R.T(10000) }).catch(() => {});
+    if (await vantaNagon(h, lista, ms)) return true;
+  }
+  return false;
+}
+
+
+/**
+ * "Hela trakten" öppnar sig av sig själv i körvyn när föraren inte läst den (appens egen regel), men NÄR beror på hur snabbt trakt-, kommentar- och
+ * riskdata hunnit läsas — på en långsam körare kom den före ögonblicksbilden i den ena varianten och efter i den andra (enhetsko-touch, 2026-12-23).
+ * Riggen avgör därför tillståndet själv: vänta in att överblicken öppnats (högst `ms`), läs den med "Börja köra" och stäng — och vänta sedan ut en
+ * eventuell ny öppning (kvittot är nycklat på innehållet, som kan ändras när data läses klart) tills överblicken varit borta `lugnMs` i sträck.
+ */
+async function hanteraOversikt(h, { ms = 25000, lugnMs = 6000 } = {}) {
+  const t0 = Date.now();
+  let sistaStangd = 0;
+  while (Date.now() - t0 < R.T(ms)) {
+    if (await R.finns(h, '[data-testid="oversikt-rulla"]')) {
+      if (await R.finns(h, '[data-testid="oversikt-last"]')) await R.tryckSel(h, '[data-testid="oversikt-last"]', { timeout: R.T(1500) }).catch(() => {});
+      else await R.tryckSel(h, '[data-testid="info-stang"]', { timeout: R.T(1500) }).catch(() => {});
+      await R.sov(R.T(1200));
+      sistaStangd = Date.now();
+      continue;
+    }
+    if (sistaStangd && Date.now() - sistaStangd > R.T(lugnMs)) return true;
+    await R.sov(250);
+  }
+  return !!sistaStangd;
+}
+
+/** Överblickens innehåll växer medan trakt-, kommentar- och riskdata läses: vänta tills dess text och höjd stått stilla `lugnMs` i sträck (högst `ms`). */
+async function vantaOversiktStilla(h, { ms = 20000, lugnMs = 3000 } = {}) {
+  const t0 = Date.now();
+  let sist = null, sedan = Date.now();
+  while (Date.now() - t0 < R.T(ms)) {
+    const nu = await h.page.evaluate(() => { const e = document.querySelector('[data-testid="oversikt-rulla"]'); return e ? `${e.innerText.length}:${e.scrollHeight}` : 'ingen'; }).catch(() => 'fel');
+    if (nu !== sist) { sist = nu; sedan = Date.now(); } else if (Date.now() - sedan >= R.T(lugnMs)) return;
+    await R.sov(500);
+  }
+}
+
+/**
+ * Larmplatsens rad i överblicken visar "100 m fågelväg" bara medan positionen är färsk (≤ 2 min) — en rad mer, 16 px förskjutning av allt under.
+ * På en långsam körare gick fixens ålder över gränsen vid olika steg i de två varianterna. En ny fix 1 m bort (en fix på exakt samma plats räknas
+ * som dubblett) strax före ögonblicksbilden gör tillståndet detsamma; sedan väntar vi in raden.
+ */
+async function friskPosition(h) {
+  if (!GPSLAGE(h)) return;
+  const [la, ln] = GPS_VAG[0];
+  h.friskN = (h.friskN || 0) + 1;
+  const d = (h.friskN % 2 ? 1 : -1) * 0.00001;
+  await R.gps(h, la + d, ln);
+  await R.gpsFram(h, la + d, ln, 6000, 8);
+  await h.page.waitForFunction(() => /fågelväg/.test(document.querySelector('[data-testid="oversikt-larm-rad"]')?.innerText || ''), null, { timeout: R.T(6000) }).catch(() => {});
+}
+
+/** Väntar tills startsekvensen i körvyn (svart täcke, flygning) är klar. */
+async function startFardig(h) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < R.T(25000) && (await R.finns(h, '[data-testid="svart-innehall"]'))) await R.sov(300);
+  await R.lugn(h, 1500);
+}
+
+export const SCENARIER = {
+  /** Sidan öppnad, startsekvensen färdig. */
+  async start(h, steg) {
+    await startFardig(h);
+    // GPS-lägena frågar "Börja avverka här?" när maskinen står i ett objekt — vänta in kortet så att "start" alltid tas med kortet uppe
+    if (GPSLAGE(h)) { await vantaNagon(h, ['button:has-text("Ja")'], 25000); await vantaOversiktStilla(h); await friskPosition(h); await R.lugn(h, 1500); }
+    await steg('start');
+    if (GPSLAGE(h) && (await R.finns(h, 'button:has-text("Ja")'))) {
+      await R.tryckSel(h, 'button:has-text("Ja")');
+      await startFardig(h);
+      // kameran flyger till maskinen (zoom 17,5): ta bilden först när flygningen är klar
+      await h.page.waitForFunction(() => { const m = window.__gm && window.__gm(); return m && m.getZoom() >= 17; }, null, { timeout: R.T(25000) }).catch(() => {});
+      await R.lugn(h, 1500);
+      await hanteraOversikt(h);
+      await R.lugn(h, 1500);
+      await steg('start-bekraftad');
+    }
+  },
+
+  /** Plusknappen: dockan eller panelen, flikarna Rita & mät och Lager, sedan stängt. */
+  async plus(h, steg) {
+    await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+    await R.lugn(h, 900);
+    await steg('plus-oppen');
+    // Telefon/maskin: dockan med "Alla" först; dator ≥ 900 px: panelen öppnas direkt. Vänta in det ena så att grenen inte avgörs av ett ögonblick.
+    const vag = await vantaNagon(h, ['text="Alla"', '[data-testid="plus-alla-panel"]']);
+    if (vag === 'text="Alla"') { await R.tryckText(h, 'Alla'); await R.lugn(h, 900); await steg('plus-alla'); }
+    else if (vag) await steg('plus-alla');
+    for (const flik of ['Rita & mät', 'Lager']) {
+      if (await R.finns(h, `text="${flik}"`)) { await R.tryckText(h, flik); await R.lugn(h, 900); await steg('plus-' + flik.toLowerCase().replace(/[^a-zåäö]+/g, '-')); }
+    }
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    await steg('plus-stangd');
+  },
+
+  /** Tryck på en symbol → markeringskortet, sedan bort. */
+  async symboltryck(h, steg) {
+    const s = await symbol(h, ['culturemonument', 'eternitytree', 'warning', 'note']);
+    if (!s) { await steg('ingen-symbol'); return; }
+    await h.page.evaluate(([a, b]) => window.__gm().jumpTo({ center: [a, b], zoom: 17.2 }), s);
+    await R.lugn(h, 1500);
+    await R.tryckPaKarta(h, s[0], s[1]);
+    await vantaNagon(h, ['[data-testid="marker-kort"]', '[data-testid="kartkort-stang"]'], 6000);
+    await R.lugn(h, 1200);
+    await steg('symbol-kort');
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    await steg('symbol-stangd');
+  },
+
+  /** Objektinfon (ⓘ) öppnas och stängs. */
+  async info(h, steg) {
+    // ⓘ-knappen göms medan ett kort eller en panel är öppen och kan ligga under en sen notis: stäng allt och försök igen
+    let ok = false;
+    for (let f = 0; f < 4 && !ok; f++) {
+      await stangAllt(h);
+      await R.lugn(h, 600);
+      if (await R.finns(h, '[data-testid="objektinfo-knapp"]')) ok = true; else await R.sov(2000);
+    }
+    // Larmplatsens rad visar "100 m fågelväg" bara när positionen är färsk (≤ 2 min): på en långsam körare var den äldre än så i ena varianten och inte i andra
+    // (en rad mer = 16 px förskjutning av allt under). En ny fix på samma plats strax före gör tillståndet detsamma.
+    await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]');
+    await friskPosition(h);
+    await R.lugn(h, 1500);
+    await steg('info-oppen');
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    await steg('info-stangd');
+  },
+
+  /** Dra kartan, zooma med hjulet/nyp, Centrera. */
+  async panorera(h, steg) {
+    const c = await h.page.evaluate(() => { const r = window.__gm().getContainer().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await R.dra(h, c.x, c.y, c.x - 120, c.y + 60);
+    await R.lugn(h, 900);
+    await steg('dragen');
+    if (h.inmatning === 'mus') { await h.page.mouse.move(c.x, c.y); await h.page.mouse.wheel(0, -300); } else await h.page.evaluate(() => window.__gm().zoomTo(window.__gm().getZoom() + 1, { duration: 0 }));
+    await R.lugn(h, 900);
+    await steg('zoomad');
+    if (await R.finns(h, '[data-testid="centrera-knapp"], button[aria-label="Centrera på min position"]')) {
+      await R.tryckSel(h, '[data-testid="centrera-knapp"], button[aria-label="Centrera på min position"]');
+      await R.sov(1500);
+      await R.lugn(h, 1500);
+      await steg('centrerad');
+    }
+  },
+
+  /** Maskinens position: riktig geolocation (GPS-lägena) eller "Flytta mig hit" (testlägena). */
+  async position(h, steg) {
+    if (GPSLAGE(h)) {
+      for (let i = 0; i < GPS_VAG.length; i++) { await R.gps(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.gpsFram(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.lugn(h, 900); if (i % 2 === 1) await steg('gps-' + (i + 1)); }
+      await steg('gps-klar');
+    } else if (TESTLAGE(h) && (await R.finns(h, '[data-testid="test-flytta-mig"]'))) {
+      await R.tryckSel(h, '[data-testid="test-flytta-mig"]');
+      for (let i = 1; i < GPS_VAG.length; i += 2) { await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await steg('flytt-' + i); }
+    } else await steg('ingen-position');
+  },
+};
+
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position'];
