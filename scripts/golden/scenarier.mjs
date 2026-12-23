@@ -211,6 +211,56 @@ export const SCENARIER = {
       for (let i = 1; i < GPS_VAG.length; i += 2) { await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await steg('flytt-' + i); }
     } else await steg('ingen-position');
   },
+
+  /**
+   * Rita/Mät (steg 4J): + › Alla › Rita & mät › Mät sträcka → tre punkter → ↩ → Klar → Avbryt, sedan Mät yta stängd på första punkten och "ett läge i taget"
+   * (Mät sträcka under pågående Mät yta). Varje steg tar en ögonblicksbild av figurraden (figur-list) och mätlagret (measure-source) — det är det 4J flyttar.
+   */
+  async mat(h, steg) {
+    const oppnaMat = async (namn) => {
+      await stangAllt(h);
+      await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+      await R.lugn(h, 900);
+      const vag = await vantaNagon(h, ['text="Alla"', '[data-testid="plus-alla-panel"]']);
+      if (vag === 'text="Alla"') { await R.tryckText(h, 'Alla'); await R.lugn(h, 900); }
+      if (await R.finns(h, 'text="Rita & mät"')) { await R.tryckText(h, 'Rita & mät'); await R.lugn(h, 700); }
+      await R.tryckText(h, namn, { timeout: R.T(8000) }).catch(() => {});
+      await vantaNagon(h, ['[data-testid="figur-list"]'], 8000);
+      await R.lugn(h, 1200);
+    };
+    const mitt = async () => h.page.evaluate(() => { const c = window.__gm().getCenter(); return [c.lng, c.lat]; });
+    const punkt = async (dx, dy) => { const [lng, lat] = await mitt(); await R.tryckPaKarta(h, lng + dx, lat + dy); await R.lugn(h, 900); };
+
+    await oppnaMat('Mät sträcka');
+    await steg('mat-start');
+    await punkt(0.0004, 0.0002); await punkt(0.0009, -0.0001); await punkt(0.0013, 0.0003);
+    await steg('mat-3-punkter');
+    if (await R.finns(h, '[data-testid="figur-angra"]')) { await R.tryckSel(h, '[data-testid="figur-angra"]'); await R.lugn(h, 900); }
+    await steg('mat-angrad');
+    await punkt(0.0013, 0.0003);
+    if (await R.finns(h, '[data-testid="figur-klar"]')) { await R.tryckSel(h, '[data-testid="figur-klar"]'); await R.lugn(h, 900); }
+    await steg('mat-klar');
+    if (await R.finns(h, '[data-testid="figur-angra"]')) { await R.tryckSel(h, '[data-testid="figur-angra"]'); await R.lugn(h, 900); }
+    await steg('mat-oppnad-igen');
+    if (await R.finns(h, '[data-testid="figur-kasta"]')) { await R.tryckSel(h, '[data-testid="figur-kasta"]'); await R.lugn(h, 900); }
+    await steg('mat-avbruten');
+
+    await oppnaMat('Mät yta');
+    // tre hörn, samma mitt som ovan; ett tryck på första hörnet stänger och låser ytan
+    const [lng0, lat0] = await mitt();
+    const hornen = [[0.0004, 0.0004], [0.0010, 0.0004], [0.0007, -0.0003]];
+    for (const [dx, dy] of hornen) { await R.tryckPaKarta(h, lng0 + dx, lat0 + dy); await R.lugn(h, 900); }
+    await steg('yta-3-hornen');
+    await R.tryckPaKarta(h, lng0 + hornen[0][0], lat0 + hornen[0][1]); await R.lugn(h, 1200);
+    await steg('yta-stangd');
+
+    // ETT LÄGE I TAGET: Mät sträcka under pågående mätning startar om figuren med tom mätning
+    if (await R.finns(h, '[data-testid="figur-angra"]')) { await R.tryckSel(h, '[data-testid="figur-angra"]'); await R.lugn(h, 900); }
+    await oppnaMat('Mät sträcka');
+    await steg('mat-byte');
+    if (await R.finns(h, '[data-testid="figur-kasta"]')) { await R.tryckSel(h, '[data-testid="figur-kasta"]'); await R.lugn(h, 900); }
+    await steg('mat-avslutad');
+  },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat'];
