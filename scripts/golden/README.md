@@ -122,6 +122,16 @@ I `scenarier.mjs`: en `async (h, steg) => { … await steg('namn'); }` i `SCENAR
 * Redigera aldrig `abab.sh` medan den kör (bash läser skriptet under körning).
 * Känd, normaliserad skillnad: lagren `huggare-*` flyttas av appen till toppen och läggs tillbaka först vid nästa styledata; deras plats i lagerordningen jämförs inte.
 
+## Kända brusställen (2026-12-23) — räknas inte som skillnad
+
+Mätt i Actions med FÖRE = EFTER-kod (prov5–prov10, riggen på `cefd0e8e`): alla tio lägen×inmatningar utom två av GPS-körningarna blev godkända (se PR-kommentaren). Kvarvarande, kända och **riggens timing, aldrig appkod**:
+
+* **enhetsk (mus):** hela körningen, skrivningar: `POST kommentar_sett_forare` finns i ena varianten men inte i den andra. Appen skriver "sett" för Vidas direktiv när kortet/överblicken hunnit läsas klart — när det sker beror på hur snabbt data lästs (långsam körare). Samma typ föll tidigare i enhetsko-touch.
+* **enhetsk (touch):** steget `info/info-oppen`, DOM: kommentarsektionen i ⓘ-kortet (`kartkort-kommentar-*`) ligger 16 px högre eller lägre — en rad ovanför (larmplatsens avstånd, "fågelväg", visas bara medan positionen är färsk, ≤ 2 min) finns i ena varianten och inte i andra. `friskPosition` minskar men tar inte bort det på en långsam körare.
+* enhetsk/enhetsko ger också enstaka **brus** i `start/start` och `info/info-oppen` (skiljer redan mellan två FÖRE-körningar).
+
+**Regel för resten av steg 4:** en SKILLNAD räknas som riktig först om den syns i **båda** paren (och inte är ett av stegen ovan). En SKILLNAD i bara ett par, eller i ett steg som står här, är brus. Kör golden bara i de lägen en flytt rör.
+
 ## Begränsningar (ärligt)
 
 * Programvaru-GL (SwiftShader): kartbilder ritas på hundratals ms. Siffror om prestanda (renderingar, långa tasks) är bara jämförbara FÖRE mot EFTER, aldrig mot en riktig dator.
