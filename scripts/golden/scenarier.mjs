@@ -158,7 +158,11 @@ export const SCENARIER = {
       await R.lugn(h, 600);
       if (await R.finns(h, '[data-testid="objektinfo-knapp"]')) ok = true; else await R.sov(2000);
     }
+    // Larmplatsens rad visar "100 m fågelväg" bara när positionen är färsk (≤ 2 min): på en långsam körare var den äldre än så i ena varianten och inte i andra
+    // (en rad mer = 16 px förskjutning av allt under). En ny fix på samma plats strax före gör tillståndet detsamma.
+    if (GPSLAGE(h)) { await R.gps(h, GPS_VAG[0][0], GPS_VAG[0][1]); await R.gpsFram(h, GPS_VAG[0][0], GPS_VAG[0][1]); }
     await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]');
+    if (GPSLAGE(h)) await h.page.waitForFunction(() => /fågelväg/.test(document.querySelector('[data-testid="oversikt-larm-rad"]')?.innerText || ''), null, { timeout: R.T(8000) }).catch(() => {});
     await R.lugn(h, 1500);
     await steg('info-oppen');
     await stangAllt(h);
