@@ -27,6 +27,9 @@ for (const namn of lista) {
   // så en körning aldrig har dubbla steg. Misslyckas även omförsöket skrivs `namn/FEL` med diagnos (läget i sidan när det föll).
   const fore = steg.length;
   let fel1 = null;
+  // Omförsöket måste börja från samma läge som första försöket: ett scenario som flyttat/zoomat kartan innan det föll (panorera: drag + hjulzoom)
+  // gav annars ett annat slutläge i den variant som råkade få ett omförsök (zoom 17,6 mot 17,2) — ett riggfel, inte en skillnad i appen.
+  const kam0 = await h.page.evaluate(() => { try { const m = window.__gm(); const c = m.getCenter(); return { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }; } catch { return null; } }).catch(() => null);
   try { await f(h, tagna); } catch (e) { fel1 = e; }
   if (fel1) {
     const d1 = await R.diagnos(h);
@@ -34,6 +37,8 @@ for (const namn of lista) {
     steg.length = fore;
     await h.page.keyboard.press('Escape').catch(() => {});
     await R.sov(R.T(1500));
+    if (kam0) await h.page.evaluate((k) => { try { window.__gm().jumpTo(k); } catch {} }, kam0).catch(() => {});
+    await R.lugn(h, 1500);
     try { await f(h, tagna); omforsok.push(namn); for (const b of steg.slice(fore)) b.forsok = 2; }
     catch (e) {
       const d2 = await R.diagnos(h);

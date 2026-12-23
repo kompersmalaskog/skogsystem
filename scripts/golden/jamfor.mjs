@@ -44,7 +44,7 @@ const GPS_LAGEN = new Set(['enhetsk', 'enhetsko']);
 const POSITIONSKALLOR = new Set(['gps-position', 'maskin-source', 'gps-radie-source', 'markers-source', 'kommentar-fri-source', 'skotar-hogomrade-source']);
 // GPS-lägen: om skotarlägets nedre kort (målbild vid första lasset / Lossa-knappen / larmplatskontrollen) finns i en bild beror på vilken fix som hunnit landa i avläggets zon — samma kod ger båda utfallen
 const GPS_TIDSKORT = /^(avlagg-forsta-lasset|larm-malbild|skotar-nedre-rad|lossa-knapp|larm-kontroll)/;
-const TRANSIENTA_DOM = new Set(['autospar-fel', 'gps-saknas', 'info-brandrisk-kort', 'info-brandrisk', 'info-brandrisk-text', 'markeringar-saknas-rad']);
+const TRANSIENTA_DOM = new Set(['autospar-fel', 'gps-saknas', 'info-brandrisk-kort', 'info-brandrisk', 'info-brandrisk-text', 'markeringar-saknas-rad', 'synk-vantar']);
 const ASYNKRONA_LS = [/^nod_v1$/, /^kart_nedladdad_v1$/, /^markering_synk_logg_v1$/, /^instruktion_sett_v1:/, /^trakt_oversikt_sett_v1:/];
 
 // Lager vars filter, synlighet och ikonstorlek sätts av körvyns och skotarlägets effekter (useKorvyIkonerOchWhitelist — whitelisten som sätter visibility none —, useAvlaggKarta) EN gång vid start:
@@ -90,7 +90,7 @@ function celler(steg, lage) {
   for (const [id, v] of Object.entries(steg.lager || {})) c['lager:' + id] = gps && id === 'gps-radie-line' ? '<positionsberoende>' : lagerCell(id, v);
   for (const [id, v] of Object.entries(steg.kallor || {})) c['kalla:' + id] = JSON.stringify(gps && POSITIONSKALLOR.has(id) ? { n: v.n } : v);
   // avståndet på fastighetsgränskortet ("Fastighetsgräns 5 m") följer positionen och därmed fixens exakta tidpunkt
-  c.dom = JSON.stringify((steg.dom || []).filter((d) => !TRANSIENTA_DOM.has(d.id) && !(gps && GPS_TIDSKORT.test(d.id))).map((d) => `${d.id}|${d.tag}|${/^fastighetsgrans-/.test(d.id) ? d.t.replace(/\d+ m/g, '<n> m') : d.t}|${/^(avlagg-forsta-lasset|larm-malbild|skotar-nedre-rad|lossa-knapp)/.test(d.id) ? '' : `${d.x},${d.y},${d.w},${d.h}`}`).sort());
+  c.dom = JSON.stringify((steg.dom || []).filter((d) => !TRANSIENTA_DOM.has(d.id) && !(!d.id && /^Försök igen$/.test(d.t)) && !(gps && GPS_TIDSKORT.test(d.id))).map((d) => `${d.id}|${d.tag}|${/^fastighetsgrans-/.test(d.id) ? d.t.replace(/\d+ m/g, '<n> m') : d.t}|${/^(avlagg-forsta-lasset|larm-malbild|skotar-nedre-rad|lossa-knapp)/.test(d.id) ? '' : `${d.x},${d.y},${d.w},${d.h}`}`).sort());
   c.ls = JSON.stringify(Object.keys(steg.ls || {}).filter((n) => !ASYNKRONA_LS.some((r) => r.test(n))).sort());
   if (steg.fel) c.fel = steg.fel;
   return c;
@@ -101,6 +101,18 @@ function skrivningarKorning(k) {
   const s = new Set();
   for (const st of k.steg) for (const w of st.skriv || []) if (w.p !== 'fart_logg') s.add(`${w.m} ${w.p}`);
   return JSON.stringify([...s].sort());
+}
+
+
+/** För dom-celler (JSON-listor): vilka element finns bara i EFTER/FÖRE (så en SKILLNAD i en jobblogg går att läsa utan artefakten). */
+function skillnadsDetalj(cn, fv, ev) {
+  if (cn !== 'dom') return '';
+  try {
+    const f = JSON.parse(fv), e = JSON.parse(ev);
+    const fs_ = new Set(f), es = new Set(e);
+    const bara = (a, b) => a.filter((x) => !b.has(x)).map((x) => String(x).slice(0, 200));
+    return `\n              bara i EFTER: ${JSON.stringify(bara(e, fs_).slice(0, 6))}\n              bara i FÖRE : ${JSON.stringify(bara(f, es).slice(0, 6))}`;
+  } catch { return ''; }
 }
 
 // --- läs in: varje körning = { variant, par, session, k }
@@ -168,7 +180,7 @@ for (const [nyckel, alla] of [...grupper].sort()) {
         if (ev === fv) continue;
         const iSession = new Set(Fok.filter((x) => x.session === p.efter.session).map((x) => stegIn(x, sn)[cn] ?? '<saknas>'));
         if (iSession.has(ev)) continue; // EFTER visar ett värde som FÖRE också visar i samma session = brus (räknat ovan)
-        skill++; rader.push(`   SKILLNAD ${sn} :: ${cn}  (par ${p.efter.par}, session ${p.efter.session})\n              EFTER: ${String(ev).slice(0, 160)}\n              FÖRE : ${String(fv).slice(0, 160)}${iSession.size > 1 ? '\n              (FÖRE i samma session: ' + [...iSession].map((x) => String(x).slice(0, 80)).join(' | ') + ')' : ''}`);
+        skill++; rader.push(`   SKILLNAD ${sn} :: ${cn}  (par ${p.efter.par}, session ${p.efter.session})\n              EFTER: ${String(ev).slice(0, 160)}\n              FÖRE : ${String(fv).slice(0, 160)}${skillnadsDetalj(cn, fv, ev)}${iSession.size > 1 ? '\n              (FÖRE i samma session: ' + [...iSession].map((x) => String(x).slice(0, 80)).join(' | ') + ')' : ''}`);
         break;
       }
     }
