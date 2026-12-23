@@ -56,6 +56,41 @@ async function tryckTills(h, sel, forvantat, { forsok = 4, ms = 6000 } = {}) {
   return false;
 }
 
+
+/**
+ * "Hela trakten" öppnar sig av sig själv i körvyn när föraren inte läst den (appens egen regel), men NÄR beror på hur snabbt trakt-, kommentar- och
+ * riskdata hunnit läsas — på en långsam körare kom den före ögonblicksbilden i den ena varianten och efter i den andra (enhetsko-touch, 2026-12-23).
+ * Riggen avgör därför tillståndet själv: vänta in att överblicken öppnats (högst `ms`), läs den med "Börja köra" och stäng — och vänta sedan ut en
+ * eventuell ny öppning (kvittot är nycklat på innehållet, som kan ändras när data läses klart) tills överblicken varit borta `lugnMs` i sträck.
+ */
+async function hanteraOversikt(h, { ms = 25000, lugnMs = 6000 } = {}) {
+  const t0 = Date.now();
+  let sistaStangd = 0;
+  while (Date.now() - t0 < R.T(ms)) {
+    if (await R.finns(h, '[data-testid="oversikt-rulla"]')) {
+      if (await R.finns(h, '[data-testid="oversikt-last"]')) await R.tryckSel(h, '[data-testid="oversikt-last"]', { timeout: R.T(1500) }).catch(() => {});
+      else await R.tryckSel(h, '[data-testid="info-stang"]', { timeout: R.T(1500) }).catch(() => {});
+      await R.sov(R.T(1200));
+      sistaStangd = Date.now();
+      continue;
+    }
+    if (sistaStangd && Date.now() - sistaStangd > R.T(lugnMs)) return true;
+    await R.sov(250);
+  }
+  return !!sistaStangd;
+}
+
+/** Överblickens innehåll växer medan trakt-, kommentar- och riskdata läses: vänta tills dess text och höjd stått stilla `lugnMs` i sträck (högst `ms`). */
+async function vantaOversiktStilla(h, { ms = 20000, lugnMs = 3000 } = {}) {
+  const t0 = Date.now();
+  let sist = null, sedan = Date.now();
+  while (Date.now() - t0 < R.T(ms)) {
+    const nu = await h.page.evaluate(() => { const e = document.querySelector('[data-testid="oversikt-rulla"]'); return e ? `${e.innerText.length}:${e.scrollHeight}` : 'ingen'; }).catch(() => 'fel');
+    if (nu !== sist) { sist = nu; sedan = Date.now(); } else if (Date.now() - sedan >= R.T(lugnMs)) return;
+    await R.sov(500);
+  }
+}
+
 /** Väntar tills startsekvensen i körvyn (svart täcke, flygning) är klar. */
 async function startFardig(h) {
   const t0 = Date.now();
@@ -68,13 +103,15 @@ export const SCENARIER = {
   async start(h, steg) {
     await startFardig(h);
     // GPS-lägena frågar "Börja avverka här?" när maskinen står i ett objekt — vänta in kortet så att "start" alltid tas med kortet uppe
-    if (GPSLAGE(h)) await vantaNagon(h, ['button:has-text("Ja")'], 25000);
+    if (GPSLAGE(h)) { await vantaNagon(h, ['button:has-text("Ja")'], 25000); await vantaOversiktStilla(h); await R.lugn(h, 1500); }
     await steg('start');
     if (GPSLAGE(h) && (await R.finns(h, 'button:has-text("Ja")'))) {
       await R.tryckSel(h, 'button:has-text("Ja")');
       await startFardig(h);
       // kameran flyger till maskinen (zoom 17,5): ta bilden först när flygningen är klar
       await h.page.waitForFunction(() => { const m = window.__gm && window.__gm(); return m && m.getZoom() >= 17; }, null, { timeout: R.T(25000) }).catch(() => {});
+      await R.lugn(h, 1500);
+      await hanteraOversikt(h);
       await R.lugn(h, 1500);
       await steg('start-bekraftad');
     }
