@@ -22,7 +22,7 @@ const omforsok = [];
 for (const namn of lista) {
   const f = SCENARIER[namn];
   if (!f) { console.error('okänt scenario', namn); continue; }
-  const tagna = async (s) => { const t = Date.now(); const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; steg.push(b); };
+  const tagna = async (s) => { const t = Date.now(); const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; steg.push(b); if (process.env.GOLDEN_LOGG) console.error(`   ${Math.round((Date.now() - t0) / 1000)} s  ${namn}/${s}`); };
   // Ett omförsök per scenario: ett steg som faller på en tidsgräns (långsam körare) görs om en gång; stegen från det misslyckade försöket kastas,
   // så en körning aldrig har dubbla steg. Misslyckas även omförsöket skrivs `namn/FEL` med diagnos (läget i sidan när det föll).
   const fore = steg.length;
