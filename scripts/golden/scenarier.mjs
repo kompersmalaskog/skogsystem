@@ -91,6 +91,21 @@ async function vantaOversiktStilla(h, { ms = 20000, lugnMs = 3000 } = {}) {
   }
 }
 
+/**
+ * Larmplatsens rad i överblicken visar "100 m fågelväg" bara medan positionen är färsk (≤ 2 min) — en rad mer, 16 px förskjutning av allt under.
+ * På en långsam körare gick fixens ålder över gränsen vid olika steg i de två varianterna. En ny fix 1 m bort (en fix på exakt samma plats räknas
+ * som dubblett) strax före ögonblicksbilden gör tillståndet detsamma; sedan väntar vi in raden.
+ */
+async function friskPosition(h) {
+  if (!GPSLAGE(h)) return;
+  const [la, ln] = GPS_VAG[0];
+  h.friskN = (h.friskN || 0) + 1;
+  const d = (h.friskN % 2 ? 1 : -1) * 0.00001;
+  await R.gps(h, la + d, ln);
+  await R.gpsFram(h, la + d, ln, 6000, 8);
+  await h.page.waitForFunction(() => /fågelväg/.test(document.querySelector('[data-testid="oversikt-larm-rad"]')?.innerText || ''), null, { timeout: R.T(6000) }).catch(() => {});
+}
+
 /** Väntar tills startsekvensen i körvyn (svart täcke, flygning) är klar. */
 async function startFardig(h) {
   const t0 = Date.now();
@@ -103,7 +118,7 @@ export const SCENARIER = {
   async start(h, steg) {
     await startFardig(h);
     // GPS-lägena frågar "Börja avverka här?" när maskinen står i ett objekt — vänta in kortet så att "start" alltid tas med kortet uppe
-    if (GPSLAGE(h)) { await vantaNagon(h, ['button:has-text("Ja")'], 25000); await vantaOversiktStilla(h); await R.lugn(h, 1500); }
+    if (GPSLAGE(h)) { await vantaNagon(h, ['button:has-text("Ja")'], 25000); await vantaOversiktStilla(h); await friskPosition(h); await R.lugn(h, 1500); }
     await steg('start');
     if (GPSLAGE(h) && (await R.finns(h, 'button:has-text("Ja")'))) {
       await R.tryckSel(h, 'button:has-text("Ja")');
@@ -160,9 +175,8 @@ export const SCENARIER = {
     }
     // Larmplatsens rad visar "100 m fågelväg" bara när positionen är färsk (≤ 2 min): på en långsam körare var den äldre än så i ena varianten och inte i andra
     // (en rad mer = 16 px förskjutning av allt under). En ny fix på samma plats strax före gör tillståndet detsamma.
-    if (GPSLAGE(h)) { await R.gps(h, GPS_VAG[0][0], GPS_VAG[0][1]); await R.gpsFram(h, GPS_VAG[0][0], GPS_VAG[0][1]); }
     await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]');
-    if (GPSLAGE(h)) await h.page.waitForFunction(() => /fågelväg/.test(document.querySelector('[data-testid="oversikt-larm-rad"]')?.innerText || ''), null, { timeout: R.T(8000) }).catch(() => {});
+    await friskPosition(h);
     await R.lugn(h, 1500);
     await steg('info-oppen');
     await stangAllt(h);
