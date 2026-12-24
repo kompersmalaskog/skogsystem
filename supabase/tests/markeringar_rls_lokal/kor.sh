@@ -1,12 +1,12 @@
 #!/bin/sh
-# Provar migrationen 20261224090000_markeringar_kraver_medarbetarrad mot en TOM lokal Postgres med riktiga roller och RLS (körs två gånger: går att köra om),
+# Provar migrationen 20261224072630_markeringar_kraver_medarbetarrad mot en TOM lokal Postgres med riktiga roller och RLS (körs två gånger: går att köra om),
 # sedan mutanter som alla ska få testet att FALLA.
 #   pg_ctlcluster 16 main start
 #   sh supabase/tests/markeringar_rls_lokal/kor.sh
 set -e
 D=$(cd "$(dirname "$0")" && pwd)
 MIGDIR="$D/../../migrations"
-NY=20261224090000_markeringar_kraver_medarbetarrad
+NY=20261224072630_markeringar_kraver_medarbetarrad
 NYFIL="${NYFIL:-$MIGDIR/$NY.sql}"
 DB=t_mark_rls
 PSQL="psql -X -v ON_ERROR_STOP=1 -q -t -A -d $DB -f -"
