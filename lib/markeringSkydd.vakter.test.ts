@@ -2,11 +2,12 @@
 // (markeringSkydd*.test.ts, markeringSynkKo.radera.test.ts, SQL-testet); här låses att sidan faktiskt går genom dem — ingen raderingsväg förbi frågan, ingen utsättning förbi dubbeltrycksskyddet.
 import { join } from 'node:path';
 import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
+import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const fil = (p: string) => readFileSync(p, 'utf8');
-const sida = fil('app/planering/page.tsx');
+const sida = fil('app/planering/page.tsx') + '\n' + MARKERING_HANTERING_KALLA;
 
 describe('dubbeltryck', () => {
   it('placeraSymbol (EN väg för all symbolplacering) kollar dubblett FÖRE den skapar markeringen, och visar kvittot med Ångra på den som redan sattes', () => {
@@ -64,7 +65,7 @@ describe('ingen kommentar blir föräldralös: alla raderingsvägar för en symb
 describe('Kommentarer utan symbol', () => {
   it('räknas först när markeringarna lästs från servern och kommentarerna lästs, bara för det här objektet, och bara för planeraren', () => {
     expect(sida).toContain('if (!isAdminRiktig || !valtObjekt?.id || !kk.laddad || kk.lasFel || !markersLoaded || markeringarLaddarInte || markersUppdateradAt == null) return [];');
-    expect(sida).toContain('kk.rader.filter((r) => r.objekt_id === oid && !r.vantar)');
+    expect(sida).toContain('kk.rader.filter((r: any) => r.objekt_id === oid && !r.vantar)');   // (r: any): typad när koden flyttade till hooken (steg 4K-1)
     expect(sida).toContain("foraldralosa: foraldralosa.length > 0 && kortRoll === 'planerare' && !maskinlage && !maskinSomParam");
   });
   it('Återställ lägger tillbaka symbolen (samma id) via markeringskön; Ta bort tar bort kommentarerna', () => {

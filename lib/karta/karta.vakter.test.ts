@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + las('lib/hooks/useMarkeringHantering.ts');   // placera/ångra/radera bor i hooken sedan steg 4K-1
 const filerIn = (rel: string) => readdirSync(join(rot, rel)).filter((f) => /\.tsx?$/.test(f)).map((f) => `${rel}/${f}`);
 const GRUND = [...filerIn('lib/karta'), ...filerIn('components/karta')].filter((f) => !/\.test\./.test(f));
 
@@ -21,7 +21,7 @@ describe('page.tsx har inga egna kopior av det som flyttats till lib/karta', () 
     for (const re of flyttat) expect(page, String(re)).not.toMatch(re);
   });
   it('sidan importerar dem från grunden', () => {
-    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`lib/karta/${mod}'`);
+    for (const mod of ['zonLager', 'extern', 'korvyKonstanter', 'hjalpare', 'linjer', 'klickKarta', 'hogLager', 'utsattning', 'typer']) expect(page, mod).toContain(`karta/${mod}'`);
     expect(page).toContain("components/karta/ArrowRotationControl'");
     expect(readFileSync(join(process.cwd(), 'lib/hooks/useHyttsparLogg.ts'), 'utf8')).toContain("lib/karta/hyttsparGallring'");   // hyttspårets loggning bor i hooken sedan steg 3E-4
   });

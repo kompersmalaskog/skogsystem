@@ -1,5 +1,6 @@
 // Frågan före radering (Martin 2026-11-26): vilka kommentarer räknas — kartkommentarer på nyckeln, markeringens äldre kommentar och en ren Viktigt-rad; tomma rader räknas inte.
 import { readFileSync } from 'node:fs';
+import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { describe, expect, it } from 'vitest';
 import { kommentarerForRadering, type KommentarVy } from './kartkommentar';
 
@@ -32,7 +33,7 @@ describe('kommentarerForRadering', () => {
 });
 
 describe('sidan frågar före radering', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8');
+  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + MARKERING_HANTERING_KALLA;
   it('markörkortets Ta bort, trakt-kortets Radera och översiktens Ta bort går genom frågan', () => {
     expect(sida).toContain('const deleteMarker = (id: string | number) => medKommentarFraga(');
     expect(sida).toContain('const raderaMarkering = (id: string | number) => {');

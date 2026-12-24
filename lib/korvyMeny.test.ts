@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { readFileSync, existsSync } from 'node:fs';
 import { lagerRang } from './lagerOrdning';
 
@@ -16,7 +17,7 @@ import { KORVY_KAMERA_KALLA } from './testStod/korvyKameraKalla';
 import { AVLAGG_KARTA_KALLA } from './testStod/avlaggKartaKalla';
 import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA + '\n' + KORVY_KAMERA_KALLA + '\n' + AVLAGG_KARTA_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + KART_SYNK_KALLA;   // markers-source skrivs sedan 4F-4 av useKartSynk; nästa-kön (steg 3E-3) bor i useKorvyKamera; markeringarnas lager och features bor i markorLager (steg 2B-3)
+const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + las('../lib/karta/markorLager.ts') + '\n' + RIT_KLICK_KALLA + '\n' + KORVY_KAMERA_KALLA + '\n' + AVLAGG_KARTA_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + KART_SYNK_KALLA;   // markers-source skrivs sedan 4F-4 av useKartSynk; nästa-kön (steg 3E-3) bor i useKorvyKamera; markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 describe('objektpillen: tre tryckytor i körvyn, planeringens gamla pill orörd', () => {
   it('den nya pillen ersätter den gamla ENDAST när körvyn är aktiv; planeringens pill är else-grenen', () => {

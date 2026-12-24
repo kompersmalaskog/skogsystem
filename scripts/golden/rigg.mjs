@@ -274,7 +274,8 @@ export async function bild(h, namn, extra = {}) {
       if (s.type !== 'geojson') { kallor[id] = { typ: s.type }; continue; }
       const d = s.data;
       const fs = d && d.features ? d.features : [];
-      const str = JSON.stringify(d || null);
+      // markeringars id är Date.now() — varje körning får ett eget: millisekundtider (13 siffror) räknas som '<ms>' i hashen, som jamfor.mjs gör för övriga celler
+      const str = JSON.stringify(d || null).replace(/\b1[67]\d{11}\b/g, '<ms>');
       let hash = 0; for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) | 0;
       kallor[id] = { typ: 'geojson', n: fs.length, hash, tecken: str.length };
     }

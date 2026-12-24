@@ -15,7 +15,7 @@ Inga resultat, bilder eller loggar läggs i repot — bara koden och fixturerna 
 | `fixtures/` | Rader ur prod (bara SELECT) för Brokamåla 1:5 V-H -26, avidentifierade. Skapas av `bygg-fixturer.mjs` (utom `objekt.json`, handtrimmad). |
 | `fixtures-kalla/hyttspar.txt` | Hyttspår nedsamplade ur prod (var 14:e punkt), indata till `bygg-fixturer.mjs`. |
 | `rigg.mjs` | Startar Chromium, loggar in, hittar kartan, tar `bild()`, tryckhjälpare som fungerar likadant med mus och finger. |
-| `scenarier.mjs` | Scenarierna (start, plus, symboltryck, info, panorera, position, mat = Rita/Mät i körvyn). Scenariot `mat` öppnar via Rita & mät-arket och tål inte telefon i planeringsvyn (arket når inte alltid mätläget där). Nya PR:er lägger sina scenarier här. |
+| `scenarier.mjs` | Scenarierna (start, plus, symboltryck, info, panorera, position, mat = Rita/Mät i körvyn). Scenariot `mat` öppnar via Rita & mät-arket och tål inte telefon i planeringsvyn (arket når inte alltid mätläget där). `placera` (steg 4K-1) sätter en Varning via + › Alla, trycker på symbolen (kortet), tar bort den och ångrar, tar bort igen och låter Ångra-raden gå ut; **Ta bort och Ångra trycks inne i sidan** (en rigg-anrop tar flera sekunder på en långsam körare, raden lever 5 s). Nya PR:er lägger sina scenarier här. |
 | `golden.mjs` | Kör scenarier i ETT läge med EN inmatning → en JSON-fil. |
 | `abab.sh` | Kör FÖRE och EFTER omväxlande i samma dev-server över alla lägen och inmatningar, och jämför. **Återupptagbar** (se nedan). |
 | `jamfor.mjs` | Jämför JSON-filerna cell för cell (se nedan). |
