@@ -328,7 +328,7 @@ describe('Redigera: Återställ längst ner (en väg tillbaka) — och inget "Lo
   });
   it('Återställ frågar först i appens egen dialog (appDialog, samma som Numrera om) och gör inget förrän man bekräftar; sedan lämnar Redigera', () => {
     expect(ark).toContain('const aterstall = () => onAterstall(() => { setRedigerar(false); setLista([]); });');
-    const h = mellan(page, 'const aterstallPlusDocka = ', '// ── MÄT/RITA i körvyn');
+    const h = mellan(page, 'const aterstallPlusDocka = ', '// ── PLUSRADENS TRYCK ──');
     expect(h).toContain('setAppDialog({');
     expect(h).toContain("okLabel: 'Återställ', cancelLabel: 'Avbryt',");
     expect(h).toContain('onOk: () => { uppdateraPlusRad((s) => aterstallDocka(s)); klart(); },');

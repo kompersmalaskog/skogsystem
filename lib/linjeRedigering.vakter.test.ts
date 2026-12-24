@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
 const page = las('app/planering/page.tsx');
@@ -15,7 +16,7 @@ describe('Redigera linjer — vakter', () => {
     expect(page).toContain('|| larmPlacering || risaMarkMode || !!selectedSymbol || !!figur || linjeRed.aktiv || hogStreck;');
     expect(page).toContain('|| larmPlacering || risaMarkMode || !!selectedSymbol || !!figur || plusRadOppen || linjeRed.aktiv || hogStreck;');
     expect(page).toContain('&& !risaMarkMode && !linjeRed.aktiv && !objektListaOppen && !hogStreck;');
-    expect(page).toContain('if (linjeRed.aktiv) linjeRed.stang();');   // ett annat verktyg avslutar redigeringen
+    expect(RIT_MAT_KALLA).toContain('if (linjeRed.aktiv) linjeRed.stang();');   // ett annat verktyg avslutar redigeringen
   });
   it('Vidas data skrivs ALDRIG: ingen skrivning mot objekt_geometri, bara tabellen objekt_linje_dolt', () => {
     for (const k of [hook, dolt]) expect(utanKommentar(k)).not.toContain('objekt_geometri');
