@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { byggTraktKort } from './traktGeometri';
+import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 
 const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
 const traktKort = sida.slice(sida.indexOf('const bet = traktKortBetydelse(traktInfo)'), sida.indexOf('{larmPopupOpen && ('));
@@ -27,7 +28,8 @@ describe('Kortet del 2 — planeringsläge mot maskinläge', () => {
   it('grindkoden är skrivskyddad i maskinläget (readOnly, onChange ändrar inget) och koden frågas bara efter i planeringsläget', () => {
     expect(markerKort).toMatch(/readOnly=\{!objektListaVal\}/);
     expect(markerKort).toMatch(/if \(!objektListaVal\) return;\s*const v = rensaGrindKod/);
-    expect(sida).toMatch(/if \(objektListaVal && typ === GRIND_TYP\) setKodPrompt\(String\(id\)\)/);
+    // placeraSymbol bor i useSymbolPlacering (steg 4K-1)
+    expect(MARKERING_HANTERING_KALLA).toMatch(/if \(objektListaVal && typ === GRIND_TYP\) setKodPrompt\(String\(id\)\)/);
   });
 });
 
