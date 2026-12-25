@@ -2,12 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { markeringNamn } from '../app/oversikt/markeringar';
 import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 // Vakt för "ett läge i taget, en rad, en uppsättning knappar": när man placerar, ritar, mäter eller ritar ett nytt område finns EXAKT EN rad
 // längst ner (vad som pågår) och EN uppsättning knappar (↩ ✓ ×). Inget överst, inga dubbla texter, inga dubbla stäng-knappar.
 // page.tsx körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga sidan (testsele, se PR).
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx');
+const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA);
 const ritPekare = las('./karta/ritPekare.ts'); // frihandens och trycksläppets historik flyttades hit (steg 2B-6b)
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);

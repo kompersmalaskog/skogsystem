@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { kanMarkeraAvverkas, lasAvverkas, sattAvverkas, utanAvverkade } from './vidaAvverkas';
 import { vidaObjekt } from './larm/objekt';
 import { fallningKandidater } from './larm/fallning';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const O = { lat: 56.5, lon: 14.7 };
 const M_LAT = 1 / 111320;
@@ -94,7 +95,7 @@ describe('lagring', () => {
 });
 
 describe('kopplingen i planeringsvyn', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8');
+  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA);
   const mig = readFileSync('supabase/migrations/20261029055609_objekt_yta_avverkas.sql', 'utf8');
   it('larmet och fällningscirkeln läser den filtrerade samlingen, aldrig traktGeo direkt', () => {
     const larm = sida.slice(sida.indexOf('const larm = useKorvyLarm({'), sida.indexOf('const fall = useFallning({'));

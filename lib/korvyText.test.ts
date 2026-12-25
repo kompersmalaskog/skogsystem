@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALLTID_TEXTLAGER, NARA_TEXTLAGER, NARA_TEXTLAGER_ID, TEXT_RADIE_M, aterstallTextRadie, naraFilter, textCirkelNyckel, tillampaTextRadie } from './korvyText';
 import { YTA } from './larm/grupper';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
+const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 function falskKarta(lager: Record<string, any[] | null>) {
   const filter: Record<string, any> = { ...lager };

@@ -16,10 +16,11 @@ import { tvaTryckLager } from './tvaTryck';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 import { KART_SYNK_KALLA } from './testStod/kartSynkKalla';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const rot = process.cwd();
 const las = (p: string) => fs.readFileSync(path.join(rot, p), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + KART_SYNK_KALLA;
+const sida = (las('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + KART_SYNK_KALLA;
 
 describe('lagring: ingen migration', () => {
   it('både trädet och kör upp-pilen är pil-markeringar: getMarkerTyp ger "pil" för allt med isArrow, och ingen annan typ skickas till databasen', () => {

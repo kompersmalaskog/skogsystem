@@ -9,6 +9,7 @@ import { bedomFallning, fallningKandidater } from './larm/fallning';
 import { larmRegelText } from './larm/grupper';
 import { kanStangaAvLarm, larmarInte, medLarmaInte } from './egenYtaLarm';
 import { gpsMed } from '@/lib/testStod/gpsMed';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const M = 1 / 111320;
@@ -52,7 +53,7 @@ describe('"Larma inte" på en egen yta', () => {
     expect(larmRegelText({ grupp: 'natur', forbjuden: true, avverkas: true })).toMatch(/^Larmar inte/);
   });
   it('sidan: brytaren i markeringskortet bara för planeraren i planeringsläget, och kortets larmregel läser fältet', () => {
-    const page = readFileSync('app/planering/page.tsx', 'utf8');
+    const page = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA);
     expect(page).toContain('{kanStangaAvLarm(marker) && objektListaVal && isAdminRiktig && (');
     expect(page).toContain('avverkas: larmarInte(marker) })}');
     expect(page).toContain('medLarmaInte(m, v)');

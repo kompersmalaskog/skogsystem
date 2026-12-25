@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { describe, expect, it } from 'vitest';
 import { kommentarerForRadering, type KommentarVy } from './kartkommentar';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const rad = (id: string, nyckel: string, text: string, viktigt: string | null = null): KommentarVy => ({
   id, objekt_id: 'o1', yta_nyckel: nyckel, text, viktigt, skapad_av: 'm1', namn: 'Martin Hjert', skapad_at: '2026-11-25T10:00:00Z', andrad_at: '2026-11-25T10:00:00Z', vantar: false,
@@ -33,7 +34,7 @@ describe('kommentarerForRadering', () => {
 });
 
 describe('sidan frågar före radering', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + MARKERING_HANTERING_KALLA;
+  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA;
   it('markörkortets Ta bort, trakt-kortets Radera och översiktens Ta bort går genom frågan', () => {
     expect(sida).toContain('const deleteMarker = (id: string | number) => medKommentarFraga(');
     expect(sida).toContain('const raderaMarkering = (id: string | number) => {');

@@ -9,9 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { VAG_KANT_FARG, arStickvag } from './kartstil';
 import { SYMBOL_LAGER, SYMBOL_UNDANTAG } from './symbolZoom';
 import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 // Markeringarnas lager och features bor i lib/karta/markorLager (steg 2B-3): vakten läser både sidan och den filen.
-const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'lib/karta/markorLager.ts'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
+const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + fs.readFileSync(path.join(process.cwd(), 'lib/karta/markorLager.ts'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
 
 /** Id:t på lagret som äger varje 'text-field' i page.tsx (närmaste id: före). */
 function textLager(): string[] {
