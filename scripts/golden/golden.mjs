@@ -43,7 +43,8 @@ for (const namn of lista) {
   if (fel1 && fel1.tidsgrans) {
     // Hängde: inget omförsök (det hänger lika länge). Namngivet fel, ny webbläsare till nästa scenario.
     console.error(`   ${namn} HÄNGDE: ${fel1.message}`);
-    const d = await Promise.race([R.diagnos(h), R.sov(10000).then(() => ({ diagnos: 'svarar inte' }))]).catch(() => ({ diagnos: 'svarar inte' }));
+    const d = await Promise.race([R.diagnos(h), R.sov(10000).then(() => ({ diagnos: 'svarar inte', ...R.diagExtra(h) }))]).catch(() => ({ diagnos: 'svarar inte' }));
+    if (process.env.GOLDEN_DIAG) d.stack = await R.stackNu(h);
     steg.length = fore;
     steg.push({ namn: `${namn}/FEL`, fel: String(fel1.message).slice(0, 160), tidsgrans: true, diag: d });
     await R.stang(h);

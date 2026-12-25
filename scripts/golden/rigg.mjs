@@ -67,7 +67,8 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   // Diagnos: varje navigering (omladdning mitt i en körning byter ut sidan under scenariot), krasch och konsolfel sparas så att ett fallet steg går att förklara
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) h.nav.push({ t: Date.now(), url: f.url().replace(BAS, '') }); });
   page.on('crash', () => { h.krasch = true; });
-  page.on('console', (m) => { if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
+  if (process.env.GOLDEN_DIAG) await diagStart(h);
+  page.on('console', (m) => { if (/Maximum update depth|Too many re-renders/i.test(m.text())) h.slinga = (h.slinga || 0) + 1; if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
   await page.goto(BAS + L.url, { waitUntil: 'domcontentloaded', timeout: T(180000) });
   await vantaKarta(h);
   return h;
@@ -175,7 +176,61 @@ export async function diagnos(h) {
     url: location.pathname + location.search, redo: document.readyState,
     svart: !!document.querySelector('[data-testid="svart-innehall"]'),
   })).catch((e) => ({ utvärdering: 'misslyckades: ' + String(e.message).split('\n')[0].slice(0, 80) }));
-  return { ...d, stangd: h.page.isClosed(), krasch: h.krasch, navigeringar: h.nav.length, konsol: h.konsol.slice(-3), sidfel: h.fel.slice(-2), ostabil: h.ostabil };
+  return { ...d, stangd: h.page.isClosed(), krasch: h.krasch, navigeringar: h.nav.length, konsol: h.konsol.slice(-3), sidfel: h.fel.slice(-2), ostabil: h.ostabil, ...diagExtra(h) };
+}
+
+// ── Djupare diagnos (GOLDEN_DIAG=1): räknar React-commits utan att fråga sidan, mäter webbläsarens CPU utifrån och kan pausa JS-tråden för att se var den står ─
+const DIAG_HOOK = () => {
+  // Minimal DevTools-hook: React anropar onCommitFiberRoot efter varje commit. Räknaren rapporteras till rutten via en bindning var 25:e commit,
+  // så siffran finns kvar i noden även när sidan sedan låser sig (page.evaluate går inte att använda då).
+  let n = 0, id = 0;
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true, renderers: new Map(), isDisabled: false,
+    inject(r) { this.renderers.set(++id, r); return id; },
+    onCommitFiberRoot() { n++; if (n % 25 === 0 && window.__gDiagRapport) window.__gDiagRapport(n); },
+    onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onScheduleFiberRoot() {}, checkDCE() {}, setStrictMode() {},
+  };
+  window.__gCommits = () => n;
+};
+async function diagStart(h) {
+  h.diag = { commits: 0, commitTid: [], cpu: [] };
+  await h.ctx.addInitScript(DIAG_HOOK);
+  await h.page.exposeBinding('__gDiagRapport', (_s, n) => { h.diag.commits = n; h.diag.commitTid.push([Date.now(), n]); if (h.diag.commitTid.length > 40) h.diag.commitTid.shift(); });
+  // CPU per webbläsarprocess, mätt från webbläsaren själv: går att läsa också när sidans JS-tråd är blockerad
+  try {
+    const b = await h.browser.newBrowserCDPSession();
+    h.diag.poll = setInterval(async () => {
+      try {
+        const { processInfo } = await b.send('SystemInfo.getProcessInfo');
+        h.diag.cpu.push({ t: Date.now(), p: processInfo.map((x) => ({ typ: x.type, cpu: x.cpuTime })) });
+        if (h.diag.cpu.length > 30) h.diag.cpu.shift();
+      } catch { /* */ }
+    }, 5000);
+  } catch { /* */ }
+  h.browser.on('disconnected', () => { try { clearInterval(h.diag.poll); } catch { /* */ } });
+}
+/** Det som finns i noden utan att fråga sidan: commits per sekund de senaste mätpunkterna och CPU-sekunder per process under de senaste 5 s-intervallen. */
+export function diagExtra(h) {
+  const d = h.diag; if (!d) return {};
+  const ct = d.commitTid, ut = { commitsTotalt: d.commits, slinga: h.slinga || 0 };
+  if (ct.length >= 2) { const a = ct[Math.max(0, ct.length - 8)], b = ct[ct.length - 1]; ut.commitsPerSek = Math.round(((b[1] - a[1]) / Math.max(1, (b[0] - a[0]) / 1000)) * 10) / 10; ut.senasteCommitFor = Math.round((Date.now() - b[0]) / 1000) + ' s sedan'; }
+  const c = d.cpu; if (c.length >= 2) {
+    const a = c[c.length - 2], b = c[c.length - 1], dt = (b.t - a.t) / 1000;
+    ut.cpuProcent = b.p.map((x, i) => ({ typ: x.typ, pct: a.p[i] ? Math.round(((x.cpu - a.p[i].cpu) / dt) * 100) : null })).filter((x) => x.pct !== null && x.pct > 5);
+  }
+  return { diag: ut };
+}
+/** Pausar sidans JS-tråd och läser anropsstapeln: visar var en loop står. Tom om tråden inte kör JS (väntar i GPU/webbläsaren). */
+export async function stackNu(h, ms = 6000) {
+  try {
+    const c = await h.ctx.newCDPSession(h.page);
+    await c.send('Debugger.enable');
+    const hit = new Promise((res) => { c.once('Debugger.paused', (e) => res(e.callFrames.slice(0, 14).map((f) => `${f.functionName || '(anonym)'} ${String(f.url).replace(BAS, '').replace(/\?.*$/, '').slice(-60)}:${f.location.lineNumber + 1}`))); });
+    await c.send('Debugger.pause');
+    const r = await Promise.race([hit, new Promise((res) => setTimeout(() => res(null), ms))]);
+    try { await c.send('Debugger.resume'); } catch { /* */ }
+    return r || 'JS-tråden stannade inte inom ' + ms + ' ms (kör inget JS, eller sidan är helt låst)';
+  } catch (e) { return 'stack misslyckades: ' + String(e.message).slice(0, 100); }
 }
 
 // ── Tryck: mus och finger ger samma sak för anroparen ───────────────────────────────────────────────────────
