@@ -38,6 +38,12 @@ async function stangAllt(h) {
   }
 }
 
+/** Riskkortet i maskinläget ("Risker på trakten") täcker kartan tills "Jag har läst" trycks: ett tryck på kartan hamnar annars på kortet. */
+async function lasRiskkort(h) {
+  // klicket sker inne i sidan (samma onClick som ett tryck): ett fingertryck på knappens skärmplats kan annars falla på kartan under, där symbolen satts
+  for (let i = 0; i < 3 && (await R.finns(h, '[data-testid="risk-kort-las"]')); i++) { await h.page.evaluate(() => document.querySelector('[data-testid="risk-kort-las"]')?.click()); await R.sov(900); }
+}
+
 /** Väntar (högst ms) tills något av väljarna syns; returnerar vilken. */
 async function vantaNagon(h, sels, ms = 6000) {
   const t0 = Date.now();
@@ -270,6 +276,71 @@ export const SCENARIER = {
     if (await R.finns(h, '[data-testid="figur-kasta"]')) { await R.tryckSel(h, '[data-testid="figur-kasta"]'); await R.lugn(h, 900); }
     await steg('mat-avslutad');
   },
+
+  /**
+   * Placera/ångra/radera (steg 4K-1): + › Alla › Varning → tryck på kartan (symbolen sätts) → tryck på symbolen (kortet) → Ta bort ("Symbol borttagen · Ångra") → Ångra
+   * (symbolen tillbaka) → Ta bort igen och låt Ångra-raden gå ut. Varje steg tar en ögonblicksbild av markers-source (symbolerna) och kvittoraden — det 4K-1 flyttar.
+   */
+  async placera(h, steg) {
+    await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
+    await stangAllt(h);
+    await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+    await R.lugn(h, 900);
+    if (!(await R.finns(h, '[data-testid="plus-ark-flik-rita"]'))) {
+      await vantaNagon(h, ['text="Alla"', '[data-testid="plus-ark-flik-rita"]']);
+      if (!(await R.finns(h, '[data-testid="plus-ark-flik-rita"]')) && (await R.finns(h, 'text="Alla"'))) { await R.tryckText(h, 'Alla'); await R.lugn(h, 900); }
+    }
+    if (await R.finns(h, '[data-testid="plus-ark-flik-symboler"]')) { await R.tryckSel(h, '[data-testid="plus-ark-flik-symboler"]').catch(() => {}); await R.lugn(h, 600); }
+    const sym = '[data-testid="plus-alla-symbol:warning"]';
+    // rulla panelens innehåll så att symbolen syns (scrollIntoViewIfNeeded räckte inte: knappen låg kvar 240 px under skärmkanten i en rullande panel)
+    await h.page.evaluate((q) => {
+      const e = document.querySelector(q); const c = document.querySelector('[data-testid="plus-ark-innehall"]');
+      if (!e || !c) return;
+      const r = e.getBoundingClientRect(); const cr = c.getBoundingClientRect();
+      c.scrollTop += r.top - cr.top - cr.height / 2 + r.height / 2;
+    }, sym);
+    await R.lugn(h, 800);
+    // ett tryck kan falla medan panelen glider: tryck tills listen "Tryck där … ska stå" syns
+    // (trycks bara om panelen fortfarande är öppen — ett andra tryck på samma skärmplats efter att panelen stängts skulle sätta en symbol på kartan)
+    for (let f = 0; f < 4 && !(await R.finns(h, 'text=/Tryck där/')) && (await R.finns(h, '[data-testid="plus-alla-panel"]')); f++) {
+      await R.tryckSel(h, sym, { timeout: R.T(8000) }).catch(() => {});
+      if (await vantaNagon(h, ['text=/Tryck där/'], 4000)) break;
+    }
+    await vantaNagon(h, ['text=/Tryck där/'], 4000);
+    await R.lugn(h, 1200);
+    await steg('placera-valt');
+    const [lng, lat] = await h.page.evaluate(() => { const c = window.__gm().getCenter(); return [c.lng + 0.0003, c.lat + 0.0002]; });
+    await lasRiskkort(h);
+    await R.tryckPaKarta(h, lng, lat);
+    await R.lugn(h, 1500);
+    await lasRiskkort(h);
+    await steg('placerad');
+    // tryck på symbolen → markeringskortet
+    await lasRiskkort(h);
+    await R.tryckPaKarta(h, lng, lat);
+    await vantaNagon(h, ['[data-testid="marker-kort-ta-bort"]'], 15000);
+    await R.lugn(h, 900);
+    await steg('placera-kort');
+    // Ta bort → raden "Symbol borttagen · Ångra" står i 5 s, och på en långsam körare tar varje Playwright-anrop flera sekunder: både Ta bort och Ångra trycks därför
+    // inne i sidan (samma onClick som ett tryck), utan att rigg-anrop ligger emellan.
+    await h.page.evaluate(() => new Promise((klar) => {
+      const t0 = performance.now();
+      const tryck = (sel) => { const e = document.querySelector(sel); if (e) { e.click(); return true; } return false; };
+      if (!tryck('[data-testid="marker-kort-ta-bort"]')) { klar(false); return; }
+      const iv = setInterval(() => { if (tryck('[data-testid="korvy-kvitto-angra"]') || performance.now() - t0 > 8000) { clearInterval(iv); klar(true); } }, 30);
+    }));
+    await R.lugn(h, 1500);
+    await steg('angrad');
+    // igen, och låt Ångra-raden gå ut (BORTTAGEN_MS = 5 s): ögonblicksbilden tas först när raden är borta
+    await lasRiskkort(h);
+    await R.tryckPaKarta(h, lng, lat);
+    await vantaNagon(h, ['[data-testid="marker-kort-ta-bort"]'], 15000);
+    await R.lugn(h, 900);
+    if (await R.finns(h, '[data-testid="marker-kort-ta-bort"]')) await R.tryckSel(h, '[data-testid="marker-kort-ta-bort"]');
+    { const t0 = Date.now(); while (Date.now() - t0 < R.T(20000) && ((await R.finns(h, '[data-testid="korvy-kvitto"]')) || Date.now() - t0 < R.T(2000))) await R.sov(300); }
+    await R.lugn(h, 1500);
+    await steg('borta');
+  },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera'];

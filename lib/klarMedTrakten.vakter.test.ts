@@ -1,11 +1,12 @@
 // Källvakter för "Klar med trakten?": sidan (app/planering/page.tsx) går inte att montera i vitest, så kopplingarna som kortet vilar på låses här.
 import { describe, it, expect } from 'vitest';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { existsSync, readFileSync } from 'node:fs';
 import { SYMBOL_NAMN } from './larm/grupper';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA;
 const kort = las('../components/planering/KlarMedTrakten.tsx');
 const steg = las('../components/planering/KlarSteg.tsx');
 const se = las('../components/planering/KlarSe.tsx');
