@@ -341,6 +341,8 @@ export const SCENARIER = {
     await R.lugn(h, 1500);
     await steg('borta');
   },
+  /** Riggens egenkontroll av tidsgränsen (ingår inte i ORDNING): ett scenario som aldrig tar ett steg ska ge ett namngivet scenariofel, inte hänga. */
+  async hang() { await new Promise(() => {}); },
   /**
    * Kartkorten (steg 4K-2): trakt-kortet (Vidas hänsynsyta, avlägg, RAÄ-punkt) och markeringsmenyn (egen symbol, linje, zon) öppnas ur alla ingångar som finns i läget:
    * tryck på kartan, Hela trakten (maskinlägena: ⓘ › Visa hela trakten › en rad) och Om trakten (planeringsvyn: ⓘ › På trakten › typ › objekt).
@@ -364,13 +366,26 @@ export const SCENARIER = {
         const mx = ring.reduce((a, c) => a + c[0], 0) / ring.length, my = ring.reduce((a, c) => a + c[1], 0) / ring.length;
         if (inne(ring, mx, my)) return [mx, my];
         for (const v of ring) for (const t of [0.5, 0.3, 0.7]) { const x = v[0] + (mx - v[0]) * t, y = v[1] + (my - v[1]) * t; if (inne(ring, x, y)) return [x, y]; }
+        // smala och böjda ytor (hänsynsremsor): ett rutnät över ringens ruta, den punkt som ligger innanför och längst från kanten av ringens hörn
+        const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        let basta = null, bastaAv = -1;
+        for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) {
+          const x = x0 + ((x1 - x0) * a) / 20, y = y0 + ((y1 - y0) * b) / 20;
+          if (!inne(ring, x, y)) continue;
+          const av = Math.min(...ring.map((c) => Math.hypot(c[0] - x, c[1] - y)));
+          if (av > bastaAv) { bastaAv = av; basta = [x, y]; }
+        }
+        if (basta) return basta;
       }
       return null;
     }, [kalla, filter]);
     const sp = (t) => { if (process.env.GOLDEN_LOGG) console.error('     · ' + t); };
     const tryckKort = async (namn, kalla, filter, zoom = 17.4) => {
       sp(namn + ' hitta');
-      const pkt = await hitta(kalla, filter);
+      // Vidas geometri läses asynkront: vänta in att källan har features innan "saknas" avgörs (första tryckningen kom annars före datan)
+      let pkt = await hitta(kalla, filter);
+      for (let t0 = Date.now(); !pkt && Date.now() - t0 < R.T(12000); ) { await R.sov(1000); pkt = await hitta(kalla, filter); }
       if (!pkt) { await steg(namn + '-saknas'); return; }
       sp(namn + ' stäng'); await stangAllt(h);
       sp(namn + ' flytta'); await h.page.evaluate(([a, b, z]) => window.__gm().jumpTo({ center: [a, b], zoom: z }), [pkt[0], pkt[1], zoom]);

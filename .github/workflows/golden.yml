@@ -4,7 +4,8 @@
 # Två sätt att starta, inga andra:
 #  1. För hand: Actions → "Golden" → Run workflow (workflow_dispatch, inputs nedan).
 #  2. Genom att pusha en branch som heter golden-kor/<något>. Inställningarna läses då ur scripts/golden/kor.json PÅ DEN BRANCHEN:
-#       { "fore_ref": "main", "efter_ref": "", "lagen": "planering maskin", "inmatningar": "mus touch", "par": 2 }
+#       { "fore_ref": "main", "efter_ref": "", "lagen": "planering maskin", "inmatningar": "mus touch", "par": 2, "scen": "kort,kortlista" }
+#     `scen` (valfri, kommaseparerad) kör bara de scenarierna — för att dela upp tunga scenarier på flera körningar (en lång körning tidsutlöser efter 6 h).
 #     Alla fält är valfria. efter_ref utelämnad eller tom = själva den pushade commiten. Den pushade branchen måste alltså innehålla
 #     både den här workflow-filen (push kör filen som ligger på den pushade commiten) och scripts/golden/.
 # Aldrig på andra pushar och aldrig på PR:ar. Den kostar upp till sex timmar per körning.
@@ -77,13 +78,14 @@ jobs:
             LAGEN="$(jq -r '.lagen // "planering maskin skordare enhetsk enhetsko"' scripts/golden/kor.json)"
             INM="$(jq -r '.inmatningar // "mus touch"' scripts/golden/kor.json)"
             PAR="$(jq -r '.par // 2' scripts/golden/kor.json)"
+            SCEN="$(jq -r '.scen // ""' scripts/golden/kor.json)"
             # EFTER är den pushade commiten om inte kor.json pekar på en annan ref
             if [ -n "$EFTER" ]; then
               if git rev-parse --verify -q "origin/$EFTER^{commit}" >/dev/null; then git checkout -q --detach "origin/$EFTER"
               else git checkout -q --detach "$EFTER"; fi
             else EFTER="${GITHUB_REF_NAME} (pushad commit)"; fi
           else
-            FORE="$IN_FORE"; EFTER="$IN_EFTER"; LAGEN="$IN_LAGEN"; INM="$IN_INM"; PAR="$IN_PAR"
+            FORE="$IN_FORE"; EFTER="$IN_EFTER"; LAGEN="$IN_LAGEN"; INM="$IN_INM"; PAR="$IN_PAR"; SCEN=""
           fi
           case "$PAR" in ''|*[!0-9]*) echo "par måste vara ett heltal, fick: $PAR"; exit 1;; esac
           {
@@ -92,9 +94,10 @@ jobs:
             echo "GOLDEN_LAGEN=$LAGEN"
             echo "GOLDEN_INMATNINGAR=$INM"
             echo "GOLDEN_PAR=$PAR"
+            echo "GOLDEN_SCEN=$SCEN"
             echo "GOLDEN_UT=$RUNNER_TEMP/golden-ut"
           } >> "$GITHUB_ENV"
-          echo "Start: $EVENT på ${GITHUB_REF_NAME}  FÖRE=$FORE  EFTER=$EFTER  lägen=$LAGEN  inmatningar=$INM  par=$PAR"
+          echo "Start: $EVENT på ${GITHUB_REF_NAME}  FÖRE=$FORE  EFTER=$EFTER  lägen=$LAGEN  inmatningar=$INM  par=$PAR  scenarier=${SCEN:-alla}"
       - name: Rigg och FÖRE-ref finns
         run: |
           set -eu
@@ -118,7 +121,7 @@ jobs:
           set -u
           mkdir -p "$GOLDEN_UT"
           set +e
-          bash scripts/golden/abab.sh --fore "$GOLDEN_FORE_REF" --par "$GOLDEN_PAR" --lagen "$GOLDEN_LAGEN" --inmatningar "$GOLDEN_INMATNINGAR" --ut "$GOLDEN_UT/körning"
+          bash scripts/golden/abab.sh --fore "$GOLDEN_FORE_REF" --par "$GOLDEN_PAR" --lagen "$GOLDEN_LAGEN" --inmatningar "$GOLDEN_INMATNINGAR" ${GOLDEN_SCEN:+--scen "$GOLDEN_SCEN"} --ut "$GOLDEN_UT/körning"
           echo "kod=$?" >> "$GITHUB_OUTPUT"
           true
       - name: Sammanfattning
