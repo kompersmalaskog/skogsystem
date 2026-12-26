@@ -1,11 +1,12 @@
 // Källvakter för Redigera linjer (2026-10-25): sådant som inte får glida utan att ett test larmar.
 import fs from 'node:fs';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const page = las('app/planering/page.tsx');
+const page = las('app/planering/page.tsx') + '\n' + PLUS_MENY_KALLA;
 const hook = las('lib/hooks/useLinjeRedigering.ts');
 const dolt = las('lib/vidaDolt.ts');
 const utanKommentar = (t: string) => t.split('\n').filter((r) => !/^\s*(\/\/|--)/.test(r)).map((r) => r.replace(/\s(\/\/|--)\s.*$/, '')).join('\n');

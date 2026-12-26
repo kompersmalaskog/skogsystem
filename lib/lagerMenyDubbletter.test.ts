@@ -1,3 +1,4 @@
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla'
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { LAGER_UTAN_RAD, lagerUtanDubbletter, wmsLayerGroups } from './mapLayers'
@@ -30,7 +31,7 @@ describe('Lager-menyn: varje lager står en gång', () => {
 })
 
 describe('sidans koppling', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA
+  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA + '\n' + PLUS_MENY_KALLA
   it('Overlay-listan har inte kvar wetlands, och menyn byggs med lagerUtanDubbletter', () => {
     expect(sida).not.toMatch(/id: 'wetlands', name:/)
     expect(sida).toMatch(/lagerUtanDubbletter\(grp\.layers, overlayLista\.map/)

@@ -1,5 +1,6 @@
 // Kartlagret per användare: källvakter för kopplingen i planeringssidan och migrationen. Beteendet testas i useKartlager.test.tsx och kartlager.test.ts.
 import { describe, expect, it } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
 
 describe('kartlagret per användare: planeringssidan', () => {
   it('mapType kommer ur useKartlager (konto + enhet, Flygfoto som standard) — inte ett eget useState med Karta som standard', () => {
