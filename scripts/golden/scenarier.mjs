@@ -309,7 +309,13 @@ export const SCENARIER = {
         await vantaNagon(h, ['text="Alla"', `[data-testid="plus-ark-flik-${flik}"]`]);
         if (!(await R.finns(h, `[data-testid="plus-ark-flik-${flik}"]`)) && (await R.finns(h, 'text="Alla"'))) { await R.tryckText(h, 'Alla'); await R.lugn(h, 900); }
       }
-      await R.tryckSel(h, `[data-testid="plus-ark-flik-${flik}"]`, { timeout: R.T(8000) }).catch(() => {});
+      // fliken är vald när panelens innehåll har data-flik = fliken: ett tryck som faller medan panelen glider görs om
+      const arVald = () => h.page.evaluate((f) => document.querySelector('[data-testid="plus-ark-innehall"]')?.getAttribute('data-flik') === f, flik);
+      for (let f = 0; f < 4 && !(await arVald()); f++) {
+        await R.tryckSel(h, `[data-testid="plus-ark-flik-${flik}"]`, { timeout: R.T(8000) }).catch(() => {});
+        const t0 = Date.now();
+        while (Date.now() - t0 < R.T(4000) && !(await arVald())) await R.sov(250);
+      }
       await R.lugn(h, 700);
     };
     // Panelens innehåll är ~6 600 px högt: rulla raden i bild INNE i sidan (scrollIntoViewIfNeeded räckte inte) och vänta tills raden faktiskt ändrat sig
