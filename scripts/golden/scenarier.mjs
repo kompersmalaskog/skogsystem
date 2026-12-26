@@ -21,6 +21,24 @@ async function symbol(h, typer) {
   }, typer);
 }
 
+/** Samma sak som stangAllt men i EN sidanrop: stängknapparna trycks och väntan görs inne i sidan med dess egna timers.
+ *  stangAllt gör ett 30-tal anrop (finns/tryck/sov) och varje anrop väntar på nästa bildruta; när programvaru-GL ritar en bildruta på 5–12 s
+ *  (planeringsvyn, och Actions-runnern) tog en stängning över 200 s och scenariot `kort` hann bara ett steg. Ett anrop kostar högst en bildruta. */
+async function stangAlltSnabb(h) {
+  await h.page.evaluate(async () => {
+    const sov = (ms) => new Promise((r) => setTimeout(r, ms));
+    const stang = ['[data-testid="kartkort-stang"]', '[data-testid="info-stang"]', '[data-testid="plus-alla-stang"]', 'button[aria-label="Stäng meny"]'];
+    const kvar = ['plus-bakgrund', 'plus-alla-panel', 'plus-panel-docka', 'marker-kort', 'objekt-info', 'trakt-kort', 'kartkort-stang'];
+    const nagotKvar = () => kvar.some((id) => document.querySelector(`[data-testid="${id}"]`));
+    for (let varv = 0; varv < 3; varv++) {
+      for (const sel of stang) for (let i = 0; i < 3; i++) { const el = document.querySelector(sel); if (!el) break; el.click(); await sov(700); }
+      const t0 = Date.now();
+      while (Date.now() - t0 < 5000 && nagotKvar()) await sov(250);
+      if (!nagotKvar()) return;
+    }
+  });
+}
+
 /** Stänger det som kan stå öppet, med appens egna stängknappar (Escape stänger inte kort och paneler). */
 async function stangAllt(h) {
   const kvar = ['plus-bakgrund', 'plus-alla-panel', 'plus-panel-docka', 'marker-kort', 'objekt-info'];
@@ -387,7 +405,7 @@ export const SCENARIER = {
       let pkt = await hitta(kalla, filter);
       for (let t0 = Date.now(); !pkt && Date.now() - t0 < R.T(12000); ) { await R.sov(1000); pkt = await hitta(kalla, filter); }
       if (!pkt) { await steg(namn + '-saknas'); return; }
-      sp(namn + ' stäng'); await stangAllt(h);
+      sp(namn + ' stäng'); await stangAlltSnabb(h);
       sp(namn + ' flytta'); await h.page.evaluate(([a, b, z]) => window.__gm().jumpTo({ center: [a, b], zoom: z }), [pkt[0], pkt[1], zoom]);
       sp(namn + ' lugn'); await R.lugn(h, 1400);
       await lasRiskkort(h);
@@ -395,7 +413,7 @@ export const SCENARIER = {
       sp(namn + ' vänta kort'); await kortSyns();
       await R.lugn(h, 1200);
       sp(namn + ' bild'); await steg(namn);
-      sp(namn + ' stäng'); await stangAllt(h);
+      sp(namn + ' stäng'); await stangAlltSnabb(h);
       await R.lugn(h, 600);
     };
     // 1. tryck på kartan: Vidas ytor och punkter (trakt-kortet) och egna markeringar (markeringsmenyn)
@@ -406,7 +424,7 @@ export const SCENARIER = {
     await tryckKort('kort-linje', 'lines-source', `g.type === 'LineString'`);
     await tryckKort('kort-zon', 'zones-source', `g.type === 'Polygon' || g.type === 'MultiPolygon'`);
 
-    await stangAllt(h);
+    await stangAlltSnabb(h);
     await R.lugn(h, 600);
     await steg('kort-slut');
   },

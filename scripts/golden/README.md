@@ -149,3 +149,5 @@ Mätt i Actions med FÖRE = EFTER-kod (prov5–prov10, riggen på `cefd0e8e`): a
 ### Actions: tidsgräns, stegloggning och diagnos per körning (`kor.json`)
 
 `steg_max_s` sätter tidsgränsen per steg (absolut, inte multiplicerad med tidsfaktorn), `logg: true` skriver varje delsteg med klockslag och `[läge/inmatning]` i jobbloggen (annars syns bara sista raden per `golden.mjs`-anrop, så det går inte att se vilket steg som drar ut på tiden), `diag: true` slår på `GOLDEN_DIAG` (commits, CPU per process, JS-stack vid tidsgräns). Planering `kort` tog ca 4 min per variant lokalt men hängde i Actions utan att man kunde se var.
+
+`kort` och `kortlista` stänger kort med `stangAlltSnabb` (EN sidanrop, väntan med sidans egna timers) i stället för `stangAllt` (ca 30 anrop). När programvaru-GL ritar en bildruta på 5–12 s väntar varje anrop på en bildruta, och en stängning tog över 200 s: planering-`kort` hann då bara ett steg före tidsgränsen (både FÖRE och EFTER, Actions och lokalt). Med den fick planering mus alla 7 steg på ca 495 s lokalt, både FÖRE och EFTER.
