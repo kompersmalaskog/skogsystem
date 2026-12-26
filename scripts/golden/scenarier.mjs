@@ -21,6 +21,24 @@ async function symbol(h, typer) {
   }, typer);
 }
 
+/** Samma sak som stangAllt men i EN sidanrop: stängknapparna trycks och väntan görs inne i sidan med dess egna timers.
+ *  stangAllt gör ett 30-tal anrop (finns/tryck/sov) och varje anrop väntar på nästa bildruta; när programvaru-GL ritar en bildruta på 5–12 s
+ *  (planeringsvyn, och Actions-runnern) tog en stängning över 200 s och scenariot `kort` hann bara ett steg. Ett anrop kostar högst en bildruta. */
+async function stangAlltSnabb(h) {
+  await h.page.evaluate(async () => {
+    const sov = (ms) => new Promise((r) => setTimeout(r, ms));
+    const stang = ['[data-testid="kartkort-stang"]', '[data-testid="info-stang"]', '[data-testid="plus-alla-stang"]', 'button[aria-label="Stäng meny"]'];
+    const kvar = ['plus-bakgrund', 'plus-alla-panel', 'plus-panel-docka', 'marker-kort', 'objekt-info', 'trakt-kort', 'kartkort-stang'];
+    const nagotKvar = () => kvar.some((id) => document.querySelector(`[data-testid="${id}"]`));
+    for (let varv = 0; varv < 3; varv++) {
+      for (const sel of stang) for (let i = 0; i < 3; i++) { const el = document.querySelector(sel); if (!el) break; el.click(); await sov(700); }
+      const t0 = Date.now();
+      while (Date.now() - t0 < 5000 && nagotKvar()) await sov(250);
+      if (!nagotKvar()) return;
+    }
+  });
+}
+
 /** Stänger det som kan stå öppet, med appens egna stängknappar (Escape stänger inte kort och paneler). */
 async function stangAllt(h) {
   const kvar = ['plus-bakgrund', 'plus-alla-panel', 'plus-panel-docka', 'marker-kort', 'objekt-info'];
@@ -341,6 +359,118 @@ export const SCENARIER = {
     await R.lugn(h, 1500);
     await steg('borta');
   },
+  /** Riggens egenkontroll av tidsgränsen (ingår inte i ORDNING): ett scenario som aldrig tar ett steg ska ge ett namngivet scenariofel, inte hänga. */
+  async hang() { await new Promise(() => {}); },
+  /**
+   * Kartkorten (steg 4K-2): trakt-kortet (Vidas hänsynsyta, avlägg, RAÄ-punkt) och markeringsmenyn (egen symbol, linje, zon) öppnas ur alla ingångar som finns i läget:
+   * tryck på kartan, Hela trakten (maskinlägena: ⓘ › Visa hela trakten › en rad) och Om trakten (planeringsvyn: ⓘ › På trakten › typ › objekt).
+   * Varje steg tar en ögonblicksbild (DOM med kortets knappar, adress, skrivningar) — det är kortens JSX det här flyttar.
+   */
+  async kort(h, steg) {
+    await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
+    const kortSyns = () => vantaNagon(h, ['[data-testid="kartkort-stang"]', '[data-testid="trakt-kort"]', '[data-testid="marker-kort"]'], 6000);
+    // en punkt INNE i första featuren som passar (polygon: medelpunkt av ringen, annars hörn mot medelpunkt; punkt/linje: punkten/mittpunkten av första segmentet)
+    const hitta = (kalla, filter) => h.page.evaluate(([k, f]) => {
+      const feats = window.__gm().getStyle().sources[k]?.data?.features || [];
+      const inne = (ring, x, y) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+      const test = new Function('p', 'g', `return (${f})`);
+      for (const ft of feats) {
+        if (!test(ft.properties || {}, ft.geometry)) continue;
+        const g = ft.geometry;
+        if (g.type === 'Point') return g.coordinates;
+        if (g.type === 'LineString') { const a = g.coordinates[0], b = g.coordinates[Math.min(1, g.coordinates.length - 1)]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+        const ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null;
+        if (!ring) continue;
+        const mx = ring.reduce((a, c) => a + c[0], 0) / ring.length, my = ring.reduce((a, c) => a + c[1], 0) / ring.length;
+        if (inne(ring, mx, my)) return [mx, my];
+        for (const v of ring) for (const t of [0.5, 0.3, 0.7]) { const x = v[0] + (mx - v[0]) * t, y = v[1] + (my - v[1]) * t; if (inne(ring, x, y)) return [x, y]; }
+        // smala och böjda ytor (hänsynsremsor): ett rutnät över ringens ruta, den punkt som ligger innanför och längst från kanten av ringens hörn
+        const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        let basta = null, bastaAv = -1;
+        for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) {
+          const x = x0 + ((x1 - x0) * a) / 20, y = y0 + ((y1 - y0) * b) / 20;
+          if (!inne(ring, x, y)) continue;
+          const av = Math.min(...ring.map((c) => Math.hypot(c[0] - x, c[1] - y)));
+          if (av > bastaAv) { bastaAv = av; basta = [x, y]; }
+        }
+        if (basta) return basta;
+      }
+      return null;
+    }, [kalla, filter]);
+    const sp = (t) => { if (process.env.GOLDEN_LOGG) console.error('     · ' + t); };
+    const tryckKort = async (namn, kalla, filter, zoom = 17.4) => {
+      sp(namn + ' hitta');
+      // Vidas geometri läses asynkront: vänta in att källan har features innan "saknas" avgörs (första tryckningen kom annars före datan)
+      let pkt = await hitta(kalla, filter);
+      for (let t0 = Date.now(); !pkt && Date.now() - t0 < R.T(12000); ) { await R.sov(1000); pkt = await hitta(kalla, filter); }
+      if (!pkt) { await steg(namn + '-saknas'); return; }
+      sp(namn + ' stäng'); await stangAlltSnabb(h);
+      sp(namn + ' flytta'); await h.page.evaluate(([a, b, z]) => window.__gm().jumpTo({ center: [a, b], zoom: z }), [pkt[0], pkt[1], zoom]);
+      sp(namn + ' lugn'); await R.lugn(h, 1400);
+      await lasRiskkort(h);
+      sp(namn + ' tryck'); await R.tryckPaKarta(h, pkt[0], pkt[1]);
+      sp(namn + ' vänta kort'); await kortSyns();
+      await R.lugn(h, 1200);
+      sp(namn + ' bild'); await steg(namn);
+      sp(namn + ' stäng'); await stangAlltSnabb(h);
+      await R.lugn(h, 600);
+    };
+    // 1. tryck på kartan: Vidas ytor och punkter (trakt-kortet) och egna markeringar (markeringsmenyn)
+    await tryckKort('kort-hansyn', 'trakt-geo-source', `p._lager === 'L_TILLAGGSYTOR'`);
+    await tryckKort('kort-avlagg', 'trakt-geo-source', `p._lager === 'L_TILLAGGSPUNKTER' && /avlägg/i.test(p.FLBESKR || '')`);
+    await tryckKort('kort-raa', 'trakt-geo-source', `p._lager === 'L_RAA_POINT_101'`);
+    await tryckKort('kort-symbol', 'markers-source', `g.type === 'Point'`);
+    await tryckKort('kort-linje', 'lines-source', `g.type === 'LineString'`);
+    await tryckKort('kort-zon', 'zones-source', `g.type === 'Polygon' || g.type === 'MultiPolygon'`);
+
+    await stangAlltSnabb(h);
+    await R.lugn(h, 600);
+    await steg('kort-slut');
+  },
+  /** Kartkorten via listorna (steg 4K-2): Hela trakten (maskinlägena: ⓘ › Visa hela trakten › en rad › kortet › ‹ Lista) och Om trakten (planeringsvyn: ⓘ › På trakten › typ › objekt). */
+  async kortlista(h, steg) {
+    await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
+    const kortSyns = () => vantaNagon(h, ['[data-testid="kartkort-stang"]', '[data-testid="trakt-kort"]', '[data-testid="marker-kort"]'], 6000);
+    // Hela trakten (förarens ⓘ-kort): en rad öppnar kartkortet, "‹ Lista" går tillbaka
+    const oppnaInfo = async () => { await stangAllt(h); await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]'); await R.lugn(h, 1200); };
+    if (TESTLAGE(h)) {
+      await oppnaInfo();
+      if (await R.finns(h, '[data-testid="kort-visa-hela"]')) {
+        await R.tryckSel(h, '[data-testid="kort-visa-hela"]'); await vantaNagon(h, ['[data-testid="oversikt-rulla"]'], 8000); await vantaOversiktStilla(h); await steg('hela-oppen');
+        const rad = h.page.locator('[data-testid^="oversikt-kart-"]:not([data-testid="oversikt-kart-text"]):not([data-testid="oversikt-kart-foto"])');
+        const antal = Math.min(await rad.count(), 2);
+        for (let i = 0; i < antal; i++) {
+          await rad.nth(i).scrollIntoViewIfNeeded().catch(() => {});
+          await rad.nth(i).click({ timeout: R.T(8000) }).catch(() => {});
+          await kortSyns(); await R.lugn(h, 1200); await steg('hela-kort-' + i);
+          if (await R.finns(h, 'button:has-text("Lista")')) { await R.tryckSel(h, 'button:has-text("Lista")', { timeout: R.T(5000) }).catch(() => {}); await vantaNagon(h, ['[data-testid="oversikt-rulla"]'], 6000); await R.lugn(h, 1000); await steg('hela-tillbaka-' + i); }
+        }
+      } else await steg('hela-saknas');
+    }
+    // Om trakten (planeringsvyn): ⓘ › På trakten › en typ › objektet
+    if (!TESTLAGE(h)) {
+      await oppnaInfo();
+      if (await R.finns(h, '[data-testid="kort-pa-trakten"]')) {
+        await R.tryckSel(h, '[data-testid="kort-pa-trakten"]'); await vantaNagon(h, ['[data-testid="om-innehall"]'], 8000); await R.lugn(h, 1000); await steg('om-oppen');
+        const lista = h.page.locator('[data-testid^="om-typ-"]:not([data-testid="om-typ-text"]):not([data-testid="om-typ-lista"]):not([data-testid="om-typ-tom"])');
+        const n = Math.min(await lista.count(), 2);
+        for (let i = 0; i < n; i++) {
+          await lista.nth(i).scrollIntoViewIfNeeded().catch(() => {});
+          await lista.nth(i).click({ timeout: R.T(8000) }).catch(() => {});
+          await R.lugn(h, 1000);
+          if (await R.finns(h, '[data-testid="om-yta"]')) { await R.tryckSel(h, '[data-testid="om-yta"]', { timeout: R.T(5000) }).catch(() => {}); await kortSyns(); await R.lugn(h, 1000); }
+          else if (await R.finns(h, '[data-testid="om-objekt-knapp"]')) { await R.tryckSel(h, '[data-testid="om-objekt-knapp"]', { timeout: R.T(5000) }).catch(() => {}); await R.lugn(h, 1000); }
+          await steg('om-objekt-' + i);
+          await oppnaInfo();
+          if (await R.finns(h, '[data-testid="kort-pa-trakten"]')) { await R.tryckSel(h, '[data-testid="kort-pa-trakten"]'); await vantaNagon(h, ['[data-testid="om-innehall"]'], 8000); await R.lugn(h, 800); } else break;
+        }
+      } else await steg('om-saknas');
+    }
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    await steg('kortlista-slut');
+  },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'kort', 'kortlista'];

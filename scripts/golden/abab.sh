@@ -43,7 +43,11 @@ npid() { pgrep -f "next-server" | head -1; }
 # kör ett scenario-läge (en inmatning) in i en fil; gör om upp till tre gånger om webbläsaren/nätet kraschar (ett saknat resultat är inget kodfel)
 kor() { # $1=läge $2=inmatning $3=utfil
   for forsok in 1 2 3; do
-    node scripts/golden/golden.mjs --lage "$1" --inmatning "$2" --ut "$3" ${SCEN:+--scen "$SCEN"} 2>&1 | tail -1
+    if [ -n "${GOLDEN_LOGG:-}" ]; then # stegloggning i jobbloggen: hela utdata med klockslag i stället för bara sista raden
+      node scripts/golden/golden.mjs --lage "$1" --inmatning "$2" --ut "$3" ${SCEN:+--scen "$SCEN"} 2>&1 | while IFS= read -r rad; do echo "$(date -u +%T) [$1/$2] $rad"; done
+    else
+      node scripts/golden/golden.mjs --lage "$1" --inmatning "$2" --ut "$3" ${SCEN:+--scen "$SCEN"} 2>&1 | tail -1
+    fi
     [ -s "$3" ] && break
     echo "   (försök $forsok misslyckades, gör om)"
   done

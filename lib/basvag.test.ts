@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BASVAG_FARGER, BASVAG_FARG_UTTRYCK, BASVAG_UTAN_FARG, arBasvagFarg, basvagYta, basvagFargHex, basvagLangdM, basvagNamn, basvagSammanfattning, basvagText } from './basvag';
 import { LEGEND } from './kartstil';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 describe('basvägens färg', () => {
   it('tre färger: röd, gul, blå — samma hex som kartlegenden (LEGEND)', () => {
@@ -98,7 +99,7 @@ describe('listor och teckenförklaring', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', () => {
-  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA);
+  const page = ((readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA);
   const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 
   it('basvägen är EN typ med färgfält: lagren färgas ur `farg`, de gula strecken bara på basväg utan färg, och featuren bär färgen', () => {
@@ -182,7 +183,7 @@ describe('Klar med trakten?: EN rad för basvägarna', () => {
     expect(basvagSammanfattning([NaN, 50])).toBe('2 st');
   });
   it('sidan skickar sammanfattningen ur de ritade basvägarnas längd', () => {
-    const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA);
+    const page = ((readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA);
     expect(page).toContain('sammanfattning: basvagSammanfattning(kartMarkeringar.filter(arBasvagMark).map((m) => m.langdM))');
   });
 });

@@ -4,9 +4,10 @@ import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { existsSync, readFileSync } from 'node:fs';
 import { SYMBOL_NAMN } from './larm/grupper';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA;
+const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA;
 const kort = las('../components/planering/KlarMedTrakten.tsx');
 const steg = las('../components/planering/KlarSteg.tsx');
 const se = las('../components/planering/KlarSe.tsx');

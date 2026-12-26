@@ -9,10 +9,11 @@ import { BACKVAG_STRECK_FARGER } from './backvag';
 import { backvagIkonNamn, backvagStreckLager } from './kartstil';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 import { KART_SYNK_KALLA } from './testStod/kartSynkKalla';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KART_SYNK_KALLA;
+const page = (las('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KART_SYNK_KALLA;
 
 describe('backväg: planeringssidan', () => {
   it('tvärstrecket har egen källa och eget lager med prefixet line- (med i körvyns och skotarlägets whitelist) — vägens egna lager rörs inte', () => {

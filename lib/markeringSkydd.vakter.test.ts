@@ -5,9 +5,10 @@ import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const fil = (p: string) => readFileSync(p, 'utf8');
-const sida = fil('app/planering/page.tsx') + '\n' + MARKERING_HANTERING_KALLA;
+const sida = (fil('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA;
 
 describe('dubbeltryck', () => {
   it('placeraSymbol (EN väg för all symbolplacering) kollar dubblett FÖRE den skapar markeringen, och visar kvittot med Ångra på den som redan sattes', () => {

@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { byggTraktKort } from './traktGeometri';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
+import { KART_KORT_VYER_KALLA, TRAKT_INFO_KORT_KALLA, MARKER_MENY_KORT_KALLA } from './testStod/kartKortVyerKalla';
 
-const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
-const traktKort = sida.slice(sida.indexOf('const bet = traktKortBetydelse(traktInfo)'), sida.indexOf('{larmPopupOpen && ('));
-const markerKort = sida.slice(sida.indexOf('{markerMenuOpen && (() => {'), sida.indexOf('{/* === REDIGERA-DIALOG === */}'));
+const sida = (readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA);
+const traktKort = TRAKT_INFO_KORT_KALLA.slice(TRAKT_INFO_KORT_KALLA.indexOf('const bet = traktKortBetydelse(traktInfo)'));   // kortet bor i komponenten sedan steg 4K-2
+const markerKort = MARKER_MENY_KORT_KALLA.slice(MARKER_MENY_KORT_KALLA.indexOf('{markerMenuOpen && (() => {'));
 
 describe('Kortet del 2 — planeringsläge mot maskinläge', () => {
   it('"Beräkna volym" och "Justera gräns" (och Redigera hörn, Radera, Nummer) finns bara bakom planeringsläget (objektListaVal = inte maskinläge, inte körvy, inte testläge)', () => {

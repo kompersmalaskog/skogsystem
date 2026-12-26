@@ -3,8 +3,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
-const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+const sida = (readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA);
 const kort = readFileSync(join(process.cwd(), 'components/planering/KartKort.tsx'), 'utf8');
 
 describe('KartKort — en komponent för alla typer', () => {
