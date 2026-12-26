@@ -1,6 +1,7 @@
 // Källvakter för skotarläget (lassrapportering): kopplingen i planeringsvyn får inte läcka till skördarvyn/planeringen, och de fallgropar som
 // kostat oss tidigare (lager-whitelisten, hooks före tidig retur, skrivning i Opti-tabellerna) bevakas här.
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from '../testStod/plusMenyKalla';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { KORVY_LASS_KALLA } from '@/lib/testStod/korvyLassKalla';
@@ -9,7 +10,7 @@ import { KART_KORT_VYER_KALLA } from '../testStod/kartKortVyerKalla';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = (las('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
+const page = (las('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
 // Migrationen är körd i prod i tio delar (+ sex delar 6a–6f för Färdigskotad med Opti) (Supabase-MCP:n hänger på stora funktionstexter): alla skotar_lass_*-filer i ordning.
 const migrationer = (): string => readdirSync(join(rot, 'supabase/migrations')).filter((f) => /^\d+_skotar_lass_.*\.sql$/.test(f)).sort().map((f) => las(`supabase/migrations/${f}`)).join('\n');
 

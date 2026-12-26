@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { RITNING_KALLA } from './testStod/ritningKalla';
 import { KART_SYNK_KALLA } from './testStod/kartSynkKalla';
@@ -99,7 +100,7 @@ describe('listor och teckenförklaring', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', () => {
-  const page = ((readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA);
+  const page = ((readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + RITNING_KALLA + '\n' + KART_SYNK_KALLA) + '\n' + PLUS_MENY_KALLA;
   const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 
   it('basvägen är EN typ med färgfält: lagren färgas ur `farg`, de gula strecken bara på basväg utan färg, och featuren bär färgen', () => {

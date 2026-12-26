@@ -296,6 +296,58 @@ export const SCENARIER = {
   },
 
   /**
+   * Plusmenyn och lagerpanelen (steg 4L): + › Alla › Lager (bakgrund byts, ett överlägg tänds och släcks), sedan Rita & mät › Nytt område och Körordning (listan nertill, avbryt).
+   * Varje steg tar en ögonblicksbild (kartans lager/källor, DOM i panelen) — det är det 4L flyttar (byggLager/byggRita/dockan/trycktPlusPost).
+   */
+  async plusmeny(h, steg) {
+    await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
+    const oppna = async (flik) => {
+      await stangAlltSnabb(h);
+      await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+      await R.lugn(h, 900);
+      if (!(await R.finns(h, `[data-testid="plus-ark-flik-${flik}"]`))) {
+        await vantaNagon(h, ['text="Alla"', `[data-testid="plus-ark-flik-${flik}"]`]);
+        if (!(await R.finns(h, `[data-testid="plus-ark-flik-${flik}"]`)) && (await R.finns(h, 'text="Alla"'))) { await R.tryckText(h, 'Alla'); await R.lugn(h, 900); }
+      }
+      await R.tryckSel(h, `[data-testid="plus-ark-flik-${flik}"]`, { timeout: R.T(8000) }).catch(() => {});
+      await R.lugn(h, 700);
+    };
+    const rad = async (sel) => {
+      await h.page.locator(sel).first().scrollIntoViewIfNeeded({ timeout: R.T(5000) }).catch(() => {});
+      if (await R.finns(h, sel)) { await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {}); await R.lugn(h, 1500); return true; }
+      return false;
+    };
+
+    await oppna('lager');
+    await steg('lager-oppet');
+    await rad('[data-testid="plus-lager-bakgrundskarta-osm"]');
+    await steg('lager-bakgrund-osm');
+    await rad('[data-testid="plus-lager-bakgrundskarta-satellite"]');
+    await steg('lager-bakgrund-flygfoto');
+    await rad('[data-testid="plus-lager-overlay-sks_markfuktighet"]');
+    await steg('lager-overlagg-pa');
+    await rad('[data-testid="plus-lager-overlay-sks_markfuktighet"]');
+    await steg('lager-overlagg-av');
+
+    await oppna('rita');
+    await steg('rita-oppet');
+    if (await rad('[data-testid="plus-rita-omrade"]')) {
+      await steg('rita-omrade-list');
+      if (await R.finns(h, '[data-testid="nertill-avbryt"]')) { await R.tryckSel(h, '[data-testid="nertill-avbryt"]').catch(() => {}); await R.lugn(h, 1200); }
+      await steg('rita-omrade-avbrutet');
+    }
+    await oppna('rita');
+    if (await rad('[data-testid="plus-rita-korordning"]')) {
+      await steg('rita-korordning');
+      if (await R.finns(h, '[data-testid="kor-klar"]')) { await R.tryckSel(h, '[data-testid="kor-klar"]').catch(() => {}); await R.lugn(h, 1200); }
+      await steg('rita-korordning-klar');
+    }
+    await stangAlltSnabb(h);
+    await R.lugn(h, 600);
+    await steg('plusmeny-slut');
+  },
+
+  /**
    * Placera/ångra/radera (steg 4K-1): + › Alla › Varning → tryck på kartan (symbolen sätts) → tryck på symbolen (kortet) → Ta bort ("Symbol borttagen · Ångra") → Ångra
    * (symbolen tillbaka) → Ta bort igen och låt Ångra-raden gå ut. Varje steg tar en ögonblicksbild av markers-source (symbolerna) och kvittoraden — det 4K-1 flyttar.
    */
@@ -473,4 +525,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'kort', 'kortlista'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista'];
