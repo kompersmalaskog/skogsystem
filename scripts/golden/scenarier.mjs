@@ -312,10 +312,39 @@ export const SCENARIER = {
       await R.tryckSel(h, `[data-testid="plus-ark-flik-${flik}"]`, { timeout: R.T(8000) }).catch(() => {});
       await R.lugn(h, 700);
     };
-    const rad = async (sel) => {
-      await h.page.locator(sel).first().scrollIntoViewIfNeeded({ timeout: R.T(5000) }).catch(() => {});
-      if (await R.finns(h, sel)) { await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {}); await R.lugn(h, 1500); return true; }
-      return false;
+    // Panelens innehåll är ~6 600 px högt: rulla raden i bild INNE i sidan (scrollIntoViewIfNeeded räckte inte) och vänta tills raden faktiskt ändrat sig
+    // (data-pa 0/1 för en av/på-rad). Ett tryck som faller medan panelen glider görs om — annars hamnar resten av scenariot ett steg fel.
+    const rulla = (sel) => h.page.evaluate((q) => {
+      const e = document.querySelector(q); const c = document.querySelector('[data-testid="plus-ark-innehall"]');
+      if (!e || !c) return false;
+      const r = e.getBoundingClientRect(); const cr = c.getBoundingClientRect();
+      c.scrollTop += r.top - cr.top - cr.height / 2 + r.height / 2;
+      return true;
+    }, sel);
+    const rad = async (sel, { vantaAndring = true } = {}) => {
+      if (!(await R.finns(h, sel))) return false;
+      const fore = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel);
+      for (let f = 0; f < 4; f++) {
+        await rulla(sel);
+        await R.lugn(h, 500);
+        await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {});
+        if (fore === null || !vantaAndring) break;
+        const t0 = Date.now();
+        let nu = fore;
+        while (Date.now() - t0 < R.T(5000) && nu === fore) { await R.sov(250); nu = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel); }
+        if (nu !== fore) break;
+      }
+      await R.lugn(h, 1500);
+      return true;
+    };
+    // Listan nertill ("Nytt område") stängs med sin Avbryt tills den är borta
+    const stangListan = async (sel, avbryt) => {
+      for (let f = 0; f < 4 && (await R.finns(h, sel)); f++) {
+        await h.page.evaluate((q) => document.querySelector(q)?.click(), avbryt);
+        const t0 = Date.now();
+        while (Date.now() - t0 < R.T(4000) && (await R.finns(h, sel))) await R.sov(250);
+      }
+      await R.lugn(h, 800);
     };
 
     await oppna('lager');
@@ -333,13 +362,17 @@ export const SCENARIER = {
     await steg('rita-oppet');
     if (await rad('[data-testid="plus-rita-omrade"]')) {
       await steg('rita-omrade-list');
-      if (await R.finns(h, '[data-testid="nertill-avbryt"]')) { await R.tryckSel(h, '[data-testid="nertill-avbryt"]').catch(() => {}); await R.lugn(h, 1200); }
+      await stangListan('[data-testid="omrade-list"]', '[data-testid="omrade-avbryt"]');
       await steg('rita-omrade-avbrutet');
     }
     await oppna('rita');
     if (await rad('[data-testid="plus-rita-korordning"]')) {
       await steg('rita-korordning');
-      if (await R.finns(h, '[data-testid="kor-klar"]')) { await R.tryckSel(h, '[data-testid="kor-klar"]').catch(() => {}); await R.lugn(h, 1200); }
+      for (let f = 0; f < 4 && (await R.finns(h, '[data-testid="kor-klar"]')); f++) {
+        await h.page.evaluate(() => document.querySelector('[data-testid="kor-klar"]')?.click());
+        await R.sov(1500);
+      }
+      await R.lugn(h, 800);
       await steg('rita-korordning-klar');
     }
     await stangAlltSnabb(h);
