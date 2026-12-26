@@ -327,18 +327,18 @@ export const SCENARIER = {
       c.scrollTop += r.top - cr.top - cr.height / 2 + r.height / 2;
       return true;
     }, sel);
+    // Trycket görs EN gång per rad (en av/på-rad får aldrig klickas om: på en långsam körare tar en ritning minuter, och ett omtryck blir då en dubbeltoggel).
+    // Efter trycket väntas länge på att data-pa ändrats. Bara om raden inte gick att trycka alls (saknas) hoppas steget över.
     const rad = async (sel, { vantaAndring = true } = {}) => {
       if (!(await R.finns(h, sel))) return false;
       const fore = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel);
-      for (let f = 0; f < 4; f++) {
-        await rulla(sel);
-        await R.lugn(h, 500);
-        await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {});
-        if (fore === null || !vantaAndring) break;
+      await rulla(sel);
+      await R.lugn(h, 500);
+      await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {});
+      if (fore !== null && vantaAndring) {
         const t0 = Date.now();
         let nu = fore;
-        while (Date.now() - t0 < R.T(5000) && nu === fore) { await R.sov(250); nu = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel); }
-        if (nu !== fore) break;
+        while (Date.now() - t0 < R.T(30000) && nu === fore) { await R.sov(500); nu = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel); }
       }
       await R.lugn(h, 1500);
       return true;
