@@ -145,3 +145,7 @@ Mätt i Actions med FÖRE = EFTER-kod (prov5–prov10, riggen på `cefd0e8e`): a
 - Appen har bistabila race (se "Fel hittade vid flytt" i CLAUDE.md). Med två körningar per variant kan båda FÖRE hamna i ett utfall och båda EFTER i det andra. **En enstaka SKILLNAD är en anledning att köra om det läget med större `--par`, inte ett bevis.**
 - Normaliseringar i `jamfor.mjs` får bara läggas till med en kommentar om varför samma kod ger två utfall.
 - Rör inte `app/planering/page.tsx` medan `abab.sh` kör, och kör inget annat tungt samtidigt.
+
+### Actions: tidsgräns, stegloggning och diagnos per körning (`kor.json`)
+
+`steg_max_s` sätter tidsgränsen per steg (absolut, inte multiplicerad med tidsfaktorn), `logg: true` skriver varje delsteg med klockslag och `[läge/inmatning]` i jobbloggen (annars syns bara sista raden per `golden.mjs`-anrop, så det går inte att se vilket steg som drar ut på tiden), `diag: true` slår på `GOLDEN_DIAG` (commits, CPU per process, JS-stack vid tidsgräns). Planering `kort` tog ca 4 min per variant lokalt men hängde i Actions utan att man kunde se var.
