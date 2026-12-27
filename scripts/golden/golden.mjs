@@ -26,7 +26,12 @@ for (const namn of lista) {
   const f = SCENARIER[namn];
   if (!f) { console.error('okänt scenario', namn); continue; }
   let senastSteg = Date.now();
-  const tagna = async (s) => { const t = Date.now(); senastSteg = t; const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; senastSteg = Date.now(); steg.push(b); if (process.env.GOLDEN_LOGG) console.error(`   ${Math.round((Date.now() - t0) / 1000)} s  ${namn}/${s}`); };
+  const tagna = async (s) => { const t = Date.now(); senastSteg = t; const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; senastSteg = Date.now(); steg.push(b); if (process.env.GOLDEN_LOGG) {
+    console.error(`   ${Math.round((Date.now() - t0) / 1000)} s  ${namn}/${s}`);
+    // klick som nått sidan sedan förra steget (klockslag, element, data-pa vid klicket): ett dubbelklick syns som två rader med samma element
+    const kl = await h.page.evaluate(() => { const a = window.__klick || []; window.__klick = []; return a; }).catch(() => []);
+    for (const k of kl) console.error(`      klick ${new Date(k.t).toISOString().slice(11, 23)} ${k.typ} ${k.id}${k.pa !== null ? ' pa=' + k.pa : ''}${k.tillit ? '' : ' (OTILLITLIG)'}`);
+  } };
   // Ett omförsök per scenario: ett steg som faller på en tidsgräns (långsam körare) görs om en gång; stegen från det misslyckade försöket kastas,
   // så en körning aldrig har dubbla steg. Misslyckas även omförsöket skrivs `namn/FEL` med diagnos (läget i sidan när det föll).
   const fore = steg.length;
