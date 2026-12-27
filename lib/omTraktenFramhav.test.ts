@@ -8,6 +8,7 @@ import {
 import { bryt } from './omTraktenEtikettBild';
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
 import { FARG } from './design/tokens';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const mark = (o: any) => framhavdFran({ typ: 'x', namn: 'Namn', comment: '', farg: null, langdM: null, lat: 56.4, lng: 14.7, ...o });
 
@@ -214,7 +215,7 @@ describe('puls', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras — källvakt)', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
   it('framhävningen släpps vid tryck på kartan eller nytt val — ingen timer — och och ingen annan effekt skriver över nedtoningen', () => {
     expect(page).not.toMatch(/setTimeout\(\(\) => setFramhavdMarkering\(null\), \d+\)/);
     expect(page).toContain('startaFramhavning(map as any, framhavning,');
@@ -240,7 +241,7 @@ describe('sidans koppling (page.tsx kan inte monteras — källvakt)', () => {
     expect(f.slice(0, 700)).toContain('slappAtgard(orsak).zoomaUt');
   });
   it('raden "Visa hela", stängd panel och telefonens "‹ Om trakten" är kopplade; objektinfon kan öppnas direkt på Om trakten', () => {
-    expect(page).toContain("onSlapp: (orsak) => slappFramhavningRef.current(orsak),");
+    expect(page).toContain("onSlapp: (orsak: any) => slappFramhavningRef.current(orsak),");
     expect(page).toContain('<ObjektInfo oppen={infoOppen} startVy={infoStartVy} {...op} cert={certTyper(valtObjekt?.cert)} egenkontroll={egenkontrollInfo} />');
     expect(page).toContain('testid="framhav-list"');
     expect(page).toContain("slappFramhavningRef.current('tillbaka'); setInfoStartVy('om'); setTraktOversiktOpen(true);");

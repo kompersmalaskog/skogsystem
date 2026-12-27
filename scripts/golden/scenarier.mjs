@@ -531,6 +531,28 @@ export const SCENARIER = {
     await R.lugn(h, 600);
     await steg('kort-slut');
   },
+  /** ⓘ-kortets propvägg (steg 4M): kortet, Mer, Klar med trakten? och tillbaka — samma vägar i planeringen och maskinläget (Hela trakten och Om trakten täcks av kortlista). */
+  async info4m(h, steg) {
+    const oppnaInfo = async () => { await stangAllt(h); await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]'); await friskPosition(h); await R.lugn(h, 1200); };
+    const tillbaka = async () => {
+      if (await R.finns(h, '[data-testid="info-tillbaka"]')) await R.tryckSel(h, '[data-testid="info-tillbaka"]', { timeout: R.T(5000) }).catch(() => {});
+      await R.lugn(h, 900);
+    };
+    await oppnaInfo();
+    await steg('4m-kort');
+    for (const [id, namn, vantaPa] of [['kort-mer', '4m-mer', ['[data-testid="mer-innehall"]', '[data-testid="info-titel"]']], ['kort-klar-rad', '4m-klar', ['[data-testid="info-titel"]', '[data-testid="klar-innehall"]']]]) {
+      if (!(await R.finns(h, `[data-testid="${id}"]`))) { await steg(namn + '-saknas'); continue; }
+      await R.tryckSel(h, `[data-testid="${id}"]`, { timeout: R.T(5000) }).catch(() => {});
+      await vantaNagon(h, vantaPa, 6000); await R.lugn(h, 1200);
+      await steg(namn);
+      await tillbaka();
+      if (!(await R.finns(h, '[data-testid="kort-mer"]'))) await oppnaInfo();
+      await steg(namn + '-tillbaka');
+    }
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    await steg('4m-slut');
+  },
   /** Kartkorten via listorna (steg 4K-2): Hela trakten (maskinlägena: ⓘ › Visa hela trakten › en rad › kortet › ‹ Lista) och Om trakten (planeringsvyn: ⓘ › På trakten › typ › objekt). */
   async kortlista(h, steg) {
     await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
@@ -576,4 +598,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m'];

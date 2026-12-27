@@ -4,13 +4,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { FLIKAR } from './plusArk';
 import { SYMBOL_NAMN } from './larm/grupper';
 import { MENY_KATEGORIER, UR_MENYN } from './symboler';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 // Vakt för plusarkets ommöblering ("Alla" → Symboler · Ytor · Spårning · Lager). Ommöbleringen får inte tappa eller lägga till något:
 // samma symbolkategorier, samma lager i samma grupper och ordning som den gamla Lager-menyn, och varje val som "Fler val" hade.
 // page.tsx är 23 000 rader och körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga
 // sidan (testsele, se PR) och reglerna i lib/plusArk.test.ts.
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + PLUS_MENY_KALLA;
+const page = (las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + PLUS_MENY_KALLA;
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);
   expect(a, `hittar inte "${fran}"`).toBeGreaterThan(-1);

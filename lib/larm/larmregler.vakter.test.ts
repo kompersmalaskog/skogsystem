@@ -7,10 +7,11 @@ import { join } from 'path';
 import { SYMBOL_LAGER } from '../symbolZoom';
 import { ALLA_KLICK_LAGER } from '../klickPrioritet';
 import { TRAKT_GEOMETRI_KALLA } from '../testStod/traktGeometriKalla';
+import { PLANERING_OBJEKTINFO_KALLA } from '@/lib/testStod/planeringObjektInfoKalla';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
+const sida = (las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
 const larm = las('lib/larm/larm.ts');
 
 const filer = (dir: string): string[] => readdirSync(dir).flatMap((n) => {

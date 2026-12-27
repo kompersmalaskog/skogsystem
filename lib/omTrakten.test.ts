@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { antalFaror, brandRadText, byggOmGrupper, dagText, listText, mittAvPunkter, omGrupp, omNamn, omSammanfattning, punkterUrGeometri, typRadText, type MiljoIn } from './omTrakten';
 import type { KartMarkering } from './objektKort';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const M = (o: Partial<KartMarkering> & { id: string }): KartMarkering => ({ slag: 'symbol', typ: 'highstump', namn: 'Högstubbe', comment: '', lat: null, lng: null, skapad: null, ordning: 0, ...o });
 const bv = (o: Partial<KartMarkering> & { id: string }) => M({ slag: 'linje', typ: 'mainRoad', namn: 'Basväg', ...o });
@@ -202,12 +203,12 @@ describe('brandrisk: bara när någon dag är 3 eller högre', () => {
 });
 
 describe('vakt: sidan matar Vidas hänsynsytor och avlägg som markeringar (samma rad som våra)', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
   it('kalla: vida, samma typ och slag som våra egna; Vidas yta öppnas i ytkortet via vidaOppna', () => {
     expect(page).toContain("slag: 'zon' as const, typ: 'protected', namn: 'Hänsynsyta'");
     expect(page).toContain("slag: 'symbol' as const, typ: 'landing', namn: 'Avlägg'");
     expect(page).toContain("kalla: 'vida' as const");
-    expect(page).toContain('vidaOppna: (id) => vidaOppnaPerId.get(id),');
+    expect(page).toContain('vidaOppna: (id: any) => vidaOppnaPerId.get(id),');
     // kortets "N markeringar" och Om trakten läser SAMMA lista (Vidas + våra + övriga ytor)
     expect(page).toContain('const omMarkeringar = [...kartMarkeringar, ...vidaHansynMark, ...vidaAvlaggMark];');
     expect(page).toContain('const sammanf = omSammanfattning(omMarkeringar, ovrigaYtor.map(');
