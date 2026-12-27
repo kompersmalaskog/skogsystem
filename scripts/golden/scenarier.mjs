@@ -317,6 +317,8 @@ export const SCENARIER = {
         while (Date.now() - t0 < R.T(4000) && !(await arVald())) await R.sov(250);
       }
       await R.lugn(h, 700);
+      // Panelen måste faktiskt vara öppen på rätt flik: annars tas steget med stängd panel och resten av scenariot hamnar ett steg fel (planering mus 2026-12-27) — ett högljutt riggfel i stället
+      if (!(await arVald())) throw new Error(`plusmeny: panelen blev inte öppen på fliken ${flik}`);
     };
     // Panelens innehåll är ~6 600 px högt: rulla raden i bild INNE i sidan (scrollIntoViewIfNeeded räckte inte) och vänta tills raden faktiskt ändrat sig
     // (data-pa 0/1 för en av/på-rad). Ett tryck som faller medan panelen glider görs om — annars hamnar resten av scenariot ett steg fel.
@@ -330,7 +332,13 @@ export const SCENARIER = {
     // Trycket görs EN gång per rad (en av/på-rad får aldrig klickas om: på en långsam körare tar en ritning minuter, och ett omtryck blir då en dubbeltoggel).
     // Efter trycket väntas länge på att data-pa ändrats. Bara om raden inte gick att trycka alls (saknas) hoppas steget över.
     const rad = async (sel, { vantaAndring = true } = {}) => {
-      if (!(await R.finns(h, sel))) return false;
+      // En rad som saknas får aldrig hoppas över tyst (planering mus 2026-12-27: FÖRE hoppade över överlägget och Körordning, EFTER Nytt område → varje steg efter hamnade fel).
+      // Raden väntas in; saknas den ändå är det ett riggfel med namn, inte ett steg som uteblir.
+      if (!(await R.finns(h, sel))) {
+        const t0 = Date.now();
+        while (Date.now() - t0 < R.T(30000) && !(await R.finns(h, sel))) await R.sov(500);
+        if (!(await R.finns(h, sel))) throw new Error(`plusmeny: raden ${sel} finns inte`);
+      }
       const fore = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel);
       await rulla(sel);
       await R.lugn(h, 500);
