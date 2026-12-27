@@ -12,6 +12,7 @@
 // Skala: zoom 17 på lat 57 = 3,07 px per meter (MapLibres 512-rutor), vyn är 900 × 640 px = ±146 × ±104 m kring (200, 100).
 // FASTIGHET_SKRIV=<mapp> sparar skärmbilderna.
 import fs from 'node:fs';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { KORVY_KORT_KALLA } from './testStod/korvyKortKalla';
 import path from 'node:path';
@@ -402,7 +403,7 @@ describe.skipIf(!CHROMIUM)('Lantmäteriets gräns i SAMMA stil — vit kärna me
 
 // -- källvakter: sidan ritar rågången och etiketterna med de delade specarna --------------------------------------------------------------------
 describe('page.tsx ritar rågången med de delade specarna', () => {
-  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + KARTBAS_KALLA + '\n' + TRAKT_GEOMETRI_KALLA + '\n' + KART_SYNK_KALLA);
+  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + KARTBAS_KALLA + '\n' + TRAKT_GEOMETRI_KALLA + '\n' + KART_SYNK_KALLA) + '\n' + PLUS_MENY_KALLA;
   const mapLayersKalla = fs.readFileSync(path.join(process.cwd(), 'lib/mapLayers.ts'), 'utf8');
   it('rågångens källor och lager skapas ur lib/fastighetsgransKarta, nedtoningen UNDER första vektorlagret, resten före traktgränsen', () => {
     expect(sida).toMatch(/for \(const \[id, spec\] of ragangKallor\(\)\) map\.addSource\(id, spec as any\)/);

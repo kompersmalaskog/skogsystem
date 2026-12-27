@@ -1,6 +1,7 @@
 // Symboler och kommentarer får aldrig försvinna eller dubbleras (Martin 2026-12-05): vakter mot sidans inkoppling. Beteendet bevisas av de rena testerna
 // (markeringSkydd*.test.ts, markeringSynkKo.radera.test.ts, SQL-testet); här låses att sidan faktiskt går genom dem — ingen raderingsväg förbi frågan, ingen utsättning förbi dubbeltrycksskyddet.
 import { join } from 'node:path';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
 const fil = (p: string) => readFileSync(p, 'utf8');
-const sida = (fil('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA;
+const sida = (fil('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA + '\n' + PLUS_MENY_KALLA;
 
 describe('dubbeltryck', () => {
   it('placeraSymbol (EN väg för all symbolplacering) kollar dubblett FÖRE den skapar markeringen, och visar kvittot med Ångra på den som redan sattes', () => {

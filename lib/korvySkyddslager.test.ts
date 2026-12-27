@@ -2,6 +2,7 @@
 // KÖRVYNS SKYDDSLAGER GÅR ATT SLÄCKA (Martin 2026-11-23). Reglerna prövas för ALLA sju lagren; "omstart" = nytt läsanrop mot samma localStorage.
 // Källvakterna läser app/planering/page.tsx: ingen rad får tvinga lagren synliga igen (det var felet).
 import fs from 'node:fs';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -110,7 +111,7 @@ describe('tillampaSkyddslager sätter synligheten på kartan', () => {
 });
 
 describe('källvakt: page.tsx tvingar inte längre lagren synliga', () => {
-  const src = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA;
+  const src = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA + '\n' + PLUS_MENY_KALLA;
 
   it('konstanten bor i lib, inte i sidan, och ingen loop över den sätter "visible" rakt av', () => {
     expect(src).not.toMatch(/const KORVY_SKYDDSLAGER\s*=/);

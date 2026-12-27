@@ -1,10 +1,11 @@
 // Rubriken i meny-arket. Själva sidan går inte att montera i vitest, så kopplingen mellan "vilka kategorier arket kan öppnas på" och "vilka som har rubrik"
 // låses här genom att läsa page.tsx: en kategori som sidan öppnar utan post i MENY_KATEGORIER ger tom rubrik (så var det en gång för två av dem i en felaktig bild — nu vaktas det).
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { readFileSync } from 'node:fs';
 import { MENY_KATEGORIER, menyRubrik } from './menyRubrik';
 
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + PLUS_MENY_KALLA;
 const unika = (re: RegExp) => Array.from(new Set(Array.from(page.matchAll(re), (m) => m[1]))).sort();
 
 describe('menyRubrik', () => {

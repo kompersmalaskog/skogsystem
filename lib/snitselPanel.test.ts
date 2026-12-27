@@ -1,3 +1,4 @@
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla'
 import { describe, it, expect } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -38,7 +39,7 @@ describe('GPS-raden säger när siffran inte går att lita på', () => {
 })
 
 describe('sidan: meter överst och kartan under — ingen växel mellan dem', () => {
-  const sida = fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8')
+  const sida = fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLUS_MENY_KALLA
   it('panelen ritas i gå-läget och den gamla växeln är borta', () => {
     expect(sida).toContain('<SnitselPanel dist={dist}')
     expect(sida).not.toContain('snitselKarta ?')

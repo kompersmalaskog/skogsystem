@@ -1,5 +1,6 @@
 // Produktionshögarna är PÅ från början i skotarläget; planeringsvyn och övriga vyer rörs inte.
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { hogarSynliga, vaxlaSkotarHogar, SKOTAR_HOGAR_ID } from './skotarHogar';
@@ -46,7 +47,7 @@ describe('vaxlaSkotarHogar', () => {
 });
 
 describe('källvakt: page.tsx', () => {
-  const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA;
+  const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + PLUS_MENY_KALLA;
   it('lagrets synlighet, laddningen och Lager-knappen går genom hogarSynliga/hogarPa', () => {
     expect(page).toContain('const hogarPa = hogarSynliga(overlays, skotarKorvy);');
     expect(page).toContain("const vis = hogarPa ? 'visible' : 'none';");

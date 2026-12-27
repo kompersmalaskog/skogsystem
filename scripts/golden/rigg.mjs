@@ -54,6 +54,14 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   await ctx.addCookies([{ name: COOKIE_NAMN, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: BAS }]);
   // Klockan startar på ett fast datum men går som vanligt (Date.now och timers) — "idag", hyttspårsdag och ålder blir lika varje körning.
   await ctx.addInitScript(HITTA_KARTA);
+  // Klickloggning (GOLDEN_LOGG): varje click som når sidan sparas med klockslag, vilket element (data-testid) och data-pa vid klicket — ett dubbelklick på en av/på-rad syns då som två poster.
+  if (process.env.GOLDEN_LOGG) await ctx.addInitScript(() => {
+    window.__klick = [];
+    for (const typ of ['click', 'dblclick']) document.addEventListener(typ, (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-testid]') : null;
+      window.__klick.push({ t: Date.now(), typ, id: t ? t.getAttribute('data-testid') : (e.target && e.target.tagName) || '?', pa: t ? t.getAttribute('data-pa') : null, tillit: e.isTrusted });
+    }, true);
+  });
   await ctx.clock.install({ time: new Date(tid) });
   const ls = { ...L.ls, ...extraLs };
   await ctx.addInitScript((v) => { try { for (const [k, val] of Object.entries(v)) if (localStorage.getItem(k) === null) localStorage.setItem(k, val); } catch { /* */ } }, ls);
@@ -235,6 +243,7 @@ export async function stackNu(h, ms = 6000) {
 
 // ── Tryck: mus och finger ger samma sak för anroparen ───────────────────────────────────────────────────────
 export async function tryckXY(h, x, y) {
+  if (process.env.GOLDEN_LOGG) console.error(`      tryck ${new Date().toISOString().slice(11, 23)} (${Math.round(x)},${Math.round(y)}) ${h.inmatning}`);
   if (h.inmatning === 'touch') await h.page.touchscreen.tap(x, y);
   else { await h.page.mouse.move(x, y); await h.page.mouse.down(); await h.page.mouse.up(); }
 }

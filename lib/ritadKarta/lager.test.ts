@@ -1,5 +1,6 @@
 // Den ritade kartan som femte kartlager: vilka lager som syns var, och att varje lager har en plats i lagerordningen.
 import { readFileSync } from 'node:fs';
+import { PLUS_MENY_KALLA } from '../testStod/plusMenyKalla';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
@@ -54,7 +55,7 @@ describe('lagren', () => {
 });
 
 describe('page.tsx: Ritad är kopplad på ett ställe', () => {
-  const page = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA;
+  const page = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
   it('raden Ritad finns i Bakgrundskarta och säger vad som syns', () => {
     expect(page).toContain("{ id: 'ritad', name: 'Ritad', desc: mapType === 'ritad' ? ritadStatusText(ritadStatus) : 'Skogen ritad ur laserdatan' },");
     expect(page).toContain("{ id: 'mork', name: 'Mörk', desc: mapType === 'mork' ? ritadStatusText(ritadStatus) :");

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { readFileSync } from 'node:fs';
 import { markeringNamn } from '../app/oversikt/markeringar';
 import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
@@ -8,7 +9,7 @@ import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 // längst ner (vad som pågår) och EN uppsättning knappar (↩ ✓ ×). Inget överst, inga dubbla texter, inga dubbla stäng-knappar.
 // page.tsx körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga sidan (testsele, se PR).
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA);
+const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + PLUS_MENY_KALLA;
 const ritPekare = las('./karta/ritPekare.ts'); // frihandens och trycksläppets historik flyttades hit (steg 2B-6b)
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);
@@ -95,7 +96,7 @@ describe('ett läge i taget', () => {
   it('ett verktyg som väljs avslutar det som pågår (placera, rita, pil, mät, Nytt område) — annars skulle två rader visas', () => {
     const f = mellan(RIT_MAT_KALLA, 'const avslutaPagaendeLage = () => {', '  // Mät via KLICK (geo)');
     for (const s of ['avslutaFigur()', 'cancelDrawing()', 'setSelectedSymbol(null)', 'setIsArrowMode(false)', 'setOmradeRitning(false)', 'setKorLage(false)']) expect(f, s).toContain(s);
-    const tryck = mellan(page, 'const trycktPlusPost = ', 'const placeraListSynlig');
+    const tryck = mellan(page, 'const trycktPlusPost = ', 'return { stangPlus,');
     expect(tryck).toContain('avslutaPagaendeLage();');
     expect(tryck).not.toContain('if (figur) avslutaFigur();');
     const rita = mellan(page, 'const byggRita = ', '// Spårens förhandsfärg');

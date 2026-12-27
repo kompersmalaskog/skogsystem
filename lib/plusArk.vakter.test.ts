@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { existsSync, readFileSync } from 'node:fs';
 import { FLIKAR } from './plusArk';
 import { SYMBOL_NAMN } from './larm/grupper';
@@ -9,7 +10,7 @@ import { MENY_KATEGORIER, UR_MENYN } from './symboler';
 // page.tsx är 23 000 rader och körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga
 // sidan (testsele, se PR) och reglerna i lib/plusArk.test.ts.
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx');
+const page = las('../app/planering/page.tsx') + '\n' + PLUS_MENY_KALLA;
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);
   expect(a, `hittar inte "${fran}"`).toBeGreaterThan(-1);
@@ -45,9 +46,9 @@ describe('Symboler: samma kategorier, namn och ordning som appen alltid haft', (
     expect(page).toContain('...UR_MENYN.map((id) => ({ id, name: SYMBOL_NAMN[id] }))');   // namnen finns kvar för gamla markeringar
   });
   it('arket bygger Symboler direkt ur symbolCategories (inga egna grupper) med symbolens riktiga färg', () => {
-    expect(page).toContain('const byggSymbolKategorier = (): SymbolKategori[] => symbolCategories.map((k) => ({');
+    expect(page).toContain('const byggSymbolKategorier = (): SymbolKategori[] => symbolCategories.map((k: any) => ({');
     expect(page).toContain('id: k.name, rubrik: k.name,');
-    expect(page).toContain('poster: k.symbols.map((s) => postVy({ typ: \'symbol\', id: s.id }, arFastNu({ typ: \'symbol\', id: s.id }))),');
+    expect(page).toContain('poster: k.symbols.map((s: any) => postVy({ typ: \'symbol\', id: s.id }, arFastNu({ typ: \'symbol\', id: s.id }))),');
     expect(page).toContain('dockFarg: getIconDef(p.id).bg');
     expect(page).toContain('dockSymbol: (px: number) => <SymbolIkon typ={p.id} storlek={px} />');   // dockan ritar samma form och glyf som kartan
   });
@@ -76,10 +77,10 @@ describe('Lager: samma grupper i samma ordning som den gamla Lager-menyn', () =>
   });
   it('Dina markeringar, Zontyper och Linjetyper skriver samma state som den gamla menyn', () => {
     expect(lager).toContain("[['symbols', 'Symboler'], ['lines', 'Linjer'], ['zones', 'Zoner'], ['arrows', 'Pilar']]");
-    expect(lager).toContain('setVisibleLayers((prev) => ({ ...prev, [id]: !prev[id] }))');
-    expect(lager).toContain('setVisibleZones((prev) => ({ ...prev, [z.id]: prev[z.id] === false }))');
-    expect(lager).toContain("lineTypes.filter((l) => !l.id.includes('sideRoad'))");
-    expect(lager).toContain('setVisibleLines((prev) => ({ ...prev, [l.id]: prev[l.id] === false }))');
+    expect(lager).toContain('setVisibleLayers((prev: any) => ({ ...prev, [id]: !prev[id] }))');
+    expect(lager).toContain('setVisibleZones((prev: any) => ({ ...prev, [z.id]: prev[z.id] === false }))');
+    expect(lager).toContain("lineTypes.filter((l: any) => !l.id.includes('sideRoad'))");
+    expect(lager).toContain('setVisibleLines((prev: any) => ({ ...prev, [l.id]: prev[l.id] === false }))');
     expect(lager).toContain('if (visibleLayers.zones) {');
     expect(lager).toContain('if (visibleLayers.lines) {');
     expect(lager).not.toContain('setWarningMenuOpen');   // varningsavstånd som enhetsinställning är borttaget (färgspråk och larm): typen avgör, lib/larm
@@ -139,7 +140,7 @@ describe('Ytor och Spårning: inga flikar — Ytor ligger i objektinfon (Om trak
 
 describe('Rita & mät: NIO rutor — alla ritverktyg (Körordning och Snitsla stickvägar), inga dubbletter, och ingen annanstans', () => {
   const rita = mellan(page, 'const byggRita = ', '// Spårens förhandsfärg');
-  const tryck = mellan(page, 'const trycktPlusPost = ', 'const placeraListSynlig');
+  const tryck = mellan(page, 'const trycktPlusPost = ', 'return { stangPlus,');
   it('Avvikelse först (bara med ett valt objekt, 2026-11-04), sedan tio rutor (elva med Högar i ett område) i den här ordningen: Rita linje, Rita yta, Nytt område (alla), Pilar, Körordning, Mät sträcka, Mät yta, Spåra med GPS, Snitsla stickvägar (förut Gallring i objektinfons meny) — EN Spåra med GPS, ingen egen "Spåra basväg"', () => {
     const ids = Array.from(rita.matchAll(/\{ id: '([a-z]+)', titel:/g)).map((m) => m[1]);
     expect(ids).toEqual(['avvikelse', 'linje', 'yta', 'omrade', 'redigera', 'hogstreck', 'pilar', 'korordning', 'strackan', 'matyta', 'gps', 'stickvagar']);
@@ -331,7 +332,7 @@ describe('Redigera: Återställ längst ner (en väg tillbaka) — och inget "Lo
     const h = mellan(page, 'const aterstallPlusDocka = ', '// ── PLUSRADENS TRYCK ──');
     expect(h).toContain('setAppDialog({');
     expect(h).toContain("okLabel: 'Återställ', cancelLabel: 'Avbryt',");
-    expect(h).toContain('onOk: () => { uppdateraPlusRad((s) => aterstallDocka(s)); klart(); },');
+    expect(h).toContain('onOk: () => { uppdateraPlusRad((s: any) => aterstallDocka(s)); klart(); },');
     // inget skrivs utanför onOk
     expect(h.split('uppdateraPlusRad').length - 1).toBe(1);
     expect(page).toContain('onAterstall={aterstallPlusDocka}');
