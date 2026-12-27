@@ -538,7 +538,17 @@ export const SCENARIER = {
       if (await R.finns(h, '[data-testid="info-tillbaka"]')) await R.tryckSel(h, '[data-testid="info-tillbaka"]', { timeout: R.T(5000) }).catch(() => {});
       await R.lugn(h, 900);
     };
+    await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });   // maskinläget: "Hela trakten" läses och stängs först (appens egen regel)
     await oppnaInfo();
+    // MASKINLÄGET: ⓘ öppnar alltid Hela trakten; kortet nås via "Mer om trakten". Planeringen: ⓘ visar kortet direkt.
+    if (await R.finns(h, '[data-testid="oversikt-rulla"]')) {
+      await vantaOversiktStilla(h); await steg('4m-hela');
+      if (await R.finns(h, '[data-testid="oversikt-mer"]')) {
+        await h.page.locator('[data-testid="oversikt-mer"]').first().scrollIntoViewIfNeeded().catch(() => {}); await R.lugn(h, 600);
+        await R.tryckSel(h, '[data-testid="oversikt-mer"]', { timeout: R.T(5000) }).catch(() => {});
+        await vantaNagon(h, ['[data-testid="kort-mer"]', '[data-testid="kort-visa-hela"]'], 6000); await R.lugn(h, 1200);
+      }
+    }
     await steg('4m-kort');
     for (const [id, namn, vantaPa] of [['kort-mer', '4m-mer', ['[data-testid="mer-innehall"]', '[data-testid="info-titel"]']], ['kort-klar-rad', '4m-klar', ['[data-testid="info-titel"]', '[data-testid="klar-innehall"]']]]) {
       if (!(await R.finns(h, `[data-testid="${id}"]`))) { await steg(namn + '-saknas'); continue; }
@@ -546,7 +556,10 @@ export const SCENARIER = {
       await vantaNagon(h, vantaPa, 6000); await R.lugn(h, 1200);
       await steg(namn);
       await tillbaka();
-      if (!(await R.finns(h, '[data-testid="kort-mer"]'))) await oppnaInfo();
+      if (!(await R.finns(h, '[data-testid="kort-mer"]'))) {
+        await oppnaInfo();
+        if (await R.finns(h, '[data-testid="oversikt-mer"]')) { await h.page.locator('[data-testid="oversikt-mer"]').first().scrollIntoViewIfNeeded().catch(() => {}); await R.lugn(h, 600); await R.tryckSel(h, '[data-testid="oversikt-mer"]', { timeout: R.T(5000) }).catch(() => {}); await vantaNagon(h, ['[data-testid="kort-mer"]'], 6000); await R.lugn(h, 900); }
+      }
       await steg(namn + '-tillbaka');
     }
     await stangAllt(h);
