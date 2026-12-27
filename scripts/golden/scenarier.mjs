@@ -342,7 +342,11 @@ export const SCENARIER = {
       const fore = await h.page.evaluate((q) => document.querySelector(q)?.getAttribute('data-pa') ?? null, sel);
       await rulla(sel);
       await R.lugn(h, 500);
-      await R.tryckSel(h, sel, { timeout: R.T(8000) }).catch(() => {});
+      // Ett tryck som aldrig skickades (raden hann inte bli synlig inom tidsgränsen, tryckSel kastar FÖRE klicket) görs om — aldrig ett tryck som redan skickats.
+      // Förut svaljdes felet tyst, och ett tappat klick gav en skillnad som inte fanns i appen (lokalt 2026-12-27: EFTER tappade OSM-klicket).
+      let skickat = false;
+      for (let f = 0; f < 4 && !skickat; f++) { try { await R.tryckSel(h, sel, { timeout: R.T(15000) }); skickat = true; } catch { await rulla(sel); await R.sov(1000); } }
+      if (!skickat) throw new Error(`plusmeny: kunde inte trycka på ${sel}`);
       if (fore !== null && vantaAndring) {
         const t0 = Date.now();
         let nu = fore;
