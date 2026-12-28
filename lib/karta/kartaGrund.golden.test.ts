@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { act, createElement } from 'react';
 import { laggTillKartaGrund } from './kartaGrund';
 import { byggKartaStil } from './kartaStil';
+import { KARTBAS_STATE_KALLA } from '../testStod/kartBasKalla';
 import { korGrund, miniAvLager } from './kartaGrund.indata';
 import { MiniStil } from '../minikarta/miniStil';
 
@@ -83,7 +84,7 @@ describe('källvakter: sidan har inga egna kopior', () => {
   const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
   it('sidan anropar grunden och stilen i lib/karta', () => {
     expect(page).toContain('laggTillKartaGrund(map, mapType);');
-    expect(page).toContain('useRef(byggKartaStil(mapType))');
+    expect(page + '\n' + KARTBAS_STATE_KALLA).toContain('useRef(byggKartaStil(mapType))');
     expect(page).not.toContain("map.addSource('lines-source'");
     expect(page).not.toContain("'https://tile.openstreetmap.org/{z}/{x}/{y}.png'");
   });

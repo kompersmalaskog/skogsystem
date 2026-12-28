@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { TRAKT_GEOMETRI_KALLA } from '../testStod/traktGeometriKalla';
+import { KARTBAS_STATE_KALLA } from '../testStod/kartBasKalla';
 
 const sida = readFileSync('app/planering/page.tsx', 'utf8');
 
@@ -26,8 +27,13 @@ describe('trakt-geometrins hook (4F-2)', () => {
   });
 
   it('tillstånden som andra delar läser ägs kvar av sidan och skickas in; refen som deklareras tidigt (traktTonatForRef) likaså — hook-ordningen ändras inte', () => {
-    for (const bit of ['const [traktGeo, setTraktGeo] = useState', 'const [traktGeoHamtadFor, setTraktGeoHamtadFor] = useState', 'const [geoTyper, setGeoTyper] = useState', 'const traktTonatForRef = useRef']) {
+    for (const bit of ['const [traktGeoHamtadFor, setTraktGeoHamtadFor] = useState', 'const traktTonatForRef = useRef']) {
       expect(sida, bit).toContain(bit);
+    }
+    // traktGeo och geoTyper ägs sedan 4N-1 del 1 av useKartBas (som returnerar dem); sidan tar emot dem därifrån och skickar in dem.
+    for (const bit of ['const [traktGeo, setTraktGeo] = useState', 'const [geoTyper, setGeoTyper] = useState']) {
+      expect(KARTBAS_STATE_KALLA, bit).toContain(bit);
+      expect(sida, bit).not.toContain(bit);
     }
     for (const bit of ['traktGeoHamtadFor, setTraktGeoHamtadFor', 'traktTonatForRef', 'startKameraLasRef', 'korvyOppenRef']) expect(sida.slice(sida.indexOf('} = useTraktGeometri({'))).toContain(bit);
     expect(TRAKT_GEOMETRI_KALLA).not.toMatch(/const traktTonatForRef = useRef/);

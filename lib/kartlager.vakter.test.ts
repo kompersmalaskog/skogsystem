@@ -6,10 +6,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { KARTLAGER } from './kartlager';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
+import { KARTBAS_STATE_KALLA } from './testStod/kartBasKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + KARTBAS_STATE_KALLA;
 
 describe('kartlagret per användare: planeringssidan', () => {
   it('mapType kommer ur useKartlager (konto + enhet, Flygfoto som standard) — inte ett eget useState med Karta som standard', () => {
