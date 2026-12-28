@@ -203,6 +203,7 @@ import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT, 
 import GlasStil from '../../components/design/GlasStil'
 import { useGlasLage } from '../../lib/glasLage'
 import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, arMaskinlage, visaForarlista } from '../../lib/maskindatorStart'
+import { fårStartaKorvy } from '../../lib/korvyStart'
 import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'
 import { hamtaKandidatSvar, startaKandidatLaddning } from '../../lib/objektKandidater'
 import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
@@ -373,10 +374,9 @@ export default function PlannerPage() {
   // STEG 1: tilldelning av skördare/skotare + "Klar — skicka till förare"
   const [medarbetareLista, setMedarbetareLista] = useState<Array<{ id: string; namn: string; partner_user_id: string | null; roll: string | null }>>([]);
 
-  // STEG 3/4: rollbaserad filtrering + "Starta körning"-pill + admin-växling
+  // STEG 3/4: rollbaserad filtrering + admin-växling
   const { medarbetare: currentMedarbetare, loading: medarbetareLaddar } = useCurrentMedarbetare();
   const maskinKonto = useMaskinKonto();   // vem som låst upp maskinen med "Vem är du?" (namnet på det man sparar: lib/nyttFranPlaneraren)
-  const [startarKorning, setStartarKorning] = useState(false);
   const autoValjGjordRef = useRef(false);
   // AUTO-UPPDATERING: läs (och rensa) ev. sparat läge från en auto-omladdning SYNKRONT vid render, så
   // det hinner blockera förar-auto-välj (nedan) innan det plockar ett annat objekt. Engångs, < 5 min.
@@ -396,7 +396,7 @@ export default function PlannerPage() {
   // STEG 4: admin-växling till "Visa som <förare>"-läge.
   // simuleradForareId är lokal state — försvinner vid reload (färskt läge per session).
   //
-  // OBS audit-trail: en action ("Starta körning", "Klar") som admin utför i
+  // OBS audit-trail: en action ("Klar") som admin utför i
   // "Visa som"-läge sätter samma timestamps som om föraren gjort det själv.
   // Ingen spårning av "admin agerade åt förare". Värt att överväga om vi
   // senare vill ha audit-trail (t.ex. ny kolumn last_action_by_user_id).
@@ -2064,13 +2064,24 @@ export default function PlannerPage() {
   const [ingetObjektFel, setIngetObjektFel] = useState<string | null>(null);
   const ingetObjektFragatRef = useRef(false);   // en gång per app-laddning
 
+  // KÖRVYN STARTAS BARA I EN MASKIN (4N-0b, lib/korvyStart): EN plats sätter korvyActive till true — startaKorvy — och den frågar om enheten har en vald
+  // maskin eller admin visar som en maskin (`?som=`). `/planering` utan maskin har ingen körvy: ingen Körvy-knapp i ⓘ, ingen "Starta körning", ingen återgång
+  // via pendingRestore. Refen sätts i render, så den är aktuell också för anrop som kommer samma bildruta som maskinläget slås på.
+  const korvyFarStartaRef = useRef(false);
+  korvyFarStartaRef.current = fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam });
+  const startaKorvy = useCallback((): boolean => {
+    if (!korvyFarStartaRef.current) return false;
+    setKorvyActive(true);
+    return true;
+  }, []);
+
   // Öppna körvyn på ett objekt i en roll (loggningen startar av hyttspår-effekten).
   const oppnaKorvyPa = useCallback((obj: any, roll: 'skordare' | 'skotare') => {
-    if (!obj) return;
+    if (!obj || !korvyFarStartaRef.current) return;
     setValtObjekt(obj);
     setKorvyForceRoll(roll);
-    setKorvyActive(true);
-  }, []);
+    startaKorvy();
+  }, [startaKorvy]);
 
   // Volym kvar att köra (skotare: skördat − skotat; skördare: planerat − skördat). null = okänt.
   const berakVolymKvar = useCallback((o: any, roll: 'skordare' | 'skotare'): number | null => {
@@ -2581,48 +2592,15 @@ export default function PlannerPage() {
   // (Tilldelning av förare och "Klar — skicka till förare" är borta ur Mer › Planeraren: Klar med trakten? väljer MASKIN och "Klar för maskin" gör trakten
   // klar att köra. De gamla fälten assigned_*_user_id ligger kvar i databasen orörda; förarens auto-val av tilldelat objekt läser dem fortfarande.)
 
-  // STEG 3 (förenklad): förarens "Starta körning"-logik. Anropas från två
-  // ställen — kart-pillen (när objekt redan är valt) och listans Starta-cirkel
-  // (när förare väljer ett planerat objekt direkt från ObjektValjare).
-  // Båda flödena ger identiskt resultat: status='pagaende' + timestamp +
-  // vibration + valtObjekt sätts så kartan öppnas på objektet.
-  //
-  // STEG 4: kan också anropas av admin i "Visa som"-läge — DB-uppdateringen
-  // ser då identisk ut som om föraren tryckt själv (samma timestamp-kolumn,
-  // ingen spårning av admin-actor). Acceptabelt för 6-person-teamet just nu.
-  const handleStartKorningForObjekt = useCallback(async (obj: any) => {
-    if (!obj?.id || startarKorning) return;
-    setStartarKorning(true);
-    const nowIso = new Date().toISOString();
-    if (testlageAktivRef.current) {   // TESTLÄGE: simulera start, skriv inget
-      setValtObjekt({ ...obj, status: 'pagaende', pagaende_startad_timestamp: nowIso });
-      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-      setStartarKorning(false);
-      return;
-    }
-    const { error } = await supabase.from('objekt').update({
-      status: 'pagaende',
-      pagaende_startad_timestamp: nowIso,
-    }).eq('id', obj.id);
-    setStartarKorning(false);
-    if (!error) {
-      setValtObjekt({ ...obj, status: 'pagaende', pagaende_startad_timestamp: nowIso });
-      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-    }
-  }, [startarKorning]);
-
-  const handleStartKorning = useCallback(async () => {
-    if (!valtObjekt) return;
-    await handleStartKorningForObjekt(valtObjekt);
-  }, [valtObjekt, handleStartKorningForObjekt]);
+  // "Starta körning" (förarens knapp som satte status='pagaende') är borttagen (4N-0b, Martin 2026-12-28): körvyn finns bara i en maskin, och objektets
+  // status går till 'pagaende' av sig själv när maskinen producerat (importen, objekt_status_ur_maskindata).
 
   // STEG 7: manuell avsluta-knapp. Sätter status='avslutat' + avslutad_timestamp.
   // Synlig för alla roller när valtObjekt.status === 'pagaende' (samma villkor
   // som Starta-pillen men i pagaende-läget). Confirmation-modal innan DB-update
   // eftersom avsluta är slutlig — admin måste manuellt återställa via SQL.
   //
-  // OBS audit-trail: samma flagga som STEG 3 (handleStartKorningForObjekt).
-  // En admin som avslutar i "Visa som"-läge syns inte i DB:n som annan actor.
+  // OBS audit-trail: en admin som avslutar i "Visa som"-läge syns inte i DB:n som annan actor.
   const [visarAvslutaConfirmation, setVisarAvslutaConfirmation] = useState(false);
   const [avsluterObjekt, setAvsluterObjekt] = useState(false);
 
@@ -3198,12 +3176,20 @@ export default function PlannerPage() {
       const { data } = await supabase.from('objekt').select('*').eq('id', pendingRestore.objektId).maybeSingle();
       if (avbruten || !data) return;
       setValtObjekt(data);
-      if (pendingRestore.korvyForceRoll) setKorvyForceRoll(pendingRestore.korvyForceRoll);
-      if (pendingRestore.korvyActive) setKorvyActive(true);
+      // Körvyn återställs bara i en maskin (lib/korvyStart): en körvy sparad från /planering utan maskin öppnas aldrig. Enhetens maskin läses i en effekt
+      // (enhetMaskinId), så beslutet tas av effekten nedan när maskinläget är känt — inte av ett nätsvar som kan komma före det.
+      if (pendingRestore.korvyActive) setKorvyAterstall({ roll: pendingRestore.korvyForceRoll });
     })();
     return () => { avbruten = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [korvyAterstall, setKorvyAterstall] = useState<{ roll: 'skordare' | 'skotare' | null } | null>(null);
+  useEffect(() => {
+    if (!korvyAterstall || !fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam })) return;
+    if (korvyAterstall.roll) setKorvyForceRoll(korvyAterstall.roll);
+    startaKorvy();
+    setKorvyAterstall(null);
+  }, [korvyAterstall, maskinlage, maskinSomParam, startaKorvy]);
 
   // HYTTSPÅR steg 2: ANDRAS spår (den andra maskinens/rollens körspår på objektet): laddas när körvyn öppnas, töms när den stängs — lib/hooks/useKorvySpar (steg 4D).
   const { andrasRoll, hamtaAndrasSpar } = useAndrasSpar({ korvyActive, valtObjekt, hyttRoll, mapInstanceRef, andrasLinjerRef, andrasFeaturesRef, ritaKorvySpar });
@@ -8937,7 +8923,6 @@ export default function PlannerPage() {
       <ObjektValjare
         forareFilter={visaForarlista(isForare, maskinlage) ? { medarbetareId: effectiveMedarbetare?.id ?? '' } : undefined}
         enhetMaskinId={enhetMaskinId}
-        onStartObjekt={visaForarlista(isForare, maskinlage) ? handleStartKorningForObjekt : undefined}
         onSelectObjekt={(obj) => {
           // Hit kommer bara det som inte är maskinläge (maskinläget har kartan med listan ovan) — men skulle det ändå vara det: samma handling.
           if (maskinlage) { valjObjektIMaskin(obj); return; }
@@ -9442,6 +9427,7 @@ export default function PlannerPage() {
         skotarLassAktiv,
         skotarVader,
         slappFramhavningRef,
+        startaKorvy,
         startaMarkeraUtkort,
         svgToLatLon,
         testlage,
@@ -9691,50 +9677,6 @@ export default function PlannerPage() {
         larmTopBas={larmTopBas} instruktionTop={instruktionTop} radOverstPx={radOverstPx} nyttRadH={nyttRadH} screenSize={screenSize}
       />
 
-
-      {/* STEG 3 (förenklad): "Starta körning"-pill för förare med planerat objekt.
-          Döljs när annat läge är aktivt (ritar/mäter/körvy/skotning) — då
-          krockar inte pillen med mode-bannern på samma top-position. */}
-      {isForare && (valtObjekt?.status === 'planerad' || valtObjekt?.status === 'oplanerad')
-        && !isDrawMode && !isZoneMode && !isArrowMode
-        && !isMeasuring && !skotningDrawing
-        && !korvyActive && (
-        <button
-          type="button"
-          onClick={handleStartKorning}
-          disabled={startarKorning}
-          aria-label="Starta körning"
-          style={{
-            position: 'fixed',
-            top: 'calc(env(safe-area-inset-top) + 90px)',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'auto',
-            minWidth: 220,
-            maxWidth: 'calc(100vw - 32px)',
-            minHeight: 56,
-            padding: '0 28px',
-            background: '#30d158',
-            border: 'none',
-            borderRadius: 14,
-            color: '#fff',
-            fontSize: '17px',
-            fontWeight: '600',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            cursor: startarKorning ? 'not-allowed' : 'pointer',
-            opacity: startarKorning ? 0.7 : 1,
-            fontFamily: 'inherit',
-            zIndex: 101,
-            boxShadow: '0 4px 16px rgba(48, 209, 88, 0.3)',
-          }}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '22px' }}>play_arrow</span>
-          {startarKorning ? 'Startar…' : 'Starta körning'}
-        </button>
-      )}
 
       {/* Avsluta-pill borttagen — åtgärden finns nu i +-menyn (OBJEKT-sektionen).
           Sallan-handling → ett steg bort i menyn är lämpligt, precis som 'Byt objekt'. */}

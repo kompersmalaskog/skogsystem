@@ -208,6 +208,36 @@ export const SCENARIER = {
     await steg('info-stangd');
   },
 
+  /**
+   * Körvyn kan inte startas från /planering utan vald maskin (steg 4N-0b). Tre saker som FÖRE hade och EFTER inte har, mätt som DOM (bild.dom):
+   *  1) "Starta körning"-pillen (förare, planerad/oplanerad trakt), 2) Körvy-knappen i ⓘ-kortet (förare), 3) återgången till körvyn efter en auto-omladdning
+   *  (sessionStorage planering_autoreload med korvyActive) — körvyn syns som `korvy-objektpill`. Kör med MOCK_ROLL=forare på mocken för förarens vyer.
+   * I maskinlägena (maskin, skordare) ska körvyn öppnas som förut: där är pillen och återgången väntade (korvy-objektpill finns).
+   */
+  async korvystart(h, steg) {
+    await startFardig(h);
+    await R.lugn(h, 1500);
+    await steg('start');
+    for (let f = 0; f < 4; f++) { await stangAllt(h); await R.lugn(h, 600); if (await R.finns(h, '[data-testid="objektinfo-knapp"]')) break; await R.sov(2000); }
+    if (await R.finns(h, '[data-testid="objektinfo-knapp"]')) {
+      await tryckTills(h, '[data-testid="objektinfo-knapp"]', ['[data-testid="objekt-info"]', '[data-testid="oversikt-rulla"]']);
+      await friskPosition(h);
+      await R.lugn(h, 1500);
+    }
+    await steg('info-oppen');
+    await stangAllt(h);
+    await R.lugn(h, 600);
+    // Återgången efter auto-omladdning: samma sessionStorage-post som autoUppdatering skriver (objekt, körvy, roll), färsk.
+    // Rollen = maskinens egen (A130743 = skotare, Giant = skördare; i planeringsvyn spelar den ingen roll): en roll som strider mot maskinen vore en lopp mot startsekvensen.
+    const roll = (h.lage === 'maskin' || h.lage === 'enhetsko') ? 'skotare' : 'skordare';
+    await h.page.evaluate((r) => sessionStorage.setItem('planering_autoreload', JSON.stringify({ objektId: '7469112c-9247-4250-bf32-73d63a76e284', korvyActive: true, korvyForceRoll: r, ts: Date.now() })), roll);
+    await h.page.reload({ waitUntil: 'domcontentloaded' });
+    await h.page.waitForFunction(() => window.__gm && window.__gm(), null, { timeout: R.T(60000) });
+    await startFardig(h);
+    await R.lugn(h, 2500);
+    await steg('aterstall');
+  },
+
   /** Dra kartan, zooma med hjulet/nyp, Centrera. */
   async panorera(h, steg) {
     const c = await h.page.evaluate(() => { const r = window.__gm().getContainer().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -611,4 +641,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart'];

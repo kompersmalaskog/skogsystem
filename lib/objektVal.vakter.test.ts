@@ -36,7 +36,7 @@ describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — i
   it('körvy utanför maskinläge: den gamla väljaren (ObjektValjare) ligger kvar, med samma props', () => {
     expect(page).toContain("import ObjektValjare from './ObjektValjare'");
     expect(page).toContain('      <ObjektValjare\n        forareFilter={visaForarlista(isForare, maskinlage) ? { medarbetareId: effectiveMedarbetare?.id ?? \'\' } : undefined}\n        enhetMaskinId={enhetMaskinId}');
-    expect(page).toContain('onStartObjekt={visaForarlista(isForare, maskinlage) ? handleStartKorningForObjekt : undefined}');
+    expect(page).not.toContain('onStartObjekt');   // "Starta körning" är borta (4N-0b)
     expect(page).toContain('if (maskinlage) { valjObjektIMaskin(obj); return; }');
     expect(page).toContain("window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');");
     // tillbaka till objektlistan i maskinläge: hem öppnar maskinlådan, vars Byt objekt kör tillObjektlistan

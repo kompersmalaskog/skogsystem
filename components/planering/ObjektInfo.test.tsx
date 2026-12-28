@@ -62,7 +62,7 @@ function props(o: { roll?: 'planerare' | 'forare'; faror?: string[]; markeringar
     onKnapp: (id) => { spion.knapp.push(id); },
     kort: {
       rad: objektRad({ typ: 'Slutavverkning', avtalsform: 'Rp', cert: 'FSC PEFC' }),
-      knappar: kortKnappar({ roll, harKoordinat: true, korvyAktiv: false, maskinSlag: o.maskinSlag ?? 'skotare' }),
+      knappar: kortKnappar({ roll, harKoordinat: true, korvyAktiv: false, maskinSlag: o.maskinSlag ?? 'skotare', maskinlage: true }),
       faror: o.faror ?? [],
       tillForaren: tillForaren({ vida: LANG_TEXT, anteckningar: 'Ring Stefan.' }),
       brickor: faktaBrickor({ areal: 3.6, volym: 950, grot: true }), extraBrickor: [],

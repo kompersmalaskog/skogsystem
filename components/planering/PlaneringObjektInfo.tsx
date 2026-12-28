@@ -6,6 +6,7 @@ import type { BesokPlanerareProps } from '@/components/besok/BesokPlanerare'
 import DokumentChips, { harDokument } from '@/components/DokumentChips'
 import { STATUS_PLANERAD, berakna, forarSammanfattning, harDuVarningar, prognosUnderlag, sattHarDu, utforareLage, vedSammanfattning } from '@/lib/klarTrakt'
 import type { HarDuId, HarDuSvarVarde, VedDetaljer } from '@/lib/klarTrakt'
+import { fårStartaKorvy } from '@/lib/korvyStart'
 import { INFO_PANEL_MASKIN_BREDD_PX, PANEL_BREDD_PX, oversiktPanelBredd } from '@/lib/plusArk'
 import type { PlusLage } from '@/lib/plusArk'
 import { arBasvag as arBasvagMark, byggMerGrupper, extraBrickor, faktaBrickor, framstegRad, gpsNu, grotRad, kortKnappar, markeringsRad, objektRad, svTal, tillForaren } from '@/lib/objektKort'
@@ -225,6 +226,7 @@ export function renderPlaneringObjektInfo(p: any) {
     skotarLassAktiv,
     skotarVader,
     slappFramhavningRef,
+    startaKorvy,
     startaMarkeraUtkort,
     svgToLatLon,
     testlage,
@@ -637,7 +639,7 @@ export function renderPlaneringObjektInfo(p: any) {
           objektId: String(valtObjekt.id),
           onStang: stang,
           onKnapp: (id: any) => {
-            if (id === 'korvy') { unlockKorvyLjud(); setKorvyForceRoll(null); setKorvyActive(true); stang(); }
+            if (id === 'korvy') { if (startaKorvy()) { unlockKorvyLjud(); setKorvyForceRoll(null); stang(); } }
             else if (id === 'skotning') { setActiveCategory('skotning'); setMenuOpen(true); stang(); }
             else if (id === 'utkort') { startaMarkeraUtkort(); stang(); }
           },
@@ -645,7 +647,7 @@ export function renderPlaneringObjektInfo(p: any) {
             vagar: vagarInfo,
             vader: skotarKorvy ? <VaderLista dagar={skotarVader.dagar} laddar={skotarVader.laddar} idag={lokaltDatumStockholm(serverNu())} /> : undefined,
             rad: objektRad({ typ: typTxt, avtalsform: valtObjekt.avtalsform, cert: certTxt, arSlutavverkning: objektHuvudtyp(valtObjekt) === 'slutavverkning' }),
-            knappar: kortKnappar({ roll: kortRoll, harKoordinat: objektListaVal && harKoordinat(valtObjekt), korvyAktiv: korvyActive, maskinSlag, utanSkotning: skotarLassAktiv }),
+            knappar: kortKnappar({ roll: kortRoll, harKoordinat: objektListaVal && harKoordinat(valtObjekt), korvyAktiv: korvyActive, maskinSlag, utanSkotning: skotarLassAktiv, maskinlage: fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam }) }),
             faror: faroLinjer,
             tillForaren: forareTexter,
             planering: forarPlanering,
@@ -877,7 +879,7 @@ export function renderPlaneringObjektInfo(p: any) {
                 setYtaPuls({ id: `yta:${nyckel}`, farg: brickaFarg(rad?.grupp ?? 'ovrigt'), geometri: geo.geometri });
                 ytaPulsTimerRef.current = setTimeout(() => setYtaPuls(null), YTA_PULS_MS);
               },
-              knappar: kortKnappar({ roll: kortRoll, harKoordinat: objektListaVal && harKoordinat(valtObjekt), korvyAktiv: korvyActive, maskinSlag, utanSkotning: skotarLassAktiv }),
+              knappar: kortKnappar({ roll: kortRoll, harKoordinat: objektListaVal && harKoordinat(valtObjekt), korvyAktiv: korvyActive, maskinSlag, utanSkotning: skotarLassAktiv, maskinlage: fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam }) }),
               larm: forarLarm(false),
               dokument: harDok ? {
                 antal: dokAntal,

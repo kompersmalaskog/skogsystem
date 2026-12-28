@@ -32,6 +32,10 @@ function fixtur(rel) {
   const fil = path.join(FIX, rel + '.json');
   let v = null;
   try { v = JSON.parse(fs.readFileSync(fil, 'utf8')); } catch { v = null; }
+  // MOCK_ROLL=forare: den inloggade medarbetaren är en förare i stället för admin (steg 4N-0b: förare på /planering utan vald maskin).
+  // MOCK_OBJEKT_STATUS=planerad: traktens status (steg 4N-0b: "Starta körning"-pillen syns bara på en planerad/oplanerad trakt).
+  if (rel === 'objekt' && process.env.MOCK_OBJEKT_STATUS && Array.isArray(v)) v = v.map((r) => ({ ...r, status: process.env.MOCK_OBJEKT_STATUS }));
+  if (rel === 'medarbetare' && process.env.MOCK_ROLL && Array.isArray(v)) v = v.map((r) => ({ ...r, roll: process.env.MOCK_ROLL }));
   cache.set(rel, v);
   return v;
 }
