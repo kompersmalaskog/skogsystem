@@ -5,6 +5,7 @@ import {
   objektRad, kortKnappar, faktaBrickor, extraBrickor, tillForaren, sammanfattaMarkeringar, markeringsRad,
   sorteraMarkeringar, filtreraMarkeringar, avstandText, distM, byggMerGrupper, femDagar, gpsNu, efektivPos, markeringsGrupp, arBasvag, type KartMarkering, type MerIn,
 } from './objektKort';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const M = (o: Partial<KartMarkering> & { id: string }): KartMarkering => ({ slag: 'symbol', typ: 'highstump', namn: 'Högstubbe', comment: '', lat: null, lng: null, skapad: null, ordning: 0, ...o });
 
@@ -232,7 +233,7 @@ describe('positionen till kortet och Om trakten (PR 766: ⓘ kraschade på curre
     expect(gpsNu({ korvyAktiv: false, korvyPos: null, position: { lat: NaN, lon: 14.7 } })).toBeNull();
   });
   it('sidan läser aldrig .coords ur currentPosition och går via gpsNu (typen är { lat, lon }, inte GeolocationPosition)', () => {
-    const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+    const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
     expect(page).not.toMatch(/currentPosition\.coords/);
     expect(page).toContain('const [gps] = useState(() => skapaGpsLive());');   // positionen bor i lib/gpsLive som {lat, lon}
     expect(page).not.toContain('setCurrentPosition({ lat: fix.lat, lon: fix.lng } as any)');

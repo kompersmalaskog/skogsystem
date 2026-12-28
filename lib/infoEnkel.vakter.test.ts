@@ -10,7 +10,8 @@ import { VIDA_ETIKETT } from './ytaStil';
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
 import { KORVY_LARMKARTA_KALLA } from './testStod/korvyLarmKartaKalla';
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LARMKARTA_KALLA;
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
+const sida = (las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LARMKARTA_KALLA;
 const filer = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
   if (n === 'node_modules' || n === '.next') return [];
   const p = join(dir, n);

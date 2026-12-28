@@ -5,9 +5,10 @@ import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { existsSync, readFileSync } from 'node:fs';
 import { SYMBOL_NAMN } from './larm/grupper';
 import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA;
+const page = ((las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA;
 const kort = las('../components/planering/KlarMedTrakten.tsx');
 const steg = las('../components/planering/KlarSteg.tsx');
 const se = las('../components/planering/KlarSe.tsx');
@@ -69,7 +70,7 @@ describe('kortet och sidan', () => {
     expect(kort).not.toContain('klar-prognos-forslag');
     // förvalet blir skrivet svar vid Stämmer: bara när fältet är tomt, bara för egna maskiner
     expect(page).toContain("(manuellPrognos?.[roll] ?? '').toString().trim() === '' && tim != null");
-    expect(page).toContain("setManuellPrognos((prev) => ({ ...prev, ...skriv }))");
+    expect(page).toContain("setManuellPrognos((prev: any) => ({ ...prev, ...skriv }))");
     // ett utfall som inte gick att läsa säger det (aldrig en tom lista som ser ut som "inga trakter")
     expect(page).toContain('Utfallet bakom förslaget gick inte att läsa');
     expect(existsSync(new URL('./prognos-forslag.ts', import.meta.url))).toBe(false);   // den gamla modellen (planerade timmar) är borta

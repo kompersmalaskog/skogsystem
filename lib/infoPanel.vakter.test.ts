@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { INFO_PANEL_MASKIN_BREDD_PX, PANEL_BREDD_PX } from './plusArk';
+import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = (las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA);
 
 describe('panelens bredd', () => {
   it('maskinläget: EN bredd för alla vyer, samma som Hela trakten (Martin 2026-11-12); 380 som förut annars — och telefonen är ett ark i full bredd', () => {
