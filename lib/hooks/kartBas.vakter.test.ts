@@ -1,13 +1,13 @@
 // Källvakter för kartbasens hooks (steg 4F-1): inkopplingen i sidan och att de flyttade effekterna inte ligger kvar där.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { KARTBAS_SYNK_KALLA, KARTBAS_LAGERVISNING_KALLA } from '../testStod/kartBasKalla';
+import { KARTBAS_SYNK_KALLA, KARTBAS_LAGERVISNING_KALLA, KARTBAS_STATE_KALLA } from '../testStod/kartBasKalla';
 
 const sida = readFileSync('app/planering/page.tsx', 'utf8');
 
 describe('kartbasens hooks (4F-1)', () => {
-  it('sidan anropar båda hooks, i den ordningen och med skyddslagren/Klar-hooken emellan', () => {
-    const a = sida.indexOf('useKartBasSynk({');
+  it('sidan anropar useKartBas (som anropar useKartBasSynk, 4N-1 del 1) och useKartLagerVisning, i den ordningen och med skyddslagren/Klar-hooken emellan', () => {
+    const a = sida.indexOf('} = useKartBas({ valtObjekt });');
     const skydd = sida.indexOf('useKorvySkyddslager(enhetMaskinId');
     const klar = sida.indexOf('useKorvyKlar(enhetMaskinId');
     const b = sida.indexOf('useKartLagerVisning({');
@@ -19,7 +19,8 @@ describe('kartbasens hooks (4F-1)', () => {
 
   it('kartMoveRenderRef skapas i hooken, inte i sidan, och sidan sätter den vid varje rendering', () => {
     expect(sida).not.toMatch(/const kartMoveRenderRef = useRef/);
-    expect(sida).toMatch(/const \{ kartMoveRenderRef \} = useKartBasSynk\(/);
+    expect(sida).toMatch(/\bkartMoveRenderRef\b[^}]*\} = useKartBas\(/);
+    expect(KARTBAS_STATE_KALLA).toMatch(/const \{ kartMoveRenderRef \} = useKartBasSynk\(/);
     expect(sida).toMatch(/kartMoveRenderRef\.current = /);
     expect(KARTBAS_SYNK_KALLA).toMatch(/const kartMoveRenderRef = useRef\(true\);/);
   });

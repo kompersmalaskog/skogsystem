@@ -7,7 +7,8 @@ import { kor } from "./mutationsmotor.mjs";
 const SYNK = "lib/hooks/useKartBasSynk.ts";
 const VIS = "lib/hooks/useKartLagerVisning.ts";
 const SIDA = "app/planering/page.tsx";
-const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];
+const KARTBAS = "lib/hooks/useKartBas.ts";
+const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/hooks/useKartBas.test.tsx", "lib/hooks/kartBasState.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];
 
 const M = [
   // kamerasynk
@@ -46,9 +47,9 @@ const M = [
   ["GROT-cirkeln följer inte lagret", "if (map.getLayer('grot-circle')) map.setLayoutProperty('grot-circle', 'visibility', vis);", "", VIS],
   ["GROT-effekten kör inte om vid lagerTick", "}, [overlays.grothogar, mapLibreReady, lagerTick]);", "}, [overlays.grothogar, mapLibreReady]);", VIS],
   // sidan
-  ["sidan ropar inte kamerasynken", "const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });", "const kartMoveRenderRef = { current: true };", SIDA],
+  ["useKartBas ropar inte kamerasynken (4N-1)", "const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });", "const kartMoveRenderRef = { current: true };", KARTBAS],
   ["sidan ropar inte lagervisningen", "  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "", SIDA],
   ["sidan skickar fel hogarPa", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa: true, skotarKorvy });", SIDA],
 ];
 
-kor({ filer: [SYNK, VIS, SIDA], tester: TESTER, standardFil: SYNK, mutationer: M });
+kor({ filer: [SYNK, VIS, SIDA, KARTBAS], tester: TESTER, standardFil: SYNK, mutationer: M });

@@ -63,7 +63,7 @@ import { arUnderPlanering, avlaggText, vidaAvlaggFraga, berakna, medStandardMask
 import type { KlarVy } from '../../components/planering/KlarMedTrakten'
 import { hamtaServerVersion, arNyVersion, laddaOmMedCacheBust, skaAutoUppdatera } from '../../lib/autoUppdatering'
 import { skaEmittaHeading } from '../../lib/kompass'
-import { klassaTraktFeature, byggTraktKort, valjMinstaYta, ytaNyckel, numreraObjekt, traktArealHa, type TraktKategori, type TraktKort } from '../../lib/traktGeometri'
+import { klassaTraktFeature, byggTraktKort, valjMinstaYta, ytaNyckel, numreraObjekt, traktArealHa, type TraktKort } from '../../lib/traktGeometri'
 import { startaPolygonRitning, type PolygonRitningHandle } from '../../lib/polygonRitning'
 import { upsertVerifierat, raderaVerifierat, uppdateraVerifierat } from '../../lib/supabase-save'
 import { delarSomText, kolumnerSomInteLandade, type AutosparDel } from '../../lib/autosparBaslinje'
@@ -78,9 +78,8 @@ import { type Puls } from '../../lib/larm/pulsKarta'
 import { ytaGeo, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
 import { useFallning } from '../../lib/hooks/useFallning'
 import { FALLNING_M } from '../../lib/larm/fallning'
-import { byggRagang, fastighetsFall, gransVidTryck, gransRubrik, FASTIGHET_KORT_MENING, FASTIGHET_FALL_M, type RagangModell } from '../../lib/fastighetsgrans'
+import { fastighetsFall, gransVidTryck, gransRubrik, FASTIGHET_KORT_MENING, FASTIGHET_FALL_M } from '../../lib/fastighetsgrans'
 import { ragangKallor, ragangLager, lmGransLager, forstaVektorLagerId, TRAKTGRANS_BREDD, TRAKTGRANS_KANT_BREDD, TRAKTGRANS_KANT_FARG } from '../../lib/fastighetsgransKarta'
-import { vidaEtikettPunkter } from '../../lib/ytaEtikett'
 import { FARSKHET_GAMMAL_MIN, stampelSyns } from '../../lib/farskhet'
 import { arEgetEko, farskhetGransMin, LIVE_SAMLA_MS } from '../../lib/markeringLive'
 import { LarmAvstandContext } from '@/lib/larm/avstandSteg'
@@ -134,7 +133,7 @@ import { kompletteraNamn } from '../../lib/medarbetarNamn'
 import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/enhetMaskin'
 import { raaLinjeLager, raaPunktLager } from '../../lib/raaStil'
 
-import { useKartBasSynk } from '../../lib/hooks/useKartBasSynk'
+import { useKartBas } from '../../lib/hooks/useKartBas'
 import { useKartLagerVisning } from '../../lib/hooks/useKartLagerVisning'
 import { KORVY_BASE_ZOOM, narhetsZoom } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
@@ -219,11 +218,9 @@ import { hogRadie, hogHalvBild, HOG_HALV_BILD, HOG_HALV_RADIE_PX } from '../../l
 import { useSkotarLass } from '../../lib/hooks/useSkotarLass'
 import { useSkotarVader } from '../../lib/hooks/useSkotarVader'
 import { hamtaPrognos, narmasteSteg } from '../../lib/smhi-prognos'
-import { useKartlager } from '../../lib/hooks/useKartlager'
 import { KARTLAGER_NAMN, arRitadKarta } from '../../lib/kartlager'
 import { kartBasPaint } from '../../lib/kartBas'
 import { useRitadKarta } from '../../lib/hooks/useRitadKarta'
-import { useKartReglage } from '../../lib/hooks/useKartReglage'
 import { styrkaFor } from '../../lib/kartReglage'
 
 import { korBredd, korFarg, korPunktLager, korPilAnimLager, korSkenLager, KOR_OPACITET, KOR_INTE_KLAR, KOR_PIL_ANIM_KALLA, KOR_PIL_BILD, KOR_PIL_FARG } from '../../lib/korordningKarta'
@@ -257,7 +254,6 @@ import IngetObjektKort, { type IngetObjektVal } from '../../components/planering
 import MenyRubrik from '../../components/planering/MenyRubrik'
 import { startaGpsKalla, hamtaEnGpsFix, senasteGiltigaGpsFix, sattFastGpsPosition, valjSerialPort, sattBaudValOchStartaOm, formateraFordrojning, harWebSerial, serialGpsVald, glomSerialGps, FIX_MAX_ALDER_MS, type GpsKallaHandle, type GpsFix, senasteTelefonFixar } from '../../lib/gpsKalla'
 import { BAUDRATER, hamtaBaudVal, hamtaHittadBaud, effektivBaud, type BaudVal } from '../../lib/gpsBaud'
-import { useMapLayers } from '@/lib/hooks/useMapLayers'
 import { wmsLayerGroups, wmsLayers } from '@/lib/mapLayers'
 import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
@@ -313,7 +309,6 @@ import { FALLNINGSRADIE_M, KORVY_FARO_TYPER, KORVY_DOT_PAD_FRAC, KORVY_OVERSIKT_
 import { isIOSStandalonePWA, haversineM } from '../../lib/karta/hjalpare'
 import { harXY } from '../../lib/karta/typer'
 import { laggTillKartaGrund } from '../../lib/karta/kartaGrund'
-import { byggKartaStil } from '../../lib/karta/kartaStil'
 import { kopplaRitPekare } from '../../lib/karta/ritPekare'
 import { arPolygonRitning, nyGransOmrade, nyLinje, nyZon, skapaRitAvslut, tomRitForhandsvisning, uppdateraRitForhandsvisning } from '../../lib/karta/ritning'
 import { skapaRitKlick } from '../../lib/karta/ritKlick'
@@ -1012,44 +1007,16 @@ export default function PlannerPage() {
 
   // === KARTA ===
   const [screenSize, setScreenSize] = useState({ width: 800, height: 600 });
-  const [mapCenter, setMapCenter] = useState({ lat: 57.1052, lng: 14.8261 }); // Stenshult ungefär
-  const [mapZoom, setMapZoom] = useState(16);
-  const [showMap, setShowMap] = useState(true);
-  // Bakgrundskartan: standard FLYGFOTO för alla. Valet sparas på ANVÄNDAREN (medarbetare.kartlager) med en lokal kopia på enheten för när nätet saknas
-  // (lib/kartlager.ts, lib/hooks/useKartlager.ts) och gäller överallt där den här kartan visas — planeringsvyn, körvyn, skotarläget, maskinläget.
-  // (Förut 'lantmateriet' = Karta som standard, och körvyn hade en egen växel Karta/Topokarta som inte sparades.)
-  const [mapType, setMapType] = useKartlager();
   // Fartmätaren (lib/fart/fartMatare): dold, slås på med ?fart=1 och sparas på enheten. Läses efter monteringen (ingen skillnad mot serverns HTML).
   const [fartMatarePa, setFartMatarePa] = useState(false);
   useEffect(() => { try { setFartMatarePa(fartPa(window.location.search, window.localStorage)); } catch { /* */ } }, []);
-  // Reglagen i + › Lager (Kartan tydligare): bakgrundens Dämpad ↔ Skarp per bakgrund och varje överläggs Kartan syns ↔ Bara lagret. Sparas per enhet (lib/kartReglage).
-  const kartReglage = useKartReglage();
-  
-  // Overlay-lager — persistas i localStorage via useMapLayers
-  const [overlays, setOverlays] = useMapLayers();
-  const [lagerTick, setLagerTick] = useState(0);   // höjs när körvyns whitelist har kört — lagereffekterna lägger då tillbaka förarens val
-
-  // wmsLayerGroups + wmsLayers importeras nu från lib/mapLayers.ts
-
-  // SMHI Brandrisk (API-baserad, inte WMS)
-  const [brandriskData, setBrandriskData] = useState<{fwiindex: number, grassfire: number, fwi: number, date: string} | null>(null);
-  useEffect(() => {
-    if (!overlays.brandrisk) { setBrandriskData(null); return; }
-    const lng = mapCenter.lng.toFixed(1);
-    const lat = mapCenter.lat.toFixed(1);
-    fetch(`https://opendata-download-metfcst.smhi.se/api/category/fwif1g/version/1/daily/geotype/point/lon/${lng}/lat/${lat}/data.json`)
-      .then(r => r.json())
-      .then(data => {
-        const today = data.timeSeries?.[0];
-        if (today) {
-          const fwiindex = today.parameters.find((p: any) => p.name === 'fwiindex')?.values[0] ?? -1;
-          const grassfire = today.parameters.find((p: any) => p.name === 'grassfire')?.values[0] ?? -1;
-          const fwi = today.parameters.find((p: any) => p.name === 'fwi')?.values[0] ?? 0;
-          setBrandriskData({ fwiindex, grassfire, fwi, date: today.validTime });
-        }
-      })
-      .catch(() => setBrandriskData(null));
-  }, [overlays.brandrisk, mapCenter.lat, mapCenter.lng]);
+  // === Kartans bas: kartans läge, bakgrunden, överlägg, reglage, MapLibre-tillstånd, SMHI-brandrisk och useKartBasSynk → lib/hooks/useKartBas (steg 4N-1 del 1) ===
+  const {
+    mapCenter, setMapCenter, mapZoom, setMapZoom, showMap, setShowMap,
+    mapType, setMapType, kartReglage, overlays, setOverlays, lagerTick, setLagerTick,
+    brandriskData, mapLibreReady, setMapLibreReady, geoTyper, setGeoTyper, geoKategorier, setGeoKategorier, traktGeo, setTraktGeo,
+    ragang, ragangRef, vidaEtiketter, mapStyleConfig, mapInstanceRef, kartMoveRenderRef,
+  } = useKartBas({ valtObjekt });
 
   // Hämta skärmstorlek på klienten
   useEffect(() => {
@@ -1058,24 +1025,6 @@ export default function PlannerPage() {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  // === MapLibre state ===
-  const [mapLibreReady, setMapLibreReady] = useState(false);
-  const [geoTyper, setGeoTyper] = useState<Set<string>>(new Set()); // vilka _typ trakt-geometrin har → datadrivna lagerknappar
-  // Vilka referenskategorier (traktdel/nyckelbiotop/lämning) geometrin har. Klassas på _lager via
-  // lib/traktGeometri (importen sätter _typ='okänt' för referenslagren, så geoTyper räcker inte). Driver
-  // de nya lagerknapparna (nyckelbiotop/lämning). Traktdelar har ingen knapp — de är alltid tända.
-  const [geoKategorier, setGeoKategorier] = useState<Set<TraktKategori>>(new Set());
-  const [traktGeo, setTraktGeo] = useState<any>(null); // hela FeatureCollection för valt objekt → snabbpanelen räknar faror/hänsyn/basväg ur den
-  // FASTIGHETSGRÄNS (rågång) ur Vidas SV_FASTIGHET: linjer i full/svag styrka, vilka fastigheter trakten överlappar (övriga tonas ned), beteckningar (lib/fastighetsgrans). null = Vida har inte levererat fastighetsytor.
-  const ragang = useMemo(() => byggRagang(traktGeo), [traktGeo]);
-  const ragangRef = useRef<RagangModell | null>(null);
-  ragangRef.current = ragang;
-  // EN etikettpunkt per Vida-yta (hänsyn, nyckelbiotop, fornlämning) — aldrig dubbel eller avklippt (lib/ytaEtikett).
-  const vidaEtiketter = useMemo(() => vidaEtikettPunkter(traktGeo), [traktGeo]);
-
-  // MapLibre map style config (stable constant)
-  const mapStyleConfig = useRef(byggKartaStil(mapType));
 
   // Callback när MapLibre-kartan är laddad och redo
   const handleMapReady = useCallback((map: any) => {
@@ -2688,8 +2637,6 @@ export default function PlannerPage() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
 
-  // MapLibre
-  const mapInstanceRef = useRef<any>(null);
   // MINIKARTAN (lib/minikarta): medan det flytande fönstret är öppet ligger kartan i det — maskinen i mitten, platt. Följ-effekterna läser flaggan (padding.top = 0 i stället för 40 %).
   const miniOppenRef = useRef(false);        // KARTAN ligger i minifönstret
   const miniFonsterOppetRef = useRef(false); // minifönstret är öppet (kartan kan ligga i stora fönstret)
@@ -3356,8 +3303,6 @@ export default function PlannerPage() {
     return baseSize * 0.5;
   };
 
-  // === Kartans bas: kamerasynk, byte av bakgrundskarta, Vidas kartbild → lib/hooks/useKartBasSynk (steg 4F-1) ===
-  const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });
 
 
   // === MapLibre: GeoJSON sync useEffects placerade efter alla state-deklarationer (undvik TDZ) ===
