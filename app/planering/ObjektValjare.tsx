@@ -12,19 +12,15 @@ interface ObjektValjareProps {
   onSelectObjekt: (objekt: any) => void;
   onNavigera: (lat: number, lng: number) => void;
   /** Sätts av planeringsvyn när inloggad är FÖRARE → grupperad lista (HÄR/PÅGÅENDE/PLANERADE/AVSLUTADE),
-   *  ingen typ-flik, Starta-cirkel på planerade. ALLA objekt visas — tilldelning sorterar bara (sektion B),
+   *  ingen typ-flik. ALLA objekt visas — tilldelning sorterar bara (sektion B),
    *  den filtrerar INTE längre bort andras objekt. medarbetareId används för "egna"-chip + sortering. */
   forareFilter?: { medarbetareId: string };
-  /** DEPRECATED: användes förr för grön Starta-cirkel på planerade rader. Nu öppnar HELA raden
-   *  objektet (onSelectObjekt) och status→pågående sätts på objektets kort / auto-status, inte i listan.
-   *  Prop:en behålls för bakåtkompatibilitet men anropas inte längre härifrån. */
-  onStartObjekt?: (objekt: any) => void;
   /** Maskindatorns bundna maskin (lib/enhetMaskin). Styr typ-sorteringen + "egna"-chip när den finns;
    *  på telefon faller vi tillbaka på förarens medarbetare.maskin_id. */
   enhetMaskinId?: string | null;
 }
 
-export default function ObjektValjare({ onSelectObjekt, onNavigera, forareFilter, onStartObjekt, enhetMaskinId }: ObjektValjareProps) {
+export default function ObjektValjare({ onSelectObjekt, onNavigera, forareFilter, enhetMaskinId }: ObjektValjareProps) {
   // STEG 7: avslutade-flik tillagd. Default 'planerade' för förare (de har
   // inga oplanerade objekt), 'oplanerade' för admin (befintligt beteende).
   const [activeTab, setActiveTab] = useState<'oplanerade' | 'planerade' | 'avslutade'>(

@@ -24,13 +24,14 @@ export type KortRoll = 'planerare' | 'forare';
 
 /**
  * Planerare: inga knappar. "Kör hit" är borttagen (Martin 2026-11-05: "den använder vi aldrig"); vägbeskrivningen finns på objektlistans rad (bilen).
- * Förare: Körvy. "Mer" är INTE en knapp här: den är en rad längst ner i uppdraget (ObjektKort), eftersom den inte är det viktigaste på kortet. Körvy-knappen försvinner medan körvyn redan är igång (Avsluta körvy ligger i Mer). En skördarförare har
+ * Förare: Körvy — bara i maskinläge (maskinlage). "Mer" är INTE en knapp här: den är en rad längst ner i uppdraget (ObjektKort), eftersom den inte är det viktigaste på kortet. Körvy-knappen försvinner medan körvyn redan är igång (Avsluta körvy ligger i Mer). En skördarförare har
  * ingen skotning att öppna eller markera utkört: Skotning och Utkört visas för skotare och när maskinen inte är känd.
  */
-export function kortKnappar(o: { roll: KortRoll; harKoordinat: boolean; korvyAktiv: boolean; maskinSlag: 'skordare' | 'skotare' | null; utanSkotning?: boolean }): KortKnapp[] {
+export function kortKnappar(o: { roll: KortRoll; harKoordinat: boolean; korvyAktiv: boolean; maskinSlag: 'skordare' | 'skotare' | null; utanSkotning?: boolean; maskinlage: boolean }): KortKnapp[] {
   if (o.roll === 'planerare') return [];
   return [
-    ...(o.korvyAktiv ? [] : [{ id: 'korvy' as const, etikett: 'Körvy' }]),
+    // Körvyn finns bara i en maskin (lib/korvyStart, 4N-0b): en förare på telefon/dator utan vald maskin får ingen Körvy-knapp.
+    ...(o.korvyAktiv || !o.maskinlage ? [] : [{ id: 'korvy' as const, etikett: 'Körvy' }]),
     // Det gamla skotningsverktyget (Skotning: sortimentlistan, Utkört: rita yta → Skotningsuttag) är BORTTAGET (Martin 2026-11-06):
     // tryck på en hög (Tagen / Ligger kvar) och + › Rita & mät › Högar i ett område gör samma sak. Redan sparade uttag dras av som förut.
   ];

@@ -86,8 +86,9 @@ describe('källvakter: alla ställen som läser status är med', () => {
     // omimport (UPDATE) rör aldrig status: människan äger den
     expect(imp).toContain('status sätts uttryckligen till \'oplanerad\' vid INSERT');
   });
-  it('Starta körning går att trycka på en oplanerad trakt (förarna spärras aldrig)', () => {
-    expect(las('../app/planering/page.tsx')).toContain("isForare && (valtObjekt?.status === 'planerad' || valtObjekt?.status === 'oplanerad')");
+  it('"Starta körning" är borta (4N-0b): ingen knapp, ingen spärr av oplanerade trakter att ta bort', () => {
+    expect(las('../app/planering/page.tsx')).not.toContain('aria-label="Starta körning"');
+    expect(las('../app/planering/page.tsx')).not.toContain('handleStartKorning');
   });
   it('arbetsrapport och planera räknar oplanerad som aktiv; maskinflytt kan flytta dit; sammanslagning av ett påbörjat jobb gäller även en oplanerad Vida-trakt', () => {
     expect(las('./arbetsobjekt.ts')).toContain('"oplanerad", "planerad", "pagaende", "skordning", "skotning"');

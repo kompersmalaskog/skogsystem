@@ -28,29 +28,33 @@ describe('raden under namnet: typ · avtalsform · cert', () => {
 describe('knapprad efter roll', () => {
   const ids = (k: ReturnType<typeof kortKnappar>) => k.map((x) => x.id);
   it('planerare: inga knappar — Kör hit är borttagen (Martin 2026-11-05: används aldrig)', () => {
-    expect(ids(kortKnappar({ roll: 'planerare', harKoordinat: true, korvyAktiv: false, maskinSlag: null }))).toEqual([]);
-    expect(ids(kortKnappar({ roll: 'planerare', harKoordinat: false, korvyAktiv: false, maskinSlag: null }))).toEqual([]);
+    expect(ids(kortKnappar({ roll: 'planerare', harKoordinat: true, korvyAktiv: false, maskinSlag: null, maskinlage: true }))).toEqual([]);
+    expect(ids(kortKnappar({ roll: 'planerare', harKoordinat: false, korvyAktiv: false, maskinSlag: null, maskinlage: false }))).toEqual([]);
   });
   it('förare på skotare: bara Körvy — Skotning och Utkört är borttagna (Martin 2026-11-06)', () => {
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skotare' }))).toEqual(['korvy']);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skotare', maskinlage: true }))).toEqual(['korvy']);
   });
   it('förare utan känd maskin: samma tre', () => {
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: null }))).toEqual(['korvy']);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: null, maskinlage: true }))).toEqual(['korvy']);
   });
   it('skördarförare har ingen skotning att öppna eller markera utkört: bara Körvy', () => {
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skordare' }))).toEqual(['korvy']);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skordare', maskinlage: true }))).toEqual(['korvy']);
     // skotarläget med lassrapportering: inget gammalt skotningsverktyg – varken Skotning eller Utkört (som leder till Skotningsuttag)
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skotare', utanSkotning: true }))).toEqual(['korvy']);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: false, maskinSlag: 'skotare', utanSkotning: true, maskinlage: true }))).toEqual(['korvy']);
   });
   it('körvyn redan igång: ingen Körvy-knapp (Avsluta körvy ligger i Mer, raden längst ner)', () => {
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: true, maskinSlag: 'skotare' }))).toEqual([]);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: true, maskinSlag: 'skotare', maskinlage: true }))).toEqual([]);
   });
   it('skördare i körvy (maskinläget): inga knappar alls — kortet har ingen knapprad, "Mer" är en rad', () => {
-    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: true, maskinSlag: 'skordare' }))).toEqual([]);
+    expect(ids(kortKnappar({ roll: 'forare', harKoordinat: true, korvyAktiv: true, maskinSlag: 'skordare', maskinlage: true }))).toEqual([]);
   });
   it('"Mer" är aldrig en knapp (den är inte det viktigaste på kortet)', () => {
     for (const roll of ['planerare', 'forare'] as const) for (const maskinSlag of [null, 'skordare', 'skotare'] as const) for (const korvyAktiv of [false, true])
-      expect(ids(kortKnappar({ roll, harKoordinat: true, korvyAktiv, maskinSlag }))).not.toContain('mer');
+      expect(ids(kortKnappar({ roll, harKoordinat: true, korvyAktiv, maskinSlag, maskinlage: true }))).not.toContain('mer');
+  });
+  it('4N-0b: utan maskinläge (/planering utan vald maskin) har ingen roll en Körvy-knapp', () => {
+    for (const roll of ['planerare', 'forare'] as const) for (const maskinSlag of [null, 'skordare', 'skotare'] as const) for (const korvyAktiv of [false, true]) for (const utanSkotning of [false, true])
+      expect(ids(kortKnappar({ roll, harKoordinat: true, korvyAktiv, maskinSlag, utanSkotning, maskinlage: false }))).toEqual([]);
   });
 });
 

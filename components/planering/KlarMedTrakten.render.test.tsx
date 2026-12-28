@@ -657,7 +657,7 @@ describe('ingången från ⓘ-kortet', () => {
     return {
       oppen: true, onStang: () => {}, objektNamn: 'Skälviken', objektId: 'o1', onKnapp: () => {},
       kort: {
-        rad: objektRad({ typ: 'Slutavverkning' }), knappar: kortKnappar({ roll, harKoordinat: true, korvyAktiv: false, maskinSlag: null }), faror: [], tillForaren: [],
+        rad: objektRad({ typ: 'Slutavverkning' }), knappar: kortKnappar({ roll, harKoordinat: true, korvyAktiv: false, maskinSlag: null, maskinlage: true }), faror: [], tillForaren: [],
         brickor: faktaBrickor({ areal: 3.6, volym: 1800 }), extraBrickor: [], paTrakten: null, onBrand: () => {}, brand: null, dokument: null,
         larm: { satt: false, koordinat: '', kalla: '', bekraftad: false, beskrivning: '', onVisa: () => {}, onRedigera: () => {} },
         klarRad: klar ? { chip: { text: '13 kvar', ton: 'orange' as const } } : null,

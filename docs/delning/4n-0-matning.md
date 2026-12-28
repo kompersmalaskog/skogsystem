@@ -110,11 +110,11 @@ Kör: `scripts/golden/server.sh start`, sedan `node scripts/delning/journal.mjs 
 
 Riskerna och hur de upptäcks före släpp: effekt- och hook-ordning (anropslista mot origin/main, token för token); startsekvensens timing (STARTBARA ≥ 10 starter per variant); att maskinläget idag kan slå om under körning och efter delningen blir en navigering (redirect-loopar i `SidaVakt`, "uppstart"-scenariot); något tappas eller laddas dubbelt (journalen); sådant headless inte når — minikartans Picture-in-Picture, Eltima/serial-GPS, hytt-notiser, Windows-touch — som Martin provar i H8-previewn; vakter som blir grönt av att inte hitta något (en gemensam hjälpare som läser alla nya filer och kräver minst en träff); efter släpp: `fart_logg` (`minikarta:minut`, `gps:*`, `larm:*`).
 
-## Frågor som Martin behöver avgöra innan 4N-0b
+## Frågor till Martin — besvarade 2026-12-28
 
-1. **"Samma verktyg som planeraren" för förare på telefon:** betyder det också planerarens ⓘ-kort (`kortRoll` planerare: Klar med trakten, redigering) eller bara kartverktygen? Idag får roll förare ett smalare kort.
-2. **Förarlistan och "Starta körning"** (`visaForarlista`, `handleStartKorningForObjekt`) i `/planering`: ska de finnas kvar för förare på telefon?
-3. **Första uppsättningen av en maskindator** blir en navigering till `/maskin` i stället för en omställning på plats — OK?
+1. **Förare på telefon:** får kartverktygen (rita, mäta, symboler) och sitt eget ⓘ-kort som i dag — inte planerarens (Klar med trakten, redigering). Vem som får göra vad ändras inte i 4N.
+2. **Förarlistan** finns kvar i `/planering`. **"Starta körning", Körvy-knappen och `pendingRestore`-vägen till körvyn tas bort** → genomfört i 4N-0b.
+3. **Första uppsättningen av en maskindator** blir en navigering till `/maskin` (görs i 4N-3, inte i 4N-0b).
 
 ## Köra om
 
