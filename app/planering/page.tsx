@@ -134,14 +134,13 @@ import { hamtaEnhetMaskin, sattEnhetMaskin, hyttsparMaskinId } from '../../lib/e
 import { raaLinjeLager, raaPunktLager } from '../../lib/raaStil'
 
 import { useKartBas } from '../../lib/hooks/useKartBas'
-import { useKartLagerVisning } from '../../lib/hooks/useKartLagerVisning'
+import { useKartLagerVal } from '../../lib/hooks/useKartLagerVal'
 import { KORVY_BASE_ZOOM, narhetsZoom } from '../../lib/korvyZoom'
 import { useKorvyGrundzoom } from '../../lib/hooks/useKorvyGrundzoom'
 import { useKorvyTjocklek, useKorvyKartlage } from '../../lib/hooks/useKorvyKartval'
 
 import { kartaBearing, type Kartlage } from '../../lib/korvyKartlage'
 import { KartKompass } from '../../components/planering/KartKompass'
-import { useKorvySkyddslager } from '../../lib/hooks/useKorvySkyddslager'
 import { useKorvyKamera } from '../../lib/hooks/useKorvyKamera'
 import { useGpsVakter, useKorvyStart } from '../../lib/hooks/useKorvyStart'
 import { useMinikartaKoppling } from '../../lib/hooks/useMinikartaKoppling'
@@ -149,7 +148,6 @@ import { useKorvyLarmKarta } from '../../lib/hooks/useKorvyLarmKarta'
 import { useKorvyIkonerOchWhitelist, useKorvySkyddDefer, usePlanSparLager, useKorvyLagerSynlighet, useKorvyEtiketter } from '../../lib/hooks/useKorvyKartlager'
 import { useRitMatLage } from '../../lib/hooks/useRitMatLage'
 import { useMarkeringHantering, useSymbolPlacering } from '../../lib/hooks/useMarkeringHantering'
-import { useKorvyKlar } from '../../lib/hooks/useKorvyKlar'
 import { dampadOpacitet, kanDampas } from '../../lib/korvyKlar'
 import { tillampaTextRadie, aterstallTextRadie, textCirkelNyckel } from '../../lib/korvyText'
 import { valjObjektForPosition, objektTraffPunkt, objektHuvudtyp, traktgransRingar, arTilldelad, type ObjektForVal } from '../../lib/objektPlats'
@@ -171,7 +169,6 @@ import { SkordarForslag } from '../../components/planering/SkordarForslag'
 import HyttNotiserKort from '../../components/planering/HyttNotiserKort'
 import EnhetMaskinKort from '../../components/planering/EnhetMaskinKort'
 import { maskinVal } from '../../lib/enhetMaskinKort'
-import { hogarSynliga } from '../../lib/skotarHogar'
 import { PlusRad } from '../../components/planering/PlusRad'
 import { oversiktPanelBredd, type FlikId, type PlusLage } from '../../lib/plusArk'
 import { slappAtgard, type FramhavdMarkering, type SlappOrsak } from '../../lib/omTraktenFramhav'
@@ -3309,20 +3306,11 @@ export default function PlannerPage() {
   // Se längre ner i filen för: lines sync, zones sync, TMA sync, layer visibility
 
 
-  // === Körvyns skyddslager: tända från start, förarens knapp fungerar (lib/korvySkyddslager) ===
-  // Valet hänger på maskin + objekt + lager och sparas lokalt i maskinen. Värdet läses SYNKRONT när objektet byts, så lagret aldrig
-  // hinner ritas tänt för ett objekt där föraren släckt det. Planeringsvyn läser inget av detta (den använder `overlays`).
-  const { slackta: skyddSlackta, slacktaRef: skyddSlacktaRef, vaxla: vaxlaSkyddslager } = useKorvySkyddslager(enhetMaskinId ?? maskinSomParam ?? null, valtObjekt?.id ? String(valtObjekt.id) : null);
-
-  // === Lugnare körvy (lib/korvyKlar, lib/korvyText): föraren dämpar det han är klar med, och texten visas bara nära maskinen ===
-  // Dämpningen gäller bara en SKÖRDARES körvy (skotaren och planeringsvyn ser symbolerna fulla) och sparas lokalt per maskin + objekt + symbol.
-  const { klara: klaraSymboler, vaxla: vaxlaKlarSymbol } = useKorvyKlar(enhetMaskinId ?? maskinSomParam ?? null, valtObjekt?.id ? String(valtObjekt.id) : null);
-  const dampaPa = korvyActive && !skotarKorvy;
-
-  // Skotarläget: PÅ från början (lib/skotarHogar.ts). Alla andra vyer: lagret `produktionshogar` som förut.
-  const hogarPa = hogarSynliga(overlays, skotarKorvy);
-  // === Kartans lagersynlighet: WMS-överlägg, produktionshögar, GROT-högar → lib/hooks/useKartLagerVisning (steg 4F-1) ===
-  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });
+  // === Körvyns skyddslager, klara symboler (Klar) och kartans lagersynlighet → lib/hooks/useKartLagerVal (steg 4N-1 del 2) ===
+  const { skyddSlackta, skyddSlacktaRef, vaxlaSkyddslager, klaraSymboler, vaxlaKlarSymbol, dampaPa, hogarPa } = useKartLagerVal({
+    mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skotarKorvy,
+    maskinId: enhetMaskinId ?? maskinSomParam ?? null, objektId: valtObjekt?.id ? String(valtObjekt.id) : null,
+  });
 
   // === Trakt-geometri, hänsynsytor, fastighetsgräns, lagerknappar, reglage, delytor, nummerserie, nedtoning, justerade delar och Kör & fara → lib/hooks/useTraktGeometri (steg 4F-2) ===
   const { traktdelDelar, traktdelDelarRef, objektNumrering, numreringRef, justeradeTraktdelar } = useTraktGeometri({

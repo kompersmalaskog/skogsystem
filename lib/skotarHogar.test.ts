@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { hogarSynliga, vaxlaSkotarHogar, SKOTAR_HOGAR_ID } from './skotarHogar';
 import { DEFAULT_MAP_LAYERS } from './hooks/useMapLayers';
-import { KARTBAS_KALLA } from './testStod/kartBasKalla';
+import { KARTBAS_KALLA, KARTLAGERVAL_KALLA } from './testStod/kartBasKalla';
 import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 
 describe('hogarSynliga', () => {
@@ -47,7 +47,7 @@ describe('vaxlaSkotarHogar', () => {
 });
 
 describe('källvakt: page.tsx', () => {
-  const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + PLUS_MENY_KALLA;
+  const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + KARTLAGERVAL_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + PLUS_MENY_KALLA;
   it('lagrets synlighet, laddningen och Lager-knappen går genom hogarSynliga/hogarPa', () => {
     expect(page).toContain('const hogarPa = hogarSynliga(overlays, skotarKorvy);');
     expect(page).toContain("const vis = hogarPa ? 'visible' : 'none';");
