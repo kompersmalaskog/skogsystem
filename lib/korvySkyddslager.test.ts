@@ -9,7 +9,7 @@ import {
   KORVY_SKYDDSLAGER, SKYDDSLAGER_NYCKEL, hamtaSlackta, skyddslagerNyckel, skyddslagerSynligt, sparaSlackta, tillampaSkyddslager, tolkaSlackta, vaxlaSlackt,
 } from './korvySkyddslager';
 import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
-import { KARTBAS_KALLA } from './testStod/kartBasKalla';
+import { KARTBAS_KALLA, KARTLAGERVAL_KALLA } from './testStod/kartBasKalla';
 
 const SJU = ['nyckelbiotoper', 'biotopskydd', 'vattenskydd', 'naturreservat', 'natura2000', 'sumpskog', 'kraftledningar'];
 const GIANT = 'PONS20SDJAA270231';
@@ -131,7 +131,8 @@ describe('källvakt: page.tsx tvingar inte längre lagren synliga', () => {
   });
 
   it('sidan använder hooken, och hooken rör inte planeringsvyns val (overlays)', () => {
-    expect(src).toMatch(/useKorvySkyddslager\(enhetMaskinId \?\? maskinSomParam \?\? null, valtObjekt\?\.id \? String\(valtObjekt\.id\) : null\)/);
+    expect(src).toMatch(/useKartLagerVal\(\{[^}]*maskinId: enhetMaskinId \?\? maskinSomParam \?\? null, objektId: valtObjekt\?\.id \? String\(valtObjekt\.id\) : null/);
+    expect(KARTLAGERVAL_KALLA).toMatch(/useKorvySkyddslager\(maskinId, objektId\)/);
     const hook = fs.readFileSync(path.join(process.cwd(), 'lib/hooks/useKorvySkyddslager.ts'), 'utf8');
     expect(hook).not.toMatch(/overlays|setOverlays/);
   });

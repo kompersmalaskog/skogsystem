@@ -77,7 +77,7 @@ describe('useKartBas (4N-1 del 1) — ingen annan effekt skriver det useKartBasS
   // useKartBasSynk-effekterna flyttade från precis före useKorvySkyddslager upp till useKartBas-anropet. Det de kan krocka med är alltså
   // effekter i sidan MELLAN de två platserna (och hooks som anropas där). Beviset: ingen kod i det spannet nämner det de skriver.
   const nyPlats = sida.indexOf('} = useKartBas({ valtObjekt });');
-  const gammalPlats = sida.indexOf('useKorvySkyddslager(enhetMaskinId');
+  const gammalPlats = sida.indexOf('} = useKartLagerVal({');
   const spann = sida.slice(nyPlats, gammalPlats);
   const SKRIVER = ["'osm-layer'", "'satellite-layer'", "'terrain-layer'", "'lm-layer'", 'vida-layer', 'vida-overlay', "on('move'", "off('move'", 'setMapMoveCounter', 'mapMoveCounterRef', 'rafIdRef', 'KARTLAGER_LAGER_ID', 'GRUNDKARTA_LAGER', 'OVERSIKT_KARTA'];
 

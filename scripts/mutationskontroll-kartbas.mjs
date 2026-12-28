@@ -1,4 +1,4 @@
-// Mutationskontroll för kartbasens hooks (steg 4F-1: lib/hooks/useKartBasSynk.ts + lib/hooks/useKartLagerVisning.ts + sidans anrop): varje beteende ska bli RÖTT när EN sak ändras.
+// Mutationskontroll för kartbasens hooks (steg 4F-1: lib/hooks/useKartBasSynk.ts + lib/hooks/useKartLagerVisning.ts + sidans anrop; 4N-1 del 2: lib/hooks/useKartLagerVal.ts): varje beteende ska bli RÖTT när EN sak ändras.
 // Motorn: scripts/mutationsmotor.mjs.
 //
 // Kör:  node scripts/mutationskontroll-kartbas.mjs   (EN tung körning åt gången: inte tillsammans med tsc/build/dev-server)
@@ -8,7 +8,8 @@ const SYNK = "lib/hooks/useKartBasSynk.ts";
 const VIS = "lib/hooks/useKartLagerVisning.ts";
 const SIDA = "app/planering/page.tsx";
 const KARTBAS = "lib/hooks/useKartBas.ts";
-const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/hooks/useKartBas.test.tsx", "lib/hooks/kartBasState.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];
+const KLV = "lib/hooks/useKartLagerVal.ts";   // steg 4N-1 del 2: skyddslagren, Klar-symbolerna, dampaPa/hogarPa och lagervisningen
+const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/hooks/useKartBas.test.tsx", "lib/hooks/kartBasState.vakter.test.ts", "lib/hooks/useKartLagerVal.test.tsx", "lib/hooks/traktGeometri.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];
 
 const M = [
   // kamerasynk
@@ -48,8 +49,28 @@ const M = [
   ["GROT-effekten kör inte om vid lagerTick", "}, [overlays.grothogar, mapLibreReady, lagerTick]);", "}, [overlays.grothogar, mapLibreReady]);", VIS],
   // sidan
   ["useKartBas ropar inte kamerasynken (4N-1)", "const { kartMoveRenderRef } = useKartBasSynk({ mapInstanceRef, mapLibreReady, mapType, valtObjekt, overlays });", "const kartMoveRenderRef = { current: true };", KARTBAS],
-  ["sidan ropar inte lagervisningen", "  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "", SIDA],
-  ["sidan skickar fel hogarPa", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa: true, skotarKorvy });", SIDA],
+  // useKartLagerVal (4N-1 del 2)
+  ["useKartLagerVal ropar inte lagervisningen", "  useKartLagerVisning({ mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "", KLV],
+  ["useKartLagerVal skickar fel hogarPa", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "overlays, lagerTick, korvyActive, skyddSlackta: skyddSlackta, hogarPa: true, skotarKorvy });", KLV],
+  ["useKartLagerVal skickar inte skyddslagren till lagervisningen", "skyddSlackta: skyddSlackta, hogarPa, skotarKorvy });", "skyddSlackta: new Set<string>(), hogarPa, skotarKorvy });", KLV],
+  ["useKartLagerVal ropar inte skyddslagren", "useKorvySkyddslager(maskinId, objektId);", "{ slackta: new Set<string>(), slacktaRef: { current: new Set<string>() }, vaxla: (_: string) => {} };", KLV],
+  ["useKartLagerVal ropar inte Klar-hooken", "useKorvyKlar(maskinId, objektId);", "{ klara: new Set<string>(), vaxla: (_: string) => {} };", KLV],
+  ["skyddslagren får fel objekt", "useKorvySkyddslager(maskinId, objektId)", "useKorvySkyddslager(maskinId, null)", KLV],
+  ["skyddslagren får fel maskin", "useKorvySkyddslager(maskinId, objektId)", "useKorvySkyddslager(null, objektId)", KLV],
+  ["Klar-hooken får fel objekt", "useKorvyKlar(maskinId, objektId)", "useKorvyKlar(maskinId, null)", KLV],
+  ["Klar-hooken får fel maskin", "useKorvyKlar(maskinId, objektId)", "useKorvyKlar(null, objektId)", KLV],
+  ["dampaPa gäller även skotarens körvy", "const dampaPa = korvyActive && !skotarKorvy;", "const dampaPa = korvyActive;", KLV],
+  ["dampaPa gäller även planeringsvyn", "const dampaPa = korvyActive && !skotarKorvy;", "const dampaPa = !skotarKorvy;", KLV],
+  ["hogarPa räknas utan skotarläget", "const hogarPa = hogarSynliga(overlays, skotarKorvy);", "const hogarPa = hogarSynliga(overlays, false);", KLV],
+  ["hogarPa ger alltid sant", "const hogarPa = hogarSynliga(overlays, skotarKorvy);", "const hogarPa = true;", KLV],
+  ["useKartLagerVal returnerar inte skyddslagren", "return { skyddSlackta, skyddSlacktaRef, vaxlaSkyddslager,", "return { skyddSlackta: new Set<string>(), skyddSlacktaRef, vaxlaSkyddslager,", KLV],
+  ["useKartLagerVal returnerar fel växla-funktion", "vaxlaSkyddslager, klaraSymboler, vaxlaKlarSymbol,", "vaxlaSkyddslager: vaxlaKlarSymbol, klaraSymboler, vaxlaKlarSymbol,", KLV],
+  ["useKartLagerVal returnerar inte Klar-symbolerna", "klaraSymboler, vaxlaKlarSymbol, dampaPa", "klaraSymboler: new Set<string>(), vaxlaKlarSymbol, dampaPa", KLV],
+  // sidan
+  ["sidan skickar fel maskin till useKartLagerVal", "maskinId: enhetMaskinId ?? maskinSomParam ?? null, objektId:", "maskinId: enhetMaskinId ?? null, objektId:", SIDA],
+  ["sidan skickar fel objekt till useKartLagerVal", "objektId: valtObjekt?.id ? String(valtObjekt.id) : null,\n  });", "objektId: null,\n  });", SIDA],
+  ["sidan skickar fel körvy till useKartLagerVal", "mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive, skotarKorvy,\n    maskinId", "mapInstanceRef, mapLibreReady, overlays, lagerTick, korvyActive: false, skotarKorvy,\n    maskinId", SIDA],
+  ["sidan tar inte emot dampaPa", "vaxlaKlarSymbol, dampaPa, hogarPa } = useKartLagerVal(", "vaxlaKlarSymbol, hogarPa } = useKartLagerVal(", SIDA],
 ];
 
-kor({ filer: [SYNK, VIS, SIDA, KARTBAS], tester: TESTER, standardFil: SYNK, mutationer: M });
+kor({ filer: [SYNK, VIS, SIDA, KARTBAS, KLV], tester: TESTER, standardFil: SYNK, mutationer: M });
