@@ -1,3 +1,4 @@
+import { LARMPIN_KALLA } from './testStod/kartBasKalla';
 import { PLUS_MENY_KALLA } from './testStod/plusMenyKalla';
 import { describe, it, expect } from 'vitest';
 import { RIT_KLICK_KALLA } from './testStod/ritKlickKalla';
@@ -178,7 +179,7 @@ describe('Mät i körvyn OCH planeringen → en rad, Klar visar talet', () => {
   });
   it('ett tryck medan man mäter eller har valt en symbol öppnar INGET kort (ytkort, larm, symbolkort …) — alla tryckvakter', () => {
     const vakt = 'hornEditActiveRef.current || korvyFigurAktivRef.current || selectedSymbolRef.current || plusRadOppenRef.current';
-    expect(page.split(vakt).length - 1).toBe(13);                                        // yt-, larm-, symbol-, hög-, GROT-, TMA- … linjens tryck, skotarens avläggsrutor och pratbubblorna
+    expect((page + '\n' + LARMPIN_KALLA).split(vakt).length - 1).toBe(13);                // yt-, larm- (nu i useLarmPin, steg 4N-1 del 3), symbol-, hög-, GROT-, TMA- … linjens tryck, skotarens avläggsrutor och pratbubblorna
     expect(page).toContain('skotningDrawing || korvyFigurAktivRef.current || selectedSymbolRef.current || plusRadOppenRef.current) return;');   // zonens tryck
   });
   it('ett tryck på kartan utanför dockan STÄNGER den (och gör inget annat); lyftet efter ett långtryck stänger inte', () => {

@@ -10,5 +10,7 @@ export const KARTBAS_LAGERVISNING_KALLA = las('lib/hooks/useKartLagerVisning.ts'
 export const KARTBAS_STATE_KALLA = las('lib/hooks/useKartBas.ts');
 /** useKartLagerVal (steg 4N-1 del 2): skyddslagren, Klar-symbolerna, dampaPa/hogarPa och anropet till lagervisningen. */
 export const KARTLAGERVAL_KALLA = las('lib/hooks/useKartLagerVal.ts');
+/** useLarmPin (steg 4N-1 del 3): larmplatsens märke på kartan — bild, källa, lager, tryck → popup, positioner. */
+export const LARMPIN_KALLA = las('lib/hooks/useLarmPin.ts');
 /** Allt som 4F-1 flyttade: kamerasynk, bakgrundsbyte, Vidas kartbild, WMS-/högar-/GROT-synlighet. */
 export const KARTBAS_KALLA = KARTBAS_SYNK_KALLA + '\n' + KARTBAS_LAGERVISNING_KALLA;
