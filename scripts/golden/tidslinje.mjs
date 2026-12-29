@@ -67,6 +67,7 @@ for (const [nyckel, alla] of [...per].sort()) {
         const forsta = (s.dom || []).some((d) => d.id === 'avlagg-forsta-lasset');
         rader.push({ par: x.par, lat, iBild, nedre, forsta, tryck, bild, nu: s.tl.nu });
         if (rad) console.log(`      ${v === 'fore' ? 'FÖRE ' : 'EFTER'} par ${x.par}: tryck@${tryck} bild@${bild} lossa-latens=${lat === null ? 'aldrig' : lat} i bilden=${iBild ? 'ja' : 'NEJ'} nedre rad=${nedre ? 'ja' : 'nej'} målbild=${forsta ? 'ja' : 'nej'}`);
+        if (rad && s.diag) { const g = s.diag; console.log(`            diag: omsändning ok=${g.omsandOk} nej=${g.omsandNej} senaste för ${g.sedanOmsandMs === null ? '–' : g.sedanOmsandMs + ' ms'} sedan · maskin ${JSON.stringify(g.maskin)} · närmaste avlägg ${JSON.stringify(g.avlagg)} · Lossa i DOM: ${g.lossa ? 'ja' : 'nej'}`); }
       }
       const ok = rader.filter((r) => r.lat !== null && r.lat !== undefined).map((r) => r.lat);
       console.log(`    ${v === 'fore' ? 'FÖRE ' : 'EFTER'}  Lossa i ögonblicksbilden: ${rader.filter((r) => r.iBild).length}/${rader.length}   tid tryck→Lossa synlig: ${spann(rader.map((r) => (r.lat === null ? undefined : r.lat)))}   (aldrig: ${rader.filter((r) => r.lat === null).length})`);
