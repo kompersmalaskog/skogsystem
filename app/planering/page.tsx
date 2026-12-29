@@ -199,12 +199,12 @@ import { ritaEtikett, etikettBildId, ETIKETT_PIXELRATIO } from '../../lib/figurE
 import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT, underTopbar } from '../../lib/design/tokens'
 import GlasStil from '../../components/design/GlasStil'
 import { useGlasLage } from '../../lib/glasLage'
-import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, arMaskinlage, visaForarlista } from '../../lib/maskindatorStart'
+import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, visaForarlista } from '../../lib/maskindatorStart'
 import { fårStartaKorvy } from '../../lib/korvyStart'
 import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'
 import { hamtaKandidatSvar, startaKandidatLaddning } from '../../lib/objektKandidater'
 import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
-import { valbaraMaskiner, rollForMaskin, startHinder, type RegisterStatus } from '../../lib/maskinFraga'
+import { valbaraMaskiner, startHinder, type RegisterStatus } from '../../lib/maskinFraga'
 import { hamtaSenasteObjekt, sattSenasteObjekt, rensaSenasteObjekt } from '../../lib/senasteObjekt'
 import { startCoverSynlig, startOverlaySynlig, startRadText } from '../../lib/maskinstart'
 import { maskinSomFelText } from '../../lib/maskinSom'
@@ -287,6 +287,7 @@ import MarkeringFoto from './MarkeringFoto'
 import MaskinLada from '@/components/maskin/MaskinLada'
 import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
 import { useEnhetMaskin } from '@/lib/hooks/useEnhetMaskin'
+import { useMaskinLage } from '@/lib/hooks/useMaskinLage'
 import { useMaskinSom } from '@/lib/hooks/useMaskinSom'
 import { createPortal } from 'react-dom'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
@@ -1853,20 +1854,8 @@ export default function PlannerPage() {
   // Datorns GPS används ALDRIG (gpsKalla i fast läge, se app/maskin/page.tsx) — startpositionen är maskinens senast kända
   // hyttspår-punkt. testlageAktivRef spärrar ALLA
   // DB-skrivningar (hyttspår, tilldelning, status, maskin_logg) så inget skrivs medan man visar som maskin.
-  const [testlage, setTestlage] = useState<{ maskinId: string; etikett: string } | null>(null);
-  const testlageAktivRef = useRef(false);
-  useEffect(() => { testlageAktivRef.current = !!testlage; }, [testlage]);
-
-
-  // Maskinläge = ENHETEN är en maskindator (serial-GPS) ELLER admin visar som maskin. Styr vyn
-  // (förarlista + maskindator-flöde) oavsett inloggad roll; rollen styr bara rättigheter. Se [[visaForarlista]].
-  // En enhet med vald maskin ÄR en maskindator (även om serial-GPS:en tappats) — startsidan skickar den hit i maskinläge.
-  const maskinlage = arMaskinlage(serialGpsAktiv, !!testlage, enhetMaskinId);
+  const { testlage, setTestlage, testlageAktivRef, maskinlage, enhetRoll, enhetRollRef } = useMaskinLage({ serialGpsAktiv, enhetMaskinId, dimMaskiner });
   useGlasLage(maskinlage);   // glas eller solid på kartans kontroller (lib/glasLage): maskinläget är solid tills glas är mätt på hytthårdvara
-  // Enhetens roll ur MASKINREGISTRET (aldrig tilldelningsfält, aldrig en tyst reserv). null = okänd → ingen körvy öppnas på gissning.
-  const enhetRoll = enhetMaskinId ? rollForMaskin(dimMaskiner, enhetMaskinId) : null;
-  const enhetRollRef = useRef(enhetRoll);
-  enhetRollRef.current = enhetRoll;
 
   // === "Öppna som maskin": /maskin?som=<maskin_id> (admin) — ersätter inställnings-raden ===
   // /maskin-routen lägger ?som= i MaskinSomContext (null på /planering). Beslutet (lib/maskinSom) avgör:

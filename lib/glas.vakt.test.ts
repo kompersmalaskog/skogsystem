@@ -97,7 +97,7 @@ describe('kartans kontroller bär .glas', () => {
   it('hookar före tidiga returer: useGlasLage ligger efter maskinlage och före första `return (` i komponenten', () => {
     const s = las('app/planering/page.tsx');
     const hook = s.indexOf('useGlasLage(maskinlage)');
-    const def = s.indexOf('const maskinlage = arMaskinlage');
+    const def = s.indexOf('const { testlage, setTestlage, testlageAktivRef, maskinlage');   // maskinlage kommer ur useMaskinLage (steg 4N-2 del 2)
     expect(def).toBeGreaterThan(0);
     expect(hook).toBeGreaterThan(def);
   });

@@ -7,10 +7,12 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import { KORVY_START_KALLA } from './testStod/korvyStartKalla';
+import { MASKIN_LAGE_KALLA } from './testStod/maskinLageKalla';
 import path from 'path';
 
 const las = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
-const page = las('app/planering/page.tsx');
+// Maskinläge, testläge och enhetens roll (steg 4N-2 del 2) bor i useMaskinLage; källvakterna som söker deras rader läser sidan + hooken.
+const page = las('app/planering/page.tsx') + '\n' + MASKIN_LAGE_KALLA;
 // Startsekvensen (steg 4A) bor i useKorvyStart; källvakterna som söker dess rader läser sidan + hooken.
 const pageOchStart = page + '\n' + KORVY_START_KALLA;
 const lada = las('components/maskin/MaskinLada.tsx');   // steg 3D: lådans JSX bor här
