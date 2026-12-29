@@ -306,7 +306,17 @@ export const SCENARIER = {
       const mark = (n) => h.page.evaluate((x) => { if (window.__tl && window.__tl.mark) window.__tl.mark(x); }, n).catch(() => {});
       await mark('tryck-flytta-mig');
       await R.tryckSel(h, '[data-testid="test-flytta-mig"]');
-      for (let i = 1; i < GPS_VAG.length; i += 2) { await mark('tryck-' + i); await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await mark('bild-' + i); await steg('flytt-' + i); }
+      // Testpositionen hålls färsk utifrån (rigg.mjs hallTestPosition): på en långsam körare släpar appens egen omsändning (var 3:e s) så att fixen blir äldre än 10 s
+      // och Lossa försvinner strax före bilden. Scenariot väntar INTE på Lossa — det skulle dölja ett riktigt fel.
+      let stoppa = () => {};
+      try {
+        for (let i = 1; i < GPS_VAG.length; i += 2) {
+          await mark('tryck-' + i); await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]);
+          stoppa(); stoppa = R.hallTestPosition(h, GPS_VAG[i][1], GPS_VAG[i][0]);
+          await R.lugn(h, 1200); await R.friskaTestPosition(h); await R.lugn(h, 400);
+          await mark('bild-' + i); await steg('flytt-' + i);
+        }
+      } finally { stoppa(); }
     } else await steg('ingen-position');
   },
 

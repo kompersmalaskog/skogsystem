@@ -13,8 +13,8 @@
 # Aldrig på andra pushar och aldrig på PR:ar. Den kostar upp till sex timmar per körning.
 # Resultatet ligger som artifact (golden-<run>), aldrig i repot, och sammanfattningen (JAMFOR.txt) står i körningens Summary.
 #
-# efter_ref måste innehålla scripts/golden/ (riggen). fore_ref läses bara med `git show` (filerna som byts, standard
-# app/planering/page.tsx), så den behöver inte innehålla riggen. Lika kod på båda = riggens egenkontroll (ska ge 0 SKILLNAD).
+# efter_ref måste innehålla scripts/golden/ (riggen). fore_ref checkas ut i en EGEN git worktree med en egen dev-server (arbetsträdet
+# byts aldrig), så den behöver inte innehålla riggen. Lika kod på båda = riggens egenkontroll (ska ge 0 SKILLNAD).
 #
 # Sex timmar räcker inte för alla lägen med mus och touch: dela upp i flera körningar (flera golden-kor-brancher eller flera
 # dispatch med olika `lagen`). Varje körning har egen utdatamapp, och brusreferensen gäller bara inom en körning (en session).

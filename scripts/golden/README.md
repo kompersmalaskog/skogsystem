@@ -47,10 +47,11 @@ scripts/golden/abab.sh --lagen "planering enhetsk" --inmatningar touch --scen st
 node scripts/golden/golden.mjs --lage maskin --inmatning touch --scen start,plus --ut /tmp/g/x.json
 ```
 
-* `--byt "app/planering/page.tsx lib/hooks/x.ts"` anger vilka filer som byts mellan FÖRE och EFTER (standard: bara sidan). Filer som bara finns EFTER
-  (de nya hookarna) ligger kvar och är oanvända i FÖRE.
-* **Kör inget annat tungt medan `abab.sh` pågår** (tsc, vitest, bygge, andra webbläsare): filen byts under benen på dem, och maskinen räcker inte.
-  `abab.sh` återställer arbetsträdet själv (trap), också om du avbryter.
+* **FÖRE körs ur en EGEN git worktree** (`<ut>/fore-worktree`, hela trädet på FÖRE-committen, `node_modules` länkad) med en egen `next dev` på port 3124;
+  EFTER är arbetsträdet på port 3123 och **ändras aldrig** — inget byts, inget behöver återställas, och en dödad körning eller en avslutad session lämnar
+  ingen ocommittad ändring efter sig (förut byttes `app/planering/page.tsx` i arbetsträdet). `--byt` används inte längre. Worktreen och FÖRE-servern tas bort
+  när körningen slutar (`GOLDEN_BEHALL_FORE_TRAD=1` behåller trädet, `GOLDEN_FORE_PORT` byter port). Det går alltså att redigera i arbetsträdet medan en körning
+  pågår — men kör fortfarande inget annat tungt (två dev-servrar och en webbläsare använder minne och processor, ca 4 GB per server).
 * Tid: ca 1,5–3 minuter per läge × inmatning × variant. Alla 10 kombinationer × 4 körningar (2 par) ≈ 1,5–2 timmar.
 * `server.sh stop` när du är klar.
 
@@ -59,13 +60,13 @@ node scripts/golden/golden.mjs --lage maskin --inmatning touch --scen start,plus
 En full körning tar flera timmar. Dör maskinen eller containern mitt i är det inte rimligt att börja om från noll, så `abab.sh` sparar och hoppar över
 **hela par** — ingenting mindre:
 
-* **Ett par** = FÖRE och EFTER för samma läge × inmatning × par-nummer, körda efter varandra i *samma* `next dev`-session. Det är den minsta enhet som sparas
+* **Ett par** = FÖRE och EFTER för samma läge × inmatning × par-nummer, körda efter varandra mot *samma* två dev-servrar. Det är den minsta enhet som sparas
   (`par/<par>-<läge>-<inmatning>/{fore,efter}.json` + `session.txt`). Mappen skapas med en atomisk `mv` först när båda halvorna är klara och dev-servern är
   samma process hela vägen; annars kastas paret och körs om (högst tre omgångar).
 * **Dör körningen mitt i ett par** ligger halvparet kvar i `.halv/`. Det *kastas* vid nästa start (loggas i `kastade.log`) och paret körs om från början.
   Ett halvt par används aldrig.
-* **Starta om med exakt samma kommando och samma `--ut`** — färdiga par hoppas över ("klart sedan tidigare"). `efter-kopia/` och `fore-kopia/` tas en gång
-  per utdatamapp, så en omstart som råkar ha FÖRE inbytt i arbetsträdet inte tar den för EFTER; arbetsträdet sätts tillbaka till EFTER vid varje start.
+* **Starta om med exakt samma kommando och samma `--ut`** — färdiga par hoppas över ("klart sedan tidigare"). FÖRE-worktreen återanvänds om den står på rätt commit
+  (annars skapas den om); EFTER är alltid arbetsträdet som det är just nu — **ändras EFTER-koden mellan en omstart måste du börja om med ny `--ut`**.
 * **Varje start skriver en rad i `starter.log`** med sessions-id. Slutraden i `KORNING.txt` och på skärmen säger hur många omstarter körningen fick och hur
   många gånger halva par kastades — skriv det i PR-kommentaren.
 * **`jamfor.mjs` jämför bara FÖRE mot EFTER inom samma par, aldrig över en omstart.** Brus (FÖRE som skiljer sig från FÖRE) bedöms bara mot de FÖRE-körningar som
@@ -144,7 +145,7 @@ Mätt i Actions med FÖRE = EFTER-kod (prov5–prov10, riggen på `cefd0e8e`): a
 - **brus** = cellen skiljer redan mellan FÖRE-körningar i samma session. **SKILLNAD** = EFTER skiljer sig från FÖRE i samma par och värdet finns inte bland FÖRE i samma session (felkod 1). Jämförelsen går aldrig över en omstart.
 - Appen har bistabila race (se "Fel hittade vid flytt" i CLAUDE.md). Med två körningar per variant kan båda FÖRE hamna i ett utfall och båda EFTER i det andra. **En enstaka SKILLNAD är en anledning att köra om det läget med större `--par`, inte ett bevis.**
 - Normaliseringar i `jamfor.mjs` får bara läggas till med en kommentar om varför samma kod ger två utfall.
-- Rör inte `app/planering/page.tsx` medan `abab.sh` kör, och kör inget annat tungt samtidigt.
+- Kör inget annat tungt medan `abab.sh` kör. Ändrar du koden i arbetsträdet mitt i är det EFTER som ändras — vänta tills körningen är klar.
 
 ### Actions: tidsgräns, stegloggning och diagnos per körning (`kor.json`)
 
@@ -156,3 +157,11 @@ Mätt i Actions med FÖRE = EFTER-kod (prov5–prov10, riggen på `cefd0e8e`): a
 ## Tidslinje (2026-12-29, steg 4N-2 del 1)
 
 Riggen sparar i varje stegs `tl` en lugn provtagning (var 50 ms) av när några väljare FÖRST syns (testbanner, hem-knappen, skotarknapparna i testbannern, Lossa-knappen, skotarens nedre rad, målbilden vid första lasset, maskinfrågan), första svarstid per tabell i `/rest/v1` (resource timing) och namngivna markeringar från scenariot `position` (`tryck-N`, `bild-N`). Den läser bara DOM och prestanda-API:t. `jamfor.mjs` läser inte fältet; `node scripts/golden/tidslinje.mjs <katalog> [--rad]` sammanfattar det per läge och variant (FÖRE/EFTER), och Actions skriver ut sammanfattningen i loggen under "Tidslinje". Använd den när en cell avviker i ett par av flera och frågan är om något blir känt eller synligt senare i en variant: tiderna är performance.now() i sidan och jämförs mellan varianter, inte mot väggklockan.
+
+### Testpositionen hålls färsk (testlägena maskin/skordare, scenariot `position`)
+Appen skickar själv om testpositionen var 3:e sekund så att "Lossa" inte försvinner (en fix äldre än 10 s räknas inte, `ZON.FERSK_FIX_MS`). På en långsam
+Actions-körare (programvaru-GL, tidsfaktor 4) kan den timern släpa så att fixen blir äldre än 10 s strax före ögonblicksbilden — i FÖRE och EFTER lika ofta,
+men det ser ut som en skillnad (Lossa-knappen, steg 4N-2 del 1: bevisat brus). **Riggen skickar därför om samma position utifrån** (`rigg.mjs`
+`hallTestPosition`/`friskaTestPosition`: ett syntetiskt klick på kartans behållare, som "Flytta mig hit" fångar, var 2,5:e s och direkt före varje
+ögonblicksbild) — lika för FÖRE och EFTER. **Scenariot väntar inte på Lossa:** det skulle dölja ett riktigt fel där knappen aldrig kommer.
+Omsändningen gäller bara medan "Flytta mig hit" är på (`aria-pressed`), annars skulle klicket nå kartans vanliga lyssnare.
