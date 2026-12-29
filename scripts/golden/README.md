@@ -165,3 +165,19 @@ men det ser ut som en skillnad (Lossa-knappen, steg 4N-2 del 1: bevisat brus). *
 `hallTestPosition`/`friskaTestPosition`: ett syntetiskt klick på kartans behållare, som "Flytta mig hit" fångar, var 2,5:e s och direkt före varje
 ögonblicksbild) — lika för FÖRE och EFTER. **Scenariot väntar inte på Lossa:** det skulle dölja ett riktigt fel där knappen aldrig kommer.
 Omsändningen gäller bara medan "Flytta mig hit" är på (`aria-pressed`), annars skulle klicket nå kartans vanliga lyssnare.
+
+### Lossa-missarna i `position/flytt-1/-3/-5`: orsaken är scenariots geometri, inte fixens ålder (2026-12-29)
+Utredd på Actions med diagnos per ögonblicksbild (`diag` i varje steg: omsändningar som gick fram, tid sedan senaste, maskinens position, avstånd till de tre närmaste avläggen, om Lossa fanns i DOM; skrivs ut av `tidslinje.mjs --rad` och Actions-loggen). Maskin, `start,position`, 4 par vardera (FÖRE main, EFTER samma kod), en körning utan omsändning (`kor.json`: `"utan_omsand": true` → `GOLDEN_UTAN_OMSAND=1`) och en med:
+
+| Körning | flytt-1 | flytt-3 | flytt-5 |
+|---|---|---|---|
+| mus, utan omsändning | 101 m från avlägg 01-1: ingen Lossa (8/8) | **51 m**: ingen Lossa (8/8) | 20 m: Lossa (8/8) |
+| touch, utan omsändning | 101 m: ingen Lossa (8/8) | **49 m**: Lossa 6/8 | **49 m** (samma plats som flytt-3): Lossa 8/8 |
+| touch, med omsändning | 100 m: ingen Lossa (8/8) | **53 m**: Lossa 8/8 | **53 m** (samma plats som flytt-3): ingen Lossa 8/8 |
+
+* **Lossa visas bara inom 50 m från ett avlägg** (in vid 50, ut först vid 60 m: `lib/skotarLass/zon.ts`). `flytt-1` ligger 100 m bort — ingen Lossa där är rätt, inte en miss.
+* **`flytt-3` ligger på zonens kant** (49–53 m beroende på hur klicket på kartan räknas om till en koordinat: kamera och vy skiljer några meter mellan körningar och mellan mus/touch). Är man 49 m inne visas Lossa, är man 51–53 m ute gör det inte det. Det är därför samma kod ger olika utfall mellan körningar.
+* **Touch: positionen flyttas aldrig vid `flytt-5`** — maskinen står på exakt samma plats som vid `flytt-3` (samma koordinat i diagnosen i alla 16 körningar). Punkten `GPS_VAG[5]` ligger utanför den 390 px breda vyn, så klicket flyttar inget. `flytt-5` i touch mäter alltså `flytt-3`-läget igen, på zonkanten.
+* **Omsändningen är inte orsaken och löser inte missarna** (fixens ålder var 1–89 ms vid varje bild med omsändning; den gör ingen skillnad för kanten). Den behövs ändå för att fixen inte ska bli äldre än 10 s på en långsam körare.
+* **Åtgärd (föreslagen, inte gjord — kräver beslut om scenariot):** lägg `position`-punkterna ~25 m från ett avlägg (mitt i zonen) i stället för på kanten, och välj en punkt som ryms i den smala vyn. Fram till dess gäller: `position/flytt-3` och `flytt-5` (och `flytt-1`, som är utanför zonen med flit) är **känt brus** — Lossa-knapp, målbild och larmkort i DOM i dessa steg ska inte tolkas som en kodskillnad.
+
