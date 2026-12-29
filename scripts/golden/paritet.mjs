@@ -106,6 +106,8 @@ const bas = flagga('--baslinje');
 if (bas) {
   const B = JSON.parse(fs.readFileSync(bas, 'utf8')).paritet;
   console.log('\n== mot baslinjen ==');
+  // en jämförelse utan data är inget godkänt: saknas ett läge i körningen faller spärren i stället för att tyst passera
+  for (const nyckel of Object.keys(B)) if (!(nyckel in rapport)) { fel++; console.log(`  ✗ ${nyckel}: saknar data i den här körningen — ingen jämförelse gjord`); }
   for (const [nyckel, rader] of Object.entries(rapport)) {
     const ok = new Set(B[nyckel] || []);
     const ny = rader.filter((r) => !ok.has(r)), borta = [...ok].filter((r) => !rader.includes(r));

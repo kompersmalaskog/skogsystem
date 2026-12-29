@@ -149,11 +149,19 @@ jobs:
       - name: Paritet för de delade BAS-lagren (planering mot maskin mot skördare)
         if: always()
         run: |
-          # Rapport, inte spärr: skriver ut hur lagerlistan och kartkällorna skiljer sig mellan lägena (samma objekt) och om FÖRE och EFTER
-          # skiljer sig lika. Baslinjen (--baslinje) läggs på först när skillnaden mellan lägena är uppmätt och granskad.
+          # Spärr: lägena skiljer sig åt på samma sätt som i den granskade baslinjen (scripts/golden/paritet-baslinje.json, mus) — en NY skillnad betyder
+          # att något som ska vara delat mellan vyerna har kopierats. Jämför dessutom FÖRE mot EFTER. Gäller bara när alla tre lägena körts; för touch
+          # skrivs bara rapporten (symbolklippets zoomtrösklar beror på skärmen, och baslinjen är uppmätt med mus).
+          # Utan alla tre lägena (en körning av bara ett läge) finns inget att jämföra och steget hoppas över.
+          case " $GOLDEN_LAGEN " in *" planering "*) ;; *) echo "Paritet hoppas över: planering ingår inte i lägena"; exit 0;; esac
+          case " $GOLDEN_LAGEN " in *" maskin "*) ;; *) echo "Paritet hoppas över: maskin ingår inte i lägena"; exit 0;; esac
+          case " $GOLDEN_LAGEN " in *" skordare "*) ;; *) echo "Paritet hoppas över: skordare ingår inte i lägena"; exit 0;; esac
+          FEL=0
           for INM in $GOLDEN_INMATNINGAR; do
-            node scripts/golden/paritet.mjs "$GOLDEN_UT/körning" --lagen "$GOLDEN_LAGEN" --inmatning "$INM" --steg start/start --lista 2>&1 || true
+            BAS=""; [ "$INM" = "mus" ] && BAS="--baslinje scripts/golden/paritet-baslinje.json"
+            node scripts/golden/paritet.mjs "$GOLDEN_UT/körning" --lagen "$GOLDEN_LAGEN" --inmatning "$INM" --steg start/start --lista $BAS 2>&1 || { [ -n "$BAS" ] && FEL=1; }
           done
+          exit $FEL
       - name: Resultat i loggen (JAMFOR + scenariofel per steg)
         if: always()
         run: |
