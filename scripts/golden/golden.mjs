@@ -26,7 +26,7 @@ for (const namn of lista) {
   const f = SCENARIER[namn];
   if (!f) { console.error('okänt scenario', namn); continue; }
   let senastSteg = Date.now();
-  const tagna = async (s) => { const t = Date.now(); senastSteg = t; const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; senastSteg = Date.now(); steg.push(b); if (process.env.GOLDEN_LOGG) {
+  const tagna = async (s) => { const t = Date.now(); senastSteg = t; const b = await R.bild(h, `${namn}/${s}`); b.bildMs = Date.now() - t; b.tMs = Date.now() - t0; b.tl = await h.page.evaluate(() => { const x = window.__tl; return x ? { nu: Math.round(performance.now()), forst: x.forst, byte: x.byte, mark: x.mark_, resurs: x.resurs, antalResurs: x.antalResurs } : null; }).catch(() => null); senastSteg = Date.now(); steg.push(b); if (process.env.GOLDEN_LOGG) {
     console.error(`   ${Math.round((Date.now() - t0) / 1000)} s  ${namn}/${s}`);
     // klick som nått sidan sedan förra steget (klockslag, element, data-pa vid klicket): ett dubbelklick syns som två rader med samma element
     const kl = await h.page.evaluate(() => { const a = window.__klick || []; window.__klick = []; return a; }).catch(() => []);

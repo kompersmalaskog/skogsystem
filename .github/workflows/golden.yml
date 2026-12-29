@@ -157,6 +157,8 @@ jobs:
           echo "===== starter.log / kastade.log ====="
           cat "$U/starter.log" 2>/dev/null || echo "(ingen starter.log)"
           cat "$U/kastade.log" 2>/dev/null || echo "(ingen kastade.log)"
+          echo "===== Tidslinje (FÖRE mot EFTER) ====="
+          node scripts/golden/tidslinje.mjs "$U" --rad 2>&1 || echo "(tidslinjen kunde inte sammanfattas)"
           echo "===== Scenariofel per körning ====="
           # JAMFOR.txt räknar bara scenariofel. Här skrivs varje steg ut som föll (namn/FEL) eller saknas i en körning
           # men finns i någon annan körning av samma läge och inmatning, så man kan se om det föll i FÖRE, EFTER eller båda.
