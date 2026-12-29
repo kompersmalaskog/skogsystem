@@ -302,7 +302,7 @@ const OMSAND_MS = 2500;
 export async function friskaTestPosition(h) {
   const p = h.testPos;
   if (!p || h.krasch || process.env.GOLDEN_UTAN_OMSAND) return false;   // GOLDEN_UTAN_OMSAND=1: som före (bara appens egen omsändning), för jämförelse
-  return h.page.evaluate(([lng, lat]) => {
+  const ok = await h.page.evaluate(([lng, lat]) => {
     const m = window.__gm && window.__gm();
     const knapp = document.querySelector('[data-testid="test-flytta-mig"]');
     if (!m || !knapp || knapp.getAttribute('aria-pressed') === 'false') return false;
@@ -312,6 +312,10 @@ export async function friskaTestPosition(h) {
     c.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
     return true;
   }, [p.lng, p.lat]).catch(() => false);
+  // diagnostik (visas i loggen, ingår aldrig i jämförelsen): hur många omsändningar som gick fram och när den senaste gjorde det
+  const d = (h.omsand = h.omsand || { ok: 0, nej: 0, senast: 0 });
+  if (ok) { d.ok++; d.senast = Date.now(); } else d.nej++;
+  return ok;
 }
 /** Startar omsändningen; returnerar en stoppfunktion. `lng`/`lat` = positionen som just sattes. */
 export function hallTestPosition(h, lng, lat) {
@@ -426,7 +430,14 @@ export async function bild(h, namn, extra = {}) {
     }
     const ls = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); ls[k] = (localStorage.getItem(k) || '').length; }
+    // maskinens position (maskin-source) och närmaste avlägg (skotar-avlagg-source), i meter
+    const pkt = (id) => { const sc = stil.sources[id]; const f = sc && sc.data && sc.data.features ? sc.data.features : []; return f.filter((x) => x.geometry && x.geometry.type === 'Point').map((x) => ({ c: x.geometry.coordinates, e: x.properties || {} })); };
+    const hav = (a, b) => { const R = 6371000, r = Math.PI / 180; const dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+    const mask = pkt('maskin-source')[0];
+    const avl = pkt('skotar-avlagg-source');
+    const diag = { maskin: mask ? mask.c.map((v) => Math.round(v * 1e5) / 1e5) : null, avlagg: mask ? avl.map((a) => ({ nr: a.e.nummer, m: Math.round(hav(mask.c, a.c)) })).sort((x, y) => x.m - y.m).slice(0, 3) : null, lossa: dom.some((d) => /lossa/i.test(d.id) || /^Lossa/.test(d.t)) };
     return {
+      diag,
       karta: { c: [rund(c.lng), rund(c.lat)], z: Math.round(m.getZoom() * 100) / 100, b: Math.round(m.getBearing() * 10) / 10, p: Math.round(m.getPitch() * 10) / 10 },
       lager, ordning: stil.layers.map((l) => l.id), kallor, dom,
       url: location.pathname + location.search, hist: history.length, ls,
@@ -434,5 +445,9 @@ export async function bild(h, namn, extra = {}) {
     };
   });
   const sk = await skrivningar(h);
-  return { namn, ...data, ...(ostabil ? { ostabil: h.ostabilOrsak || true } : {}), skriv: sk.map((x) => ({ m: x.m, p: x.p, q: x.q, body: x.body })), ...extra };
+  // Lossa-diagnostik: var maskinen står mot avläggen, och hur färsk den senaste omsändningen av testpositionen var. Jämförs aldrig (jamfor.mjs läser bara kända fält).
+  const om = h.omsand || { ok: 0, nej: 0, senast: 0 };
+  const diag = { omsandOk: om.ok, omsandNej: om.nej, sedanOmsandMs: om.senast ? Date.now() - om.senast : null, ...data.diag };
+  delete data.diag;
+  return { namn, ...data, diag, ...(ostabil ? { ostabil: h.ostabilOrsak || true } : {}), skriv: sk.map((x) => ({ m: x.m, p: x.p, q: x.q, body: x.body })), ...extra };
 }
