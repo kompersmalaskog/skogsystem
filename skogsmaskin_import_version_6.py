@@ -2866,6 +2866,10 @@ def parse_hqc_file(filepath: str) -> Dict[str, Any]:
                         ld_cat_low = ld_cat_raw.lower()
                         if 'ub' in ld_cat_low or 'hks' in ld_cat_low:
                             continue
+                        # Toppens korsklavning (First/Second) står bredvid medlet; bara
+                        # medlet (eller ett värde utan kategori) är stockens diameter.
+                        if (get_attr(ld, 'diameterMeasurementCategory') or '').strip() in ('First', 'Second'):
+                            continue
                         ob_text = get_text(ld, 'LogDiameterOb', ns)
                         ob_val = safe_int(ob_text) if ob_text else None
                         if ob_val is None and ld.text and ld.text.strip().lstrip('-').isdigit():
@@ -2951,8 +2955,20 @@ def parse_hqc_file(filepath: str) -> Dict[str, Any]:
                         if ob is None and cld.text and cld.text.strip().lstrip('-').isdigit():
                             ob = safe_int(cld.text)
 
+                        # Rottne (Dasa) skriver TRE syskon per position: Average, First och
+                        # Second (korsklavningens två mått). Ponsse skriver bara Average.
+                        # Bara Average är punktens diameter; First/Second är klavmåtten.
+                        # Förut lästes alla tre som diameter och det sista skrev över medlet
+                        # (2026-12-29: R64428 bar operatörens andra mått och maskinens
+                        # First i stället för medlet). Saknar kategorin = äldre format = medel.
+                        mcat = (get_attr(cld, 'diameterMeasurementCategory') or 'Average').strip()
+
                         first_mm = None
                         second_mm = None
+                        if mcat == 'First':
+                            first_mm = ob
+                        elif mcat == 'Second':
+                            second_mm = ob
                         for ld in find_all_elements(cld, 'LogDiameter', ns):
                             vc = get_attr(ld, 'diameterMeasurementCategory')
                             v = safe_int(ld.text) if ld.text else None
@@ -2973,14 +2989,35 @@ def parse_hqc_file(filepath: str) -> Dict[str, Any]:
                                 'klave_second_mm': None,
                             }
                         rec = matpunkter_per_position[pos_cm]
+                        ar_medel = mcat not in ('First', 'Second')
                         if category == 'Machine':
-                            rec['diameter_maskin_mm'] = ob
+                            if ar_medel:
+                                rec['diameter_maskin_mm'] = ob
+                            elif rec['diameter_maskin_mm'] is None:
+                                # Bara ett enskilt mått på punkten (inget medel än):
+                                # använd det tills ett medel läses. Ett medel skriver över.
+                                rec['_maskin_reserv'] = ob
                         elif category == 'Operator':
-                            rec['diameter_operator_mm'] = ob
+                            if ar_medel:
+                                rec['diameter_operator_mm'] = ob
                             if first_mm is not None:
                                 rec['klave_first_mm'] = first_mm
                             if second_mm is not None:
                                 rec['klave_second_mm'] = second_mm
+
+                for rec in matpunkter_per_position.values():
+                    # En punkt utan medel men med ETT enskilt mått: det måttet är punktens
+                    # diameter. Med två mått (första och andra) utan medel räknas medlet
+                    # så som klaven gör (avrundat halvt uppåt). Aldrig en gissning till.
+                    reserv = rec.pop('_maskin_reserv', None)
+                    if rec['diameter_maskin_mm'] is None and reserv is not None:
+                        rec['diameter_maskin_mm'] = reserv
+                    if rec['diameter_operator_mm'] is None:
+                        f1, f2 = rec['klave_first_mm'], rec['klave_second_mm']
+                        if f1 is not None and f2 is not None:
+                            rec['diameter_operator_mm'] = (f1 + f2 + 1) // 2
+                        elif f1 is not None or f2 is not None:
+                            rec['diameter_operator_mm'] = f1 if f1 is not None else f2
 
                 for pos_cm in sorted(matpunkter_per_position):
                     data['kontroll_matpunkter'].append(matpunkter_per_position[pos_cm])
