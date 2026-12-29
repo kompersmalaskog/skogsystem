@@ -188,6 +188,20 @@ export const SCENARIER = {
     await steg('symbol-stangd');
   },
 
+  /** Enhet utan vald maskin (läge valjmaskin): frågan "Vilken maskin är det här?" → ett val → enheten har en maskin (4N-2: useEnhetMaskin). */
+  async uppstart(h, steg) {
+    await vantaNagon(h, ['[data-testid="vilken-maskin"]'], 30000);
+    await R.lugn(h, 1500);
+    await steg('uppstart-fraga');
+    if (!(await R.finns(h, '[data-testid="maskinval-A130743"]'))) { await steg('uppstart-ingen-fraga'); return; }
+    await R.tryckSel(h, '[data-testid="maskinval-A130743"]');
+    await R.lugn(h, 3000);
+    await steg('uppstart-vald');
+    await startFardig(h);
+    await R.lugn(h, 2500);
+    await steg('uppstart-klar');
+  },
+
   /**
    * Larmplatsens märke (steg 4N-1 del 3): märket ritas på kartan (bild, källa, lager — syns i lagerlistan och källornas hash), ett tryck på det öppnar popupen
    * "Larmkoordinat / mötesplats" (bara objektets egen går att trycka på), och ett tryck utanför stänger den.
@@ -668,4 +682,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart', 'larm'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart', 'larm'];   // 'uppstart' körs bara uttryckligen (läge valjmaskin)

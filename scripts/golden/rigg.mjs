@@ -22,6 +22,7 @@ export const LAGEN = {
   skordare: { url: '/maskin?som=PONS20SDJAA270231', ls: {}, gps: false }, // testläget som Giant (skördaren som är tilldelad Brokamåla)
   enhetsk: { url: `/planering?objekt=${OBJEKT_ID}`, ls: { enhet_maskin_id: 'PONS20SDJAA270231' }, gps: true }, // riktig geolocation, skördare (Giant)
   enhetsko: { url: `/planering?objekt=${OBJEKT_ID}`, ls: { enhet_maskin_id: 'A130743' }, gps: true }, // riktig geolocation, skotare
+  valjmaskin: { url: '/planering?valjmaskin=1', ls: {}, gps: false }, // enhet utan vald maskin, felskärmens "Välj maskin": frågan "Vilken maskin är det här?" (scenariot uppstart)
 };
 export const INMATNINGAR = {
   mus: { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false },
