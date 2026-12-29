@@ -670,6 +670,14 @@ Bevis ur prod 2026-12-05: 15 kommentarer pekade på symboler som raderats (Broka
 
 Huvudvy för traktplanering (~11 000 rader). Innehåller:
 
+### Uppdelningen av page.tsx — steg 4N-2 del 2: testläge, maskinläge och enhetens roll (`lib/hooks/useMaskinLage.ts`)
+
+**4N-2 del 2 = tre sammanhängande saker som maskinens identitet (del 1) mynnar i**, EN hook flyttad ordagrant: `testlage` (state, "Öppna som maskin" `/maskin?som=`), `testlageAktivRef` (spärrar alla DB-skrivningar; sidan sätter den också SYNKRONT i `startaVisaSomMaskin`) med sin synk-effekt, `maskinlage = arMaskinlage(serialGpsAktiv, !!testlage, enhetMaskinId)` och `enhetRoll` (+ `enhetRollRef`, uppdaterad i renderingen) ur MASKINREGISTRET — aldrig en reserv. Anropet står där `testlage` deklarerades, efter `useEnhetMaskin` och före `useGlasLage(maskinlage)` och `useMaskinSom`. `setTestlage`/`testlageAktivRef` returneras och används som förut av sidan (startaVisaSomMaskin, ~25 skrivspärrar). Ingen logik ändrad; importerna `arMaskinlage` och `rollForMaskin` flyttade med. Källvakter som läste raderna i sidan läser nu sidan + `MASKIN_LAGE_KALLA` (`lib/testStod/maskinLageKalla.ts`).
+
+- **Hook-anropens ordning mot origin/main:** 856 anrop i båda (hookarna uppfällda), **en avvikelse: `enhetRollRef`s `useRef` hamnar före `useGlasLage` i stället för efter** (position 341/342). En `useRef` har ingen effekt och `useGlasLage` läser inget av den; **effektföljden är identisk (179 mot 179, 0 avvikelser)**. Ingen annan effekt skriver `testlageAktivRef` än de två i sidan (`startaVisaSomMaskin` synkront och hookens synk) — bevisat av källvakten (`maskinLage.vakter.test.ts`: raderna finns bara på de två platserna).
+- **Tester:** `lib/hooks/useMaskinLage.test.tsx` (10: maskinläge per källa, testläge ↔ aktiv-flagga också i första renderingen, roll ur registret utan reserv, roll-refen aktuell i samma rendering, stabila refar), `lib/hooks/maskinLage.vakter.test.ts` (anropets plats och antal, flyttat ur sidan, hooken ren), de omlagda källvakterna (`maskinStartVakter`, `skotarlage.vakter`, `glas.vakt`, `maskinIdentitet.vakter`). Mutationskontroll `node scripts/mutationskontroll-maskinlage.mjs`: 21 av 21 dödade (fyra överlevde först och fick egna kontroller: aktiv-flaggan i första renderingen, ett andra `useGlasLage`-anrop, och de två raderna i `startaVisaSomMaskin` som en kommentar kunde dölja).
+- **Kvar till slutet av 4N-2 (Martins villkor):** paritetsprovet för de delade BAS-lagren (samma objekt i /planering och /maskin ger samma kartkällor och lagerlista för de delade lagren) — grönt före 4N-3.
+
 ### Uppdelningen av page.tsx — steg 4N-2 rigg: FÖRE i egen worktree, färsk testposition (`scripts/golden/`)
 
 **Bara rigg, ingen appkod.** Två ändringar i golden-riggen efter #1427:
