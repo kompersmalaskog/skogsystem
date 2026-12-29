@@ -3,10 +3,10 @@
 #   scripts/golden/server.sh start | stop | status
 # Loggar: $GOLDEN_UT/mock.log och $GOLDEN_UT/next.log (standard /tmp/golden-ut). Inget skrivs i repot.
 set -u
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO="${GOLDEN_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}"   # GOLDEN_REPO: servera en annan kodkatalog (abab.sh startar FÖRE ur en egen worktree)
 UT="${GOLDEN_UT:-/tmp/golden-ut}"; mkdir -p "$UT"
 MOCK_PORT="${GOLDEN_MOCK_PORT:-54399}"; NEXT_PORT="${GOLDEN_NEXT_PORT:-3123}"
-pidfil() { echo "$UT/$1.pid"; }
+pidfil() { if [ "$1" = next ] && [ "$NEXT_PORT" != 3123 ]; then echo "$UT/next-$NEXT_PORT.pid"; else echo "$UT/$1.pid"; fi; }
 case "${1:-}" in
   start)
     cd "$REPO"
@@ -15,7 +15,7 @@ case "${1:-}" in
     fi
     if ! curl -s -o /dev/null "localhost:$NEXT_PORT/login" 2>/dev/null; then
       NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:$MOCK_PORT" NEXT_PUBLIC_SUPABASE_ANON_KEY=golden-anon SUPABASE_SERVICE_ROLE_KEY=golden-svc \
-        NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=4096 nohup npx next dev -p "$NEXT_PORT" > "$UT/next.log" 2>&1 & echo $! > "$(pidfil next)"
+        NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=4096 nohup npx next dev -p "$NEXT_PORT" > "$UT/$([ "$NEXT_PORT" = 3123 ] && echo next || echo "next-$NEXT_PORT").log" 2>&1 & echo $! > "$(pidfil next)"
     fi
     for i in $(seq 1 60); do curl -s -o /dev/null "localhost:$NEXT_PORT/login" && break; sleep 1; done
     # Värm upp sidorna så att första körningen inte väntar på kompilering

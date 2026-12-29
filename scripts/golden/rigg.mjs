@@ -290,6 +290,36 @@ export async function tryckXY(h, x, y) {
   if (h.inmatning === 'touch') await h.page.touchscreen.tap(x, y);
   else { await h.page.mouse.move(x, y); await h.page.mouse.down(); await h.page.mouse.up(); }
 }
+/**
+ * Håller testpositionen färsk (testlägena /maskin?som=…). Appen skickar själv om positionen var 3:e s (`flyttaTestPosition`), men på en långsam
+ * Actions-körare (programvaru-GL, tidsfaktor 4) kan den timern släpa så långt att fixen blir äldre än 10 s (ZON.FERSK_FIX_MS), och då försvinner
+ * "Lossa"-knappen strax före ögonblicksbilden — i FÖRE och EFTER lika ofta, men det ser ut som en skillnad. Riggen skickar därför om SAMMA position utifrån
+ * (ett syntetiskt klick på kartans behållare, som "Flytta mig hit" fångar) var 2,5:e s och direkt före varje ögonblicksbild (`friskaTestPosition`).
+ * Samma för FÖRE och EFTER. Ändrar ingenting i appen och döljer ingenting: scenariot väntar inte på Lossa.
+ * Gäller bara medan "Flytta mig hit" är på (annars skulle klicket nå kartans vanliga lyssnare) — kontrolleras i sidan före varje sändning.
+ */
+const OMSAND_MS = 2500;
+export async function friskaTestPosition(h) {
+  const p = h.testPos;
+  if (!p || h.krasch || process.env.GOLDEN_UTAN_OMSAND) return false;   // GOLDEN_UTAN_OMSAND=1: som före (bara appens egen omsändning), för jämförelse
+  return h.page.evaluate(([lng, lat]) => {
+    const m = window.__gm && window.__gm();
+    const knapp = document.querySelector('[data-testid="test-flytta-mig"]');
+    if (!m || !knapp || knapp.getAttribute('aria-pressed') === 'false') return false;
+    const q = m.project([lng, lat]); const c = m.getContainer(); const r = c.getBoundingClientRect();
+    const x = r.left + q.x, y = r.top + q.y;
+    // bara klicket: ett syntetiskt pointerdown utan pointerup startar appens långtryck (Högar i ett område, 0,5 s) — kopplaFlyttaMig behöver det inte
+    c.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    return true;
+  }, [p.lng, p.lat]).catch(() => false);
+}
+/** Startar omsändningen; returnerar en stoppfunktion. `lng`/`lat` = positionen som just sattes. */
+export function hallTestPosition(h, lng, lat) {
+  h.testPos = { lng, lat };
+  if (h.testPosTimer) clearInterval(h.testPosTimer);
+  h.testPosTimer = setInterval(() => { friskaTestPosition(h); }, OMSAND_MS);
+  return () => { clearInterval(h.testPosTimer); h.testPosTimer = null; h.testPos = null; };
+}
 /** Tryck på en geografisk punkt (kartan projicerar till skärmen). */
 export async function tryckPaKarta(h, lng, lat) {
   const p = await h.page.evaluate(([a, b]) => { const m = window.__gm(); const q = m.project([a, b]); const r = m.getContainer().getBoundingClientRect(); return { x: r.left + q.x, y: r.top + q.y }; }, [lng, lat]);
