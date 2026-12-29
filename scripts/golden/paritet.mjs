@@ -27,6 +27,7 @@ if (!katalog) { console.error('användning: paritet.mjs <katalog> [--steg start/
 const STEG = flagga('--steg', 'start/start');
 const LAGEN = flagga('--lagen', 'planering maskin skordare').split(/\s+/);
 const INM = flagga('--inmatning', 'mus');
+const LISTA = a.includes('--lista');   // skriv ut varje skillnad mellan lägena (EFTER), så de kan granskas en och en
 const dir = path.join(katalog, 'par');
 if (!fs.existsSync(dir)) { console.log('(inga par)'); process.exit(2); }
 
@@ -95,6 +96,7 @@ for (const [na, nb] of par) {
       for (const r of borta) console.log('      BORTA ' + r);
     } else console.log('  ✓ samma skillnad mellan lägena i FÖRE och EFTER');
   }
+  if (LISTA && e.rader) for (const r of [...e.rader].sort()) console.log('      · ' + (r.length > 220 ? r.slice(0, 220) + '…' : r));
   if (e.rader) rapport[`${na}↔${nb}`] = [...e.rader].sort();
 }
 
