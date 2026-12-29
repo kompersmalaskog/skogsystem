@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, useEffect, useCallback, useMemo, useContext } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
@@ -207,8 +207,7 @@ import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
 import { valbaraMaskiner, rollForMaskin, startHinder, type RegisterStatus } from '../../lib/maskinFraga'
 import { hamtaSenasteObjekt, sattSenasteObjekt, rensaSenasteObjekt } from '../../lib/senasteObjekt'
 import { startCoverSynlig, startOverlaySynlig, startRadText } from '../../lib/maskinstart'
-import { MaskinSomContext } from '../../lib/maskinSomContext'
-import { beslutaMaskinSom, maskinSomFelText, VANTA_MAX_MS } from '../../lib/maskinSom'
+import { maskinSomFelText } from '../../lib/maskinSom'
 import { StartSvartSkarm, MaskinSomFelSkarm, MaskinFelSkarm } from '../../components/maskin/StartSkarmar'
 import { VilkenMaskinSkarm } from '../../components/maskin/VilkenMaskinSkarm'
 import { typLabel } from '../../lib/objekt/typ'
@@ -287,6 +286,8 @@ import type { ServerRad } from '@/lib/markeringSynk'
 import MarkeringFoto from './MarkeringFoto'
 import MaskinLada from '@/components/maskin/MaskinLada'
 import { useMaskinLada } from '@/lib/hooks/useMaskinLada'
+import { useEnhetMaskin } from '@/lib/hooks/useEnhetMaskin'
+import { useMaskinSom } from '@/lib/hooks/useMaskinSom'
 import { createPortal } from 'react-dom'
 import { MiniRad, MiniVarning, MiniStorVy, MiniIngenPosition, MiniLarm, MINI_LARM_RAD_HOJD } from '../../components/minikarta/MiniDelar'
 import { LarmRam } from '../../components/planering/LarmRam'
@@ -1835,20 +1836,8 @@ export default function PlannerPage() {
   useEffect(() => { setGpsBaudValState(hamtaBaudVal()); setGpsBaudHittad(hamtaHittadBaud()); }, []);
   const [webSerialStott, setWebSerialStott] = useState(false);   // client-only → undvik hydration-mismatch
   useEffect(() => { setWebSerialStott(harWebSerial()); }, []);
-  // Enhet→maskin: vilken maskin ÄR den här datorn (maskindatorn). localStorage per enhet.
-  // Client-only init (localStorage) → sätts i effekt, inte i useState-initializern (hydration).
-  const [enhetMaskinId, setEnhetMaskinIdState] = useState<string | null>(null);
-  // enhetMaskinLast: localStorage är läst (före det vet vi inte om enheten saknar maskin → frågan får inte blinka till).
-  const [enhetMaskinLast, setEnhetMaskinLast] = useState(false);
-  const [maskinFragaHoppad, setMaskinFragaHoppad] = useState(false);     // "Till appen" på frågan tidigare i den här sessionen
-  const [valjMaskinBegard, setValjMaskinBegard] = useState(false);       // felskärmens "Välj maskin" → visa frågan även utan serial-GPS
-  useEffect(() => {
-    setEnhetMaskinIdState(hamtaEnhetMaskin());
-    try { setMaskinFragaHoppad(typeof sessionStorage !== 'undefined' && sessionStorage.getItem(FRAGA_HOPPAD_NYCKEL) === '1'); } catch { /* */ }
-    // ?valjmaskin=1: felskärmens "Välj maskin" → visa frågan även på en dator utan serial-GPS-flagga
-    try { if (new URLSearchParams(window.location.search).has('valjmaskin')) setValjMaskinBegard(true); } catch { /* */ }
-    setEnhetMaskinLast(true);
-  }, []);
+  // Enhet→maskin (vilken maskin ÄR den här datorn) och maskinfrågans tillstånd: lib/hooks/useEnhetMaskin.
+  const { enhetMaskinId, setEnhetMaskinIdState, enhetMaskinLast, maskinFragaHoppad, valjMaskinBegard, setValjMaskinBegard, valjEnhetMaskin } = useEnhetMaskin();
   // ?installningar=1: startsidans "Inställningar" öppnar planeringens inställningsark (kompass, tillstånd, karta, GPS-källa). Parametern tas bort direkt.
   useEffect(() => {
     try {
@@ -1858,10 +1847,6 @@ export default function PlannerPage() {
       u.searchParams.delete('installningar');
       window.history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch { /* */ }
-  }, []);
-  const valjEnhetMaskin = useCallback((maskinId: string | null) => {
-    sattEnhetMaskin(maskinId);
-    setEnhetMaskinIdState(maskinId);
   }, []);
 
   // === "Öppna som maskin" (admin, /maskin?som=): kör appen som en maskindator med vald maskin, UTAN simulering ===
@@ -1886,20 +1871,7 @@ export default function PlannerPage() {
   // === "Öppna som maskin": /maskin?som=<maskin_id> (admin) — ersätter inställnings-raden ===
   // /maskin-routen lägger ?som= i MaskinSomContext (null på /planering). Beslutet (lib/maskinSom) avgör:
   // vanta → bara loggan (aldrig planeringsvyn), tillat → maskinläge som den maskinen, avvisa → ärlig felskärm.
-  const maskinSomParam = useContext(MaskinSomContext);
-  const [maskinSomVantatForLange, setMaskinSomVantatForLange] = useState(false);
-  useEffect(() => {
-    if (!maskinSomParam) return;
-    const t = setTimeout(() => setMaskinSomVantatForLange(true), VANTA_MAX_MS);
-    return () => clearTimeout(t);
-  }, [maskinSomParam]);
-  const maskinSomBeslut = beslutaMaskinSom({
-    som: maskinSomParam,
-    rollLaddar: medarbetareLaddar,
-    roll: currentMedarbetare?.roll ?? null,
-    maskinIds: dimMaskiner.length > 0 ? dimMaskiner.map((m) => m.maskin_id) : null,   // [] = ej laddat än
-    vantatMs: maskinSomVantatForLange ? VANTA_MAX_MS : 0,
-  });
+  const { maskinSomParam, maskinSomBeslut } = useMaskinSom({ medarbetareLaddar, roll: currentMedarbetare?.roll ?? null, dimMaskiner });
 
   // === Maskinfrågan "Vilken maskin är det här?" — serial-GPS (eller "Välj maskin" på en felskärm) men ingen maskin vald ===
   // Ersätter det som tidigare blev en död/svart start: utan maskin vet appen inte rollen, objektet eller vems hyttspår det är.

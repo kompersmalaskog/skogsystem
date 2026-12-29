@@ -188,6 +188,20 @@ export const SCENARIER = {
     await steg('symbol-stangd');
   },
 
+  /** Enhet utan vald maskin (läge valjmaskin): frågan "Vilken maskin är det här?" → ett val → enheten har en maskin (4N-2: useEnhetMaskin). */
+  async uppstart(h, steg) {
+    await vantaNagon(h, ['[data-testid="vilken-maskin"]'], 30000);
+    await R.lugn(h, 1500);
+    await steg('uppstart-fraga');
+    if (!(await R.finns(h, '[data-testid="maskinval-A130743"]'))) { await steg('uppstart-ingen-fraga'); return; }
+    await R.tryckSel(h, '[data-testid="maskinval-A130743"]');
+    await R.lugn(h, 3000);
+    await steg('uppstart-vald');
+    await startFardig(h);
+    await R.lugn(h, 2500);
+    await steg('uppstart-klar');
+  },
+
   /**
    * Larmplatsens märke (steg 4N-1 del 3): märket ritas på kartan (bild, källa, lager — syns i lagerlistan och källornas hash), ett tryck på det öppnar popupen
    * "Larmkoordinat / mötesplats" (bara objektets egen går att trycka på), och ett tryck utanför stänger den.
@@ -288,8 +302,11 @@ export const SCENARIER = {
       for (let i = 0; i < GPS_VAG.length; i++) { await R.gps(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.gpsFram(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.lugn(h, 900); if (i % 2 === 1) await steg('gps-' + (i + 1)); }
       await steg('gps-klar');
     } else if (TESTLAGE(h) && (await R.finns(h, '[data-testid="test-flytta-mig"]'))) {
+      // markeringar till tidslinjen (rigg.mjs TIDSLINJE): när trycken gjordes, så att man kan mäta hur lång tid det tar till Lossa-knappen syns
+      const mark = (n) => h.page.evaluate((x) => { if (window.__tl && window.__tl.mark) window.__tl.mark(x); }, n).catch(() => {});
+      await mark('tryck-flytta-mig');
       await R.tryckSel(h, '[data-testid="test-flytta-mig"]');
-      for (let i = 1; i < GPS_VAG.length; i += 2) { await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await steg('flytt-' + i); }
+      for (let i = 1; i < GPS_VAG.length; i += 2) { await mark('tryck-' + i); await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await mark('bild-' + i); await steg('flytt-' + i); }
     } else await steg('ingen-position');
   },
 
@@ -668,4 +685,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart', 'larm'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart', 'larm'];   // 'uppstart' körs bara uttryckligen (läge valjmaskin)
