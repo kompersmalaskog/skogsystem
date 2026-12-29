@@ -302,8 +302,11 @@ export const SCENARIER = {
       for (let i = 0; i < GPS_VAG.length; i++) { await R.gps(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.gpsFram(h, GPS_VAG[i][0], GPS_VAG[i][1]); await R.lugn(h, 900); if (i % 2 === 1) await steg('gps-' + (i + 1)); }
       await steg('gps-klar');
     } else if (TESTLAGE(h) && (await R.finns(h, '[data-testid="test-flytta-mig"]'))) {
+      // markeringar till tidslinjen (rigg.mjs TIDSLINJE): när trycken gjordes, så att man kan mäta hur lång tid det tar till Lossa-knappen syns
+      const mark = (n) => h.page.evaluate((x) => { if (window.__tl && window.__tl.mark) window.__tl.mark(x); }, n).catch(() => {});
+      await mark('tryck-flytta-mig');
       await R.tryckSel(h, '[data-testid="test-flytta-mig"]');
-      for (let i = 1; i < GPS_VAG.length; i += 2) { await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await steg('flytt-' + i); }
+      for (let i = 1; i < GPS_VAG.length; i += 2) { await mark('tryck-' + i); await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]); await R.lugn(h, 1200); await mark('bild-' + i); await steg('flytt-' + i); }
     } else await steg('ingen-position');
   },
 

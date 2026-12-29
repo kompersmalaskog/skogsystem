@@ -56,6 +56,7 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   await ctx.addCookies([{ name: COOKIE_NAMN, value: 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url'), url: BAS }]);
   // Klockan startar på ett fast datum men går som vanligt (Date.now och timers) — "idag", hyttspårsdag och ålder blir lika varje körning.
   await ctx.addInitScript(HITTA_KARTA);
+  await ctx.addInitScript(TIDSLINJE);
   // Klickloggning (GOLDEN_LOGG): varje click som når sidan sparas med klockslag, vilket element (data-testid) och data-pa vid klicket — ett dubbelklick på en av/på-rad syns då som två poster.
   if (process.env.GOLDEN_LOGG) await ctx.addInitScript(() => {
     window.__klick = [];
@@ -85,6 +86,46 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
 }
 
 export async function stang(h) { try { await h.browser.close(); } catch { /* */ } }
+
+/** Tidslinje (utreder om något blir känt/synligt en rendering senare i en variant): en lugn provtagning var 50 ms av några väljare — när de FÖRST syns och varje
+ *  gång de byter — plus första svarstid per tabell i /rest/v1 (resource timing) och namngivna markeringar från scenarierna (window.__tl.mark).
+ *  Läser bara DOM och prestanda-API:t; ändrar inget i appen. Hamnar i varje stegs `tl` (jamfor.mjs läser inte fältet). Tiderna är performance.now() i sidan. */
+const TIDSLINJE = () => {
+  const tl = { forst: {}, byte: {}, resurs: {}, antalResurs: {} };
+  window.__tl = tl;
+  tl.mark = (namn) => { tl.mark_.push([namn, Math.round(performance.now())]); };
+  tl.mark_ = [];
+  const SEL = {
+    lossa: '[data-testid="lossa-knapp"]',
+    nedreRad: '[data-testid="skotar-nedre-rad"]',
+    forstaLasset: '[data-testid="avlagg-forsta-lasset"]',
+    testbanner: '[data-testid="test-flytta-mig"]',
+    hemMeny: '[data-testid="hem-maskinmeny"]',
+    vilkenMaskin: '[data-testid="vilken-maskin"]',
+    stallVid: '[data-testid="test-stall-vid-avlagg"]',   // testbannern får skotarknapparna först när skotarrollen är känd
+    korUt: '[data-testid="test-kor-ut"]',
+    karta: '.maplibregl-map',
+  };
+  const synlig = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  const nu = {};
+  const kolla = () => {
+    const t = Math.round(performance.now());
+    for (const [k, s] of Object.entries(SEL)) {
+      const e = document.querySelector(s); const syns = !!(e && synlig(e));
+      if (syns !== !!nu[k]) { nu[k] = syns; (tl.byte[k] = tl.byte[k] || []).push([t, syns ? 1 : 0]); if (syns && tl.forst[k] === undefined) tl.forst[k] = t; }
+    }
+  };
+  setInterval(kolla, 50);
+  try {
+    new PerformanceObserver((lista) => {
+      for (const r of lista.getEntries()) {
+        const m = /\/rest\/v1\/([a-z_0-9]+)/.exec(r.name); if (!m) continue;
+        tl.antalResurs[m[1]] = (tl.antalResurs[m[1]] || 0) + 1;
+        if (tl.resurs[m[1]] === undefined) tl.resurs[m[1]] = Math.round(r.responseEnd);
+      }
+    }).observe({ type: 'resource', buffered: true });
+  } catch { /* */ }
+};
 
 /** Installeras före sidans egen kod. window.__gm() ger kartan som lever just nu (sidan byter karta när den går från planeringen till körvyn),
  *  genom att gå uppåt i React-trädet från kartans element. Ingen kod i appen exponerar kartan. */
