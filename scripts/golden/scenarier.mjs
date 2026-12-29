@@ -188,6 +188,33 @@ export const SCENARIER = {
     await steg('symbol-stangd');
   },
 
+  /**
+   * Larmplatsens märke (steg 4N-1 del 3): märket ritas på kartan (bild, källa, lager — syns i lagerlistan och källornas hash), ett tryck på det öppnar popupen
+   * "Larmkoordinat / mötesplats" (bara objektets egen går att trycka på), och ett tryck utanför stänger den.
+   */
+  async larm(h, steg) {
+    await startFardig(h);
+    await R.lugn(h, 1500);
+    const p = await h.page.evaluate(() => {
+      const f = window.__gm().getStyle().sources['larm-pin-source']?.data?.features || [];
+      const v = f.find((x) => x.properties?.objektets) || f[0];
+      return v ? v.geometry.coordinates : null;
+    });
+    await steg('larm-start');
+    if (!p) { await steg('ingen-larmplats'); return; }
+    await h.page.evaluate(([a, b]) => window.__gm().jumpTo({ center: [a, b], zoom: 17.2 }), p);
+    await R.lugn(h, 1500);
+    await steg('larm-kartan');
+    await R.tryckPaKarta(h, p[0], p[1]);
+    await vantaNagon(h, ['text="Larmkoordinat / mötesplats"'], 6000);
+    await R.lugn(h, 1200);
+    await steg('larm-popup');
+    if (await R.finns(h, 'text="Larmkoordinat / mötesplats"')) { await R.tryckXY(h, 6, 6); await R.lugn(h, 800); }
+    await steg('larm-stangd');
+    await stangAllt(h);
+    await R.lugn(h, 600);
+  },
+
   /** Objektinfon (ⓘ) öppnas och stängs. */
   async info(h, steg) {
     // ⓘ-knappen göms medan ett kort eller en panel är öppen och kan ligga under en sen notis: stäng allt och försök igen
@@ -641,4 +668,4 @@ export const SCENARIER = {
   },
 };
 
-export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart'];
+export const ORDNING = ['start', 'plus', 'symboltryck', 'info', 'panorera', 'position', 'mat', 'placera', 'plusmeny', 'kort', 'kortlista', 'info4m', 'korvystart', 'larm'];

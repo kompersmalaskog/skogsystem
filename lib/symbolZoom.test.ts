@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
+import { LARMPIN_KALLA } from './testStod/kartBasKalla';
 import { readFileSync } from 'node:fs';
 import {
   SYMBOL_GOLV_ZOOM, SYMBOL_LAGER, SYMBOL_TAK_ZOOM, SYMBOL_TYPISK_TRAKT_M, SYMBOL_UNDANTAG, meterPerPx, symbolTroskel, tillampaSymbolZoom, traktStorlekM,
@@ -157,7 +158,7 @@ describe('källvakt: varje symbollager i planeringskartan är antingen klippt el
     expect(okanda).toEqual([]);
   });
   it('varje id i SYMBOL_LAGER finns i sidan (ingen stavfel)', () => {
-    for (const id of SYMBOL_LAGER) expect(page).toContain(`'${id}'`);
+    for (const id of SYMBOL_LAGER) expect(page + '\n' + LARMPIN_KALLA).toContain(`'${id}'`);   // 'larm-pin' bor i useLarmPin sedan steg 4N-1 del 3
   });
   it('sidan klipper bara i planeringsvyn och återställer annars', () => {
     expect(page).toContain("if (!objektListaVal) { tillampaSymbolZoom(map, null); return; }");

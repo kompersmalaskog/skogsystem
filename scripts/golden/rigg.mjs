@@ -1,6 +1,7 @@
 // Golden-riggens kärna: startar Chromium mot dev-servern + mock-Supabase, hittar kartan UTAN att röra appens kod,
 // tar ögonblicksbilder av kartans och sidans tillstånd och ger tryckhjälpare som fungerar likadant med mus och finger.
 // Se scripts/golden/README.md.
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,7 +77,7 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) h.nav.push({ t: Date.now(), url: f.url().replace(BAS, '') }); });
   page.on('crash', () => { h.krasch = true; });
   if (process.env.GOLDEN_DIAG) await diagStart(h);
-  page.on('console', (m) => { if (/Maximum update depth|Too many re-renders/i.test(m.text())) h.slinga = (h.slinga || 0) + 1; if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
+  page.on('console', (m) => { if (process.env.GOLDEN_KONSOLVARN && m.type() === 'warning' && /\[egenkontroll\]/.test(m.text())) { const rad = `${new Date().toISOString()} ${lage}/${inmatning} ${m.text().slice(0, 300)}`; console.error('      KONSOLVARN ' + rad); if (process.env.GOLDEN_KONSOLVARN.includes('/')) { try { fs.appendFileSync(process.env.GOLDEN_KONSOLVARN, rad + '\n'); } catch { /* */ } } } if (/Maximum update depth|Too many re-renders/i.test(m.text())) h.slinga = (h.slinga || 0) + 1; if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
   await page.goto(BAS + L.url, { waitUntil: 'domcontentloaded', timeout: T(180000) });
   await vantaKarta(h);
   return h;

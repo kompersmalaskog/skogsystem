@@ -168,7 +168,7 @@ describe('röd fara överst bland symbolerna', () => {
 
 describe('vakt: varje lager i koden har en regel — ett nytt lager kan inte hamna "överst av en slump"', () => {
   it('alla statiska lager-id:n i planeringssidan och lagerbyggarna har en egen regel i tabellen', () => {
-    const filer = ['app/planering/page.tsx', 'lib/karta/kartaGrund.ts', 'lib/karta/kartaStil.ts', 'lib/kartstil.ts', 'lib/korordningKarta.ts', 'lib/korUpp.ts', 'lib/fallTrad.ts', 'lib/tvaTryck.ts', 'lib/hooks/useLinjeRedigering.ts', 'lib/omTraktenFramhavKarta.ts'];
+    const filer = ['app/planering/page.tsx', 'lib/karta/kartaGrund.ts', 'lib/karta/kartaStil.ts', 'lib/kartstil.ts', 'lib/korordningKarta.ts', 'lib/korUpp.ts', 'lib/fallTrad.ts', 'lib/tvaTryck.ts', 'lib/hooks/useLinjeRedigering.ts', 'lib/hooks/useLarmPin.ts', 'lib/omTraktenFramhavKarta.ts'];
     const saknas: string[] = [];
     let antal = 0;
     for (const f of filer) {
