@@ -70,6 +70,9 @@ final class Modell: ObservableObject {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.skickaMarkeringar()
+                // Inget svar från servern än (appen startade utan täckning, eller svaret kom aldrig): fråga igen varje varv.
+                // Knappen Farligt jobb syns ändå hela tiden (StartVy) — den väntar aldrig på servern.
+                if !self.last, self.vantande == nil { await self.uppdatera() }
                 let o = self.vakt.igang ? self.vakt.orsak : nil
                 await self.huggar.tick(aktiv: o == .riskjobb || o == .motorsag, token: self.token)
                 let ute = self.vakt.igang || (self.pass != nil && self.pass?.lage != .hemma)
@@ -287,9 +290,15 @@ final class Modell: ObservableObject {
         // Inget pass, eller ingen vakt på servern → stoppa. Ett larm som väntar på att komma fram stoppar aldrig vakten.
         if let o = l.pass?.kontroll_orsak {
             if !vakt.igang { vakt.starta(o) }
-        } else if vakt.igang, vakt.tillstand != .larmat {
+        } else if vakt.igang, vakt.tillstand != .larmat, !nyssStartad {
             vakt.stoppa()
         }
+    }
+
+    /// Vakten startades på klockan för mindre än 60 s sedan: ett svar som skickades innan trycket kom fram får inte stänga av den.
+    private var nyssStartad: Bool {
+        guard let t = vakt.startad else { return false }
+        return Date.now.timeIntervalSince(t) < 60
     }
 
     private func spara(_ v: Vantande?) {
