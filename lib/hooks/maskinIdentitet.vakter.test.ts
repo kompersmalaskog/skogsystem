@@ -20,8 +20,7 @@ describe('maskinens identitet — anropen i sidan', () => {
     expect(rad(sida, 'useMaskinSom({')).toBeLessThan(rad(sida, 'const maskinFragaSynlig'));
   });
   it('useEnhetMaskin anropas före testläget och maskinläget som läser enhetMaskinId', () => {
-    expect(rad(sida, 'useEnhetMaskin()')).toBeLessThan(rad(sida, 'const [testlage, setTestlage]'));
-    expect(rad(sida, 'useEnhetMaskin()')).toBeLessThan(rad(sida, 'const maskinlage = arMaskinlage('));
+    expect(rad(sida, 'useEnhetMaskin()')).toBeLessThan(rad(sida, 'useMaskinLage({'));
   });
 });
 
