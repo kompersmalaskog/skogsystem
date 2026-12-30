@@ -9,7 +9,7 @@ import CoreLocation
 @main
 struct HemkomstApp: App {
     @WKApplicationDelegateAdaptor(AppDelegat.self) private var delegat
-    @StateObject private var modell = Modell()
+    @StateObject private var modell = Modell.delad
     @Environment(\.scenePhase) private var fas
 
     var body: some Scene {
@@ -117,11 +117,6 @@ struct RotVy: View {
     @ViewBuilder private var larmSkarm: some View {
         if let pass = modell.pass {
             PassVy(pass: pass)
-        } else if !modell.last && modell.vantande == nil {
-            VStack(spacing: Avstand.s) {
-                ProgressView()
-                Text("Hämtar ditt pass …").font(Typ.meta).foregroundStyle(Farg.text2)
-            }
         } else {
             StartVy()
         }

@@ -105,7 +105,12 @@ struct PassVy: View {
                     Text(m.namn).font(Typ.meta).foregroundStyle(Farg.text2)
                         .padding(.bottom, Avstand.s)
                 }
-                LageRubrik(farg: Farg.gron, text: "Larm på", stor: huggar.nara == nil)
+                // "Larm på" bara när servern vet om vakten — annars får ingen larmet (köat tryck, ingen täckning).
+                if pass.kontroll_orsak != nil {
+                    LageRubrik(farg: Farg.gron, text: "Larm på", stor: huggar.nara == nil)
+                } else {
+                    LageRubrik(farg: Farg.orange, text: "Startar larmet …", stor: huggar.nara == nil)
+                }
                 Text(vakt.paIgen ? "Vakten ser dig igen" : (vakt.startad.map { "\(namn(o)) · sedan \(Klocka.text($0))" } ?? namn(o)))
                     .font(Typ.meta).foregroundStyle(Farg.text2)
                     .padding(.bottom, Avstand.s)
