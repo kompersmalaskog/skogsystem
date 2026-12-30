@@ -3,10 +3,13 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { KORVY_LAGE_KALLA } from './testStod/korvyLageKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx');
+// Körvyns läge bor i useKorvyLage (steg 4N-2 del 3); sidan anropar hooken och har kvar återgångseffekten.
+const page = sida + '\n' + KORVY_LAGE_KALLA;
 const info = las('components/planering/PlaneringObjektInfo.tsx');
 
 function kallfiler(dir: string, ut: string[] = []): string[] {
@@ -23,14 +26,15 @@ function kallfiler(dir: string, ut: string[] = []): string[] {
 describe('körvyn startas bara via startaKorvy, som frågar fårStartaKorvy', () => {
   it('EN plats i hela appen sätter korvyActive till true — i startaKorvy i planeringssidan', () => {
     const traffar = ['app', 'components', 'lib'].flatMap((d) => kallfiler(d)).filter((f) => /setKorvyActive\(\s*true\s*\)|setKorvyActive\(\s*\(?\s*\w*\s*\)?\s*=>\s*true/.test(las(f)));
-    expect(traffar).toEqual(['app/planering/page.tsx']);
+    expect(traffar).toEqual(['lib/hooks/useKorvyLage.ts']);   // EN plats: startaKorvy i useKorvyLage — sidan har ingen
     expect(page.match(/setKorvyActive\(\s*true\s*\)/g)).toHaveLength(1);
+    expect(sida).not.toMatch(/setKorvyActive\(\s*true\s*\)/);
     const m = /const startaKorvy = useCallback\(\(\): boolean => \{([\s\S]*?)\n  \}, \[\]\);/.exec(page);
     expect(m).not.toBeNull();
     expect(m![1]).toContain('if (!korvyFarStartaRef.current) return false;');
     expect(m![1].indexOf('korvyFarStartaRef.current')).toBeLessThan(m![1].indexOf('setKorvyActive(true)'));
     expect(page).toContain('korvyFarStartaRef.current = fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam });');
-    expect(page).toContain("import { fårStartaKorvy } from '../../lib/korvyStart'");
+    expect(KORVY_LAGE_KALLA).toContain("import { fårStartaKorvy } from '../korvyStart'");
   });
 
   it('oppnaKorvyPa (maskindatorstart, maskindatorkort, "inget objekt", Välj objekt i maskin) ändrar inget när maskinläget saknas', () => {
@@ -43,17 +47,20 @@ describe('körvyn startas bara via startaKorvy, som frågar fårStartaKorvy', ()
   });
 
   it('återgången efter auto-omladdning (pendingRestore) öppnar körvyn bara när maskinläget är känt, via startaKorvy', () => {
-    const a = page.indexOf('// Återgång efter auto-omladdning');
-    const b = page.indexOf('// HYTTSPÅR steg 2: ANDRAS spår');
-    const rest = page.slice(a, b);
-    expect(rest).toContain('setKorvyAterstall({ roll: pendingRestore.korvyForceRoll })');
+    // effekten som lägger återställningen (sidan) och effekten som utför den (useKorvyLage)
+    const a = sida.indexOf('// Återgång efter auto-omladdning');
+    const b = sida.indexOf('// HYTTSPÅR steg 2: ANDRAS spår');
+    const eff = sida.slice(a, b);
+    expect(eff).toContain('setKorvyAterstall({ roll: pendingRestore.korvyForceRoll })');
+    // restore-effekten själv öppnar aldrig körvyn och sätter ingen körvyroll
+    expect(eff).not.toContain('startaKorvy');
+    expect(eff).not.toContain('setKorvyForceRoll');
+    expect(eff).not.toContain('setKorvyActive(true)');
+    // utföraren: bara när maskinläget är känt, och via startaKorvy
+    const rest = KORVY_LAGE_KALLA.slice(KORVY_LAGE_KALLA.indexOf('const [korvyAterstall'));
     expect(rest).toContain('!fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam })');
     expect(rest).toContain('startaKorvy();');
     expect(rest).not.toContain('setKorvyActive(true)');
-    // restore-effekten själv öppnar aldrig körvyn och sätter ingen körvyroll
-    const eff = rest.slice(0, rest.indexOf('const [korvyAterstall'));
-    expect(eff).not.toContain('startaKorvy');
-    expect(eff).not.toContain('setKorvyForceRoll');
   });
 
   it('ⓘ-kortets Körvy-knapp: kortKnappar får maskinläget och onKnapp går via startaKorvy', () => {

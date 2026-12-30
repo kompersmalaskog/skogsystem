@@ -5,12 +5,13 @@ import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import fs from 'node:fs';
 import path from 'node:path';
 import { KORVY_LASS_KALLA } from '@/lib/testStod/korvyLassKalla';
+import { KORVY_LAGE_KALLA } from '@/lib/testStod/korvyLageKalla';
 import { KART_KORT_VYER_KALLA } from '../../lib/testStod/kartKortVyerKalla';
 import { PLANERING_OBJEKTINFO_KALLA } from '@/lib/testStod/planeringObjektInfoKalla';
 
 const rot = path.resolve(__dirname, '..', '..');
 const las = (f: string) => fs.readFileSync(path.join(rot, f), 'utf8');
-const sida = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
+const sida = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_LAGE_KALLA;
 
 describe('målbilderna är kopplade i sidan', () => {
   it('varje KartKort i sidan får sin målbildsRAD (egna markeringar och Vidas objekt) — aldrig den utfällda sektionen', () => {

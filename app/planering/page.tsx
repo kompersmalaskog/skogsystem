@@ -86,7 +86,6 @@ import { LarmAvstandContext } from '@/lib/larm/avstandSteg'
 import { kopplaFlyttaMig, kopplaLangtryckFlytt } from '../../lib/testPosition'
 import { type LarmFoto } from '../../components/planering/LarmKort'
 import { GRIND_KORT_HOJD_PX } from '../../components/planering/InstruktionKort'
-import { type Maskinroll } from '../../lib/malbilder'
 import { VIDA_RAD_HOJD_PX } from '../../components/planering/VidaSaknasRad'
 import { NYTT_RAD_HOJD_PX } from '../../components/planering/NyttFranRad'
 import { useNyttFranPlaneraren } from '@/lib/hooks/useNyttFranPlaneraren'
@@ -200,7 +199,7 @@ import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT, 
 import GlasStil from '../../components/design/GlasStil'
 import { useGlasLage } from '../../lib/glasLage'
 import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, visaForarlista } from '../../lib/maskindatorStart'
-import { fårStartaKorvy } from '../../lib/korvyStart'
+import { useKorvyLage } from '@/lib/hooks/useKorvyLage'
 import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'
 import { hamtaKandidatSvar, startaKandidatLaddning } from '../../lib/objektKandidater'
 import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
@@ -1972,24 +1971,8 @@ export default function PlannerPage() {
   const [ingetObjektFel, setIngetObjektFel] = useState<string | null>(null);
   const ingetObjektFragatRef = useRef(false);   // en gång per app-laddning
 
-  // KÖRVYN STARTAS BARA I EN MASKIN (4N-0b, lib/korvyStart): EN plats sätter korvyActive till true — startaKorvy — och den frågar om enheten har en vald
-  // maskin eller admin visar som en maskin (`?som=`). `/planering` utan maskin har ingen körvy: ingen Körvy-knapp i ⓘ, ingen "Starta körning", ingen återgång
-  // via pendingRestore. Refen sätts i render, så den är aktuell också för anrop som kommer samma bildruta som maskinläget slås på.
-  const korvyFarStartaRef = useRef(false);
-  korvyFarStartaRef.current = fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam });
-  const startaKorvy = useCallback((): boolean => {
-    if (!korvyFarStartaRef.current) return false;
-    setKorvyActive(true);
-    return true;
-  }, []);
-
-  // Öppna körvyn på ett objekt i en roll (loggningen startar av hyttspår-effekten).
-  const oppnaKorvyPa = useCallback((obj: any, roll: 'skordare' | 'skotare') => {
-    if (!obj || !korvyFarStartaRef.current) return;
-    setValtObjekt(obj);
-    setKorvyForceRoll(roll);
-    startaKorvy();
-  }, [startaKorvy]);
+  // Körvyns läge och roll + EN plats som får starta körvyn: lib/hooks/useKorvyLage (steg 4N-2 del 3).
+  const { korvyActive, setKorvyActive, korvyForceRoll, setKorvyForceRoll, korvyFarStartaRef, startaKorvy, oppnaKorvyPa, skotarKorvy, malbildRoll, hyttRoll, setKorvyAterstall } = useKorvyLage({ maskinlage, maskinSomParam, minRoll, enhetRoll, setValtObjekt });
 
   // Volym kvar att köra (skotare: skördat − skotat; skördare: planerat − skördat). null = okänt.
   const berakVolymKvar = useCallback((o: any, roll: 'skordare' | 'skotare'): number | null => {
@@ -2670,8 +2653,6 @@ export default function PlannerPage() {
   // vid 'nekad'/'saknas' ligger kartan kvar i norr-upp (fungerar, roterar bara inte).
   const [korvyKompass, setKorvyKompass] = useState<'av' | 'aktiv' | 'nekad' | 'saknas'>('av');
 
-  // === KÖRVY (3D-förarläge, MapLibre custom camera) ===
-  const [korvyActive, setKorvyActive] = useState(false);
   useGpsVakter({ valtObjekt, korvyActive, gpsSaknasNu, setGpsSaknasNu, senasteGiltigFixRef, testlageAktivRef });
 
   // === KLAR MED TRAKTEN? — planerarens färdigplanering (lib/klarTrakt, lib/klarFalt, components/planering/KlarMedTrakten) ===
@@ -2933,19 +2914,12 @@ export default function PlannerPage() {
     } catch { /* ljud kan saknas på vissa enheter */ }
   };
 
-  // === SKOTARKÖRVY (v1) — skördarstråk + kvarvolym i skotarens körvy ===
-  // Testbarhet (Martins flagga): läget FÖLJER rollen på objektet, MEN admin får båda valen i
-  // KÖRVY-menyn (korvyForceRoll override) → Martin når skotarläget i previewn utan skotar-tilldelning.
-  const [korvyForceRoll, setKorvyForceRoll] = useState<'skordare' | 'skotare' | null>(null);
   // Bumpas när hogarFeaturesRef.current byts (load + spara/ångra) så klumpningen räknas om.
   const [hogarVersion, setHogarVersion] = useState(0);
   // Skotarläget: vilka högar prickarna visar (+ › Lager › Produktionshögar). Sparas per enhet; Alla som standard.
   const [hogVisa, setHogVisaState] = useState<HogVisa>('alla');
   useEffect(() => { setHogVisaState(lasHogVisa()); }, []);
   const setHogVisa = (v: HogVisa) => { setHogVisaState(v); sparaHogVisa(v); };
-  const skotarKorvy = korvyActive && (korvyForceRoll ? korvyForceRoll === 'skotare' : minRoll === 'skotare');
-  // Maskintypen för målbilderna (skördare/skotare): enhetens maskin först, annars admins val, annars tilldelningen. Okänd (planeringsvyn utan maskin) ger skördarens version.
-  const malbildRoll: Maskinroll | null = enhetRoll ?? korvyForceRoll ?? minRoll ?? null;
   // Målbilden som öppnats ur larmkortets lilla bild ("Visa").
   const [larmMalbildOppen, setLarmMalbildOppen] = useState<string | null>(null);
   // ⓘ-listans "flyg till ytan": ytan pulserar en kort stund med larmens puls (lib/ytaFlyg). Påminnelsen i ytan: vilken yta vars hela instruktion (utan Sett) är uppe.
@@ -2957,7 +2931,6 @@ export default function PlannerPage() {
   // Appen loggar körvägen LIVE medan körvyn är öppen på ett objekt (BÅDA maskinerna). En rad per
   // (objekt, roll, datum) i hyttspar → resume-bar. Punkterna gallras med GPS-vakten (#398) och
   // RDP innan spar. Eget spår ritas direkt (MapLibre-lager). Andras spår = steg 2 (uppdatera-tryck).
-  const hyttRoll = korvyForceRoll ?? minRoll;   // effektiv roll: admin-override trumfar tilldelning
   const hyttsparRowIdRef = useRef<string | null>(null);
   const hyttsparPointsRef = useRef<{ lat: number; lng: number; tid: string }[]>([]);
   const hyttsparLastFixRef = useRef<{ lat: number; lon: number; ts: number } | null>(null);
@@ -3089,13 +3062,6 @@ export default function PlannerPage() {
     return () => { avbruten = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [korvyAterstall, setKorvyAterstall] = useState<{ roll: 'skordare' | 'skotare' | null } | null>(null);
-  useEffect(() => {
-    if (!korvyAterstall || !fårStartaKorvy({ maskinlage, maskinSom: maskinSomParam })) return;
-    if (korvyAterstall.roll) setKorvyForceRoll(korvyAterstall.roll);
-    startaKorvy();
-    setKorvyAterstall(null);
-  }, [korvyAterstall, maskinlage, maskinSomParam, startaKorvy]);
 
   // HYTTSPÅR steg 2: ANDRAS spår (den andra maskinens/rollens körspår på objektet): laddas när körvyn öppnas, töms när den stängs — lib/hooks/useKorvySpar (steg 4D).
   const { andrasRoll, hamtaAndrasSpar } = useAndrasSpar({ korvyActive, valtObjekt, hyttRoll, mapInstanceRef, andrasLinjerRef, andrasFeaturesRef, ritaKorvySpar });
