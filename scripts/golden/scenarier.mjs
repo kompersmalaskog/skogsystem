@@ -12,6 +12,11 @@ export const GPS_VAG = [
   [56.30138, 14.473077], [56.301554, 14.473032], [56.301771, 14.473322], [56.302097, 14.473901], [56.302209, 14.474492], [56.301935, 14.474322],
 ];
 
+/** Testlägenas flyttar (flytt-1/-3/-5), [lat, lng]. Punkt 1 ligger 100 m från närmaste avlägg med flit (ingen Lossa där är rätt). Punkt 3 ligger ~25 m från avlägg 01-1 och punkt 5 ~25 m från
+ *  avlägg 01-4 (Vidas virkesavlägg i fixturen objekt_geometri) — mitt i zonen (Lossa visas inom 50 m, `lib/skotarLass/zon.ts`), inte på kanten, och nära trakten så att klicket ryms i den 390 px
+ *  breda vyn. Förut låg 3 och 5 på GPS_VAG (49–53 m resp. 19 m från 01-1; i touch flyttades positionen aldrig vid 5) — se README "Lossa-missarna". GPS-lägena kör fortfarande hela GPS_VAG. */
+export const FLYTT_PUNKTER = [GPS_VAG[1], [56.301966, 14.474236], [56.302407, 14.474772]];
+
 /** Första symbolen i markers-source av en given typ (eller vilken som helst) → [lng, lat]. */
 async function symbol(h, typer) {
   return h.page.evaluate((t) => {
@@ -310,9 +315,13 @@ export const SCENARIER = {
       // och Lossa försvinner strax före bilden. Scenariot väntar INTE på Lossa — det skulle dölja ett riktigt fel.
       let stoppa = () => {};
       try {
-        for (let i = 1; i < GPS_VAG.length; i += 2) {
-          await mark('tryck-' + i); await R.tryckPaKarta(h, GPS_VAG[i][1], GPS_VAG[i][0]);
-          stoppa(); stoppa = R.hallTestPosition(h, GPS_VAG[i][1], GPS_VAG[i][0]);
+        for (let k = 0; k < FLYTT_PUNKTER.length; k++) {
+          const i = 1 + 2 * k, [lat, lng] = FLYTT_PUNKTER[k];
+          await mark('tryck-' + i); const q = await R.tryckPaKarta(h, lng, lat);
+          // klicket måste ligga i vyn, annars flyttas ingenting (touch vid flytt-5 förr): det syns i tidslinjen i stället för att tyst ge samma läge som förra steget
+          const vy = h.page.viewportSize();
+          if (!(vy && q.x >= 0 && q.y >= 0 && q.x <= vy.width && q.y <= vy.height)) await mark('tryck-' + i + '-UTANFOR-VYN');
+          stoppa(); stoppa = R.hallTestPosition(h, lng, lat);
           await R.lugn(h, 1200); await R.friskaTestPosition(h); await R.lugn(h, 400);
           await mark('bild-' + i); await steg('flytt-' + i);
         }
