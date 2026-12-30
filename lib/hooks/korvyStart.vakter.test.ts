@@ -15,7 +15,7 @@ describe('steg 4A — start/GPS-vakter ligger i hooks', () => {
     }
   });
   it('ordningen i sidan är oförändrad: GPS-vakterna efter korvyActive, startsekvensen före kameran (som läser dess fas)', () => {
-    const iAktiv = page.indexOf('const [korvyActive, setKorvyActive]'), iVakt = page.indexOf('useGpsVakter({'), iStart = page.indexOf('= useKorvyStart({'), iKam = page.indexOf('= useKorvyKamera({');
+    const iAktiv = page.indexOf('} = useKorvyLage({')   /* korvyActive kommer ur useKorvyLage (4N-2 del 3) */, iVakt = page.indexOf('useGpsVakter({'), iStart = page.indexOf('= useKorvyStart({'), iKam = page.indexOf('= useKorvyKamera({');
     expect(iAktiv).toBeGreaterThan(0); expect(iVakt).toBeGreaterThan(iAktiv); expect(iStart).toBeGreaterThan(iVakt); expect(iKam).toBeGreaterThan(iStart);
   });
   it('ingen start-, wake lock- eller GPS-saknas-logik kvar i sidan', () => {
