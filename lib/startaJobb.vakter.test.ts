@@ -1,3 +1,4 @@
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HYTTSPAR_LOGG_KALLA, AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
@@ -7,7 +8,7 @@ import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 // Källkodsvakter för kopplingen i planeringssidan (23 000 rader — går inte att montera i vitest). Beteendet är bevisat i lib/*.test.ts och i testselens riktiga
 // rendering; de här vakterna larmar om KOPPLINGEN bryts: skyddsnätet (hyttspår utan objekt), 300 m-träffen, GROT-kontexten, etiketterna.
 const les = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = les('../app/planering/page.tsx') + '\n' + HYTTSPAR_LOGG_KALLA + '\n' + AVVERKAT_KALLA + '\n' + KORVY_SPAR_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;   // hyttspårsloggningen och arealen bor sedan steg 3E-4 i hooks, spårritningen sedan 4D
+const page = les('../app/planering/page.tsx') + '\n' + HYTTSPAR_LOGG_KALLA + '\n' + AVVERKAT_KALLA + '\n' + KORVY_SPAR_KALLA + '\n' + TRAKT_GEOMETRI_KALLA + '\n' + MASKIN_VY_KALLA;   // hyttspårsloggningen och arealen bor sedan steg 3E-4 i hooks, spårritningen sedan 4D
 const valjare = les('../app/planering/ObjektValjare.tsx');
 const starta = les('../app/starta-jobb/page.tsx');
 const importTrakt = les('../app/api/import-trakt/route.ts');
