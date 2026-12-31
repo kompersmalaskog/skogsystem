@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 
-const db = vi.hoisted(() => ({ updates: [] as any[], inserts: [] as any[], updateFel: null as any, rad: { id: 'o2', namn: 'Trakt två' } as any }));
+const db = vi.hoisted(() => ({ updates: [] as any[], inserts: [] as any[], updateFel: null as any, rad: { id: 'o2', namn: 'Trakt två' } as any, vidLasning: null as null | (() => void) }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (tabell: string) => ({
       update: (v: any) => ({ eq: async (k: string, id: string) => { db.updates.push({ tabell, v, k, id }); return { error: db.updateFel }; } }),
       insert: async (v: any) => { db.inserts.push({ tabell, v }); return { error: null }; },
       select: () => {
-        const kedja: any = new Proxy(() => {}, { get: (_t, k) => (k === 'then' ? (res: any) => res({ data: [], error: null }) : k === 'maybeSingle' ? async () => ({ data: db.rad, error: null }) : () => kedja) });
+        const kedja: any = new Proxy(() => {}, { get: (_t, k) => (k === 'then' ? (res: any) => res({ data: [], error: null }) : k === 'maybeSingle' ? async () => { db.vidLasning?.(); return { data: db.rad, error: null }; } : () => kedja) });
         return kedja;
       },
     }),
@@ -40,7 +40,7 @@ import { skapaGpsLive } from '../gpsLive';
 let roots: Root[] = [];
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-31T08:00:00Z'));
-  db.updates = []; db.inserts = []; db.updateFel = null; db.rad = { id: 'o2', namn: 'Trakt två' };
+  db.updates = []; db.inserts = []; db.updateFel = null; db.vidLasning = null; db.rad = { id: 'o2', namn: 'Trakt två' };
   kand.laddningar = 0; kand.stopp = 0; senaste.satt = []; avst.anrop = []; avst.svar = { atgard: 'inget', traff: null, minne: { annatId: null, sedanMs: null, antal: 0 } };
   vader.arg = []; gpsLang.arg = [];
 });
@@ -144,6 +144,40 @@ describe('useMaskindatorStart — grinden och ett skott per laddning', () => {
   });
 });
 
+describe('useMaskindatorStart — vad starten gör', () => {
+  const flush = async () => { await act(async () => { for (let n = 0; n < 8; n++) await Promise.resolve(); }); };
+  function kor(over: any = {}) {
+    const i: any = {
+      autoValjGjordRef: ref(false), dimMaskiner: [{ maskin_id: 'R64428', maskin_typ: 'Harvester', klarar_typ: null }], enhetMaskinId: 'R64428', gps: skapaGpsLive(),
+      kandidatStoppRef: ref(null), maskindatorFragatRef: ref(new Set()), maskindatorKmInneRef: ref({ km: 0, last: null }), maskindatorObjektRef: ref([]),
+      maskindatorStartGjordRef: ref(false), maskinlage: true, oppnaKorvyPa: vi.fn(), setMaskindatorGeoKlar: vi.fn(), setStartIngenKarta: vi.fn(), setStartPosMs: vi.fn(),
+      startPosRef: ref(null), testlageAktivRef: ref(true), valtObjekt: null, visaMaskindatorKort: vi.fn(), ...over,
+    };
+    montera(() => { useMaskindatorStart(i); return null; });
+    return i;
+  }
+  it('inga kandidater och ingen position → förarlistan (svart släpps), körvyn öppnas inte', async () => {
+    const i = kor();
+    await act(async () => { kand.vid!({ ok: true, kandidater: [] }); });
+    await flush();
+    expect(i.setStartIngenKarta).toHaveBeenCalledWith(true);
+    expect(i.oppnaKorvyPa).not.toHaveBeenCalled();
+  });
+  it('ett objekt tilldelat maskinen → körvyn öppnas på objektets HELA rad med rollen ur maskinregistret', async () => {
+    const i = kor();
+    await act(async () => { kand.vid!({ ok: true, kandidater: [{ id: 'o2', status: 'planerad', skordare_maskin_id: 'R64428', skotare_maskin_id: null, lat: 56.5, lng: 14.8 }] }); });
+    await flush();
+    expect(i.oppnaKorvyPa).toHaveBeenCalledWith(db.rad, 'skordare');
+    expect(i.visaMaskindatorKort).not.toHaveBeenCalled();
+    expect(senaste.satt).toHaveLength(0);   // testfliken minns aldrig
+  });
+  it('kastar något mitt i starten släpps svart och listan visas (aldrig en sekvens som väntar på en karta som inte kommer)', async () => {
+    const i = kor({ dimMaskiner: [{ get maskin_id() { throw new Error('boom'); } }] });
+    await flush();
+    expect(i.setStartIngenKarta).toHaveBeenCalledWith(true);
+  });
+});
+
 describe('useMaskindatorAvstamning — 200 m-regeln och löpande avstämning', () => {
   const pos = { lat: 56.5, lon: 14.8 };
   function kor(over: any = {}, p: any = pos) {
@@ -175,6 +209,25 @@ describe('useMaskindatorAvstamning — 200 m-regeln och löpande avstämning', (
     ['medan ett byte hämtas', { avstamningPagarRef: ref(true) }],
     ['utan roll ur maskinregistret', { enhetRollRef: ref(null) }],
   ])('(b) körs inte %s', (_n, over) => { kor(over); expect(avst.anrop).toHaveLength(0); });
+  it('(a) >200 m körda INNE i kort-objektet = implicit ja; utanför objektet räknas inget', () => {
+    const gps = skapaGpsLive();
+    const kortObj = { id: 'o1', lat: 56.5, lng: 14.8 };
+    const i: any = {
+      avstamningPagarRef: ref(false), avstamningsMinneRef: ref({ annatId: null, sedanMs: null, antal: 0 }), enhetMaskinId: 'R64428', enhetRollRef: ref('skordare'), gps,
+      maskindatorFragatRef: ref(new Set()), maskindatorGeoKlar: true, maskindatorJa: vi.fn(), maskindatorKmInneRef: ref({ km: 0, last: { lat: 56.5, lng: 14.8 } }),
+      maskindatorKort: { objektId: 'o1', namn: 'T', roll: 'skordare' }, maskindatorObjektRef: ref([kortObj]), oppnaKorvyPa: vi.fn(), setMaskindatorBesked: vi.fn(),
+      testlageAktivRef: ref(false), valtObjekt: { id: 'o1' }, visaMaskindatorKort: vi.fn(),
+    };
+    montera(() => { useMaskindatorAvstamning(i); return null; });
+    act(() => { gps.satt({ pos: { lat: 56.5009, lon: 14.8 }, fixAt: Date.now() }); });   // ≈100 m
+    expect(i.maskindatorJa).not.toHaveBeenCalled();
+    expect(i.maskindatorKmInneRef.current.km).toBeGreaterThan(90);
+    act(() => { gps.satt({ pos: { lat: 56.5, lon: 14.8 }, fixAt: Date.now() }); });      // ≈100 m tillbaka → över 200 m totalt
+    expect(i.maskindatorJa).toHaveBeenCalledTimes(1);
+    const km = i.maskindatorKmInneRef.current.km;
+    act(() => { gps.satt({ pos: { lat: 56.6, lon: 14.8 }, fixAt: Date.now() }); });      // 11 km bort, utanför objektet
+    expect(i.maskindatorKmInneRef.current.km).toBe(km);
+  });
   it('(a) medan kortet visas görs inget A4-byte', () => {
     kor({ maskindatorKort: { objektId: 'o1', namn: 'T', roll: 'skordare' }, maskindatorObjektRef: ref([]) });
     expect(avst.anrop).toHaveLength(0);
@@ -196,6 +249,19 @@ describe('useMaskindatorAvstamning — 200 m-regeln och löpande avstämning', (
     expect(i.setMaskindatorBesked).toHaveBeenCalledWith('Bytte till Trakt två');
     expect(senaste.satt).toEqual([['R64428', 'o2']]);
     expect(i.visaMaskindatorKort).not.toHaveBeenCalled();
+  });
+  it('avstämningsminnet (hur länge/hur många fixar maskinen stått i ett annat objekt) sparas mellan fixarna', () => {
+    avst.svar = { atgard: 'inget', traff: null, minne: { annatId: 'o2', sedanMs: 1234, antal: 2 } };
+    const i = kor();
+    expect(i.avstamningsMinneRef.current).toEqual({ annatId: 'o2', sedanMs: 1234, antal: 2 });
+  });
+  it('byte: startobjektet minns inte om testfliken slås på medan objektet hämtas (avstämningen gäller bara en riktig fix)', async () => {
+    avst.svar = { atgard: 'byt', traff: { id: 'o2', namn: 'Trakt två' }, minne: { annatId: null, sedanMs: null, antal: 0 } };
+    const testRef = ref(false);
+    db.vidLasning = () => { testRef.current = true; };
+    kor({ testlageAktivRef: testRef });
+    await flush();
+    expect(senaste.satt).toHaveLength(0);
   });
   it('"redan frågat" kommer ur sessionens mängd', () => {
     kor({ maskindatorFragatRef: ref(new Set(['o9'])) });
