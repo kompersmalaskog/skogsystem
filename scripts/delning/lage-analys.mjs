@@ -154,6 +154,28 @@ while (andrat && varv++ < 50) {
 // Bunt-läsare: en enhet utan eget bevis som bara läses av P/M-enheter OCH av buntar
 for (const u of enheter) u.buntLast = u.las.some((l) => enheter[l].bunt);
 
+// ── regler efter granskningen 2026-12-31 (Martin) ────────────────────────
+// (1) GRIND: något flyttas till MaskinVy bara om koden själv grindar det på maskinläget — inte bara för att planering inte körde det (planering kördes förut utan geolocation).
+//     Grinden är en identifierare i enhetens EGEN text. Spridda enheter (utan eget bevis) och rena deklarationer utan grind stannar därför i kärnan.
+const GRINDER = '(?:maskinlage|korvyActive|korvyActiveRef|skotarKorvy|instruktionerAktiv|skotarLassAktiv|korvyForceRoll|testlage|testlageAktivRef|serialGpsAktiv|enhetMaskinId|enhetRoll|webSerialStott|maskinSomParam)';
+//     En grind är en identifierare i VILLKORSFORM i enhetens egen text — att namnet bara nämns (t.ex. som data-argument till ett hook) räknas inte:
+//       if/while (… grind …) · grind && / ? / || · && grind · !grind · aktiv|active|enabled: … grind (ett hook som är av när grinden är av).
+const GRIND_FORMER = [
+  new RegExp(`\\b(?:if|while)\\s*\\([^)\\n]*\\b(${GRINDER})\\b`, 'g'),
+  new RegExp(`\\b(${GRINDER})\\s*(?:&&|\\?|\\|\\|)`, 'g'),
+  new RegExp(`(?:&&|\\|\\|)\\s*!?\\s*\\b(${GRINDER})\\b`, 'g'),
+  new RegExp(`!\\s*\\b(${GRINDER})\\b`, 'g'),
+  new RegExp(`\\b(?:aktiv|active|enabled)\\s*:[^,\\n}]*\\b(${GRINDER})\\b`, 'g'),
+];
+const grindIText = (t) => { const f = new Set(); for (const re of GRIND_FORMER) { re.lastIndex = 0; let m; while ((m = re.exec(t))) f.add(m[1]); } return [...f]; };
+// (2) GPS-kod som Martin uttryckligen låst i kärnan (förare på telefon kör PlaneringsVy MED GPS): stannar oavsett vad mätningen säger.
+const KARNA_BESLUT = new Set(['hand', 'kompassTryck', 'centreraSynlig', 'centreraTryck', 'kartBearing', 'aktiveraKompass', 'circlePolygon', 'acquireGpsWithFallback', 'samlaTelefonPosition',
+  'useKorordningKarta', 'avverkat', 'framsteg', 'raknaAvverkat', 'viktigtNycklarText', 'viktigtNu', 'miljoAntal', 'hogstubbarVy', 'evighetstradVy']);
+const BESLUT_I_TEXT = /\b(kompassTryck|centreraSynlig|centreraTryck|kartBearing|aktiveraKompass|circlePolygon|acquireGpsWithFallback|samlaTelefonPosition|useKorordningKarta|raknaAvverkat|viktigtNycklarText|viktigtNu|miljoAntal|hogstubbarVy|evighetstradVy|pill(?:Hogstubbar|Evighetstrad)\w*)\b|\bhand\.(?:roterad|bearing)\b/;
+// beslutad kod = enheten HETER något i listan, eller dess egen text använder något i listan (ett JSX-block som ritar kompassen är GPS-kod, också om det ligger i ett körvyblock)
+const arBeslut = (u) => [...(u.namn || []), u.hook].filter(Boolean).some((n) => KARNA_BESLUT.has(n) || /^pill[A-Z]/.test(n)) || BESLUT_I_TEXT.test(enhetsText(u));
+const enhetsText = (u) => kalla.slice(u.start - 1, u.slutrad).join('\n');
+
 // ── statisk kontroll ─────────────────────────────────────────────────────
 const STATISK = (kl) => (kl === 'PLAN' ? 'P' : kl === 'MASKIN' ? 'M' : kl === 'BAS' || kl === 'BAS-neutral' ? 'K' : 'blandad');
 for (const u of enheter) {
@@ -165,6 +187,11 @@ for (const u of enheter) {
   else if (run === 'M') utfall = stat === 'M' ? 'MASKIN' : 'OKLART-maskin';
   else if (run === 'K') utfall = 'KARNA-bada';
   else utfall = 'KARNA-ej-bevisat';
+  // regel 2: GPS-kod som Martin låst i kärnan (gäller både om mätningen säger maskin och planering)
+  if (arBeslut(u) && (utfall === 'MASKIN' || utfall === 'PLANERING' || utfall === 'OKLART-maskin' || utfall === 'OKLART-planering')) { u.not = ((u.not ? u.not + '; ' : '') + 'GPS-kod: stannar i kärnan (beslut 2026-12-31)'); utfall = 'KARNA-beslut'; }
+  // regel 1: MaskinVy kräver grind i koden
+  u.grind = grindIText(enhetsText(u));
+  if (utfall === 'MASKIN' && !u.grind.length) { u.not = ((u.not ? u.not + '; ' : '') + (u.typ === 'hook' ? 'hook: grinden (om någon) ligger i hook-filen, inte i sidan — kontrolleras i 4N-3c' : 'inte grindad av maskinläget i koden')); utfall = 'OKLART-maskin'; }
   u.run = run; u.utfall = utfall;
 }
 
@@ -180,7 +207,7 @@ for (const u of enheter) {
 }
 
 // ── sammanställning ──────────────────────────────────────────────────────
-const UTFALL = ['PLANERING', 'MASKIN', 'KARNA-bada', 'KARNA-ej-bevisat', 'OKLART-planering', 'OKLART-maskin'];
+const UTFALL = ['PLANERING', 'MASKIN', 'KARNA-bada', 'KARNA-ej-bevisat', 'KARNA-beslut', 'OKLART-planering', 'OKLART-maskin'];
 const summa = Object.fromEntries(UTFALL.map((x) => [x, { enheter: 0, rader: 0 }]));
 for (const u of enheter) { summa[u.utfall].enheter++; summa[u.utfall].rader += u.rader; }
 const typTabell = {};
@@ -200,7 +227,7 @@ const ut = {
   tr: { EV_MIN, B_MIN, BUNT_ID },
   radtackning: { kartlagda: kartlagd.size, kordP: raderP.size, kordM: raderM.size, bada: [...raderP].filter((r) => raderM.has(r)).length, aldrigKorda: [...kartlagd].filter((r) => !raderP.has(r) && !raderM.has(r)).length },
   summa, typTabell, bundlePlan, bundleMaskin,
-  enheter: enheter.map((u) => ({ i: u.i, start: u.start, slut: u.slutrad, typ: u.typ, namn: namnAv(u).slice(0, 60), klassa: u.klass, stat: u.stat, dA: u.dA, dM: u.dM, b: u.b, ej: u.ej, egen: u.egen, modul: u.modul, bevis: u.bevis, run: u.run, spridd: !!u.spridd, utfall: u.utfall, not: u.not, kopplad: u.kopplad.length, buntLast: u.buntLast, moduler: u.moduler.slice(0, 4) })),
+  enheter: enheter.map((u) => ({ i: u.i, start: u.start, slut: u.slutrad, typ: u.typ, namn: namnAv(u).slice(0, 60), klassa: u.klass, stat: u.stat, dA: u.dA, dM: u.dM, b: u.b, ej: u.ej, egen: u.egen, modul: u.modul, bevis: u.bevis, run: u.run, spridd: !!u.spridd, utfall: u.utfall, grind: u.grind, not: u.not, kopplad: u.kopplad.length, buntLast: u.buntLast, moduler: u.moduler.slice(0, 4) })),
 };
 const jsonUt = arg('json', null);
 
@@ -233,16 +260,16 @@ if (process.argv.includes('--lista')) {
 // ── --tsv: hela tabellen, en rad per enhet ───────────────────────────────
 const tsvUt = arg('tsv', null);
 if (tsvUt) {
-  const kol = ['start', 'slut', 'typ', 'namn', 'statisk_klass', 'utfall', 'rader_planering', 'rader_maskin', 'rader_bada', 'rader_ej_korda', 'kopplad_over_gransen', 'spridd', 'not'];
-  const rader = enheter.map((u) => [u.start, u.slutrad, u.typ, namnAv(u).slice(0, 80).replace(/\t/g, ' '), u.klass, u.utfall, u.dA, u.dM, u.b, u.ej ?? '', u.kopplad.length, u.spridd ? 'ja' : '', (u.not || '').replace(/\t/g, ' ')].join('\t'));
+  const kol = ['start', 'slut', 'typ', 'namn', 'statisk_klass', 'utfall', 'rader_planering', 'rader_maskin', 'rader_bada', 'rader_ej_korda', 'kopplad_over_gransen', 'spridd', 'grind', 'not'];
+  const rader = enheter.map((u) => [u.start, u.slutrad, u.typ, namnAv(u).slice(0, 80).replace(/\t/g, ' '), u.klass, u.utfall, u.dA, u.dM, u.b, u.ej ?? '', u.kopplad.length, u.spridd ? 'ja' : '', (u.grind || []).join(','), (u.not || '').replace(/\t/g, ' ')].join('\t'));
   fs.writeFileSync(tsvUt, [kol.join('\t'), ...rader].join('\n') + '\n');
 }
 
 // ── --md: rapporten som skrivs in i docs ─────────────────────────────────
 const mdUt = arg('md', null);
 if (mdUt) {
-  const rad = (u) => `| ${u.start}–${u.slutrad} | ${u.typ} | ${namnAv(u).slice(0, 60).replace(/\|/g, '/')} | ${u.dA} / ${u.dM} / ${u.b} | ${u.klass} | ${u.kopplad.length || ''}${u.spridd ? ' (spridd)' : ''}${u.not ? ' ' + u.not : ''} |`;
-  const tabell = (xs) => ['| rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | kopplad över gränsen |', '|---|---|---|---|---|---|', ...xs.map(rad)].join('\n');
+  const rad = (u) => `| ${u.start}–${u.slutrad} | ${u.typ} | ${namnAv(u).slice(0, 60).replace(/\|/g, '/')} | ${u.dA} / ${u.dM} / ${u.b} | ${u.klass} | ${(u.grind || []).join(', ')} | ${u.kopplad.length || ''}${u.spridd ? ' (spridd)' : ''}${u.not ? ' ' + u.not : ''} |`;
+  const tabell = (xs) => ['| rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | grind i koden | kopplad över gränsen |', '|---|---|---|---|---|---|---|', ...xs.map(rad)].join('\n');
   const av = (x) => enheter.filter((u) => u.utfall === x).sort((a, b) => b.rader - a.rader);
   const L = [];
   L.push('# 4N-3a — vad är planering, vad är maskin, vad är gemensamt (page.tsx)\n');
@@ -269,6 +296,7 @@ if (mdUt) {
   L.push('\n## Oklart — stannar i kärnan\n\nKörningen och den statiska klassningen säger olika, eller bara en av dem pekar åt ett håll. Hellre för mycket i kärnan än något som tappas.\n');
   L.push('### Körningen säger planering, statiken säger inte PLAN\n\n' + tabell(av('OKLART-planering')));
   L.push('\n### Körningen säger maskin, statiken säger inte MASKIN\n\n' + tabell(av('OKLART-maskin')));
+  L.push('\n### GPS-kod som Martin låst i kärnan (beslut 2026-12-31)\n\n' + tabell(av('KARNA-beslut')));
   L.push(`\n## Stannar i kärnan\n\n- **Körs i båda grupperna** (${summa['KARNA-bada'].enheter} enheter, ${summa['KARNA-bada'].rader} rader).\n- **Ingen körning bevisar något** (${summa['KARNA-ej-bevisat'].enheter} enheter, ${summa['KARNA-ej-bevisat'].rader} rader): allt som golden inte kör — riktig GPS, Picture-in-Picture, kort som bara visas ibland, ritlägen som inte provats — räknas som gemensamt.\n\nHela listan finns i tabellfilen (\`--tsv\`).\n`);
   L.push('| typ | ' + UTFALL.join(' | ') + ' |\n|---|' + UTFALL.map(() => '---:').join('|') + '|');
   for (const [t, r] of Object.entries(typTabell)) L.push(`| ${t} | ${UTFALL.map((x) => r[x] || 0).join(' | ')} |`);
