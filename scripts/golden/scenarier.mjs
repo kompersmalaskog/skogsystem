@@ -5,7 +5,7 @@
 import * as R from './rigg.mjs';
 
 const TESTLAGE = (h) => h.lage === 'maskin' || h.lage === 'skordare';
-const GPSLAGE = (h) => h.lage === 'enhetsk' || h.lage === 'enhetsko';
+const GPSLAGE = (h) => h.lage === 'enhetsk' || h.lage === 'enhetsko' || h.lage === 'planeringgps';
 
 // Punkter inne i traktgränsen (hyttspår 2026-12-04, skördare) — GPS-lägena kör längs dem.
 export const GPS_VAG = [
@@ -819,6 +819,102 @@ export const SCENARIER = {
     await stangAllt(h);
     await R.lugn(h, 600);
     await steg('kortlista-slut');
+  },
+
+  /**
+   * GPS-driven kod i PLANERINGSVYN (4N-3a, omkörning): läge `planeringgps` = /planering utan vald maskin MED riktig geolocation (förare på telefon, planerare ute på trakten).
+   * Ingår inte i ORDNING och ger inga jämförelsebilder — körs för täckningsmätningen. Bästa möjliga: ett steg som inte hittar sin knapp loggar och går vidare.
+   * Täcker det som en mätning utan geolocation får att se ut som maskin-only: positionen längs vägen, Centrera/kompass, Spåra med GPS (linje och yta), Placera vid maskinen,
+   * larmkoordinat "Använd min GPS-position", avverkat-räkningen (kräver skördarens spår) och brandrisk/väder.
+   */
+  async gpsverktyg(h, steg) {
+    const klick = (sel) => h.page.evaluate((q) => { const e = document.querySelector(q); if (e) { e.click(); return true; } return false; }, sel).catch(() => false);
+    const klickText = (re) => h.page.evaluate((src) => {
+      const r = new RegExp(src, 'i');
+      const el = [...document.querySelectorAll('button,[role="button"],[role="radio"],a')].find((e) => e.offsetParent !== null && r.test((e.innerText || e.getAttribute('aria-label') || '').trim()));
+      if (el) { el.click(); return true; } return false;
+    }, re.source).catch(() => false);
+    const vanta = (ms) => R.sov(R.T(ms));
+    const ids = (re) => h.page.evaluate((src) => { const r = new RegExp(src); return [...new Set([...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')))].filter((x) => r.test(x)); }, re.source).catch(() => []);
+    let nr = 0;
+    const tryck = async (f) => { const n = ++nr; const t0 = Date.now(); try { await f(); } catch (e) { process.stderr.write(`   gpsverktyg: åtgärd ${n} föll: ${String(e.message || e).split('\n')[0].slice(0, 120)}\n`); } process.stderr.write(`   gpsverktyg: åtgärd ${n} klar efter ${Math.round((Date.now() - t0) / 1000)} s\n`); };
+    const flytta = async (punkter) => { for (const [la, ln] of punkter) { await R.gps(h, la, ln); await R.gpsFram(h, la, ln, 8000, 10); await R.lugn(h, 700); } };
+    const oppnaRita = async () => {
+      await tryck(() => stangAlltSnabb(h));
+      await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+      await R.lugn(h, 700);
+      if (!(await R.finns(h, '[data-testid="plus-ark-flik-rita"]'))) { await vantaNagon(h, ['text="Alla"', '[data-testid="plus-ark-flik-rita"]']); if (await R.finns(h, 'text="Alla"')) { await R.tryckText(h, 'Alla').catch(() => {}); await R.lugn(h, 700); } }
+      await R.tryckSel(h, '[data-testid="plus-ark-flik-rita"]', { timeout: R.T(6000) }).catch(() => {});
+      await R.lugn(h, 600);
+    };
+
+    // 1. positionen längs vägen, Centrera efter ett drag, håll in Centrera, kompassraden i lagerpanelen
+    await tryck(async () => {
+      await hanteraOversikt(h, { ms: 14000, lugnMs: 3000 });
+      await flytta(GPS_VAG);
+      await steg('gps-framme');
+      const c = await h.page.evaluate(() => { const r = window.__gm().getContainer().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await R.dra(h, c.x, c.y, c.x - 140, c.y + 80); await R.lugn(h, 900);
+      if (await R.finns(h, '[data-testid="centrera-knapp"]')) {
+        const b = await h.page.evaluate(() => { const r = document.querySelector('[data-testid="centrera-knapp"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await R.hall(h, b.x, b.y, 900); await R.lugn(h, 900);
+        await klick('[data-testid="centrera-zoomval-bakgrund"]'); await vanta(500);
+        await klick('[data-testid="centrera-knapp"]'); await R.lugn(h, 1200);
+      }
+      await steg('gps-centrerad');
+    });
+    await tryck(async () => {
+      await oppnaRita();
+      await R.tryckSel(h, '[data-testid="plus-ark-flik-lager"]', { timeout: R.T(6000) }).catch(() => {});
+      await R.lugn(h, 700);
+      for (const id of await ids(/^plus-lager-.*(kompass|gps|plats|position)/i)) { await klick(`[data-testid="${id}"]`); await vanta(900); await klick(`[data-testid="${id}"]`); await vanta(600); }
+      await tryck(() => stangAlltSnabb(h));
+    });
+
+    // 2. Spåra med GPS: en linje (basväg), sedan en yta; GPS flyttas längs vägen medan spårningen pågår
+    for (const vad of ['linje', 'yta']) {
+      await tryck(async () => {
+        await oppnaRita();
+        await klick('[data-testid="plus-rita-gps"]'); await vanta(1500);
+        const rader = (await ids(vad === 'linje' ? /^linje-rad-/ : /^yta-spar-/)).filter((x) => !/lista$/.test(x));
+        if (rader[0]) { await klick(`[data-testid="${rader[0]}"]`); await vanta(1000); }
+        await klick('[data-testid="basvag-steg-spara-starta"]'); await vanta(1500);
+        await flytta([GPS_VAG[2], GPS_VAG[3], GPS_VAG[4], GPS_VAG[5], GPS_VAG[0]]);
+        await steg('gps-spar-' + vad);
+        for (const q of ['[data-testid$="-klar"]', '[data-testid="figur-klar"]']) { await klick(q); await vanta(800); }
+        await klickText(/^(Klar|Spara)$/); await vanta(1200);
+        await klickText(/^(Avbryt|Stäng)$/); await vanta(600);
+      });
+    }
+
+    // 3. Placera en symbol "Vid maskinen" och larmkoordinatens "Använd min GPS-position"
+    await tryck(async () => {
+      await tryck(() => stangAlltSnabb(h));
+      await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+      await R.lugn(h, 800);
+      const dock = (await ids(/^plus-alla-/)).filter((x) => !/panel|stang|bakgrund/.test(x));
+      if (dock[0]) { await klick(`[data-testid="${dock[0]}"]`); await vanta(1200); }
+      await klickText(/^Vid maskinen$/); await vanta(1500);
+      await klickText(/^(Ångra|Klar|×)$/); await vanta(800);
+      await steg('gps-vid-maskinen');
+    });
+    await tryck(async () => {
+      await tryck(() => stangAlltSnabb(h));
+      await klick('[data-testid="objektinfo-knapp"]'); await vanta(1800);
+      await klick('[data-testid="kort-larm"]'); await vanta(1600);
+      await klickText(/Använd min (GPS|position)/); await vanta(5000);
+      await klickText(/^(Avbryt|Stäng|Klar)$/); await vanta(800);
+      await steg('gps-larm');
+    });
+
+    // 4. brandrisk, väder och avverkat i ⓘ med positionen känd
+    await tryck(async () => {
+      await tryck(() => stangAlltSnabb(h));
+      await klick('[data-testid="objektinfo-knapp"]'); await vanta(2500);
+      for (const t of [/brand/i, /väder/i, /Avverkat|Produktion/i]) { await klickText(t); await vanta(1200); }
+      await steg('gps-info');
+    });
+    await tryck(() => stangAlltSnabb(h));
   },
 };
 

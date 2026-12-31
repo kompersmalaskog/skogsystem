@@ -37,7 +37,7 @@ const BUNT_ID = Number(arg('bunt', 40));      // en enhet som nämner minst så 
 const filer = fs.existsSync(TACK) ? fs.readdirSync(TACK).filter((f) => /^tack-.*\.json$/.test(f)) : [];
 if (!filer.length) { console.error('Inga tack-*.json i ' + TACK); process.exit(2); }
 const grupp = (f) => {
-  if (/^tack-planering-/.test(f)) return 'P';
+  if (/^tack-planering(gps)?-/.test(f)) return 'P';
   if (/^tack-(maskin|skordare|enhetsk|enhetsko)-/.test(f)) return 'M';
   if (/^tack-valjmaskin-/.test(f)) return 'X';
   return null;
