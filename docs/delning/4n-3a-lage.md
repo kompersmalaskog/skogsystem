@@ -27,6 +27,7 @@ Tröskel: minst 2 rader som bara körs i ena gruppen och högst 5 % (minst 1) i 
 - **Grupper:** planering = `/planering` utan maskin (mus, touch, förare) — både UTAN geolocation och MED riktig geolocation (läget `planeringgps`: förare på telefon och planerare ute på trakten, scenariot `gpsverktyg`: GPS längs vägen, Centrera, Spåra med GPS, Placera vid maskinen, larmplatsens GPS-position). Maskin = `/maskin?som=` (skotare och skördare) och enhetsläge med riktig geolocation (skördare, skotare). Läget "Vilken maskin?" räknas som bevis för båda. **Första versionen mätte planering utan geolocation, så allt GPS-drivet såg maskin-only ut; den ersätts av den här.**
 - **En enhet** = en toppnivåsats i `PlannerPage` (samma indelning som `klassa.mjs`). Hamnar i PlaneringsVy/MaskinVy bara om körningen visar att just den gruppen kör den OCH den statiska klassningen håller med. Allt annat stannar i kärnan.
 - **MaskinVy kräver en grind i koden (regel 2026-12-31):** en enhet går bara till MaskinVy om dess EGEN text grindar den på maskinläget i villkorsform (`if (… maskinlage …)`, `korvyActive &&`, `!testlage`, `aktiv: … instruktionerAktiv` m.fl.) — att körningen inte körde den i planering räcker inte, och att ett namn bara nämns (t.ex. som argument) är ingen grind. Hookanrop vars grind ligger inne i hook-filen räknas som oklara tills 4N-3c läser filen. Spridda enheter utan eget bevis stannar.
+- **PlaneringsVy kräver en planeringsgrind i koden (regel 2026-12-31, samma som för MaskinVy):** en enhet går bara till PlaneringsVy om dess egen text har en villkorsform med `klarGaller`, `objektListaVal`, `anvandObjektLista*`, `visaForarlista` eller en negerad maskingrind (`!maskinlage`, `!korvyActive` …); `isAdminRiktig` räknas bara tillsammans med en negerad maskingrind. För JSX-block gäller villkoret som öppnar blocket (första raden) — ett `if (klarGaller)` djupt inne i en callback grindar bara ett kvitto. Utan grind stannar enheten i kärnan (oklart-planering).
 - **GPS-kod som Martin låst i kärnan (2026-12-31):** Centrera/kompass (`hand`, `kompassTryck`, `centreraSynlig`, `centreraTryck`, `kartBearing`, `aktiveraKompass`), `circlePolygon`, `acquireGpsWithFallback`, `samlaTelefonPosition`, `useKorordningKarta`, avverkat/framsteg/`raknaAvverkat`, `viktigtNycklarText`/`viktigtNu`, `miljoAntal`/`hogstubbarVy`/`evighetstradVy`/`pill*` — och varje enhet vars text använder något av dem — stannar i kärnan (utfall KARNA-beslut) oavsett vad körningen säger.
 - **Spridning:** en enhet utan eget bevis följer sina läsare (läses den bara av enheter som bevisats tillhöra en sida) — markerat `(spridd)`. Enheter som läses av 40 namn eller fler (`bunt`) sprider inte.
 - **Det golden inte kör räknas som gemensamt:** riktig GPS-hårdvara och serieport, Picture-in-Picture, kort som bara visas ibland (larm för ledningar i närheten, besök, instruktioner), allt som kräver data som mocken saknar, och vägar som inte provats. Bristen på bevis flyttar aldrig något — den lämnar kvar det i kärnan.
@@ -37,12 +38,12 @@ Tröskel: minst 2 rader som bara körs i ena gruppen och högst 5 % (minst 1) i 
 
 | utfall | enheter | rader |
 |---|---:|---:|
-| PLANERING | 23 | 373 |
+| PLANERING | 1 | 7 |
 | MASKIN | 9 | 345 |
 | KARNA-bada | 767 | 5784 |
 | KARNA-ej-bevisat | 467 | 3967 |
 | KARNA-beslut | 19 | 173 |
-| OKLART-planering | 78 | 763 |
+| OKLART-planering | 100 | 1129 |
 | OKLART-maskin | 144 | 1055 |
 
 ## Går till PlaneringsVy
@@ -51,29 +52,7 @@ Bevisat av körning (bara planeringslägen kör dem) OCH av den statiska klassni
 
 | rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | grind i koden | kopplad över gränsen |
 |---|---|---|---|---|---|---|
-| 11093–11204 | jsx | jsx | 79 / 0 / 1 | PLAN |  |  |
-| 6999–7070 | beraknat | stopGpsTracking | 0 / 0 / 1 | PLAN |  |  (spridd) |
-| 7073–7118 | beraknat | saveAndShowPopup | 8 / 0 / 24 | PLAN |  | 1 |
-| 9563–9582 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  |
-| 9584–9603 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  |
-| 9691–9704 | jsx | jsx | 8 / 0 / 1 | PLAN |  |  |
-| 10324–10336 | jsx | jsx | 10 / 0 / 1 | PLAN |  |  |
-| 4487–4498 | effekt | useEffect | 5 / 0 / 3 | PLAN |  |  |
-| 3996–4005 | beraknat | hornTaBort | 0 / 0 / 1 | PLAN |  |  (spridd) |
-| 11081–11090 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  |
-| 10805–10812 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  |
-| 2774–2780 | effekt | useEffect | 4 / 0 / 3 | PLAN | testlage |  |
-| 13055–13061 | jsx | jsx | 0 / 0 / 3 | PLAN |  |  |
-| 2677–2681 | beraknat | klarAterstallKamera | 0 / 0 / 1 | PLAN |  |  (spridd) |
-| 10319–10323 | jsx | jsx | 4 / 0 / 1 | PLAN |  |  |
-| 11425–11429 | jsx | jsx | 3 / 0 / 1 | PLAN |  |  |
-| 1242–1242 | state | savedVagColor, setSavedVagColor | 0 / 0 / 1 | PLAN |  |  (spridd) |
-| 1650–1650 | state | drawFarg, setDrawFarg | 0 / 0 / 1 | PLAN |  | 6 |
-| 2666–2666 | ref | klarVyRef | 0 / 0 / 1 | PLAN |  | 3 |
-| 2674–2674 | ref | klarEfterRef | 0 / 0 / 1 | PLAN |  | 1 |
-| 5075–5075 | state | redAterEfterRit, setRedAterEfterRit | 0 / 0 / 1 | PLAN |  | 1 (spridd) |
-| 6800–6800 | beraknat | gpsSparFarg | 0 / 0 / 1 | PLAN |  |  (spridd) |
-| 6801–6801 | beraknat | gpsSparNamn | 0 / 0 / 1 | PLAN |  |  (spridd) |
+| 2774–2780 | effekt | useEffect | 4 / 0 / 3 | PLAN | klarGaller, !klarGaller |  |
 
 ## Går till MaskinVy
 
@@ -82,7 +61,7 @@ Bevisat av körning (bara maskinlägen kör dem) OCH av den statiska klassningen
 | rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | grind i koden | kopplad över gränsen |
 |---|---|---|---|---|---|---|
 | 2332–2481 | effekt | useEffect | 0 / 13 / 113 | MASKIN | enhetMaskinId, maskinlage |  |
-| 11935–12018 | jsx | jsx | 0 / 0 / 0 | MASKIN | webSerialStott, serialGpsAktiv, enhetMaskinId |  |
+| 11935–12018 | jsx | jsx | 0 / 0 / 0 | MASKIN | webSerialStott |  |
 | 5194–5246 | effekt | useGpsEffekt | 0 / 16 / 6 | MASKIN | enhetMaskinId, testlageAktivRef |  |
 | 2001–2029 | callback | maskindatorJa | 0 / 0 / 2 | MASKIN | enhetMaskinId, testlageAktivRef | 1 |
 | 9785–9798 | jsx | jsx | 0 / 0 / 1 | MASKIN | korvyActive |  |
@@ -100,29 +79,44 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 | rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | grind i koden | kopplad över gränsen |
 |---|---|---|---|---|---|---|
 | 6803–6997 | beraknat | startGpsTracking | 53 / 0 / 112 | BLANDAD |  |  |
+| 11093–11204 | jsx | jsx | 79 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 10542–10649 | jsx | jsx | 0 / 0 / 1 | BAS |  |  |
+| 6999–7070 | beraknat | stopGpsTracking | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
 | 9885–9936 | jsx | jsx | 38 / 0 / 1 | BLANDAD |  |  |
+| 7073–7118 | beraknat | saveAndShowPopup | 8 / 0 / 24 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 14165–14209 | jsx | jsx | 12 / 0 / 28 | BAS |  |  |
 | 2286–2320 | effekt | useEffect | 4 / 0 / 4 | BLANDAD | enhetMaskinId, maskinlage |  |
 | 10393–10423 | jsx | jsx | 0 / 0 / 3 | BLANDAD |  |  |
 | 10822–10849 | jsx | jsx | 0 / 0 / 1 | BAS |  |  |
 | 9358–9384 | jsx | jsx | 4 / 0 / 18 | MASKIN | korvyActive |  |
 | 9277–9301 | jsx | jsx | 0 / 0 / 1 | MASKIN | korvyActive |  |
+| 9563–9582 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
+| 9584–9603 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 9605–9621 | jsx | jsx | 0 / 0 / 1 | BAS |  |  |
 | 10656–10672 | jsx | jsx | 14 / 0 / 1 | MASKIN |  |  |
 | 2605–2620 | beraknat | centreraPaObjekt | 2 / 0 / 14 | BAS-neutral |  |  |
 | 7160–7173 | beraknat | toggleGpsPause | 0 / 0 / 1 | BAS-neutral |  |  (spridd) |
 | 8094–8107 | effekt | useEffect | 9 / 0 / 5 | BAS |  |  |
+| 9691–9704 | jsx | jsx | 8 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
+| 10324–10336 | jsx | jsx | 10 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
+| 4487–4498 | effekt | useEffect | 5 / 0 / 3 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 4522–4533 | callback | korOmVagdata | 9 / 0 / 2 | BAS-neutral |  |  |
 | 1399–1409 | callback | vaxlaVidaDel | 0 / 0 / 2 | BAS-neutral |  |  |
+| 3996–4005 | beraknat | hornTaBort | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
+| 11081–11090 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 8072–8079 | effekt | useEffect | 4 / 0 / 4 | BAS |  |  |
+| 10805–10812 | jsx | jsx | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 2033–2039 | callback | maskindatorAnnat | 0 / 0 / 2 | BAS-neutral |  |  (spridd) |
 | 6107–6113 | annat | annat | 2 / 0 / 1 | BAS |  |  |
+| 13055–13061 | jsx | jsx | 0 / 0 / 3 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 8790–8795 | jsx | jsx | 0 / 0 / 1 | MASKIN | korvyActive |  |
+| 2677–2681 | beraknat | klarAterstallKamera | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
 | 8021–8025 | beraknat | oppnaBasvagSteg | 4 / 0 / 1 | BAS-neutral |  |  |
 | 8026–8030 | beraknat | startaBasvagRita | 0 / 0 / 1 | BAS-neutral |  |  |
 | 8031–8035 | beraknat | startaBasvagSpara | 4 / 0 / 1 | BAS-neutral |  |  |
+| 10319–10323 | jsx | jsx | 4 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 11420–11424 | jsx | jsx | 3 / 0 / 1 | BLANDAD |  |  |
+| 11425–11429 | jsx | jsx | 3 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 7825–7828 | memo | massaGallringsMaskiner | 0 / 0 / 3 | MASKIN |  |  (spridd) |
 | 398–400 | beraknat | simuleradForare | 0 / 0 / 3 | BAS |  |  (spridd) |
 | 4910–4912 | beraknat | getIconBorder | 0 / 0 / 3 | MASKIN |  |  |
@@ -135,6 +129,7 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 | 405–405 | beraknat | visarSomForare | 0 / 0 / 1 | MASKIN |  |  (spridd) |
 | 508–508 | state | vagSpokeAktiv, setVagSpokeAktiv | 0 / 0 / 1 | BAS-neutral |  |  (spridd) |
 | 1224–1224 | state | stickvagWarningShown, setStickvagWarningShown | 0 / 0 / 1 | BAS |  |  (spridd) |
+| 1242–1242 | state | savedVagColor, setSavedVagColor | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
 | 1257–1257 | state | framhavdMarkering, setFramhavdMarkering | 0 / 0 / 1 | BAS-neutral |  |  |
 | 1259–1259 | state | framhavdTyp, setFramhavdTyp | 0 / 0 / 1 | BAS-neutral |  |  |
 | 1261–1261 | ref | omNavRef | 0 / 0 / 1 | BAS-neutral |  |  |
@@ -143,6 +138,7 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 | 1268–1268 | state | vidaDirektiv, setVidaDirektiv | 0 / 0 / 1 | MASKIN |  |  (spridd) |
 | 1270–1270 | state | vidaStruket, setVidaStruket | 0 / 0 / 1 | MASKIN |  |  |
 | 1273–1273 | memo | vidaGiltig | 0 / 0 / 1 | MASKIN |  |  |
+| 1650–1650 | state | drawFarg, setDrawFarg | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 1653–1653 | state | basvagVal, setBasvagVal | 0 / 0 / 1 | BAS-neutral |  |  |
 | 1757–1757 | state | measurePath, setMeasurePath | 0 / 0 / 1 | BAS-neutral |  |  (spridd) |
 | 1758–1758 | state | isMeasuring, setIsMeasuring | 0 / 0 / 1 | BAS-neutral |  |  (spridd) |
@@ -153,12 +149,15 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 | 2225–2225 | ref | lastAcceptedGpsRef | 0 / 0 / 1 | BAS |  |  (spridd) |
 | 2597–2597 | beraknat | objektKartCenter | 0 / 0 / 1 | BAS |  |  |
 | 2661–2661 | hook | klarHook | 0 / 0 / 1 | PLAN-med-maskinläsare | testlage |  |
+| 2666–2666 | ref | klarVyRef | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
+| 2674–2674 | ref | klarEfterRef | 0 / 0 / 1 | PLAN |  |  ingen planeringsgrind i enhetens egen text |
 | 2752–2752 | memo | riskLista | 0 / 0 / 1 | PLAN-med-maskinläsare |  |  |
 | 2753–2753 | beraknat | riskGodkand | 0 / 0 / 1 | PLAN-med-maskinläsare |  |  |
 | 2757–2757 | beraknat | forarRiskNu | 0 / 0 / 1 | PLAN-med-maskinläsare |  |  |
 | 2771–2771 | beraknat | klarSkickad | 0 / 0 / 1 | BAS |  |  (spridd) |
 | 2772–2772 | beraknat | klarChip | 0 / 0 / 1 | PLAN-med-maskinläsare |  |  (spridd) |
 | 2893–2893 | hook | korspTj | 0 / 0 / 1 | MASKIN-med-planerarläsare |  |  (spridd) |
+| 5075–5075 | state | redAterEfterRit, setRedAterEfterRit | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
 | 5112–5112 | beraknat | vagSpoke | 0 / 0 / 1 | BAS-neutral |  |  |
 | 5113–5113 | memo | vagSpokeFarg | 0 / 0 / 1 | BAS-neutral |  |  |
 | 5522–5522 | beraknat | korspTjEff | 0 / 0 / 1 | MASKIN | korvyActive |  (spridd) |
@@ -167,6 +166,8 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 | 6036–6036 | hook | usePlanSparLager | 0 / 0 / 1 | MASKIN |  |  |
 | 6065–6065 | hook | useKorvyLagerSynlighet | 0 / 0 / 1 | MASKIN |  |  |
 | 6074–6074 | hook | useKorvyEtiketter | 0 / 0 / 1 | MASKIN |  |  |
+| 6800–6800 | beraknat | gpsSparFarg | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
+| 6801–6801 | beraknat | gpsSparNamn | 0 / 0 / 1 | PLAN |  |  (spridd) ingen planeringsgrind i enhetens egen text |
 | 7455–7455 | beraknat | drawOffset | 0 / 0 / 1 | BAS-neutral |  |  (spridd) |
 | 7829–7829 | beraknat | massaAktiv | 0 / 0 / 1 | MASKIN | instruktionerAktiv, skotarKorvy |  (spridd) |
 | 7830–7830 | hook | massaLangd | 0 / 0 / 1 | MASKIN |  |  (spridd) |
@@ -331,13 +332,13 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 
 | rader i sidan | typ | namn | rader P / M / båda | klassa.mjs | grind i koden | kopplad över gränsen |
 |---|---|---|---|---|---|---|
-| 8863–8960 | jsx | jsx | 7 / 0 / 68 | MASKIN | korvyActive, skotarLassAktiv, skotarKorvy |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
+| 8863–8960 | jsx | jsx | 7 / 0 / 68 | MASKIN | korvyActive |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 2170–2189 | callback | acquireGpsWithFallback | 0 / 9 / 11 | MASKIN | testlageAktivRef |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 4270–4289 | beraknat | aktiveraKompass | 12 / 0 / 1 | PLAN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 5484–5494 | beraknat | circlePolygon | 0 / 10 / 1 | MASKIN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 7949–7953 | beraknat | samlaTelefonPosition | 4 / 0 / 1 | MASKIN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 2194–2197 | callback | aktiveraPlats | 0 / 0 / 2 | MASKIN |  |  (spridd) GPS-kod: stannar i kärnan (beslut 2026-12-31) |
-| 10877–10879 | jsx | jsx | 0 / 0 / 2 | BLANDAD | korvyActive |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
+| 10877–10879 | jsx | jsx | 0 / 0 / 2 | BLANDAD |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 3118–3118 | hook | avverkat, framsteg, framstegIndataRef, raknaAvverkat | 0 / 0 / 1 | MASKIN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 5187–5187 | hook | useKorordningKarta | 0 / 0 / 1 | MASKIN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
 | 5524–5524 | beraknat | kartBearing | 0 / 0 / 1 | MASKIN |  |  GPS-kod: stannar i kärnan (beslut 2026-12-31) |
@@ -361,15 +362,15 @@ Hela listan finns i tabellfilen (`--tsv`).
 | typ | PLANERING | MASKIN | KARNA-bada | KARNA-ej-bevisat | KARNA-beslut | OKLART-planering | OKLART-maskin |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | anrop | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
-| state | 3 | 0 | 243 | 46 | 0 | 11 | 28 |
-| effekt | 2 | 3 | 93 | 64 | 0 | 3 | 10 |
+| state | 0 | 0 | 243 | 46 | 0 | 14 | 28 |
+| effekt | 1 | 3 | 93 | 64 | 0 | 4 | 10 |
 | hook | 0 | 2 | 47 | 9 | 3 | 9 | 15 |
-| ref | 2 | 0 | 142 | 28 | 0 | 6 | 36 |
-| beraknat | 6 | 0 | 159 | 53 | 9 | 28 | 25 |
+| ref | 0 | 0 | 142 | 28 | 0 | 8 | 36 |
+| beraknat | 0 | 0 | 159 | 53 | 9 | 34 | 25 |
 | callback | 0 | 1 | 14 | 12 | 2 | 3 | 19 |
 | annat | 0 | 0 | 5 | 23 | 0 | 1 | 2 |
 | memo | 0 | 0 | 25 | 4 | 2 | 5 | 4 |
-| jsx | 10 | 3 | 39 | 227 | 3 | 12 | 5 |
+| jsx | 0 | 3 | 39 | 227 | 3 | 22 | 5 |
 
 ## Körning × statisk klass
 
@@ -384,13 +385,9 @@ Raderna är körningsbevis (P/M/K/N = planering/maskin/båda/inget), kolumnerna 
 
 ## Importer som bara en sida behöver (bundlekandidater)
 
-Bara PlaneringsVy-enheter använder (5):
+Bara PlaneringsVy-enheter använder (0):
 
-- `../../components/planering/KlarMedTrakten`
-- `../../components/planering/LinjeRedList`
-- `@/components/planering/YtaSparLista`
-- `@/lib/brandriskVy`
-- `@/lib/gpsSparYta`
+- (inga)
 
 Bara MaskinVy-enheter använder (6):
 

@@ -168,12 +168,32 @@ const GRIND_FORMER = [
   new RegExp(`\\b(?:aktiv|active|enabled)\\s*:[^,\\n}]*\\b(${GRINDER})\\b`, 'g'),
 ];
 const grindIText = (t) => { const f = new Set(); for (const re of GRIND_FORMER) { re.lastIndex = 0; let m; while ((m = re.exec(t))) f.add(m[1]); } return [...f]; };
+// (1b) Samma regel åt andra hållet (Martin 2026-12-31): PlaneringsVy kräver en PLANERINGSGRIND i enhetens egen text (för JSX-block: i villkoret som öppnar blocket, första raden) — en villkorsform med
+//      klarGaller · objektListaVal · anvandObjektLista* · visaForarlista, eller en NEGERAD maskingrind (!maskinlage, !korvyActive, !maskinSomParam …).
+//      isAdminRiktig räknas bara tillsammans med en negerad maskingrind ("isAdminRiktig utanför maskinläge"). Utan grind stannar enheten i kärnan.
+const PLAN_GRINDER = '(?:klarGaller|objektListaVal|anvandObjektLista|anvandObjektListaUtanObjekt|visaForarlista)';
+const NEG_MASKIN = '(?:maskinlage|korvyActive|korvyActiveRef|maskinSomParam|serialGpsAktiv|testlage|testlageAktivRef)';
+const PLAN_FORMER = [
+  new RegExp(`\\b(?:if|while)\\s*\\([^)\\n]*\\b(${PLAN_GRINDER})\\b`, 'g'),
+  new RegExp(`\\b(${PLAN_GRINDER})\\s*(?:&&|\\?|\\|\\|)`, 'g'),
+  new RegExp(`(?:&&|\\|\\|)\\s*!?\\s*\\b(${PLAN_GRINDER})\\b`, 'g'),
+  new RegExp(`!\\s*\\b(${PLAN_GRINDER})\\b`, 'g'),
+  new RegExp(`\\b(?:aktiv|active|enabled)\\s*:[^,\\n}]*\\b(${PLAN_GRINDER})\\b`, 'g'),
+  new RegExp(`!\\s*\\(?\\s*\\b(${NEG_MASKIN})\\b`, 'g'),
+];
+const planGrindIText = (t) => {
+  const f = new Set(); for (const re of PLAN_FORMER) { re.lastIndex = 0; let m; while ((m = re.exec(t))) f.add(m[1] === 'testlage' || m[1] === 'testlageAktivRef' ? '!' + m[1] : (re.source.startsWith('!') ? '!' + m[1] : m[1])); }
+  if (/\bisAdminRiktig\b/.test(t) && [...f].some((x) => x.startsWith('!'))) f.add('isAdminRiktig');
+  return [...f];
+};
 // (2) GPS-kod som Martin uttryckligen låst i kärnan (förare på telefon kör PlaneringsVy MED GPS): stannar oavsett vad mätningen säger.
 const KARNA_BESLUT = new Set(['hand', 'kompassTryck', 'centreraSynlig', 'centreraTryck', 'kartBearing', 'aktiveraKompass', 'circlePolygon', 'acquireGpsWithFallback', 'samlaTelefonPosition',
   'useKorordningKarta', 'avverkat', 'framsteg', 'raknaAvverkat', 'viktigtNycklarText', 'viktigtNu', 'miljoAntal', 'hogstubbarVy', 'evighetstradVy']);
 const BESLUT_I_TEXT = /\b(kompassTryck|centreraSynlig|centreraTryck|kartBearing|aktiveraKompass|circlePolygon|acquireGpsWithFallback|samlaTelefonPosition|useKorordningKarta|raknaAvverkat|viktigtNycklarText|viktigtNu|miljoAntal|hogstubbarVy|evighetstradVy|pill(?:Hogstubbar|Evighetstrad)\w*)\b|\bhand\.(?:roterad|bearing)\b/;
 // beslutad kod = enheten HETER något i listan, eller dess egen text använder något i listan (ett JSX-block som ritar kompassen är GPS-kod, också om det ligger i ett körvyblock)
 const arBeslut = (u) => [...(u.namn || []), u.hook].filter(Boolean).some((n) => KARNA_BESLUT.has(n) || /^pill[A-Z]/.test(n)) || BESLUT_I_TEXT.test(enhetsText(u));
+// Ett JSX-block grindas av villkoret som öppnar blocket (första raden) — ett `if (klarGaller)` djupt inne i en callback grindar bara ett kvitto, inte blocket.
+const grindText = (u) => (u.typ === 'jsx' ? enhetsText(u).split('\n')[0] : enhetsText(u));
 const enhetsText = (u) => kalla.slice(u.start - 1, u.slutrad).join('\n');
 
 // ── statisk kontroll ─────────────────────────────────────────────────────
@@ -190,8 +210,12 @@ for (const u of enheter) {
   // regel 2: GPS-kod som Martin låst i kärnan (gäller både om mätningen säger maskin och planering)
   if (arBeslut(u) && (utfall === 'MASKIN' || utfall === 'PLANERING' || utfall === 'OKLART-maskin' || utfall === 'OKLART-planering')) { u.not = ((u.not ? u.not + '; ' : '') + 'GPS-kod: stannar i kärnan (beslut 2026-12-31)'); utfall = 'KARNA-beslut'; }
   // regel 1: MaskinVy kräver grind i koden
-  u.grind = grindIText(enhetsText(u));
+  u.grind = grindIText(grindText(u));
   if (utfall === 'MASKIN' && !u.grind.length) { u.not = ((u.not ? u.not + '; ' : '') + (u.typ === 'hook' ? 'hook: grinden (om någon) ligger i hook-filen, inte i sidan — kontrolleras i 4N-3c' : 'inte grindad av maskinläget i koden')); utfall = 'OKLART-maskin'; }
+  // regel 1b: PlaneringsVy kräver planeringsgrind i koden
+  u.planGrind = planGrindIText(grindText(u));
+  if (utfall === 'PLANERING' && !u.planGrind.length) { u.not = ((u.not ? u.not + '; ' : '') + 'ingen planeringsgrind i enhetens egen text'); utfall = 'OKLART-planering'; }
+  if (utfall === 'PLANERING') u.grind = u.planGrind;
   u.run = run; u.utfall = utfall;
 }
 
@@ -282,6 +306,7 @@ if (mdUt) {
     '- **Grupper:** planering = `/planering` utan maskin (mus, touch, förare) — både UTAN geolocation och MED riktig geolocation (läget `planeringgps`: förare på telefon och planerare ute på trakten, scenariot `gpsverktyg`: GPS längs vägen, Centrera, Spåra med GPS, Placera vid maskinen, larmplatsens GPS-position). Maskin = `/maskin?som=` (skotare och skördare) och enhetsläge med riktig geolocation (skördare, skotare). Läget "Vilken maskin?" räknas som bevis för båda. **Första versionen mätte planering utan geolocation, så allt GPS-drivet såg maskin-only ut; den ersätts av den här.**',
     '- **En enhet** = en toppnivåsats i `PlannerPage` (samma indelning som `klassa.mjs`). Hamnar i PlaneringsVy/MaskinVy bara om körningen visar att just den gruppen kör den OCH den statiska klassningen håller med. Allt annat stannar i kärnan.',
     '- **MaskinVy kräver en grind i koden (regel 2026-12-31):** en enhet går bara till MaskinVy om dess EGEN text grindar den på maskinläget i villkorsform (`if (… maskinlage …)`, `korvyActive &&`, `!testlage`, `aktiv: … instruktionerAktiv` m.fl.) — att körningen inte körde den i planering räcker inte, och att ett namn bara nämns (t.ex. som argument) är ingen grind. Hookanrop vars grind ligger inne i hook-filen räknas som oklara tills 4N-3c läser filen. Spridda enheter utan eget bevis stannar.',
+    '- **PlaneringsVy kräver en planeringsgrind i koden (regel 2026-12-31, samma som för MaskinVy):** en enhet går bara till PlaneringsVy om dess egen text har en villkorsform med `klarGaller`, `objektListaVal`, `anvandObjektLista*`, `visaForarlista` eller en negerad maskingrind (`!maskinlage`, `!korvyActive` …); `isAdminRiktig` räknas bara tillsammans med en negerad maskingrind. För JSX-block gäller villkoret som öppnar blocket (första raden) — ett `if (klarGaller)` djupt inne i en callback grindar bara ett kvitto. Utan grind stannar enheten i kärnan (oklart-planering).',
     '- **GPS-kod som Martin låst i kärnan (2026-12-31):** Centrera/kompass (`hand`, `kompassTryck`, `centreraSynlig`, `centreraTryck`, `kartBearing`, `aktiveraKompass`), `circlePolygon`, `acquireGpsWithFallback`, `samlaTelefonPosition`, `useKorordningKarta`, avverkat/framsteg/`raknaAvverkat`, `viktigtNycklarText`/`viktigtNu`, `miljoAntal`/`hogstubbarVy`/`evighetstradVy`/`pill*` — och varje enhet vars text använder något av dem — stannar i kärnan (utfall KARNA-beslut) oavsett vad körningen säger.',
     '- **Spridning:** en enhet utan eget bevis följer sina läsare (läses den bara av enheter som bevisats tillhöra en sida) — markerat `(spridd)`. Enheter som läses av 40 namn eller fler (`bunt`) sprider inte.',
     '- **Det golden inte kör räknas som gemensamt:** riktig GPS-hårdvara och serieport, Picture-in-Picture, kort som bara visas ibland (larm för ledningar i närheten, besök, instruktioner), allt som kräver data som mocken saknar, och vägar som inte provats. Bristen på bevis flyttar aldrig något — den lämnar kvar det i kärnan.',
