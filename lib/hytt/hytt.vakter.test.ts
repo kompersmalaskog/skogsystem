@@ -1,6 +1,7 @@
 /**
  * Källvakter för notiserna i hytten: kopplingarna som inga beteendetester ser. Ändrar någon dem tyst ska det synas här.
  */
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -8,7 +9,7 @@ import * as path from 'path';
 const las = (f: string) => fs.readFileSync(path.resolve(__dirname, '../..', f), 'utf8');
 /** Källtext utan kommentarer — vakterna ska titta på koden, inte på förklaringarna. */
 const kod = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + MASKIN_VY_KALLA;
 const notiser = las('lib/hytt/notiser.ts');
 const visa = las('lib/hytt/notisVisa.ts');
 const sw = las('public/sw.js');

@@ -2,13 +2,14 @@
 // Positionen bor i lib/gpsLive (`gps`); allt som beror på den prenumererar (useGpsEffekt / useGpsAvledd / hooks som får `gps`). En ny rad som läser positionen
 // DIREKT i sidans render-kropp ger en ögonblicksbild som blir gammal — eller, värre, någon lägger positionen i useState igen och varje fix (~1 Hz) startar om 21 000 rader.
 // Det som FALLER här ska göras om till en prenumeration, inte läggas till i listan nedan utan att man vet varför.
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 import { KARTBAS_KALLA } from '@/lib/testStod/kartBasKalla';
 
-const sida = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + KARTBAS_KALLA;
+const sida = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + KARTBAS_KALLA + '\n' + MASKIN_VY_KALLA;
 const rader = sida.split('\n');
 
 describe('planeringssidan: en GPS-fix renderar inte om sidan', () => {

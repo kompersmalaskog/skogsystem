@@ -4,6 +4,7 @@
  * (appStart/maskinFraga/maskindatorStart/senasteObjekt), renderingstester (AppStartVakt, StartSkarmar) och en körning av den
  * riktiga sidan i riktig MapLibre.
  */
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import { KORVY_START_KALLA } from './testStod/korvyStartKalla';
@@ -12,7 +13,7 @@ import path from 'path';
 
 const las = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 // Maskinläge, testläge och enhetens roll (steg 4N-2 del 2) bor i useMaskinLage; källvakterna som söker deras rader läser sidan + hooken.
-const page = las('app/planering/page.tsx') + '\n' + MASKIN_LAGE_KALLA;
+const page = las('app/planering/page.tsx') + '\n' + MASKIN_LAGE_KALLA + '\n' + MASKIN_VY_KALLA;
 // Startsekvensen (steg 4A) bor i useKorvyStart; källvakterna som söker dess rader läser sidan + hooken.
 const pageOchStart = page + '\n' + KORVY_START_KALLA;
 const lada = las('components/maskin/MaskinLada.tsx');   // steg 3D: lådans JSX bor här

@@ -1,9 +1,10 @@
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 // Källkodsvakter för kopplingen mellan planeringssidan och den löpande avstämningen (page.tsx är 23 000 rader och går inte att montera i vitest).
 // Beteendet är bevisat i objektAvstamning.test.ts / objektKandidater.test.ts och i testselens scen-a4 — de här vakterna larmar om kopplingen bryts.
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + MASKIN_VY_KALLA;
 const start = readFileSync(new URL('./maskindatorStart.ts', import.meta.url), 'utf8');
 
 describe('avstämningen är LÖPANDE — inte en engångsutvärdering', () => {
@@ -13,7 +14,7 @@ describe('avstämningen är LÖPANDE — inte en engångsutvärdering', () => {
     expect(start).not.toMatch(/export function avstamningsAtgard/);
   });
   it('effekten anropar stegaAvstamning på varje fix med det ÖPPNA objektet och kandidaterna', () => {
-    expect(page).toContain("import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'");
+    expect(page).toContain("import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE } from '../objektAvstamning'");
     expect(page).toMatch(/const r = stegaAvstamning\(\{\s*minne: avstamningsMinneRef\.current, nu: Date\.now\(\), pos: \{ lat: pos\.lat, lng: pos\.lon \},\s*oppetObjektId: valtObjekt\.id, maskinId: enhetMaskinId, kandidater: maskindatorObjektRef\.current,/);
   });
   it('sidan skickar sessionens "redan frågat" till beslutet — ett avböjt kort ("Annat objekt") får inte glömmas, och fylls av maskindatorAnnat', () => {
@@ -35,7 +36,7 @@ describe('avstämningen är LÖPANDE — inte en engångsutvärdering', () => {
 
 describe('kandidaterna: ett fel, ett tomt svar eller ett hängande anrop räknas aldrig som "laddat"', () => {
   it('laddas via startaKandidatLaddning (tidsgräns + omförsök), inte via en engångs-async med .catch(() => [])', () => {
-    expect(page).toContain("import { hamtaKandidatSvar, startaKandidatLaddning } from '../../lib/objektKandidater'");
+    expect(page).toContain("import { hamtaKandidatSvar, startaKandidatLaddning } from '../objektKandidater'");
     expect(page).toContain('hamta: () => hamtaKandidatSvar(supabase),');
     expect(page).not.toMatch(/kandidaterP[\s\S]{0,900}\.catch\(\(\) => \[\]\)/);
   });
