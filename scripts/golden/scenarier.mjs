@@ -624,6 +624,124 @@ export const SCENARIER = {
     await R.lugn(h, 600);
     await steg('kort-slut');
   },
+  /**
+   * 4N-3a (mätning): kör PLANERARENS gränssnitt så att täckningen (GOLDEN_TACKNING) får se det — objektlistan, ⓘ-kortets alla rader och undervyer, Klar med trakten?,
+   * Rita & mät-verktygen och trakt-kortets Justera gräns / Redigera hörn. Ingår INTE i ORDNING (körs bara uttryckligen, för mätningen); ger inga jämförelsebilder
+   * (bara ett par steg) — poängen är vilka rader i appen som körs. Varje åtgärd är bästa möjliga och kastar aldrig: samma scenario körs i maskinlägena, där knapparna
+   * saknas, och då händer inget (det är just det som mäts). Kör helst med mocken startad med MOCK_OBJEKT_STATUS=planerad (då finns Klar med trakten?).
+   */
+  async planera(h, steg) {
+    const klick = (sel) => h.page.evaluate((q) => { const e = document.querySelector(q); if (e) { e.click(); return true; } return false; }, sel).catch(() => false);
+    const klickText = (t, inom = 'body') => h.page.evaluate(([txt, rot]) => {
+      const r = document.querySelector(rot) || document.body;
+      const el = [...r.querySelectorAll('button,[role="button"],a')].find((e) => e.offsetParent !== null && (e.innerText || '').trim().split('\n')[0].trim() === txt);
+      if (el) { el.click(); return true; } return false;
+    }, [t, inom]).catch(() => false);
+    const vanta = (ms) => R.sov(R.T(ms));
+    const ids = (re) => h.page.evaluate((src) => { const r = new RegExp(src); return [...new Set([...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')))].filter((x) => r.test(x)); }, re.source).catch(() => []);
+    const omladda = async () => { await h.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await R.vantaKarta(h).catch(() => {}); await hanteraOversikt(h, { ms: 8000, lugnMs: 2000 }).catch(() => {}); await vanta(1500); };
+    let nr = 0;
+    const tryck = async (f) => { const n = ++nr; const t0 = Date.now(); try { await f(); } catch (e) { process.stderr.write(`   planera: åtgärd ${n} föll: ${String(e.message || e).split('\n')[0].slice(0, 120)}\n`); } process.stderr.write(`   planera: åtgärd ${n} klar efter ${Math.round((Date.now() - t0) / 1000)} s\n`); };
+    const oppnaInfo = async () => { await tryck(() => stangAlltSnabb(h)); await klick('[data-testid="objektinfo-knapp"]'); await vanta(1800); };
+
+    // 1. objektlistan
+    await tryck(async () => {
+      await klick('[data-testid="objekt-pill"]'); await vanta(2200);
+      await tryck(() => stangAlltSnabb(h));
+      await klick('[data-testid="objekt-pill"]'); await vanta(1800);
+      await klickText('Avslutade'); await vanta(1200);
+      await klick('[data-testid="objekt-lista-stang"]'); await vanta(1000);
+    });
+    await steg('lista');
+
+    // 2. ⓘ-kortets rader och deras undervyer: varje rad öppnas, de knappar som syns i undervyn trycks (utom de som öppnar andra fönster), sedan tillbaka
+    const RADER = ['kort-mer', 'kort-pa-trakten', 'kort-vad-betyder-kartan', 'kort-cert', 'kort-vagdata', 'kort-markagare', 'kort-skotarlank-rad', 'kort-planerare-risker-rad', 'kort-larm'];
+    for (const rad of RADER) {
+      await tryck(async () => {
+        await oppnaInfo();
+        if (!(await klick(`[data-testid="${rad}"]`))) return;
+        await vanta(1800);
+        const under = await ids(/^(om-typ|om-post|mer-|kort-besok-(sms|lank|logg)|skotarlank-(av-pa|lage)|klar-|risker-|larm-)/);
+        for (const id of under.slice(0, 5)) {
+          if (/-(sida|visa|kopiera)$/.test(id)) continue;
+          await klick(`[data-testid="${id}"]`); await vanta(1100);
+          await klick('[data-testid="info-tillbaka"]'); await vanta(700);
+          if (!(await R.finns(h, '[data-testid="objekt-info"]'))) await klick('[data-testid="objektinfo-knapp"]');
+          await vanta(500);
+          await klick(`[data-testid="${rad}"]`); await vanta(1200);
+        }
+      });
+    }
+    await steg('info-rader');
+
+    // 3. Klar med trakten?: raden, Gå igenom, och de svar/steg som erbjuds
+    await tryck(async () => {
+      await omladda(); await oppnaInfo();
+      if (!(await klick('[data-testid="kort-klar-rad"]'))) return;
+      await vanta(1800);
+      await klickText('Gå igenom'); await vanta(1500);
+      for (let i = 0; i < 12; i++) {
+        let tryckt = false;
+        for (const t of ['Ja', 'Hoppa över', 'Nästa', 'Placera på kartan', 'Rita basväg', 'Bekräfta', 'Stämmer', 'Klar']) { if (await klickText(t)) { tryckt = true; await vanta(1100); break; } }
+        if (!tryckt) break;
+      }
+      await klick('[data-testid="info-tillbaka"]'); await vanta(700);
+    });
+    await steg('klar-trakten');
+
+    // 4. Rita & mät: varje ruta, några tryck på kartan, och stäng listan/läget
+    const oppnaRita = async () => {
+      await tryck(() => stangAlltSnabb(h));
+      await tryckTills(h, 'button[aria-label="Öppna meny"]', ['[data-testid="plus-alla-panel"]', '[data-testid="plus-panel-docka"]', 'text="Alla"']);
+      await R.lugn(h, 700);
+      if (!(await R.finns(h, '[data-testid="plus-ark-flik-rita"]'))) { await vantaNagon(h, ['text="Alla"', '[data-testid="plus-ark-flik-rita"]']); if (await R.finns(h, 'text="Alla"')) { await R.tryckText(h, 'Alla').catch(() => {}); await R.lugn(h, 700); } }
+      await R.tryckSel(h, '[data-testid="plus-ark-flik-rita"]', { timeout: R.T(6000) }).catch(() => {});
+      await R.lugn(h, 600);
+    };
+    const mitt = () => h.page.evaluate(() => { const c = window.__gm().getCenter(); return [c.lng, c.lat]; });
+    for (const rutan of ['plus-rita-linje', 'plus-rita-yta', 'plus-rita-omrade', 'plus-rita-pilar', 'plus-rita-stickvagar', 'plus-rita-redigera', 'plus-rita-korordning', 'plus-rita-strackan', 'plus-rita-matyta']) {
+      await tryck(async () => {
+        await oppnaRita();
+        const fore = new Set(await ids(/./));
+        await h.page.evaluate((q) => { const e = document.querySelector(`[data-testid="${q}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.click(); } }, rutan);
+        await vanta(1500);
+        const nya = (await ids(/./)).filter((x) => !fore.has(x));
+        // en typlista (linje, yta, pilar): tryck första alternativet som dyker upp
+        const val = nya.find((x) => /(linje|yta|zon|pil|typ|basvag|stickvag)/i.test(x) && !/list$|stang|avbryt|kasta/.test(x));
+        if (val) { await klick(`[data-testid="${val}"]`); await vanta(1200); }
+        await klick('[data-testid="basvag-steg-rita-starta"]'); await vanta(800);
+        const [lng, lat] = await mitt();
+        for (const [dx, dy] of [[0.0004, 0.0002], [0.0009, -0.0001], [0.0012, 0.0004]]) { await R.tryckPaKarta(h, lng + dx, lat + dy).catch(() => {}); await vanta(700); }
+        for (const q of ['[data-testid$="-klar"]', '[data-testid$="-avbryt"]', '[data-testid$="-kasta"]', '[data-testid="figur-angra"]']) { await klick(q); await vanta(500); }
+      });
+    }
+    await tryck(() => stangAlltSnabb(h));
+    await steg('rita');
+
+    // 5. trakt-kortet: Justera gräns och Redigera hörn
+    await tryck(async () => {
+      await omladda();
+      const pkt = await h.page.evaluate(() => {
+        const feats = window.__gm().getStyle().sources['trakt-geo-source']?.data?.features || [];
+        const inne = (ring, x, y) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+        for (const ft of feats) {
+          if (ft.properties?._lager !== 'L_TRAKTDEL') continue;
+          const g = ft.geometry; const ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null; if (!ring) continue;
+          const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
+          const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+          for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) { const x = x0 + ((x1 - x0) * a) / 20, y = y0 + ((y1 - y0) * b) / 20; if (inne(ring, x, y)) return [x, y]; }
+        }
+        return null;
+      });
+      if (!pkt) return;
+      await h.page.evaluate(([a, b]) => window.__gm().jumpTo({ center: [a, b], zoom: 16.4 }), pkt); await R.lugn(h, 1400);
+      await R.tryckPaKarta(h, pkt[0], pkt[1]); await vantaNagon(h, ['[data-testid="trakt-kort"]', '[data-testid="kartkort-stang"]'], 6000); await vanta(1200);
+      for (const t of ['Justera gräns', 'Redigera hörn', 'Ångra', 'Avbryt', 'Klar', 'Spara', 'Beräkna volym']) { if (await klickText(t)) await vanta(1400); }
+    });
+    await tryck(() => stangAlltSnabb(h));
+    await steg('trakt-kort');
+  },
+
   /** ⓘ-kortets propvägg (steg 4M): kortet, Mer, Klar med trakten? och tillbaka — samma vägar i planeringen och maskinläget (Hela trakten och Om trakten täcks av kortlista). */
   async info4m(h, steg) {
     const oppnaInfo = async () => { await stangAllt(h); await tryckTills(h, '[data-testid="objektinfo-knapp"]', '[data-testid="objekt-info"]'); await friskPosition(h); await R.lugn(h, 1200); };
