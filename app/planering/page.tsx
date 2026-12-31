@@ -15,7 +15,6 @@ import { type HyttsparRefs } from '@/lib/hyttsparSpara'
 import { larmpunkterUr, POS_FARSK_MS, type Larmpunkt } from '@/lib/larmpunkter'
 import { fragaOm, punktNyckel as larmPunktNyckel } from '@/lib/larmKontroll'
 import { useLarmKontroll } from '@/lib/hooks/useLarmKontroll'
-import { useGpsSaknasLang } from '@/lib/hooks/useGpsSaknasLang'
 import { avslutaObjekt } from '@/lib/avslutaObjekt'
 import ObjektValjare from './ObjektValjare'
 import { renderPlaneringObjektInfo } from '@/components/planering/PlaneringObjektInfo'
@@ -73,7 +72,6 @@ import { tmaAttSkriva, tmaBaslinjeFran, tmaVagKolumner, tmaVardenFranRader, type
 import { useKorvyLarm } from '../../lib/hooks/useKorvyLarm'
 import { useInstruktioner } from '../../lib/hooks/useInstruktioner'
 import { instruktionBlockerad, larmHallerPlatsen, riskKortLedigt, vaderKortLedigt } from '../../lib/instruktioner/ordning'
-import { useVaderHytt } from '../../lib/hooks/useVaderHytt'
 import { type Puls } from '../../lib/larm/pulsKarta'
 import { ytaGeo, YTA_MAX_ZOOM } from '../../lib/ytaFlyg'
 import { useFallning } from '../../lib/hooks/useFallning'
@@ -125,7 +123,7 @@ import { byggTopologi, justeraDelar, ringar as topRingar, unikaHorn, unikaKanter
 import { kopplaHornRedigering } from '../../lib/hornRedigering'
 import { valjKlickKategori, kategoriForLager, bastaKategoriFeatures, ALLA_KLICK_LAGER, type KlickKategori } from '../../lib/klickPrioritet'
 import { vinnandeKategoriNara, narmasteTraff, ragangToleransM, stapelOrdning, stapelRang } from '../../lib/klickNara'
-import { skaVisaInstallera, erStandalone } from '../../lib/installPrompt'
+import { erStandalone } from '../../lib/installPrompt'
 import { valjKorvyHeading } from '../../lib/korvyHeading'
 import { TOM_KURS, kartRiktning, stegaKurs, type KursLage } from '../../lib/korvyKurs'
 import { kompletteraNamn } from '../../lib/medarbetarNamn'
@@ -148,11 +146,10 @@ import { useKorvyLarmKarta } from '../../lib/hooks/useKorvyLarmKarta'
 import { useKorvyIkonerOchWhitelist, useKorvySkyddDefer, usePlanSparLager, useKorvyLagerSynlighet, useKorvyEtiketter } from '../../lib/hooks/useKorvyKartlager'
 import { useRitMatLage } from '../../lib/hooks/useRitMatLage'
 import { useMarkeringHantering, useSymbolPlacering } from '../../lib/hooks/useMarkeringHantering'
-import { dampadOpacitet, kanDampas } from '../../lib/korvyKlar'
+import { dampadOpacitet } from '../../lib/korvyKlar'
 import { tillampaTextRadie, aterstallTextRadie, textCirkelNyckel } from '../../lib/korvyText'
-import { valjObjektForPosition, objektTraffPunkt, objektHuvudtyp, traktgransRingar, arTilldelad, type ObjektForVal } from '../../lib/objektPlats'
-import { tolkaSparadPosition, MASKINPOS_NYCKEL, sparObjektGiltigt, valjPosObjekt, valjTilldelatObjekt, valjFlygPos } from '../../lib/maskinPosition'
-import { hamtaSenasteSparStart, taForladdadSparStart, forladdaTraktGeo } from '../../lib/maskinPositionDb'
+import { objektHuvudtyp, traktgransRingar, arTilldelad } from '../../lib/objektPlats'
+import { tolkaSparadPosition, MASKINPOS_NYCKEL } from '../../lib/maskinPosition'
 import { markeraStart } from '../../lib/maskinstartMatning'
 import { installeraKameraLogg } from '../../lib/kameraLogg'
 import { TRAKT_FYLL_OPACITET } from '../../lib/kartTona'
@@ -181,7 +178,7 @@ import { certTyper } from '../../lib/certKrav'
 import { byggEgenkontroll, type Roll as EkRoll } from '../../lib/vidaEgenkontroll'
 import { useEgenkontrollVida } from '../../lib/hooks/useEgenkontrollVida'
 import { egenkontrollRad } from '../../components/planering/EgenkontrollVida'
-import { arCertifierat, miljoKrav, raknaMiljo, kravStatus, planMiljoRader, arAlltidPrick, PRICK_NAMN, PRICK_DIAMETER_PX, PRICK_KANT_FARG } from '../../lib/miljokrav'
+import { arCertifierat, miljoKrav, raknaMiljo, kravStatus, planMiljoRader, arAlltidPrick, PRICK_DIAMETER_PX, PRICK_KANT_FARG } from '../../lib/miljokrav'
 import { omradeVid, pillRaknare, type Omrade, type MiljoMarkering } from '../../lib/omradeFramsteg'
 import { useProduktionSiffror } from '@/lib/hooks/useProduktionSiffror'
 import { hamtaPlusRad, sparaPlusRad, tomtPlusRad, noteraAnvandning, type PlusPost, type PlusRadState } from '../../lib/plusRad'
@@ -198,13 +195,12 @@ import { ritaEtikett, etikettBildId, ETIKETT_PIXELRATIO } from '../../lib/figurE
 import { FARG, FONT, DELFARG, TYP, RADIE, AVSTAND, IKON, TRAFFYTA, KNAPP, VIKT, underTopbar } from '../../lib/design/tokens'
 import GlasStil from '../../components/design/GlasStil'
 import { useGlasLage } from '../../lib/glasLage'
-import { avgorMaskindatorStart, rollAvMaskintyp, implicitJa, visaForarlista } from '../../lib/maskindatorStart'
+import { visaForarlista } from '../../lib/maskindatorStart'
 import { useKorvyLage } from '@/lib/hooks/useKorvyLage'
-import { stegaAvstamning, NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'
-import { hamtaKandidatSvar, startaKandidatLaddning } from '../../lib/objektKandidater'
+import { NYTT_AVSTAMNINGSMINNE, type AvstamningsMinne } from '../../lib/objektAvstamning'
 import { FRAGA_HOPPAD_NYCKEL, MENY_VALD_NYCKEL } from '../../lib/appStart'
 import { valbaraMaskiner, startHinder, type RegisterStatus } from '../../lib/maskinFraga'
-import { hamtaSenasteObjekt, sattSenasteObjekt, rensaSenasteObjekt } from '../../lib/senasteObjekt'
+import { sattSenasteObjekt, rensaSenasteObjekt } from '../../lib/senasteObjekt'
 import { startCoverSynlig, startOverlaySynlig, startRadText } from '../../lib/maskinstart'
 import { maskinSomFelText } from '../../lib/maskinSom'
 import { StartSvartSkarm, MaskinSomFelSkarm, MaskinFelSkarm } from '../../components/maskin/StartSkarmar'
@@ -242,14 +238,13 @@ import type { VagLinje } from '../../lib/skotarLass/spar'
 import type { Lass } from '../../lib/skotarLass/typer'
 import { lasLassServer } from '../../lib/skotarLass/lasServer'
 import { kalUtPunkt, nastaTestAvlagg } from '../../lib/skotarLass/testStall'
-import { MorgonKortVy } from '../../components/planering/skotar/VaderMorgon'
 import { type HyttsparCtx } from '../../lib/hyttsparNyckel'
 import { skapaJobb, narmasteVirkesobjekt, ytaKontextIds, avstandText as startaJobbAvstandText } from '../../lib/startaJobb'
 import { lasBesked } from '../../lib/startaJobbOverlamning'
 import IngetObjektKort, { type IngetObjektVal } from '../../components/planering/IngetObjektKort'
 import MenyRubrik from '../../components/planering/MenyRubrik'
-import { startaGpsKalla, hamtaEnGpsFix, senasteGiltigaGpsFix, sattFastGpsPosition, valjSerialPort, sattBaudValOchStartaOm, formateraFordrojning, harWebSerial, serialGpsVald, glomSerialGps, FIX_MAX_ALDER_MS, type GpsKallaHandle, type GpsFix, senasteTelefonFixar } from '../../lib/gpsKalla'
-import { BAUDRATER, hamtaBaudVal, hamtaHittadBaud, effektivBaud, type BaudVal } from '../../lib/gpsBaud'
+import { startaGpsKalla, hamtaEnGpsFix, valjSerialPort, sattBaudValOchStartaOm, formateraFordrojning, harWebSerial, serialGpsVald, glomSerialGps, FIX_MAX_ALDER_MS, type GpsKallaHandle, type GpsFix, senasteTelefonFixar } from '../../lib/gpsKalla'
+import { hamtaBaudVal, hamtaHittadBaud, type BaudVal } from '../../lib/gpsBaud'
 import { wmsLayerGroups, wmsLayers } from '@/lib/mapLayers'
 import { lagerMaxZoom } from '@/lib/lagerRutor'
 import { fartPa } from '@/lib/fart/fartMatare'
@@ -355,6 +350,9 @@ import { hamtaPlaneringsObjekt } from '../../lib/karta/objektHamta'
 import { useTraktGeometri } from '../../lib/hooks/useTraktGeometri'
 import { useProduktionshogar } from '../../lib/hooks/useProduktionshogar'
 import { useLinjeSynk, useBasvagNumrering, useZonGransSynk, useMarkorSynk, usePilSynk, useTradKorUppSynk } from '../../lib/hooks/useKartSynk'
+import { useMaskindatorJa, useMaskindatorStart, useMaskindatorAvstamning, useIngetObjektFraga, useMaskinVader, useMaskinGpsLang } from '../../lib/hooks/useMaskinVy'
+import { SkotarMorgonKort, PrickKort, GpsKallaKort } from '../../components/maskin/MaskinVyDelar'
+import { usePlaneringsKvarSpar } from '../../lib/hooks/usePlaneringsVy'
 
 export default function PlannerPage() {
   rakna('react');   // H8-mätningen (lib/fart/matt): hur många gånger sidan (körvyn) renderas per minut. No-op tills minikartans fönster öppnats.
@@ -1996,37 +1994,8 @@ export default function PlannerPage() {
     });
   }, [berakVolymKvar]);
 
-  // "Ja" på bekräftelsekortet (eller implicit ja vid >200 m): tilldela maskinen, status pågående,
-  // durabel logg-rad (förman-visning i följd-PR), stäng kortet. Körvyn är redan öppen och loggar.
-  const maskindatorJa = useCallback(async () => {
-    const kort = maskindatorKort;
-    if (!kort || maskindatorSparar || !enhetMaskinId) return;
-    setMaskindatorSparar(true);
-    const col = kort.roll === 'skordare' ? 'skordare_maskin_id' : 'skotare_maskin_id';
-    const nowIso = new Date().toISOString();
-    try {
-      if (!testlageAktivRef.current) {   // TESTLÄGE: simulera starten, skriv INGET i DB
-        const { error } = await supabase.from('objekt')
-          .update({ [col]: enhetMaskinId, status: 'pagaende', pagaende_startad_timestamp: nowIso })
-          .eq('id', kort.objektId);
-        if (error) { visaBesked('Kunde inte starta: ' + error.message); return; }
-        // Durabel notis-logg (best-effort — får ALDRIG stoppa starten). Förman-visningen byggs i följd-PR.
-        try {
-          const tid = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-          await supabase.from('maskin_logg').insert({ maskin_id: enhetMaskinId, datum: lokaltDatumStockholm(Date.now()), atgard: `Började på ${kort.namn} ${tid}` });
-        } catch { /* notis-loggen är icke-kritisk */ }
-      }
-      setValtObjekt((prev: any) => (prev && prev.id === kort.objektId ? { ...prev, [col]: enhetMaskinId, status: 'pagaende', pagaende_startad_timestamp: nowIso } : prev));
-      if (!testlageAktivRef.current) sattSenasteObjekt(enhetMaskinId, kort.objektId);   // föraren bekräftade → startobjekt nästa gång
-      // håll ref:en i synk så 200 m-kollen inte triggar igen
-      const idx = maskindatorObjektRef.current.findIndex((o) => o.id === kort.objektId);
-      if (idx >= 0) maskindatorObjektRef.current[idx] = { ...maskindatorObjektRef.current[idx], [col]: enhetMaskinId, status: 'pagaende' };
-      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-      setMaskindatorKort(null);
-    } finally {
-      setMaskindatorSparar(false);
-    }
-  }, [maskindatorKort, maskindatorSparar, enhetMaskinId]);
+  // "Ja" på bekräftelsekortet → useMaskindatorJa (lib/hooks/useMaskinVy)
+  const maskindatorJa = useMaskindatorJa({ enhetMaskinId, maskindatorKort, maskindatorObjektRef, maskindatorSparar, setMaskindatorKort, setMaskindatorSparar, setValtObjekt, testlageAktivRef, visaBesked });
 
   // "Annat objekt": logga att vi frågat (så kortet inte plöjer upp igen denna session), stäng körvyn,
   // gå till listan. Nästa app-start frågar igen (persistent skydd = tilldelning, inte detta).
@@ -2319,166 +2288,8 @@ export default function PlannerPage() {
     return () => { cancelled = true; };
   }, [isForare, effectiveMedarbetare?.id, valtObjekt, maskinlage, enhetMaskinId, maskinFragaSynlig, planeringsObjektAktiv, planeringsStartKlar]);
 
-  // === Maskindator-start (sektion A) ===
-  // Maskinläge (serial-GPS eller admin "öppna som maskin") öppnar rätt objekt utan tryck. Ett skott per app-laddning.
-  // STARTPOSITION = maskinens SENAST KÄNDA position — vi väntar INTE på en GPS-fix (en testdator hemma får aldrig en
-  // inne i ett objekt; en maskindator som just startat får den först efter en stund). Ordning:
-  //   1. färsk riktig fix som redan finns i hubben (bara riktig maskindator)
-  //   2. maskinPos i localStorage (bara riktig maskindator)
-  //   3. maskinens senaste hyttspår-punkt ur DB (roll + objekt; i testfliken ENDA källan — datorns GPS används aldrig)
-  // Hyttspåret bär sitt objekt: sista punkten ligger ofta strax UTANFÖR traktgränsen och objektet kan vara avslutat, så
-  // objektet väljs ur spåret, inte med träff-i-polygon. Övriga positioner väljs mot planerade/pågående objekts traktgräns.
-  // En riktig fix som kommer efteråt stäms av EN gång mot valet (effekten "löpande position", A4).
-  useEffect(() => {
-    if (maskindatorStartGjordRef.current) return;
-    if (!maskinlage || !enhetMaskinId) return;        // maskinläge: serial-GPS eller admin "öppna som maskin"
-    if (valtObjekt) return;                           // ett objekt är redan valt (explicit) → rör inte
-    if (dimMaskiner.length === 0) return;             // vänta tills maskinregistret laddats (roll/klarar_typ)
-    maskindatorStartGjordRef.current = true;
-    autoValjGjordRef.current = true;                  // maskindator-starten äger valet → tysta förar-auto-select
-    // INGEN `cancelled`-flagga: ref:en ovan äger "en gång per laddning", och effektens deps (valtObjekt, dimMaskiner …)
-    // ändras mitt i arbetet — en cleanup-flagga skulle tyst döda start-flödet utan att något kunde starta om det.
-    (async () => {
-      const dm = dimMaskiner.find((m) => m.maskin_id === enhetMaskinId);
-      const enhetRoll = rollAvMaskintyp(dm?.maskin_typ);
-      const klararTyp = dm?.klarar_typ ?? null;
-      const arTestflik = testlageAktivRef.current;    // /maskin?som=: datorns GPS och lokala maskinPos används ALDRIG
-
-      // Förarens senast valda objekt (enhetens minne, lib/senasteObjekt) — kontrolleras mot DB: finns det och är det inte
-      // avslutat? Avslutat/borttaget → glöms. Läsfel → minnet lämnas orört och starten faller tillbaka på dagens val.
-      // Testfliken (en annan maskins identitet) läser aldrig datorns minne. Startas direkt, parallellt med allt annat.
-      const senasteP: Promise<any | null> = (async () => {
-        if (arTestflik) return null;
-        const id = hamtaSenasteObjekt(enhetMaskinId);
-        if (!id) return null;
-        try {
-          const { data, error } = await supabase.from('objekt').select('*').eq('id', id).maybeSingle();
-          if (error) return null;
-          if (!data || (data as any).status === 'avslutat') { rensaSenasteObjekt({ maskinId: enhetMaskinId, objektId: id }); return null; }
-          return data;
-        } catch { return null; }
-      })();
-
-      // Kandidater (planerad/pågående + traktgräns) för positionsval, tilldelat-fallback och avstämningen. Startas direkt
-      // och parallellt med allt annat — när spåret bär objektet ligger de INTE på kritiska vägen.
-      // Starten väntar bara på FÖRSTA försöket (lyckat eller inte); laddaren fortsätter därefter tills det lyckas och laddar om var 5:e minut.
-      // Ett fel, ett tomt geometri-svar (utgången session → RLS ger tomt UTAN fel) eller ett hängande anrop räknas aldrig som 'laddat'
-      // (Oskar, Rottne 2026-10-07: det gjorde att avstämningen utvärderades mot tomma kandidater och aldrig mer).
-      if (kandidatStoppRef.current) kandidatStoppRef.current();
-      const kandidaterP: Promise<(ObjektForVal & any)[]> = new Promise((klart) => {
-        let forsta = true;
-        kandidatStoppRef.current = startaKandidatLaddning({
-          hamta: () => hamtaKandidatSvar(supabase),
-          vid: (r) => {
-            if (r.ok) { maskindatorObjektRef.current = r.kandidater; setMaskindatorGeoKlar(true); }
-            else console.warn('[maskindator-start] kandidatladdning misslyckades (' + r.orsak + ') — försöker igen');
-            if (forsta) { forsta = false; klart(r.ok ? r.kandidater : []); }
-          },
-        });
-      });
-
-      // --- Startposition ---
-      let pos: { lat: number; lon: number } | null = null;
-      let kalla: 'fix' | 'lokal' | 'hyttspar' | null = null;
-      let sparObjektId: string | null = null;
-      let sparObjekt: any | null = null;
-      let startKurs: number | null = null;      // körriktning ur spårets sista rörelse (kartan ska stå med den uppåt)
-      const liveFix = arTestflik ? null : senasteGiltigaGpsFix();
-      if (liveFix) { pos = { lat: liveFix.lat as number, lon: liveFix.lng as number }; kalla = 'fix'; }
-      if (!pos && !arTestflik) {
-        try { const p = tolkaSparadPosition(localStorage.getItem(MASKINPOS_NYCKEL(enhetMaskinId))); if (p) { pos = p; kalla = 'lokal'; } } catch { /* */ }
-      }
-      if (!pos) {
-        try {
-          // Förladdad av /maskin-sidan (parallellt med inloggning/maskinregister) om den hann; annars egen hämtning. Båda
-          // förladdar spårets trakt-geometri så fort objektet är känt.
-          const spar = await (taForladdadSparStart(enhetMaskinId) ?? hamtaSenasteSparStart(supabase, enhetMaskinId, (objektId) => { forladdaTraktGeo(supabase, objektId); }));
-          if (spar) { pos = { lat: spar.start.lat, lon: spar.start.lon }; kalla = 'hyttspar'; startKurs = spar.start.kurs; sparObjektId = spar.start.objektId; sparObjekt = spar.objekt; }
-        } catch (e) { console.warn('[maskindator-start] hyttspårs-position misslyckades:', e); }
-      }
-      if (!pos && !arTestflik) {
-        // Ingen känd position alls (ny maskindator) → vänta på en riktig fix, 30 s (sektion A4).
-        let fix: GpsFix | null = null;
-        try { fix = await hamtaEnGpsFix(30000); } catch { fix = null; }
-        if (fix && fix.giltig && fix.lat != null && fix.lng != null) { pos = { lat: fix.lat, lon: fix.lng }; kalla = 'fix'; }
-      }
-      // Testfliken: maskinens position ut i den delade GPS-kedjan (prick, körvy, kamera ser EN källa). Aldrig riktig maskin —
-      // där hade en gammal position loggats som nya hyttspår-punkter.
-      if (arTestflik && pos && kalla === 'hyttspar') sattFastGpsPosition(pos.lat, pos.lon, startKurs);
-      // Riktig maskin: körriktningen ur spåret ger kartan "körriktning upp" redan vid start (ingen live-kurs finns stillastående).
-      const kurs0 = startKurs;
-      if (!arTestflik && kalla === 'hyttspar' && kurs0 != null) { if (gps.kurs() == null) gps.satt({ kurs: kurs0 }); }
-
-      // --- Objektval (rena delar i lib/maskinPosition, testade mot riktig prod-fixtur) ---
-      // Spårets objekt styr när det är giltigt: i testfliken även avslutat (visa vad maskinen senast gjorde), på en riktig
-      // maskin aldrig avslutat. Annars träff-i-traktgräns bland planerade/pågående; ingen fråga på en gammal position.
-      // Startobjektet: har föraren valt ett objekt (och det finns kvar) startar vi där. Då behövs positionsvalet bara om en
-      // RIKTIG fix kan säga emot (maskinen står inne i ett annat objekt) — en gammal position (lokal/hyttspår) kan inte det.
-      const senasteRad = await senasteP;
-      const behovPosVal = !senasteRad || kalla === 'fix';
-      let posObjektId: string | null = null;
-      let posTilldelad = false;
-      let kandidater: (ObjektForVal & any)[] | null = null;
-      if (behovPosVal && sparObjektGiltigt({ kalla, sparObjektId, sparObjekt, arTestflik })) {
-        posObjektId = sparObjektId;
-        posTilldelad = true;            // spåret loggades av maskinen på objektet → hör hit
-      } else if (behovPosVal && pos && kalla) {
-        kandidater = await kandidaterP;
-        ({ posObjektId, posTilldelad } = valjPosObjekt({ pos, kalla, maskinId: enhetMaskinId, klararTyp, kandidater }));
-      }
-      let tilldelatObjektId: string | null = null;
-      if (!posObjektId && !senasteRad) {
-        kandidater = kandidater ?? await kandidaterP;
-        tilldelatObjektId = valjTilldelatObjekt(kandidater, enhetMaskinId);   // A4-fallback
-      }
-      const atgard = avgorMaskindatorStart({
-        enhetRoll,
-        harFix: pos != null,
-        posObjektId,
-        posTilldelad,
-        tilldelatObjektId,
-        redanFragat: posObjektId ? maskindatorFragatRef.current.has(posObjektId) : false,
-        senasteObjektId: senasteRad?.id ?? null,
-        riktigFix: kalla === 'fix',
-      });
-      // HELA objekt-raden (valtObjekt förväntas ha alla kolumner — kandidaternas smala select räcker inte).
-      let objektRad: any = null;
-      if (atgard.typ !== 'lista') {
-        objektRad = (atgard.typ === 'senaste' && senasteRad && senasteRad.id === atgard.objektId)
-          ? senasteRad
-          : (sparObjekt && sparObjekt.id === atgard.objektId)
-            ? sparObjekt
-            : (await supabase.from('objekt').select('*').eq('id', atgard.objektId).maybeSingle()).data ?? null;
-      }
-      // Blev beslutet förarlista (eller finns objektet inte) kommer ingen karta → släpp svart direkt och visa listan.
-      if (atgard.typ === 'lista' || !objektRad) { setStartIngenKarta(true); return; }
-
-      // Flygmål: maskinens position — utom för tilldelat objekt utan riktig fix, där objektet självt (en riktig fix som
-      // kommer under tiden tar över via gps.pos()).
-      const flygPos = valjFlygPos({ atgardTyp: atgard.typ, kalla, pos, objekt: objektRad });
-      if (flygPos) { startPosRef.current = flygPos; setStartPosMs(Date.now()); markeraStart('positionKand'); }
-
-      // Avstämningen mot positionen sköts LÖPANDE av effekten "löpande position" (lib/objektAvstamning) — på varje fix, oavsett hur starten gick.
-      if (atgard.typ === 'korvy') {
-        oppnaKorvyPa(objektRad, atgard.roll);
-        // Maskinen står (riktig fix) i ett objekt den är tilldelad → det är där föraren arbetar nu: kom ihåg det som startobjekt.
-        if (!arTestflik && kalla === 'fix') sattSenasteObjekt(enhetMaskinId, objektRad.id);
-      } else if (atgard.typ === 'senaste') {
-        oppnaKorvyPa(objektRad, atgard.roll);
-      } else if (atgard.typ === 'fraga') {
-        oppnaKorvyPa(objektRad, atgard.roll);
-        maskindatorKmInneRef.current = { km: 0, last: pos ? { lat: pos.lat, lng: pos.lon } : null };
-        visaMaskindatorKort(objektRad, atgard.roll);
-      } else if (atgard.typ === 'tilldelat') {
-        oppnaKorvyPa(objektRad, atgard.roll);
-      }
-      markeraStart('objektValt');
-    })().catch((e) => {
-      // Kastar något mitt i starten ska svart släppas och listan visas — aldrig en sekvens som väntar 30 s på en karta som inte kommer.
-      console.warn('[maskindator-start] avbröts:', e);
-      setStartIngenKarta(true);
-    });
-  }, [maskinlage, enhetMaskinId, valtObjekt, dimMaskiner, oppnaKorvyPa, visaMaskindatorKort]);
+  // === Maskindator-start (sektion A) === → useMaskindatorStart (lib/hooks/useMaskinVy)
+  useMaskindatorStart({ autoValjGjordRef, dimMaskiner, enhetMaskinId, gps, kandidatStoppRef, maskindatorFragatRef, maskindatorKmInneRef, maskindatorObjektRef, maskindatorStartGjordRef, maskinlage, oppnaKorvyPa, setMaskindatorGeoKlar, setStartIngenKarta, setStartPosMs, startPosRef, testlageAktivRef, valtObjekt, visaMaskindatorKort });
 
   // (Tilldelning av förare och "Klar — skicka till förare" är borta ur Mer › Planeraren: Klar med trakten? väljer MASKIN och "Klar för maskin" gör trakten
   // klar att köra. De gamla fälten assigned_*_user_id ligger kvar i databasen orörda; förarens auto-val av tilldelat objekt läser dem fortfarande.)
@@ -2770,14 +2581,8 @@ export default function PlannerPage() {
   // Grönt "Klar" först när trakten ÄR skickad (planerad + klar_skickad_timestamp). Allt ifyllt men inte skickat = "Redo att skicka" (vit).
   const klarSkickad = valtObjekt?.status === 'planerad' && !!valtObjekt?.klar_skickad_timestamp;
   const klarChip = klarGaller && klarDataKlart && (valtObjekt?.status === 'oplanerad' || klarStatus.antalKvar > 0 || klarSkickad) ? kvarChip(klarStatus.antalKvar, klarSkickad) : null;
-  // Antalet sparas som en ögonblicksbild på objektet så objektlistorna kan visa "N kvar" utan att läsa markeringar för varje objekt.
-  useEffect(() => {
-    if (!klarGaller || !klarDataKlart || testlage) return;
-    if (klarFalt.klarKvarAntal === klarStatus.antalKvar) return;
-    const t = setTimeout(() => { void klarHook.spara({ klarKvarAntal: klarStatus.antalKvar }, true); }, 1500);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [klarGaller, klarDataKlart, klarStatus.antalKvar, klarFalt.klarKvarAntal, testlage]);
+  // Antalet kvar sparas som ögonblicksbild på objektet → usePlaneringsKvarSpar (lib/hooks/usePlaneringsVy)
+  usePlaneringsKvarSpar({ klarDataKlart, klarFalt, klarGaller, klarHook, klarStatus, testlage });
   useEffect(() => { if (!traktOversiktOpen) setKlarStartMedVed(false); }, [traktOversiktOpen]);
   // Kortets minne (vy + steg) lever bara medan arket är öppet eller kartan väntar på ett avlägg — en vanlig stängning börjar nästa öppning från början.
   useEffect(() => { if (!traktOversiktOpen && !klarAterAvlagg && !klarAterBasvag && !klarGranskaAvlagg && !klarGranskaLarm) klarVyRef.current = null; }, [traktOversiktOpen, klarAterAvlagg, klarAterBasvag, klarGranskaAvlagg, klarGranskaLarm]);
@@ -5188,78 +4993,11 @@ export default function PlannerPage() {
 
   const { startFasNu, startKameraLasNu, startOverlayAktiv, startMaskinNamn, startM3Kvar, maskinSomTackSvart } = useKorvyStart({ maskinlage, enhetMaskinId, enhetRoll, dimMaskiner, valtObjekt, maskinSomParam, maskinSomBeslut, startSekvensStart, setStartSekvensStart, startSekvensNu, setStartSekvensNu, startKartaRedo, setStartKartaRedo, startIngenKarta, setStartIngenKarta, startPosMs, setStartPosMs, startFlygStart, setStartFlygStart, startDold, setStartDold, startHinderNu, startFasRef, startKameraLasRef, startOversiktSattRef, startFlygGjordRef, startKameraAssertGjordRef, startFixFarskSattRef, startPosRef, oversiktKommerRef, flygVantarSedanRef, mapInstanceRef, mapLibreReady, gps, dotPadFrac, korvyZoomRef, korvyGrundzoomRef, liveKartBearing: () => liveKartBearing(), setGpsFixFarsk, berakVolymKvar });
 
-  // Maskindator-start, löpande position: (a) >200 m körda INNE i kort-objektet = implicit ja;
-  // (b) LÖPANDE avstämning mot RIKTIG fix, på varje fix (lib/objektAvstamning): står maskinen i ett annat objekts traktgräns än det öppna ska det
-  // leda till byte (tilldelat) eller bekräftelsekortet (ej tilldelat) inom ~10 s — oavsett vad enheten minns och hur starten gick.
-  useGpsEffekt(gps, () => {
-    const pos = gps.pos();
-    if (!pos || !enhetMaskinId) return;
-    // (a) 200 m-regeln (bara medan kortet visas)
-    const kort = maskindatorKort;
-    if (kort) {
-      const o = maskindatorObjektRef.current.find((x) => x.id === kort.objektId);
-      if (o && objektTraffPunkt(o, pos.lat, pos.lon)) {
-        const acc = maskindatorKmInneRef.current;
-        if (acc.last) acc.km += haversineM(acc.last.lat, acc.last.lng, pos.lat, pos.lon);
-        acc.last = { lat: pos.lat, lng: pos.lon };
-        if (implicitJa(acc.km)) { maskindatorJa(); }
-      }
-      return;   // medan kortet visas gör vi inte A4-bytet
-    }
-    // (b) LÖPANDE avstämning. Förut EN utvärdering mot första fixen (A4), sedan avstängd: en tom/felande kandidatladdning eller en olycklig första
-    // utvärdering låste maskinen på fel objekt resten av dagen (Oskar, Rottne 2026-10-07: 377 punkter på Älmehult medan maskinen stod i Trestensdal).
-    // Testfliken har aldrig en riktig fix. Kandidaterna måste ha laddats OK (maskindatorGeoKlar) — annars väntar vi, laddaren försöker igen.
-    if (testlageAktivRef.current || !valtObjekt?.id || !maskindatorGeoKlar || avstamningPagarRef.current) return;
-    // Rollen ur MASKINREGISTRET — aldrig ur vilket tilldelningsfält maskinen råkar stå i på objektet (en skotare som felaktigt
-    // ligger i skördarplatsen skulle annars få skördarens körvy och hyttspår), och aldrig en tyst reserv ("skotare").
-    const roll = enhetRollRef.current;
-    if (!roll) return;
-    const r = stegaAvstamning({
-      minne: avstamningsMinneRef.current, nu: Date.now(), pos: { lat: pos.lat, lng: pos.lon },
-      oppetObjektId: valtObjekt.id, maskinId: enhetMaskinId, kandidater: maskindatorObjektRef.current,
-      redanFragat: (id) => maskindatorFragatRef.current.has(id),
-    });
-    avstamningsMinneRef.current = r.minne;
-    if (r.atgard === 'inget' || !r.traff) return;
-    avstamningsMinneRef.current = NYTT_AVSTAMNINGSMINNE;
-    avstamningPagarRef.current = true;
-    const traff = r.traff as any;
-    const atg = r.atgard;
-    void (async () => {
-      try {
-        // Kandidaternas rad har smala kolumner — valtObjekt ska ha HELA raden.
-        const { data: full } = await supabase.from('objekt').select('*').eq('id', traff.id).maybeSingle();
-        const rad = full ?? traff;
-        if (atg === 'fraga') {
-          // Ej tilldelat: bekräftelsekortet (systemet föreslår, föraren godkänner). Körvyn öppnas på objektet maskinen står i.
-          maskindatorKmInneRef.current = { km: 0, last: { lat: pos.lat, lng: pos.lon } };
-          oppnaKorvyPa(rad, roll);
-          visaMaskindatorKort(rad, roll);
-        } else {
-          // Tilldelat maskinen (planerarens instruktion): byt, med notis.
-          oppnaKorvyPa(rad, roll);
-          setMaskindatorBesked(`Bytte till ${traff.namn ?? 'objektet'}`);
-          if (!testlageAktivRef.current) sattSenasteObjekt(enhetMaskinId, traff.id);   // avstämningen sker bara mot en RIKTIG fix
-        }
-      } finally { avstamningPagarRef.current = false; }
-    })();
-  }, [maskindatorKort, enhetMaskinId, valtObjekt, maskindatorJa, oppnaKorvyPa, visaMaskindatorKort, maskindatorGeoKlar]);
+  // Maskindator-start, löpande position (200 m-regeln och avstämningen) → useMaskindatorAvstamning (lib/hooks/useMaskinVy)
+  useMaskindatorAvstamning({ avstamningPagarRef, avstamningsMinneRef, enhetMaskinId, enhetRollRef, gps, maskindatorFragatRef, maskindatorGeoKlar, maskindatorJa, maskindatorKmInneRef, maskindatorKort, maskindatorObjektRef, oppnaKorvyPa, setMaskindatorBesked, testlageAktivRef, valtObjekt, visaMaskindatorKort });
 
-  // "Inget objekt här — Starta jobb?" (se state ovan). Förarlistan visas (startens beslut blev lista), en RIKTIG färsk fix finns och inget kandidatobjekt
-  // träffar den (valjObjektForPosition: traktgräns, eller punkt inom 300 m). Kandidaterna ska ha laddats OK (maskindatorGeoKlar) — ett tomt/felande
-  // svar är inte "inget objekt här". Testfliken (aldrig en riktig fix) och en maskin utan roll i registret frågas aldrig.
-  useGpsEffekt(gps, () => {
-    if (ingetObjektFragatRef.current || ingetObjektKort || valtObjekt || !startIngenKarta) return;
-    if (testlageAktivRef.current || !maskinlage || !enhetMaskinId || !maskindatorGeoKlar || !gpsFixFarsk) return;
-    const pos = gps.pos();
-    const roll = enhetRollRef.current;
-    if (!pos || !roll) return;
-    const traff = valjObjektForPosition({ lat: pos.lat, lng: pos.lon, maskinId: enhetMaskinId, objekt: maskindatorObjektRef.current }).traff;
-    if (traff) return;   // något ligger här → listan visar det som HÄR; ingen fråga
-    ingetObjektFragatRef.current = true;
-    setIngetObjektKort({ lat: pos.lat, lng: pos.lon, roll });
-    setUtanObjektLogg({ roll });   // skyddsnätet: spåret loggas redan nu, med objekt_id NULL, tills någon svarar
-  }, [ingetObjektKort, valtObjekt, startIngenKarta, maskinlage, enhetMaskinId, maskindatorGeoKlar, gpsFixFarsk]);
+  // "Inget objekt här — Starta jobb?" → useIngetObjektFraga (lib/hooks/useMaskinVy)
+  useIngetObjektFraga({ enhetMaskinId, enhetRollRef, gps, gpsFixFarsk, ingetObjektFragatRef, ingetObjektKort, maskindatorGeoKlar, maskindatorObjektRef, maskinlage, setIngetObjektKort, setUtanObjektLogg, startIngenKarta, testlageAktivRef, valtObjekt });
 
   // Ett objekt är valt (ur listan, via kortet, eller automatiskt) → skyddsnätet är klart. Spår som loggats utan objekt kopplas om objektet täcker dem
   // (servern, service-roll; en klient får inte slå ihop/radera spår-rader). Fördröjt så den sista skrivningen av det ofärdiga spåret hinner före.
@@ -7839,8 +7577,8 @@ export default function PlannerPage() {
   const riskKortData = instruktionerAktiv && korvyActive && klarDataKlart && !!valtObjekt?.id && traktGeoHamtadFor === String(valtObjekt.id) && riskLast.lage === 'ok'
     && !!forarRiskNu.risker && allvarliga(forarRiskNu.risker).length > 0 && !forarRiskNu.last ? forarRiskNu : null;
   const riskKortSynligt = riskKortLedigt({ harOlasta: !!riskKortData, larmVisas: !!larm.kort, lossningVisas, besokVisas: besokKortSynligt });
-  // VÄDRET I HYTTEN (Martin 2026-11-19): skördaren, på morgonen, när vädret slagit om sedan maskinen slutade förra arbetsdagen — tills "Sett" eller en kontroll (lib/kalibrering/vaderHytt).
-  const vaderHytt = useVaderHytt({ aktiv: instruktionerAktiv && !skotarKorvy, maskinId: besokMaskinId, torr: !!testlage });
+  // VÄDRET I HYTTEN → useMaskinVader (lib/hooks/useMaskinVy)
+  const vaderHytt = useMaskinVader({ instruktionerAktiv, skotarKorvy, besokMaskinId, testlage });
   const vaderKortSynligt = vaderKortLedigt({ harKort: !!vaderHytt.kort, larmVisas: !!larm.kort, lossningVisas, besokVisas: besokKortSynligt, riskVisas: riskKortSynligt });
   // === BESÖK: 70 m-ring runt maskinen medan ett besök är aktivt (till besökstid + 2 h) ===
   // Egen källa och egna lager (prefixet larm- hör till körvyns whitelist). Ritas för skördare och skotare, i körvy/maskinläge. Rött + streckat: en gräns att hålla utanför, inte en färg som bär ensam.
@@ -7876,8 +7614,8 @@ export default function PlannerPage() {
     blockeradPaminnelse: !!larm.kort || lossningVisas || besokKortSynligt || riskKortSynligt || vaderKortSynligt,   // larm och lossningskort går före påminnelsen: den göms medan något av dem visas och kommer tillbaka efteråt
     torr: !!testlage,
   });
-  // NOTISER I HYTTEN: fara, besök och område som Windows-notis när fönstret inte är framme (synligt OCH valt). Ett tillägg — korten i appen fungerar som förut. Passiv när brytaren är av.
-  const gpsLang = useGpsSaknasLang(instruktionerAktiv && hyttNotiserPa && !testlage);
+  // NOTISER I HYTTEN: GPS saknas länge → useMaskinGpsLang (lib/hooks/useMaskinVy)
+  const gpsLang = useMaskinGpsLang({ instruktionerAktiv, hyttNotiserPa, testlage });
   gpsLangVidFixRef.current = gpsLang.vidFix;
   useHyttNotiser({
     aktiv: instruktionerAktiv && hyttNotiserPa,
@@ -9397,7 +9135,7 @@ export default function PlannerPage() {
              kategori-radien via EN mjuk height-övergång (diskret, ej GPS-bunden skalning → ingen mikroskak).
              Krymper/försvinner vid Sett/passerad. Faror: blink + skärmkant-glöd + tre pip. RÖR EJ skotarkörvyn. === */}
       {/* ═══ SKOTARLÄGE: lassrapportering. Allt nedan finns bara för skotare med vald maskin (skotarLassAktiv) — skördarvyn och planeringen rörs inte. ═══ */}
-      {skotarKorvy && skotarVader.kort && <MorgonKortVy kort={skotarVader.kort} onOk={skotarVader.stangKort} />}
+      <SkotarMorgonKort skotarKorvy={skotarKorvy} skotarVader={skotarVader} />
       <KorvyLass
         skotarLassAktiv={skotarLassAktiv} skotarLass={skotarLass} valtObjekt={valtObjekt} skotarMaskinId={skotarMaskinId ?? null}
         skotarKvarOppet={skotarKvarOppet} skotarFardigOppet={skotarFardigOppet} inst={inst} gps={gps}
@@ -9782,20 +9520,7 @@ export default function PlannerPage() {
         );
       })()}
       {/* PRICK (körvy): tryck → vad det är + Ta bort */}
-      {korvyActive && prickValt && (
-        <KorvyNertillList
-          testid="prick-kort"
-          smal={smalSkarm}
-          text={PRICK_NAMN[prickValt.typ] || 'Markering'}
-          knappar={[
-            ...(dampaPa && kanDampas(prickValt.typ, viktigtNycklar.has(markerNyckel(prickValt.id)))
-              ? [{ etikett: klaraSymboler.has(prickValt.id) ? 'Visa igen' : 'Klar', onClick: () => { vaxlaKlarSymbol(prickValt.id); setPrickValt(null); }, testid: klaraSymboler.has(prickValt.id) ? 'prick-visa-igen' : 'prick-klar' }]
-              : []),
-            { etikett: 'Ta bort', onClick: taBortPrick, destruktiv: true, testid: 'prick-tabort' },
-            AVBRYT_KNAPP(() => setPrickValt(null), 'prick-stang'),
-          ]}
-        />
-      )}
+      <PrickKort dampaPa={dampaPa} klaraSymboler={klaraSymboler} korvyActive={korvyActive} prickValt={prickValt} setPrickValt={setPrickValt} smalSkarm={smalSkarm} taBortPrick={taBortPrick} vaxlaKlarSymbol={vaxlaKlarSymbol} viktigtNycklar={viktigtNycklar} />
       {/* SKÖRDARENS OBJEKT: ett jobb utan Vida-nummer (Starta jobb) som saknar skördardata — databasen föreslår, ett tryck kopplar. Skotarläget och planeringen, aldrig skördarens egen körvy. */}
       <SkordarForslag
         objektId={valtObjekt?.id ?? null}
@@ -11932,90 +11657,7 @@ export default function PlannerPage() {
                   />
                 )}
                 {/* GPS-källa — bara på maskindatorn (Web Serial-stöd). Telefonen använder inbyggd GPS automatiskt. */}
-                {webSerialStott && (
-                  <div id="gps-kalla-kort" style={{ background: '#0a0a0a', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '16px 20px', marginBottom: '16px' }}>
-                    <div style={{ fontSize: '15px', color: '#fff', marginBottom: '4px' }}>GPS-källa</div>
-                    <div style={{ fontSize: '13px', opacity: 0.5, marginBottom: '12px' }}>
-                      {serialGpsAktiv
-                        ? (gpsKallaTyp === 'serial' ? 'Maskindatorns GPS (serieport)' + (gpsFixFarsk ? '' : (gpsFordrojdMs != null ? ` — GPS-data är fördröjd (${formateraFordrojning(gpsFordrojdMs)})` : ' — söker fix…')) : 'Serieport vald (ansluter…)')
-                        : 'Inbyggd GPS. Välj serieport för maskindatorns 4G-GPS.'}
-                    </div>
-                    {portFel && (<div style={{ fontSize: '13px', color: '#ff453a', marginBottom: '10px' }}>{portFel}</div>)}
-                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                      <button type="button" disabled={valjerPort} onClick={valjGpsPort}
-                        style={{ padding: '10px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)', background: valjerPort ? 'rgba(255,255,255,0.06)' : 'rgba(10,132,255,0.15)', color: '#fff', fontSize: '14px', fontWeight: 600, cursor: valjerPort ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                        {valjerPort ? (provarBaud != null ? `Testar ${provarBaud} baud…` : 'Testar port…') : (serialGpsAktiv ? 'Välj om port' : 'Välj GPS-port')}
-                      </button>
-                      {serialGpsAktiv && !valjerPort && (
-                        <button type="button" onClick={kopplaBortGpsPort}
-                          style={{ padding: '10px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          Använd inbyggd GPS
-                        </button>
-                      )}
-                    </div>
-                    {/* Baudrate för serieporten (per enhet). En mottagare som skickar mer än porten hinner (Rottnes Quectel: GGA/RMC + GSV/GSA
-                        för GP/GL/GA/PQ varje sekund) bygger upp en kö → gamla positioner. Högre baudrate hinner med. Auto provar högst först
-                        vid portval och sparar den som fungerade; fast val öppnar alltid med den. Byte startar om källan direkt. */}
-                    <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                      <div style={{ fontSize: '13px', opacity: 0.5, marginBottom: '10px' }}>Baudrate (serieporten):</div>
-                      <select
-                        data-testid="gps-baud"
-                        value={String(gpsBaudVal)}
-                        disabled={valjerPort}
-                        onChange={(e) => bytGpsBaud(e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as BaudVal))}
-                        style={{ width: '100%', padding: '11px 12px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '14px', fontFamily: 'inherit' }}
-                      >
-                        <option value="auto" style={{ color: '#000' }}>Auto — prova vid portval (högst först)</option>
-                        {BAUDRATER.map((b) => (
-                          <option key={b} value={String(b)} style={{ color: '#000' }}>{b}{b === 4800 ? ' (standard)' : ''}</option>
-                        ))}
-                      </select>
-                      <div data-testid="gps-baud-info" style={{ fontSize: '12px', opacity: 0.45, marginTop: '8px' }}>
-                        {gpsBaudVal === 'auto'
-                          ? (gpsBaudHittad != null
-                              ? `Auto: ${gpsBaudHittad} baud hittades vid portvalet. Välj om port för att prova igen.`
-                              : 'Auto: provas när du väljer port. Tills dess används 4800 baud.')
-                          : `Fast: porten öppnas med ${gpsBaudVal} baud (nu ${effektivBaud()}). Släpar GPS-datat efter — prova ett högre värde.`}
-                      </div>
-                    </div>
-                    {/* Enhet→maskin: vilken maskin ÄR den här datorn? Märker hyttspåret och (steg 2b)
-                        driver maskindator-starten. webSerialStott-gated → bara maskindatorn. */}
-                    <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                      <div style={{ fontSize: '13px', opacity: 0.5, marginBottom: '10px' }}>Den här datorn kör maskin:</div>
-                      <select
-                        value={enhetMaskinId ?? ''}
-                        onChange={(e) => valjEnhetMaskin(e.target.value || null)}
-                        style={{ width: '100%', padding: '11px 12px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '14px', fontFamily: 'inherit' }}
-                      >
-                        <option value="" style={{ color: '#000' }}>Ingen vald</option>
-                        {dimMaskiner
-                          .filter((m) => maskinAktiv(m, new Date().toISOString().slice(0, 10)))
-                          .slice()
-                          .sort((a, b) => maskinModell(a).localeCompare(maskinModell(b), 'sv'))
-                          .map((m) => (
-                            <option key={m.maskin_id} value={m.maskin_id} style={{ color: '#000' }}>
-                              {maskinModell(m)}{m.maskin_typ === 'Harvester' ? ' · skördare' : m.maskin_typ === 'Forwarder' ? ' · skotare' : ''}
-                            </option>
-                          ))}
-                      </select>
-                      <div style={{ fontSize: '12px', opacity: 0.45, marginTop: '8px' }}>
-                        {enhetMaskinId ? 'Hyttspåret märks med den här maskinen.' : 'Utan val märks skotarspår utan maskin (som förut).'}
-                      </div>
-                    </div>
-                    {/* Installera appen på skrivbordet (Chrome/Edge). Visas bara när webbläsaren
-                        erbjuder installation (beforeinstallprompt fångad) och appen inte redan
-                        körs installerad. Kortet är webSerialStott-gated → bara maskindatorn. */}
-                    {skaVisaInstallera(installPromptFangad, arStandalone) && (
-                      <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                        <div style={{ fontSize: '13px', opacity: 0.5, marginBottom: '10px' }}>Kör appen som eget fönster på maskindatorn.</div>
-                        <button type="button" onClick={installeraApp}
-                          style={{ padding: '10px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(10,132,255,0.15)', color: '#fff', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          Installera på skrivbordet
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
+                <GpsKallaKort arStandalone={arStandalone} bytGpsBaud={bytGpsBaud} dimMaskiner={dimMaskiner} enhetMaskinId={enhetMaskinId} gpsBaudHittad={gpsBaudHittad} gpsBaudVal={gpsBaudVal} gpsFixFarsk={gpsFixFarsk} gpsFordrojdMs={gpsFordrojdMs} gpsKallaTyp={gpsKallaTyp} installPromptFangad={installPromptFangad} installeraApp={installeraApp} kopplaBortGpsPort={kopplaBortGpsPort} portFel={portFel} provarBaud={provarBaud} serialGpsAktiv={serialGpsAktiv} valjEnhetMaskin={valjEnhetMaskin} valjGpsPort={valjGpsPort} valjerPort={valjerPort} webSerialStott={webSerialStott} />
                 {/* Notiser i hytten (Windows-notis när appen inte är framme) — bara maskindatorn, som GPS-källa-kortet. */}
                 {webSerialStott && <HyttNotiserKort />}
                 {/* Lägen */}
