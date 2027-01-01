@@ -19,6 +19,7 @@
 // Ingenting normaliseras bort: det som skiljer syns.
 import fs from 'node:fs';
 import path from 'node:path';
+import { klassaDirekt } from './paritetRegel.mjs';
 
 const a = process.argv.slice(2);
 const katalog = a[0];
@@ -88,7 +89,8 @@ for (const [na, nb] of par) {
     console.log(`  ${namn}: ${x.rader.size} skillnader i alla ${x.par} par ${JSON.stringify(grupp)}${x.brus.size ? ` · ${x.brus.size} rader fanns bara i något par (brus, räknas inte)` : ''}`);
   }
   if (f.rader && e.rader) {
-    const ny = [...e.rader].filter((r) => !f.rader.has(r)).sort(), borta = [...f.rader].filter((r) => !e.rader.has(r)).sort();
+    const { ny, borta, brus } = klassaDirekt(f, e);
+    if (brus.length) console.log(`  · ${brus.length} rader flimrar i något par på minst en sida och räknas inte som skillnad FÖRE↔EFTER (brus): ${brus.join(', ')}`);
     if (ny.length || borta.length) {
       fel++;
       console.log(`  ✗ EFTER skiljer sig från FÖRE i hur lägena skiljer sig åt: ${ny.length} nya, ${borta.length} borta`);
