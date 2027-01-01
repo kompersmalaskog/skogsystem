@@ -1,6 +1,6 @@
 'use client'
 
-// Testläge, maskinläge och enhetens roll (flyttat ordagrant ur app/planering/page.tsx, steg 4N-2 del 2 — bara flytt).
+// Testläge, maskinläge och enhetens roll (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-2 del 2 — bara flytt).
 //  - testlage: "Öppna som maskin" (admin, /maskin?som=) — kör appen som en maskindator med vald maskin, UTAN simulering. Sidan sätter det via startaVisaSomMaskin.
 //  - testlageAktivRef: spärrar ALLA DB-skrivningar medan man visar som maskin (sätts också synkront av startaVisaSomMaskin).
 //  - maskinlage: ENHETEN är en maskindator (serial-GPS) eller admin visar som maskin — styr vyn oavsett inloggad roll.

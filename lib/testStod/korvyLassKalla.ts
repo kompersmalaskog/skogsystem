@@ -1,4 +1,4 @@
-// Skotarlägets lass-UI bor sedan uppdelningen (steg 3C) i components/maskin/KorvyLass.tsx, inte i app/planering/page.tsx.
+// Skotarlägets lass-UI bor sedan uppdelningen (steg 3C) i components/maskin/KorvyLass.tsx, inte i components/planering/PlannerKarna.tsx.
 // Källvakter som tidigare sökte lass-radernas JSX i sidan läser sidan + denna text.
 import fs from 'node:fs';
 import path from 'node:path';

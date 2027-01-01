@@ -38,7 +38,7 @@ const los = (spec, franDir) => {
   return null;
 };
 
-const sida = fs.readFileSync(path.join(ROT, 'app/planering/page.tsx'), 'utf8');
+const sida = fs.readFileSync(path.join(ROT, 'components/planering/PlannerKarna.tsx'), 'utf8');
 const specs = [...sida.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
 const unika = (fil) => {
   const k = innehall.get(fil) || '';

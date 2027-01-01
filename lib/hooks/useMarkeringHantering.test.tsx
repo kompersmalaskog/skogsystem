@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Markeringshantering (steg 4K-1, flyttat ordagrant ur app/planering/page.tsx): ångra/radera med kommentarsfrågan, Ångra-raden "Symbol borttagen",
+// Markeringshantering (steg 4K-1, flyttat ordagrant ur components/planering/PlannerKarna.tsx): ångra/radera med kommentarsfrågan, Ångra-raden "Symbol borttagen",
 // kommentarer utan symbol och placera symbol (dubbeltrycksskyddet, odlingsrösen). Sidan äger tillståndet; testet speglar det med riktiga useState
 // (markers, history, borttagenKvitto) och räknar sättarna för resten.
 import { afterEach, describe, expect, it, vi } from 'vitest';

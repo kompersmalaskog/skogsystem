@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
 import type { BasvagFarg } from '../basvag';
 
 // iOS 13+: DeviceOrientationEvent.requestPermission finns bara i Safari och ingår inte i lib.dom.

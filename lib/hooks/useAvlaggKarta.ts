@@ -1,6 +1,6 @@
 'use client';
 
-// Skotarlägets avläggs-kartlager (flyttat ordagrant ur app/planering/page.tsx, steg 4B — bara flytt).
+// Skotarlägets avläggs-kartlager (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4B — bara flytt).
 // Avläggen på kartan i skotarläget: vita rutor med numret i, vald får en ring (lib/skotarLass/avlaggKarta). De gamla avläggssymbolerna (Vidas punkt och egna
 // markeringar) göms med filter medan skotarläget är aktivt — rutorna tar över som synlig symbol OCH träffyta (56 px). Kortets innehåll är oförändrat.
 // Tre effekter i samma ordning som i sidan: (1) lagren läggs till/tas bort, (2) källans data följer avläggen och valt avlägg, (3) tryck på ett avlägg öppnar kortet.

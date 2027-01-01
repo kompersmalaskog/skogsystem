@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useKartLagerVal (steg 4N-1 del 2, flyttat ordagrant ur app/planering/page.tsx): skyddslagren, Klar-symbolerna, dampaPa/hogarPa och lagervisningen
+// useKartLagerVal (steg 4N-1 del 2, flyttat ordagrant ur components/planering/PlannerKarna.tsx): skyddslagren, Klar-symbolerna, dampaPa/hogarPa och lagervisningen
 // tillsammans, mot en fake-karta. Samma regler som de tre hooksen hade var för sig — här bevisas att de hänger ihop med rätt indata.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

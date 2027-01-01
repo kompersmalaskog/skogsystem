@@ -5,7 +5,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const START = "lib/korvyStart.ts";
 const KORT = "lib/objektKort.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const INFO = "components/planering/PlaneringObjektInfo.tsx";
 const VALJ = "app/planering/ObjektValjare.tsx";
 

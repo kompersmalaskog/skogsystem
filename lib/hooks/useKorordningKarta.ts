@@ -1,5 +1,5 @@
 'use client';
-// Körordningen på kartan (steg 4C, flyttat ordagrant ur app/planering/page.tsx): nu-vägens täckning, källan kor-source (siffror, "m kvar", fasta pilar),
+// Körordningen på kartan (steg 4C, flyttat ordagrant ur components/planering/PlannerKarna.tsx): nu-vägens täckning, källan kor-source (siffror, "m kvar", fasta pilar),
 // klockan som flyttar de glidande pilarna (KorPilAnim) och "vägen blir grå av sig själv" när maskinen kört den.
 // Sidan äger markeringarna, kartan och GPS-butiken och skickar in dem; hooken har ingen egen databas- eller nätåtkomst utöver den sparfunktion sidan ger.
 import { useEffect, useMemo, useRef } from 'react';

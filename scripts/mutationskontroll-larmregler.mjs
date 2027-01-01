@@ -8,7 +8,7 @@ const YTATYP = "lib/vidaYtaTyp.ts";
 const YTASTIL = "lib/ytaStil.ts";
 const GEO = "lib/traktGeometri.ts";
 const OBJ = "lib/larm/objekt.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const GAV = "lib/objekt/filenGav.ts";
 const TECKEN = "lib/teckenforklaring.ts";
 

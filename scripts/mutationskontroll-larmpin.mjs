@@ -3,11 +3,11 @@
 //
 // Känd överlevare (dubbelt skydd, ekvivalent): "bilden skapas även när den finns" — efter canvasen skyddar en andra `!map.hasImage` själva addImage-anropet.
 //
-// Kör:  node scripts/mutationskontroll-larmpin.mjs   (EN tung körning åt gången; rör app/planering/page.tsx — kör aldrig medan en golden-körning pågår)
+// Kör:  node scripts/mutationskontroll-larmpin.mjs   (EN tung körning åt gången; rör components/planering/PlannerKarna.tsx — kör aldrig medan en golden-körning pågår)
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useLarmPin.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useLarmPin.test.tsx", "lib/hooks/larmPin.vakter.test.ts", "lib/lagerOrdning.test.ts"];
 
 const GUARD = "if (skotningDrawingRef.current || omradeRitningRef.current || hornEditActiveRef.current || korvyFigurAktivRef.current || selectedSymbolRef.current || plusRadOppenRef.current) return;";

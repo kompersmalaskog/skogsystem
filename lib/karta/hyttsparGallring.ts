@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
 
 // HYTTSPÅR avsluts-skydd: ett långt glapp utan punkter (skärmlås/bakgrund, t.ex. hemresan) följt av en
 // punkt LÅNGT bort är inte en kontinuerlig del av arbetet. GPS-vakten (#398) släpper ändå in den för att

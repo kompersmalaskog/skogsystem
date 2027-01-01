@@ -1,9 +1,9 @@
-// TRYCK PÅ HÄNSYN — vakter mot app/planering/page.tsx (Martin 2026-11-23). Beteendet prövas i klickPrioritet.hansyn.test.ts och klickHansyn.hytt.test.ts (riktig Chromium);
+// TRYCK PÅ HÄNSYN — vakter mot components/planering/PlannerKarna.tsx (Martin 2026-11-23). Beteendet prövas i klickPrioritet.hansyn.test.ts och klickHansyn.hytt.test.ts (riktig Chromium);
 // här låses INKOPPLINGEN i sidan så att ordningen aldrig mer avgörs av hur lagren råkar ligga.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('klickkoppling i planeringssidan (planeringsvyn och körvyn delar den)', () => {
   it('trakt-lyssnaren väljer ytan på KATEGORI (hänsyn före traktdel) — Vidas ytor saknar areal, så storleken räcker inte', () => {

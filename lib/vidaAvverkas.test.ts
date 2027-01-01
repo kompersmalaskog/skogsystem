@@ -95,7 +95,7 @@ describe('lagring', () => {
 });
 
 describe('kopplingen i planeringsvyn', () => {
-  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA);
+  const sida = (readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA);
   const mig = readFileSync('supabase/migrations/20261029055609_objekt_yta_avverkas.sql', 'utf8');
   it('larmet och fällningscirkeln läser den filtrerade samlingen, aldrig traktGeo direkt', () => {
     const larm = sida.slice(sida.indexOf('const larm = useKorvyLarm({'), sida.indexOf('const fall = useFallning({'));

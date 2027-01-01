@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körvyns kamera och följ (steg 3E-3, flyttat ordagrant ur app/planering/page.tsx): kamerans uppsättning och återställning, nästa-kön, följet per fix (paus, throttle, närhets-zoom),
+// Körvyns kamera och följ (steg 3E-3, flyttat ordagrant ur components/planering/PlannerKarna.tsx): kamerans uppsättning och återställning, nästa-kön, följet per fix (paus, throttle, närhets-zoom),
 // pausen vid drag/nyp/hjul, Centrera (körvy och planering), Spara den här zoomen och "tillbaka till följ" mot en fake-karta och en riktig GPS-butik.
 // Det som golden i Chromium inte når med noggrannhet — varje villkor för vad kameran får göra — provas här.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

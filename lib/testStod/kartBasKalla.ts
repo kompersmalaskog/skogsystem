@@ -1,4 +1,4 @@
-// Källtext för kartbasens hooks (flyttade ur app/planering/page.tsx, steg 4F) så att källvakter som förut läste sidan kan läsa den flyttade koden.
+// Källtext för kartbasens hooks (flyttade ur components/planering/PlannerKarna.tsx, steg 4F) så att källvakter som förut läste sidan kan läsa den flyttade koden.
 import fs from 'node:fs';
 import path from 'node:path';
 

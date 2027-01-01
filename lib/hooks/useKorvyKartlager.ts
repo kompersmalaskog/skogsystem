@@ -1,6 +1,6 @@
 'use client';
 
-// Körvyns kartlager och synlighet (flyttat ordagrant ur app/planering/page.tsx, steg 3E-1 — bara flytt). Effekterna sitter på exakt samma plats i sidans
+// Körvyns kartlager och synlighet (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 3E-1 — bara flytt). Effekterna sitter på exakt samma plats i sidans
 // hook-ordning som förut (varje hook anropas där dess första effekt stod), eftersom flera av dem beror på ordningen: whitelisten före Ritad, skyddsdefern efter
 // Ritad, spårlagrens synlighet före visibility-togglen. Inga nya beroenden — beroendelistorna är de gamla.
 import { useEffect, useRef } from 'react';

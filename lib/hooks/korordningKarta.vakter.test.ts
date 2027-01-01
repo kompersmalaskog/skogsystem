@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { KORORDNING_KARTA_KALLA } from '../testStod/korordningKartaKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 4C — körordningen på kartan ligger i en hook', () => {
   it('sidan anropar hooken med sina refar och sin GPS-butik', () => {

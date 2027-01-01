@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useKartBas (steg 4N-1 del 1, flyttat ordagrant ur app/planering/page.tsx): returnerar det sidan förut deklarerade själv, anropar sina
+// useKartBas (steg 4N-1 del 1, flyttat ordagrant ur components/planering/PlannerKarna.tsx): returnerar det sidan förut deklarerade själv, anropar sina
 // hooks i samma ordning, läser SMHI-brandrisken bara när lagret är på, och kopplar kartinstansen till useKartBasSynk.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

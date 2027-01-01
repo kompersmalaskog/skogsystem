@@ -45,7 +45,7 @@ describe('Flytta mig hit (testläget)', () => {
 });
 
 describe('sidans koppling (källvakt)', () => {
-  const sida = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  const sida = readFileSync(path.resolve(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8').replace(/\r\n/g, '\n');
   it('knappen "Flytta mig hit" finns bara i testbannern (som bara finns i testläget)', () => {
     const banner = sida.slice(sida.indexOf('{testlage && ('), sida.indexOf('/maskin: HELSVART'));
     expect(banner).toContain('data-testid="test-flytta-mig"');
@@ -138,7 +138,7 @@ describe('håll fingret på kartan flyttar testpositionen (testläget)', () => {
 });
 
 describe('håll-fingret i testläget: sidans koppling (källvakt)', () => {
-  const sida = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  const sida = readFileSync(path.resolve(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8').replace(/\r\n/g, '\n');
   it('kopplas bara i testläget', () => {
     expect(sida).toMatch(/if \(!map \|\| !mapLibreReady \|\| !testlage\) return;[\s\S]{0,300}?return kopplaLangtryckFlytt\(map, \(lat, lon\) => \{ if \(langtryckOmradeRef\.current\(\{ lat, lng: lon \}\)\) return; flyttaTestPosition\(lat, lon\); \}\);/);
   });

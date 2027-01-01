@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Pinnar det som flyttades ur app/planering/page.tsx i uppdelningens steg 2A: samma värden, samma beteende som före flytten.
+// Pinnar det som flyttades ur components/planering/PlannerKarna.tsx i uppdelningens steg 2A: samma värden, samma beteende som före flytten.
 // Förväntningarna är hämtade ur koden FÖRE flytten (origin/maskinvyn-egen-sida), inte ur de nya filerna.
 import { describe, expect, it, vi } from 'vitest';
 import { ZONE_LAGER, arZonYta } from './zonLager';

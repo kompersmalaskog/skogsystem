@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Minikartans koppling mot sidan (steg 3E-3, flyttad ordagrant ur app/planering/page.tsx): vilken maskin minikartan gäller, vad som är tillåtet, vilka gränser varningarna ritas mot,
+// Minikartans koppling mot sidan (steg 3E-3, flyttad ordagrant ur components/planering/PlannerKarna.tsx): vilken maskin minikartan gäller, vad som är tillåtet, vilka gränser varningarna ritas mot,
 // vad "Stora kartan" och "maskinen börjar köra" gör, och att kort ritas i det fönster föraren tittar på. useMinikarta själv har egna tester (useMinikarta.test.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

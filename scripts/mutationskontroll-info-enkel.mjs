@@ -16,7 +16,7 @@ const YTARAD = "components/planering/YtaRad.tsx";
 const PAM = "components/planering/YtaPaminnelse.tsx";
 const KORT = "components/planering/InstruktionKort.tsx";
 const INFO = "components/planering/ObjektInfo.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const PULS = "lib/larm/pulsKarta.ts";
 
 const TESTER = [

@@ -113,7 +113,7 @@ describe.skipIf(!CHROMIUM)('Lugnare körvy — riktig Chromium + MapLibre', () =
         const pkt = (lat: number, props: any) => ({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: [15.0, lat] } });
         const NARA = 57.0003, LANGT = 57.0036;   // ca 33 m resp. 400 m norr om maskinen
         const fc = (features: any[]) => ({ type: 'geojson', data: { type: 'FeatureCollection', features } });
-        // Sidans källor och etikettlager (samma id:n och filter som i app/planering/page.tsx).
+        // Sidans källor och etikettlager (samma id:n och filter som i components/planering/PlannerKarna.tsx).
         map.addSource('trakt-etikett-source', fc([pkt(NARA, { _typ: 'hänsynsyta', n: 'nara' }), pkt(LANGT, { _typ: 'hänsynsyta', n: 'langt' })]));
         map.addSource('trakt-raa-source', fc([pkt(LANGT, { _lager: 'L_RAA_POLY_101', n: 'raa-langt' })]));
         map.addSource('zones-etikett-source', fc([pkt(NARA, { zoneType: 'protected', nr: 3, n: 'zon-nara' }), pkt(LANGT, { zoneType: 'protected', nr: 4, n: 'zon-langt' }), { type: 'Feature', properties: { zoneType: 'fornlamning', n: 'kultur-langt' }, geometry: { type: 'Point', coordinates: [15.004, LANGT] } }]));

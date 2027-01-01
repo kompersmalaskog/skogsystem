@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körvyns larm och maskinpil på kartan (steg 3E-2, flyttade ordagrant ur app/planering/page.tsx): fällningscirkeln, larmets ringar, pulsen och maskin-source mot en fake-karta
+// Körvyns larm och maskinpil på kartan (steg 3E-2, flyttade ordagrant ur components/planering/PlannerKarna.tsx): fällningscirkeln, larmets ringar, pulsen och maskin-source mot en fake-karta
 // och en riktig GPS-butik. Det som golden i Chromium inte når utan en riktig larmsituation provas här: varje villkor för vad som skrivs, och att en GPS-fix skriver om cirkeln och pilen.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

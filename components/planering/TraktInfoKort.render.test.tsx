@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Trakt-kortet (steg 4K-2: flyttat ur app/planering/page.tsx): ett kort för Vidas yta/avlägg, eget område eller rågång. Komponenten äger inget tillstånd.
+// Trakt-kortet (steg 4K-2: flyttat ur components/planering/PlannerKarna.tsx): ett kort för Vidas yta/avlägg, eget område eller rågång. Komponenten äger inget tillstånd.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';

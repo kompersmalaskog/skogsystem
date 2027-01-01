@@ -82,7 +82,7 @@ describe('vakter: tyst och utan person', () => {
     expect(rad).not.toMatch(/medarbetare|email|epost|user/i)
   })
   it('planeringen monterar mätaren alltid, och rutan bara med ?fart=1', () => {
-    const sida = fs.readFileSync(path.resolve(__dirname, '../../app/planering/page.tsx'), 'utf8')
+    const sida = fs.readFileSync(path.resolve(__dirname, '../../components/planering/PlannerKarna.tsx'), 'utf8')
     expect(sida).toContain('<FartMatare visa={fartMatarePa}')
     expect(sida).not.toMatch(/fartMatarePa && \(\s*<FartMatare/)
   })

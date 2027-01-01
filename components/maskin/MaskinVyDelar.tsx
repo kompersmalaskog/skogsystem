@@ -1,6 +1,6 @@
 'use client'
 
-// MaskinVy — JSX-delar som bara finns i maskinen (steg 4N-3b/c, bara flytt ur app/planering/page.tsx): skotarens morgonkort, körvyns prick-kort och GPS-källa-kortet i Inställningar.
+// MaskinVy — JSX-delar som bara finns i maskinen (steg 4N-3b/c, bara flytt ur components/planering/PlannerKarna.tsx): skotarens morgonkort, körvyns prick-kort och GPS-källa-kortet i Inställningar.
 // Ren JSX ordagrant ur sidan — inget eget tillstånd, ingen databas. Sidan äger allt och skickar in det som props; blocken är kvar på sina platser i DOM-ordningen.
 import type React from 'react'
 import { KorvyNertillList, AVBRYT_KNAPP } from '../planering/KorvyNertillList'

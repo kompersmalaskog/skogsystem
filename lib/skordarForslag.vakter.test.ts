@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PRODUKTIONSHOGAR_KALLA } from './testStod/produktionshogarKalla';
 import path from 'node:path';
 
-const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + PRODUKTIONSHOGAR_KALLA;
+const page = readFileSync(path.resolve(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf-8') + '\n' + PRODUKTIONSHOGAR_KALLA;
 
 describe('produktionshögar och Kvar att köra för jobb utan Vida-nummer (P-VO)', () => {
   it('högarna ger upp först när vo inte är siffror OCH inga extra nummer finns', () => {

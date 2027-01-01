@@ -33,7 +33,7 @@ describe('baraEgetNytt — det föraren själv sätter öppnar aldrig överblick
     expect(baraEgetNytt(null, fore, new Set(['1']), new Set())).toBe(false)
   })
   it('sidan använder regeln innan överblicken öppnas', () => {
-    const sida = fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8')
+    const sida = fs.readFileSync(path.resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8')
     const i = sida.indexOf('baraEgetNytt(forra.sig, oversiktSig, korvyEgnaMarkorRef.current')
     expect(i).toBeGreaterThan(0)
     expect(sida.indexOf("setInfoStartVy('oversikt');\n    setTraktOversiktOpen(true);   // effekten", i)).toBeGreaterThan(i)

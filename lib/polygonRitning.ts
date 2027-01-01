@@ -3,7 +3,7 @@
 // i GEO (lng/lat) och omprojiceras varje 'move' så de sitter fast i marken, inte i glaset.
 //
 // Detta är EXAKT samma beprövade mekanik som skotningens "markera utkört"-ritning i planeringsvyn
-// (app/planering/page.tsx), lyft till en återanvändbar primitiv så egna områden (PR B) kan använda
+// (components/planering/PlannerKarna.tsx), lyft till en återanvändbar primitiv så egna områden (PR B) kan använda
 // den utan att duplicera ~130 rader eller röra den beprövade skotningsvägen. Ritmotorn är alltså
 // oförändrad — bara inkapslad och parametriserad på färg + callbacks.
 

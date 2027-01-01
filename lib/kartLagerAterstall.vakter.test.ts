@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
 import { readFileSync } from 'node:fs';
 
-const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+const page = (readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 
 describe('lagren behåller sina egna värden', () => {
   it('ingen kod sätter vägarnas line-opacity till 1 för alla linjetyper', () => {

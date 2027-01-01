@@ -1,6 +1,6 @@
 'use client';
 
-// Kartans lagersynlighet: WMS-överlägg, produktionshögar och GROT-högar av/på (flyttat ordagrant ur app/planering/page.tsx, steg 4F-1 — bara flytt).
+// Kartans lagersynlighet: WMS-överlägg, produktionshögar och GROT-högar av/på (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4F-1 — bara flytt).
 // Tre effekter i samma ordning som i sidan. `hogarPa` (hogarSynliga) räknas av sidan — andra delar läser det. Körvyns skyddslager (useKorvySkyddslager) ägs av sidan.
 import { useEffect } from 'react';
 import { tillampaSkyddslager } from '@/lib/korvySkyddslager';

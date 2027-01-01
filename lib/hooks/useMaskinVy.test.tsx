@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// MaskinVy/PlaneringsVy (steg 4N-3b/c, flyttat ordagrant ur app/planering/page.tsx): maskindator-start, "Ja" på startkortet, löpande avstämning mot GPS,
+// MaskinVy/PlaneringsVy (steg 4N-3b/c, flyttat ordagrant ur components/planering/PlannerKarna.tsx): maskindator-start, "Ja" på startkortet, löpande avstämning mot GPS,
 // "Inget objekt här"-frågan, vädret och GPS-notisen i hytten samt planeringens "N kvar"-ögonblicksbild. Tillstånd och refar ägs av sidan; testet speglar det.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -31,7 +31,7 @@ describe('Mörk (Tesla-kartan) — samma ritade karta i mörk drägt', () => {
   });
   it('ingen annan fil färgar om den ritade kartans lager (drägten bor i mork.ts)', () => {
     const rot = process.cwd();
-    const filer = ['app/planering/page.tsx', 'lib/hooks/useRitadKarta.ts'];
+    const filer = ['components/planering/PlannerKarna.tsx', 'lib/hooks/useRitadKarta.ts'];
     for (const f of filer) expect(fs.readFileSync(path.join(rot, f), 'utf8'), f).not.toMatch(/setPaintProperty\(\s*['"]ritad-(bakgrund|vag|vatten|hus|nvdb|dike|relief)/);
   });
 });

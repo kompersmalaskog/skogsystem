@@ -1,5 +1,5 @@
 // RITVERKTYGENS HÄNDELSEKOPPLING, del 1 (uppdelningen, steg 2B-6a): vad ett tryck på kartan gör när ett ritläge (larmplats, symbol, pil) eller ingenting är på.
-// Flyttat ordagrant ur app/planering/page.tsx (effekten "MapLibre: Ritverktyg"); beteendet är oförändrat och låst av golden inspelad i riktig Chromium före flytten.
+// Flyttat ordagrant ur components/planering/PlannerKarna.tsx (effekten "MapLibre: Ritverktyg"); beteendet är oförändrat och låst av golden inspelad i riktig Chromium före flytten.
 // Sidan äger tillståndet — här finns inget React och ingen egen kartinstans. Funktionen bygger tryckhanteraren; sidan märker den med tillatIRitlage och lägger den på kartan.
 /** Allt tryckhanteraren läser ur sidan: det aktuella läget och sidans tillståndssättare. Sidan bygger objektet på nytt vid varje körning av effekten (som hanteraren alltid gjort). */
 export interface RitKlickIn {

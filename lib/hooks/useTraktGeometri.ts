@@ -2,7 +2,7 @@
 
 // Trakt-geometri: Vidas objekt_geometri (hämtning, sparad kopia, ritning), hänsynsytor, fastighetsgräns (rågång), lagerknapparnas synlighet, reglagen
 // (bakgrundens styrka, överläggens opacitet), traktdelarnas delytor + nummerserien, nedtoningen utanför trakten, justerade delar och "Kör & fara" (flyttat ordagrant ur
-// app/planering/page.tsx, steg 4F-2 — bara flytt). Effekterna och minnena ligger i samma ordning som i sidan. Tillstånden `traktGeo`, `traktGeoHamtadFor`, `geoTyper`,
+// components/planering/PlannerKarna.tsx, steg 4F-2 — bara flytt). Effekterna och minnena ligger i samma ordning som i sidan. Tillstånden `traktGeo`, `traktGeoHamtadFor`, `geoTyper`,
 // `geoKategorier` och refen `traktTonatForRef` ägs fortfarande av sidan (andra delar läser dem) och skickas in.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FOKUS_HATCH_OPACITET, fokusOpacitet, medFokus } from '@/lib/fokusTrakt';

@@ -1,5 +1,5 @@
 // Vakter för Kortet del 2 (2026-10-21): sidans koppling till kortet. Beteendet prövas i KartKort.del2.render.test.tsx och TraktAnalysRad.render.test.tsx — här bara
-// det som bor i app/planering/page.tsx (för stor att rendera): planeringsknappar bara i planeringsläget, grindkoden låst i maskinen, ikonraden borta, Vidas text som kommentar.
+// det som bor i components/planering/PlannerKarna.tsx (för stor att rendera): planeringsknappar bara i planeringsläget, grindkoden låst i maskinen, ikonraden borta, Vidas text som kommentar.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { byggTraktKort } from './traktGeometri';
 import { MARKERING_HANTERING_KALLA } from './testStod/markeringHanteringKalla';
 import { KART_KORT_VYER_KALLA, TRAKT_INFO_KORT_KALLA, MARKER_MENY_KORT_KALLA } from './testStod/kartKortVyerKalla';
 
-const sida = (readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA);
+const sida = (readFileSync(join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA);
 const traktKort = TRAKT_INFO_KORT_KALLA.slice(TRAKT_INFO_KORT_KALLA.indexOf('const bet = traktKortBetydelse(traktInfo)'));   // kortet bor i komponenten sedan steg 4K-2
 const markerKort = MARKER_MENY_KORT_KALLA.slice(MARKER_MENY_KORT_KALLA.indexOf('{markerMenuOpen && (() => {'));
 

@@ -1,5 +1,5 @@
 // Trakt-kortet och markeringsmenyn (kortet vid tryck på en symbol, linje, zon, pil, Vidas yta eller avlägg) bor sedan uppdelningen (steg 4K-2) i
-// components/planering/TraktInfoKort.tsx och MarkerMenyKort.tsx, inte i app/planering/page.tsx. Källvakter som tidigare sökte raderna i sidan läser sidan + denna text.
+// components/planering/TraktInfoKort.tsx och MarkerMenyKort.tsx, inte i components/planering/PlannerKarna.tsx. Källvakter som tidigare sökte raderna i sidan läser sidan + denna text.
 import fs from 'node:fs';
 import path from 'node:path';
 

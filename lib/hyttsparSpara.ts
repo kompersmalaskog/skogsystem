@@ -1,4 +1,4 @@
-// Hyttspårets SPARNING, utbruten ur app/planering/page.tsx så att den går att pröva (2026-11-16).
+// Hyttspårets SPARNING, utbruten ur components/planering/PlannerKarna.tsx så att den går att pröva (2026-11-16).
 //
 // FELET (Martin 15 nov, Oskar 16 nov): bytte man trakt medan spåret loggades — bekräftelsekortet "Börja avverka här?" — ritades och sparades
 // ingenting på den nya trakten förrän appen stängts och öppnats. Avslutet av det GAMLA spåret gick mot servern (0,5–1 s) och nollställde

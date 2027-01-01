@@ -1,4 +1,4 @@
-// Källtext för trakt-geometrins hook (flyttad ur app/planering/page.tsx, steg 4F-2) så att källvakter som förut läste sidan kan läsa den flyttade koden.
+// Källtext för trakt-geometrins hook (flyttad ur components/planering/PlannerKarna.tsx, steg 4F-2) så att källvakter som förut läste sidan kan läsa den flyttade koden.
 import fs from 'node:fs';
 import path from 'node:path';
 

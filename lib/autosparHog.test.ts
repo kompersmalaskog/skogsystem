@@ -288,7 +288,7 @@ describe('brand: fwi_value', () => {
 // ═════════════════════════════════ vakt mot att hel-rad-sparningen återinförs ═════════════════════════════════
 // Själva beteendet bevisas i riktig sida (testselen, PR-texten). Det här fångar bara den uppenbara regressionen i planeringsvyn.
 describe('planeringsvyns avlägg/brand/TMA-autospar använder baslinje + ändrade kolumner', () => {
-  const src = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const src = readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const del = (start: string, slut: string) => { const a = src.indexOf(start); expect(a).toBeGreaterThan(0); return src.slice(a, src.indexOf(slut, a)); };
   const avlagg = del('// === AVLÄGG: Ladda sparad data från Supabase ===', '// === KARTA ===');
   const brand = del('// === BRAND: Ladda sparad data från Supabase ===', '// === TMA: Ladda sparad data från Supabase ===');

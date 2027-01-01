@@ -1,6 +1,6 @@
 'use client';
 
-// Markeringsmenyn (kortet vid tryck på en egen symbol, linje, zon eller pil). Flyttat ordagrant ur app/planering/page.tsx (steg 4K-2) — ritar bara det sidan skickar in.
+// Markeringsmenyn (kortet vid tryck på en egen symbol, linje, zon eller pil). Flyttat ordagrant ur components/planering/PlannerKarna.tsx (steg 4K-2) — ritar bara det sidan skickar in.
 import { SymbolIkon } from '../../components/SymbolIkon';
 import { ArrowRotationControl } from '../../components/karta/ArrowRotationControl';
 import { MalbildRad } from '../../components/malbild/Malbild';

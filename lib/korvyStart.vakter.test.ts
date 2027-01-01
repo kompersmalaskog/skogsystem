@@ -7,7 +7,7 @@ import { KORVY_LAGE_KALLA } from './testStod/korvyLageKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('components/planering/PlannerKarna.tsx');
 // Körvyns läge bor i useKorvyLage (steg 4N-2 del 3); sidan anropar hooken och har kvar återgångseffekten.
 const page = sida + '\n' + KORVY_LAGE_KALLA;
 const info = las('components/planering/PlaneringObjektInfo.tsx');
@@ -72,7 +72,7 @@ describe('körvyn startas bara via startaKorvy, som frågar fårStartaKorvy', ()
   });
 
   it('"Starta körning" finns inte: ingen knapp, inga handlers, ingen prop till förarlistan', () => {
-    for (const f of ['app/planering/page.tsx', 'app/planering/ObjektValjare.tsx', 'components/planering/PlaneringObjektInfo.tsx']) {
+    for (const f of ['components/planering/PlannerKarna.tsx', 'app/planering/ObjektValjare.tsx', 'components/planering/PlaneringObjektInfo.tsx']) {
       const k = las(f);
       expect(k).not.toContain('handleStartKorning');
       expect(k).not.toContain('startarKorning');

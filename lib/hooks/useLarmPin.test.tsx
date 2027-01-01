@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useLarmPin (steg 4N-1 del 3, flyttat ordagrant ur app/planering/page.tsx): larmplatsens märke på kartan — bild, källa och lager, tryck → popup,
+// useLarmPin (steg 4N-1 del 3, flyttat ordagrant ur components/planering/PlannerKarna.tsx): larmplatsens märke på kartan — bild, källa och lager, tryck → popup,
 // och positionerna (alla larmplatser på trakten) — mot en fake-karta. Samma regler som de tre effekterna hade i sidan.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -1,7 +1,7 @@
 'use client';
 
 // Korten som ligger över kartan i maskinläget (körvyn): larm, Uppfattat, instruktion, påminnelse i ytan, besök, risk, väder, grind, fastighetsgräns, "Sett"-raden och målbladet.
-// STEG 3A i uppdelningen av app/planering/page.tsx: ordagrann flytt av JSX-blocken, ingen ändring av vad som visas eller i vilken ordning. Hooks och layoutmått (top-värden) ligger
+// STEG 3A i uppdelningen av components/planering/PlannerKarna.tsx: ordagrann flytt av JSX-blocken, ingen ändring av vad som visas eller i vilken ordning. Hooks och layoutmått (top-värden) ligger
 // kvar i sidan och kommer hit som props — komponenten äger inget eget tillstånd. DOM-ordningen är densamma som förut: KorvyKortOverst, sidans Produktion/Massa-ark, KorvyKortStapel.
 // En ny fast ruta överst i körvyn byggs HÄR, inte i sidan.
 

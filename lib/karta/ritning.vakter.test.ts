@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { FANG_PX, arPolygonRitning, narFirstaPunkten, skapaRitAvslut } from './ritning';
 
 const rot = join(__dirname, '..', '..');
-const page = readFileSync(join(rot, 'app/planering/page.tsx'), 'utf8');
+const page = readFileSync(join(rot, 'components/planering/PlannerKarna.tsx'), 'utf8');
 const ritning = readFileSync(join(rot, 'lib/karta/ritning.ts'), 'utf8');
 
 describe('sidan har inga egna kopior av ritverktygens rena delar', () => {

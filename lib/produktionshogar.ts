@@ -1,6 +1,6 @@
 // Produktionshögarna: skördarens stammar klustrade inom ~10 m till högar.
 //
-// EN algoritm för planeringsvyns karta och Objektöversiktens karta — flyttad oförändrad ur app/planering/page.tsx
+// EN algoritm för planeringsvyns karta och Objektöversiktens karta — flyttad oförändrad ur components/planering/PlannerKarna.tsx
 // (loadHogar, klient-grenen). Ren funktion: ingen karta, ingen databas.
 
 export type HogStam = {

@@ -5,7 +5,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useMarkeringHantering.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useMarkeringHantering.test.tsx", "lib/hooks/markeringHantering.vakter.test.ts", "lib/markeringSkydd.vakter.test.ts", "lib/kartkommentar.radera.test.ts", "lib/markeringSynk.vakter.test.ts", "lib/klarMedTrakten.vakter.test.ts"];
 
 const M = [

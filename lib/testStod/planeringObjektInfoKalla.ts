@@ -1,5 +1,5 @@
 // ⓘ-kortet (objektinfon: kort, Om trakten, Mer, Hela trakten — propväggen till ObjektInfo) bor sedan uppdelningen (steg 4M) i
-// components/planering/PlaneringObjektInfo.tsx, inte i app/planering/page.tsx. Källvakter som tidigare sökte raderna i sidan läser sidan + denna text.
+// components/planering/PlaneringObjektInfo.tsx, inte i components/planering/PlannerKarna.tsx. Källvakter som tidigare sökte raderna i sidan läser sidan + denna text.
 import fs from 'node:fs';
 import path from 'node:path';
 

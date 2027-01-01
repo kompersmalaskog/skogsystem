@@ -1,11 +1,11 @@
 // Mutationskontroll för körvyns läge och roll (steg 4N-2 del 3: lib/hooks/useKorvyLage.ts + sidans anrop):
 // varje beteende ska bli RÖTT när EN sak ändras. Motorn: scripts/mutationsmotor.mjs.
 //
-// Kör:  node scripts/mutationskontroll-korvylage.mjs   (EN tung körning åt gången; rör app/planering/page.tsx — kör aldrig medan en golden-körning pågår)
+// Kör:  node scripts/mutationskontroll-korvylage.mjs   (EN tung körning åt gången; rör components/planering/PlannerKarna.tsx — kör aldrig medan en golden-körning pågår)
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useKorvyLage.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useKorvyLage.test.tsx", "lib/hooks/korvyLage.vakter.test.ts", "lib/korvyStart.vakter.test.ts", "lib/hooks/korvyStart.vakter.test.ts", "components/malbild/malbild.vakter.test.ts"];
 const ANROP = "useKorvyLage({ maskinlage, maskinSomParam, minRoll, enhetRoll, setValtObjekt });";
 

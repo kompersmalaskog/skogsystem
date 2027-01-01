@@ -1,6 +1,6 @@
 'use client'
 
-// Maskinlådans tillstånd i planeringsvyn (flyttat ordagrant ur app/planering/page.tsx, steg 3D — bara flytt):
+// Maskinlådans tillstånd i planeringsvyn (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 3D — bara flytt):
 // om lådan är öppen, om den begärts via ?maskinmeny=1, och minnet av läget för en låsning (lib/maskinkonto/aterstall).
 // Lådan själv (JSX) bor i components/maskin/MaskinLada.tsx; "Byt objekt" (tillObjektlistan) ligger kvar i sidan eftersom den nollar sidans eget tillstånd.
 

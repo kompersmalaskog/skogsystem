@@ -55,7 +55,7 @@ describe('lagren', () => {
 });
 
 describe('page.tsx: Ritad är kopplad på ett ställe', () => {
-  const page = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
+  const page = readFileSync(join(__dirname, '../../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
   it('raden Ritad finns i Bakgrundskarta och säger vad som syns', () => {
     expect(page).toContain("{ id: 'ritad', name: 'Ritad', desc: mapType === 'ritad' ? ritadStatusText(ritadStatus) : 'Skogen ritad ur laserdatan' },");
     expect(page).toContain("{ id: 'mork', name: 'Mörk', desc: mapType === 'mork' ? ritadStatusText(ritadStatus) :");
@@ -66,7 +66,7 @@ describe('page.tsx: Ritad är kopplad på ett ställe', () => {
   });
   it('hooken anropas efter körvyns whitelist (dess synlighet ska sättas sist)', () => {
     // Whitelisten bor sedan steg 3E-1 i useKorvyIkonerOchWhitelist: ordningen är hook-anropens ordning i sidan (page.tsx ensam, inte hookfilens text).
-    const sida = readFileSync(join(__dirname, '../../app/planering/page.tsx'), 'utf8');
+    const sida = readFileSync(join(__dirname, '../../components/planering/PlannerKarna.tsx'), 'utf8');
     expect(sida.indexOf('useRitadKarta({')).toBeGreaterThan(sida.indexOf('useKorvyIkonerOchWhitelist({'));
   });
 });

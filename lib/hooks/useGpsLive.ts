@@ -1,7 +1,7 @@
 'use client';
 
 // Hooks ovanpå lib/gpsLive: det som beror på GPS-positionen prenumererar på butiken i stället för att få positionen som render-värde.
-// Sidan (app/planering/page.tsx) renderas alltså INTE om av en fix — bara av det som verkligen ändras.
+// Sidan (components/planering/PlannerKarna.tsx) renderas alltså INTE om av en fix — bara av det som verkligen ändras.
 
 import { useEffect, useReducer, useRef, type DependencyList } from 'react';
 import type { GpsLive } from '../gpsLive';

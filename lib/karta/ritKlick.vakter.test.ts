@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const rot = join(__dirname, '..', '..');
-const page = readFileSync(join(rot, 'app/planering/page.tsx'), 'utf8');
+const page = readFileSync(join(rot, 'components/planering/PlannerKarna.tsx'), 'utf8');
 const klick = readFileSync(join(rot, 'lib/karta/ritKlick.ts'), 'utf8');
 
 describe('sidan använder skapaRitKlick', () => {

@@ -6,7 +6,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const NARA = "lib/traktNara.ts";
 const FOKUS = "lib/fokusTrakt.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/traktNara.test.ts",

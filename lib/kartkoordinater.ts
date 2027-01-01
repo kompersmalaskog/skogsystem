@@ -13,7 +13,7 @@
 // "losa" objekt som saknar dem (zoom 15 mot 16 flyttar varje befintlig markering).
 //
 // KOPIOR SOM FINNS KVAR. Samma logik ligger i dag ocksa i:
-//   app/planering/page.tsx   (originalet)
+//   components/planering/PlannerKarna.tsx   (originalet)
 // Den har filen ar identisk med dem i BERAKNINGEN. Den ar avsiktligt inte
 // inkopplad i de tva - forarkartan gar inte att verifiera visuellt i nagon
 // automatiserad miljo (MapLibre renderar inte i den inbaddade webblasaren), och

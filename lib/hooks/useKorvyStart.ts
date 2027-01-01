@@ -1,6 +1,6 @@
 'use client';
 
-// Körvyns start- och GPS-vakter (flyttat ordagrant ur app/planering/page.tsx, steg 4A — bara flytt).
+// Körvyns start- och GPS-vakter (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4A — bara flytt).
 // useGpsVakter: skärmen hålls vaken så länge ett objekt eller körvyn är öppen (lib/skarmVaken), "GPS saknas" loggas tyst (lib/gpsKalla loggaGps → fart_logg) och kollas var 5:e sekund medan körvyn är öppen.
 // useKorvyStart: maskindatorns startsekvens — faserna (svart → översikt → EN flyTo → landat) och deras sidoeffekter. Hooks anropas där blocken stod i sidan: effekternas ordning styr.
 // Inga nya beroenden: beroendelistorna är de gamla. Tillståndet (startSekvensStart m.fl.) och refarna ägs fortfarande av sidan — andra delar läser dem.

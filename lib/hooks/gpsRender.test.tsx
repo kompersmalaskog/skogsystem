@@ -42,7 +42,7 @@ function mount(gps: GpsLive, markers: readonly any[]) {
   act(() => { root.render(<Host gps={gps} markers={markers} />); });
 }
 function Med({ gps }: { gps: GpsLive }) {
-  // Sidan: renderar värdet av larmet, och ger kortets Meter sin egen källa (som app/planering/page.tsx).
+  // Sidan: renderar värdet av larmet, och ger kortets Meter sin egen källa (som components/planering/PlannerKarna.tsx).
   renderingar++;
   useGpsAvledd(gps, () => gps.pos() != null);
   const larm = useKorvyLarm({ aktiv: true, gps, markers: MARKERS, svgToLatLon, typNamn, egna: new Set(), vida: null, objektId: 'o1', forare: { id: 'A', namn: 'Stefan' }, db: DB, ljudCtx: () => null });

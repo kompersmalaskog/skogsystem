@@ -1,7 +1,7 @@
 'use client'
 
 // Körvyns läge och roll (steg 4N-2 del 3): är körvyn igång, vilken roll den kör i (admins val, annars tilldelningen), och EN plats som får starta den.
-// Flyttat ordagrant ur app/planering/page.tsx — inget ändrat inuti. Sidan äger fortfarande allt annat som läser lägena (hyttspår, larm, kamera …) och skickar in det hooken behöver.
+// Flyttat ordagrant ur components/planering/PlannerKarna.tsx — inget ändrat inuti. Sidan äger fortfarande allt annat som läser lägena (hyttspår, larm, kamera …) och skickar in det hooken behöver.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fårStartaKorvy } from '../korvyStart'
 import { type Maskinroll } from '../malbilder'

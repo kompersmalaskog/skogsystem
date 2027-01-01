@@ -5,7 +5,7 @@ import { kartOrigoFranBounds, kartOrigoMedFallback, pathTillGeoJson, svgTillGeoJ
 import { objektStartKamera } from './objektFlyg';
 
 // svgToLatLon är beräkningen som läser varje markerings x/y. Ett fel här flyttar allt, flera mil (#278, #322) — den har aldrig haft ett eget test.
-// Referensen nedan är planeringsvyns formel, skriven ut ordagrant ur app/planering/page.tsx (svgToLatLon, rad ~7998) och OBEROENDE av lib-filen.
+// Referensen nedan är planeringsvyns formel, skriven ut ordagrant ur components/planering/PlannerKarna.tsx (svgToLatLon, rad ~7998) och OBEROENDE av lib-filen.
 
 type C = { lat: number; lng: number; zoom: number };
 function planeringensFormel(x: number, y: number, c: C): { lat: number; lon: number } {
@@ -84,8 +84,8 @@ describe('svgToLatLon — samma tal som planeringsvyns formel', () => {
   });
 });
 
-describe('planeringsvyn räknar fortfarande ut samma formel (källvakt mot app/planering/page.tsx)', () => {
-  const page = readFileSync(join(__dirname, '..', 'app', 'planering', 'page.tsx'), 'utf8');
+describe('planeringsvyn räknar fortfarande ut samma formel (källvakt mot components/planering/PlannerKarna.tsx)', () => {
+  const page = readFileSync(join(__dirname, '..', 'components', 'planering', 'PlannerKarna.tsx'), 'utf8');
   it('skalan, riktningarna och meter per grad är de som referensen ovan använder', () => {
     expect(page).toContain('const scale = 156543.03392 * Math.cos(mapCenter.lat * Math.PI / 180) / Math.pow(2, mapZoom);');
     const i = page.indexOf('const svgToLatLon = (x: number, y: number) => {');

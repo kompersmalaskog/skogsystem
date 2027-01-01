@@ -1,4 +1,4 @@
-// HYTTSPÅRETS LOGGNING (steg 3E-4, ur app/planering/page.tsx — bara flytt, ingen beteendeändring).
+// HYTTSPÅRETS LOGGNING (steg 3E-4, ur components/planering/PlannerKarna.tsx — bara flytt, ingen beteendeändring).
 // Två hooks som anropas där blocken stod i sidan (effektordningen är oförändrad):
 //  • useHyttsparLogg      — sparning (hyttspar_append), dagsbyte, första punkten och livscykeln (resume, 20 s-intervall, pagehide).
 //  • useHyttsparAckumulering — varje GPS-fix körs genom GPS-vakten och läggs till i spåret.

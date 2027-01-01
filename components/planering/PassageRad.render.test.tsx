@@ -25,7 +25,7 @@ describe('PassageRad', () => {
 });
 
 describe('sidan (källvakt)', () => {
-  const sida = readFileSync(join(__dirname, '..', '..', 'app', 'planering', 'page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA;
+  const sida = readFileSync(join(__dirname, '..', '..', 'components', 'planering', 'PlannerKarna.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA;
   it('raden visas bara utan larmkort, instruktion, påminnelse, besök och lossning — på instruktionens plats', () => {
     expect(sida).toContain('{korvyActive && larm.passage && !larm.kort && !inst.kort && !inst.paminnelse && !besokKortSynligt && !riskKortSynligt && !lossningVisas && (');
     expect(sida).toContain('<PassageRad passage={larm.passage} top={instruktionTop} />');

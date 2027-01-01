@@ -43,7 +43,7 @@ describe('lagrens specar: exakt som originalet', () => {
 });
 
 describe('källvakter: sidan har inga egna kopior', () => {
-  const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_SYNK_KALLA;   // markers-source skrivs sedan 4F-4 av useKartSynk
+  const page = readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KART_SYNK_KALLA;   // markers-source skrivs sedan 4F-4 av useKartSynk
   const grund = readFileSync(path.join(process.cwd(), 'lib/karta/kartaGrund.ts'), 'utf8');   // lagren läggs sedan steg 2B-4 av kartaGrund
   it('lagerspecarna och feature-bygget kommer ur lib/karta/markorLager', () => {
     expect(grund).toContain("map.addLayer(markersLayerSpec())");

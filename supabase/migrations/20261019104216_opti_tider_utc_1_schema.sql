@@ -25,7 +25,7 @@
 --        detalj_stam_behall_harledd_tidpunkt (släpper inte markeringen vid en konvention-flytt).
 --   TypeScript: /api/mom-import (arbetsdagens start/slut ur fakt_skift — lönekedjan), app/maskinvy/IdagNy.tsx (timme per stam),
 --        hpr_filer.fil_datum i markägarrapporten, useFildata, OkopplFilerKort/objektNummer, datum per stam i markägarrapportens
---        aggregat (lib/markagarrapport/aggregate.ts) och högarnas datum i planeringsvyn (app/planering/page.tsx). Alla läser
+--        aggregat (lib/markagarrapport/aggregate.ts) och högarnas datum i planeringsvyn (components/planering/PlannerKarna.tsx). Alla läser
 --        tid_ar_utc, så MIGRATIONEN MÅSTE KÖRAS INNAN den nya appen släpps (frågorna väljer kolumnen).
 --   Python: skogsmaskin_import_version_6.py (skriver + läser tillbaka), import_hpr.py, scripts/berakna_skordarstrak.py,
 --        scripts/rebuild-arbetsdag-2026.py.

@@ -47,7 +47,7 @@ describe('vaxlaSkotarHogar', () => {
 });
 
 describe('källvakt: page.tsx', () => {
-  const page = readFileSync(path.resolve(process.cwd(), 'app/planering/page.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + KARTLAGERVAL_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + PLUS_MENY_KALLA;
+  const page = readFileSync(path.resolve(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf-8') + '\n' + KARTBAS_KALLA + '\n' + KARTLAGERVAL_KALLA + '\n' + PRODUKTIONSHOGAR_KALLA + '\n' + PLUS_MENY_KALLA;
   it('lagrets synlighet, laddningen och Lager-knappen går genom hogarSynliga/hogarPa', () => {
     expect(page).toContain('const hogarPa = hogarSynliga(overlays, skotarKorvy);');
     expect(page).toContain("const vis = hogarPa ? 'visible' : 'none';");

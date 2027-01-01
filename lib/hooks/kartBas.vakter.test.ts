@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { KARTBAS_SYNK_KALLA, KARTBAS_LAGERVISNING_KALLA, KARTBAS_STATE_KALLA, KARTLAGERVAL_KALLA } from '../testStod/kartBasKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 
 describe('kartbasens hooks (4F-1)', () => {
   it('sidan anropar useKartBas (som anropar useKartBasSynk, 4N-1 del 1) och sedan useKartLagerVal (4N-1 del 2); useKartLagerVal anropar skyddslagren, Klar-hooken och lagervisningen i den ordningen', () => {

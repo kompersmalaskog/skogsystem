@@ -1,4 +1,4 @@
-// RITVERKTYGEN — de rena delarna (uppdelningen, steg 2B-5). Flyttat ordagrant ur app/planering/page.tsx; beteendet är oförändrat och låst av ritning.golden.test.ts
+// RITVERKTYGEN — de rena delarna (uppdelningen, steg 2B-5). Flyttat ordagrant ur components/planering/PlannerKarna.tsx; beteendet är oförändrat och låst av ritning.golden.test.ts
 // (golden inspelad ur originalkoden före flytten).
 //
 //  • nyLinje / nyZon / nyGransOmrade bygger objektet som SPARAS (samma nycklar i samma ordning som förut — JSON:en är identisk),

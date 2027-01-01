@@ -22,7 +22,7 @@ function filer(dir: string, ut: string[] = []): string[] {
 }
 
 describe('maskinläget — och bara det', () => {
-  const sida = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
+  const sida = ((las('components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
   it('hooken är aktiv bara i körvy + maskinläge (eller visa-som-maskin)', () => {
     expect(sida).toMatch(/const instruktionerAktiv = korvyActive && \(maskinlage \|\| !!maskinSomParam\);/);
     expect(sida).toMatch(/useInstruktioner\(\{\s*aktiv: instruktionerAktiv,/);
@@ -48,7 +48,7 @@ describe('maskinläget — och bara det', () => {
       .filter((f) => !/\.test\./.test(f))
       .filter((f) => /import (?!type)[^;]*useInstruktioner/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(rot.length + 1).replace(/\\/g, '/'));
-    expect(traffar).toEqual(['app/planering/page.tsx']);
+    expect(traffar).toEqual(['components/planering/PlannerKarna.tsx']);
   });
 });
 
@@ -59,14 +59,14 @@ describe('kartkortet rörs inte', () => {
     expect(k).not.toMatch(/useInstruktioner|InstruktionKortVy|InstruktionLista/);
   });
   it('sidan markerar "läst" från kartkortet och ⓘ utan att kortet vet om det', () => {
-    const sida = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
+    const sida = ((las('components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
     expect(sida).toMatch(/traktInfo \? traktKortNyckel : markerMenuOpen != null \? markerNyckel\(markerMenuOpen\) : null/);
     expect(sida).toMatch(/framhavdMarkering \? markerNyckel\(framhavdMarkering\.id\)/);
   });
 });
 
 describe('avläggets vanliga kort och ⓘ i skördarens vy', () => {
-  const sida = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
+  const sida = ((las('components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_KORT_KALLA + '\n' + KORVY_LASS_KALLA;
   it('Vidas ATGARD på ett avlägg visas som namn i avläggets kort ("Vida: …"), inte som kommentar', () => {
     expect(sida).toContain("namn={traktInfo.kategori === 'punkt' && traktInfo.vidaKommentar ? `${rubrikVisad} · Vida: ${traktInfo.vidaKommentar}` : rubrikVisad}");
     expect(sida).toContain("vidaKommentar={traktInfo.kategori === 'punkt' ? undefined : traktInfo.vidaKommentar}");

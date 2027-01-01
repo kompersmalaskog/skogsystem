@@ -16,7 +16,7 @@ import fixViktigt from '../__fixtures__/brokamala_viktigt_2026-12-04.json';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-// SIDANS EGEN omräkning (app/planering/page.tsx svgToLatLon): meter per svg-enhet = 156543,03392·cos(lat)/2^16 vid origo; här ca 1,32 m — inte 1 m.
+// SIDANS EGEN omräkning (components/planering/PlannerKarna.tsx svgToLatLon): meter per svg-enhet = 156543,03392·cos(lat)/2^16 vid origo; här ca 1,32 m — inte 1 m.
 const C = fixTryck.origo as { lat: number; lng: number };
 const SKALA = 156543.03392 * Math.cos(C.lat * Math.PI / 180) / Math.pow(2, 16);
 const M_LAT = 1 / 111320, M_LON = 1 / (111320 * Math.cos(C.lat * Math.PI / 180));

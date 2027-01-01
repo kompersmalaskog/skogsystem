@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
 
 // Öppna extern länk utan att döda iOS standalone-PWA:n. Ett <a target="_blank"> navigerar
 // där ofta IN-PLACE → appen kall-startar vid retur (kastas till objektväljaren, tappar vald

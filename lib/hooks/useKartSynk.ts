@@ -1,7 +1,7 @@
 'use client';
 
 // Markerings-, linje- och zonsynken till kartkällorna (lines-source + backvag-source, basvägsnumreringen, zones-source + zones-etikett-source, grans-source, yta-nr-source,
-// markers-source, arrows-source, trad-source + korupp-source) — flyttat ordagrant ur app/planering/page.tsx, steg 4F-4 (bara flytt). Sex hooks, var och en anropad där dess
+// markers-source, arrows-source, trad-source + korupp-source) — flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4F-4 (bara flytt). Sex hooks, var och en anropad där dess
 // första effekt stod i sidan, så effektordningen är oförändrad. Sidan äger fortfarande markeringarna, refarna `korUppPilarRef` och `tradRitadeRef` och förslagen
 // (`tradForslag`, `vagSpokeFarg`, `vagSpokeSymboler`) och skickar in dem.
 import { useEffect, useMemo } from 'react';

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PRODUKTIONSHOGAR_KALLA } from '../testStod/produktionshogarKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 
 describe('produktionshögarnas hook (4F-3)', () => {
   it('sidan anropar hooken EN gång, direkt efter trakt-geometrin, och tar emot angraSenasteUttag', () => {

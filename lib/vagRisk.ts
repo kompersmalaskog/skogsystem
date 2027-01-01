@@ -9,7 +9,7 @@
 // En väg = ett band och en symbol per objekt (lib/tmaVagar: ägaren är den traktdel som ligger närmast vägen); ägarens riskbedömning (tma_assessments.risk_answers) avgör färgen,
 // och det är samma bedömning som panelen öppnar när man trycker på symbolen.
 //
-// Ren logik, testad i lib/vagRisk.test.ts. Kartan och symbolerna ritas i app/planering/page.tsx.
+// Ren logik, testad i lib/vagRisk.test.ts. Kartan och symbolerna ritas i components/planering/PlannerKarna.tsx.
 import { FARG } from './design/tokens';
 import { meterBredd } from './sparStil';
 import { tmaRisknivå, type TmaRiskSvar } from './tmaSpar';

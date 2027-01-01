@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// "Öppna som maskin" (/maskin?som=…, steg 4N-2 del 1, flyttat ordagrant ur app/planering/page.tsx): beslutet byggs av sidans roll och maskinregister,
+// "Öppna som maskin" (/maskin?som=…, steg 4N-2 del 1, flyttat ordagrant ur components/planering/PlannerKarna.tsx): beslutet byggs av sidans roll och maskinregister,
 // och väntar max VANTA_MAX_MS innan det blir ett ärligt fel i stället för en evig logga.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

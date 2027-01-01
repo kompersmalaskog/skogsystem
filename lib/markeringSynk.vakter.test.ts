@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-const page = las('../app/planering/page.tsx') + '\n' + las('./hooks/useMarkeringHantering.ts');
+const page = las('../components/planering/PlannerKarna.tsx') + '\n' + las('./hooks/useMarkeringHantering.ts');
 const hook = las('./hooks/useMarkeringarSynk.ts');
 const ko = las('./markeringSynkKo.ts');
 

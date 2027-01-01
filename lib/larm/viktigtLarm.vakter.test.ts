@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const larmAnrop = sida.slice(sida.indexOf('const larm = useKorvyLarm({'), sida.indexOf('const larm = useKorvyLarm({') + 2600);
 
 describe('page.tsx → useKorvyLarm', () => {

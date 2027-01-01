@@ -13,7 +13,7 @@ const HOOK = "lib/hooks/useKartkommentarer.ts";
 const FRAGA = "components/planering/RaderaKommentarFraga.tsx";
 const LISTA = "components/planering/ForaldralosaKommentarer.tsx";
 const MODELL = "lib/kartkommentar.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const KORT = "components/planering/ObjektKort.tsx";
 const RUTT = "app/api/markeringar/foraldralosa/route.ts";
 

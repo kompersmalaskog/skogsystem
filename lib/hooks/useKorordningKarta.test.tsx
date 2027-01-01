@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körordningen på kartan (steg 4C, flyttat ordagrant ur app/planering/page.tsx): kor-source får siffror/pilar/"m kvar" för nu-vägen, klockan startar och städas med nu-vägen,
+// Körordningen på kartan (steg 4C, flyttat ordagrant ur components/planering/PlannerKarna.tsx): kor-source får siffror/pilar/"m kvar" för nu-vägen, klockan startar och städas med nu-vägen,
 // och en väg blir grå (korKlar sparas) när maskinen kört den — aldrig i testläget. Tillstånd och refar ägs av sidan; testet speglar det med riktiga refs och en riktig GPS-butik.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -1,5 +1,5 @@
 'use client';
-// Plus-menyn och lagerpanelen (steg 4L, flyttat ordagrant ur app/planering/page.tsx): lagerlistan (Lager-menyn och "Alla" i plusraden), plusradens katalog,
+// Plus-menyn och lagerpanelen (steg 4L, flyttat ordagrant ur components/planering/PlannerKarna.tsx): lagerlistan (Lager-menyn och "Alla" i plusraden), plusradens katalog,
 // dockan, Symboler/Rita & mät/Lager-flikarna och trycken på plusraden. Sidan äger allt tillstånd och skickar in det; hooken har ingen egen databas- eller nätåtkomst.
 import React, { useRef } from 'react';
 import { STRAK_FARG, UTE_FARG } from '../sparStil';

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Rita/Mät i körvyn och planeringen (steg 4J, flyttat ordagrant ur app/planering/page.tsx): figuren, mätlagret, klick- och korspekar-effekterna och "ett läge i taget".
+// Rita/Mät i körvyn och planeringen (steg 4J, flyttat ordagrant ur components/planering/PlannerKarna.tsx): figuren, mätlagret, klick- och korspekar-effekterna och "ett läge i taget".
 // Sidan äger tillståndet; testet speglar det med riktiga useState (figur, measure*, measureGeo) mot en låtsaskarta och räknar sättarna för resten.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

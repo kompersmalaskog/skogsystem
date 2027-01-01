@@ -73,7 +73,7 @@ describe('kartan', () => {
     expect(rangFor({ id: 'maskin-andra-namn', type: 'symbol', harText: true })).toBeGreaterThan(rangFor({ id: 'zone-label', type: 'symbol', harText: true }));
   });
   it('planeringssidan och kartan utan objekt ritar prickarna; den egna maskinen ritas inte', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
     expect(sida).toContain("useMaskinerNu({ map: mapLibreReady ? mapInstanceRef.current : null, aktiv: true, utan: testlage?.maskinId ?? enhetMaskinId ?? null, onTryck: visaMaskinInfo });");
     expect(readFileSync('components/planering/ObjektKartaTom.tsx', 'utf8')).toContain('useMaskinerNu({ map: karta, aktiv: true, utan: maskin?.maskinId ?? null });');
   });

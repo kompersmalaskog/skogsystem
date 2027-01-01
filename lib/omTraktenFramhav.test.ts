@@ -215,7 +215,7 @@ describe('puls', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras — källvakt)', () => {
-  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
+  const page = (readFileSync(resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
   it('framhävningen släpps vid tryck på kartan eller nytt val — ingen timer — och och ingen annan effekt skriver över nedtoningen', () => {
     expect(page).not.toMatch(/setTimeout\(\(\) => setFramhavdMarkering\(null\), \d+\)/);
     expect(page).toContain('startaFramhavning(map as any, framhavning,');

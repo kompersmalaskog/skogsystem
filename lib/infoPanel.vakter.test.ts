@@ -7,7 +7,7 @@ import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla'
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const sida = (las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA);
+const sida = (las('components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA);
 
 describe('panelens bredd', () => {
   it('maskinläget: EN bredd för alla vyer, samma som Hela trakten (Martin 2026-11-12); 380 som förut annars — och telefonen är ett ark i full bredd', () => {

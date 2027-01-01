@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { TRAKT_INFO_KORT_KALLA, MARKER_MENY_KORT_KALLA } from '../../lib/testStod/kartKortVyerKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function propsUr(kalla: string): string[] {
   const m = kalla.match(/export default function \w+\(\{\n([\s\S]*?)\n\}: Props\)/);

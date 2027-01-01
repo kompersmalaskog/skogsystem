@@ -23,7 +23,7 @@ describe('GPS-hubben räknar varje fix som kommer in (`fixIn`)', () => {
 });
 
 describe('källvakter: instrumenteringen sitter kvar', () => {
-  const page = las('app/planering/page.tsx') + '\n' + las('lib/hooks/useKorvyKamera.ts') + '\n' + las('lib/hooks/useKorvySpar.ts') + '\n' + las('lib/hooks/useKartSynk.ts');   // spårritningen bor sedan steg 4D i useKorvySpar
+  const page = las('components/planering/PlannerKarna.tsx') + '\n' + las('lib/hooks/useKorvyKamera.ts') + '\n' + las('lib/hooks/useKorvySpar.ts') + '\n' + las('lib/hooks/useKartSynk.ts');   // spårritningen bor sedan steg 4D i useKorvySpar
   it('planeringssidan: renderingar, fixar till sidan, de tunga per-fix-effekterna, spårritningen, avverkat och växer-räknarna', () => {
     expect(page).toMatch(/export default function PlannerPage\(\) \{\n  rakna\('react'\);/);
     expect(page).toContain("rakna('fixSida')");
@@ -43,7 +43,7 @@ describe('källvakter: instrumenteringen sitter kvar', () => {
     expect(pip).toContain('sattMatt(true)'); expect(pip).toContain('sattMatt(false)');
   });
   it('mätningen är AV tills minifönstret öppnats: ingen annan fil slår på den', () => {
-    const filer = ['app/planering/page.tsx', 'lib/hooks/useMinikarta.ts', 'lib/gpsKalla.ts', 'lib/hooks/useKorvyLarm.ts', 'lib/hooks/useMattVaxer.ts'];
+    const filer = ['components/planering/PlannerKarna.tsx', 'lib/hooks/useMinikarta.ts', 'lib/gpsKalla.ts', 'lib/hooks/useKorvyLarm.ts', 'lib/hooks/useMattVaxer.ts'];
     for (const f of filer) expect(las(f), f).not.toMatch(/sattMatt\(\s*true/);
   });
   it('minutraden skriver uppdelningen (alla nycklar som läsanvisningen i pipKarta lovar)', () => {

@@ -29,7 +29,7 @@ describe('planSparLager', () => {
 });
 
 describe('page.tsx — spåren styrs av lagret', () => {
-  const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
+  const sida = fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA;
   it('synligheten läser lagret per roll', () => {
     expect(sida).toContain('planSparPa(overlays, roll)');
     expect(sida).toContain(`(overlays as any)[PLANSPAR_NYCKEL.skordare]`);

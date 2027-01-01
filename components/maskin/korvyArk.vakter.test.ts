@@ -1,11 +1,11 @@
-// Steg 3B (uppdelningen av app/planering/page.tsx): Produktion-arket och Massa-arket bor i components/maskin/KorvyArk.tsx.
+// Steg 3B (uppdelningen av components/planering/PlannerKarna.tsx): Produktion-arket och Massa-arket bor i components/maskin/KorvyArk.tsx.
 // Bara flytt — sidan äger allt tillstånd (useSkotarLass, useProduktionSiffror, useMassaLangd, omradeNu) och skickar in det; komponenterna har inget eget.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('components/planering/PlannerKarna.tsx');
 const ark = las('components/maskin/KorvyArk.tsx');
 
 describe('KorvyArk — bara flytt', () => {

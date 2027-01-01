@@ -1,6 +1,6 @@
 'use client'
 
-// "Öppna som maskin": /maskin?som=<maskin_id> (admin) — flyttat ordagrant ur app/planering/page.tsx, steg 4N-2 del 1 — bara flytt.
+// "Öppna som maskin": /maskin?som=<maskin_id> (admin) — flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-2 del 1 — bara flytt.
 // /maskin-routen lägger ?som= i MaskinSomContext (null på /planering). Beslutet (lib/maskinSom) avgör:
 // vanta → bara loggan (aldrig planeringsvyn), tillat → maskinläge som den maskinen, avvisa → ärlig felskärm.
 
