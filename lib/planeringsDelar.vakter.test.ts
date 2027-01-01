@@ -13,7 +13,6 @@ const MASKIN_VY = las('components/maskin/MaskinVy.tsx');
 const DELAR = las('lib/planeringsDelar.ts');
 
 const LAZY = [
-  ['ObjektValjare', '@/app/planering/ObjektValjare'],
   ['VolymPanel', '@/app/planering/volym-panel'],
   ['LinjeRedList', 'components/planering/LinjeRedList'],
 ] as const;
@@ -57,7 +56,7 @@ describe('4N-3d: planeringens delar laddas lazy av kärnan och aldrig av MaskinV
     });
   }
 
-  it('förladdningslistan har exakt de tre delarna', () => {
+  it('förladdningslistan har exakt de två delarna', () => {
     expect((DELAR.match(/\(\) => import\(/g) ?? []).length).toBe(LAZY.length);
   });
 
@@ -69,7 +68,13 @@ describe('4N-3d: planeringens delar laddas lazy av kärnan och aldrig av MaskinV
 
   it('MaskinVy importerar inga av planeringens lazy delar', () => {
     for (const [, sokvag] of LAZY) expect(MASKIN_VY).not.toContain(sokvag.replace('@/', ''));
-    expect(MASKIN_VY).not.toMatch(/ObjektValjare|volym-panel|LinjeRedList/);
+    expect(MASKIN_VY).not.toMatch(/volym-panel|LinjeRedList/);
+  });
+
+  it('ObjektValjare är STATISK i kärnan och inte i förladdningslistan (/maskin visar den innan maskinläget startat; lazy går inte att öppna utan täckning)', () => {
+    expect(KARNA).toMatch(/^import ObjektValjare from '@\/app\/planering\/ObjektValjare'/m);
+    expect(KARNA).not.toMatch(/const ObjektValjare = dynamic\(/);
+    expect(DELAR).not.toContain("import('@/app/planering/ObjektValjare')");
   });
 
   it('delar som nås från körvy/maskinläge är medvetet statiska (annars laddas de först när föraren behöver dem)', () => {

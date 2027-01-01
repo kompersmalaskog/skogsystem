@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import ObjektValjare from '@/app/planering/ObjektValjare'
 import { supabase } from '@/lib/supabase'
 import { medAbortRetry } from '@/lib/supabaseRetry'
 import { arPermanentDbFel, hamtaMedBackoff } from '@/lib/hamtning'
@@ -318,9 +319,9 @@ const DynamicMapLibre = dynamic(() => import('@/components/MapLibreMap'), { ssr:
 // lazy inuti komponenten — inget av detta drar in i planeringsvyns startbundle.
 const PdfLasare = dynamic(() => import('@/app/planering/PdfLasare'), { ssr: false })
 // PLANERINGENS EGNA DELAR laddas först när de visas, så /maskin slipper dem i sin första laddning (PlaneringsVy förladdar dem efter montering).
-// Bara delar vars egen grind utesluter maskinläget: den gamla objektlistan ("Hit kommer bara det som inte är maskinläge"), volymberäkningen
+// Bara delar vars egen grind utesluter maskinläget: volymberäkningen
 // (Beräkna volym bor i traktkortet, bara planeringsläge) och Redigera linjer (finns inte i körvyn). Se lib/planeringsDelar.ts.
-const ObjektValjare = dynamic(() => import('@/app/planering/ObjektValjare'), { ssr: false })
+// ObjektValjare är MEDVETET statisk (import överst): /maskin visar den innan maskinläget startat, och en lazy del kan inte öppnas utan täckning i skogen.
 const VolymPanel = dynamic(() => import('@/app/planering/volym-panel'), { ssr: false })
 const LinjeRedList = dynamic(() => import('../../components/planering/LinjeRedList').then((m) => m.LinjeRedList), { ssr: false })
 

@@ -1,7 +1,7 @@
+// (ObjektValjare är inte med: /maskin visar den innan maskinläget startat, så den är statisk i kärnan.)
 // De planeringsdelar som kärnan (components/planering/PlannerKarna.tsx) laddar lazy. EN lista: kärnan importerar dem med next/dynamic,
 // PlaneringsVy förladdar dem efter montering så första öppningen inte väntar på nätet, och /maskin laddar dem aldrig (de visas bara i planeringsläget).
 export const PLANERINGS_DELAR: ReadonlyArray<() => Promise<unknown>> = [
-  () => import('@/app/planering/ObjektValjare'),
   () => import('@/app/planering/volym-panel'),
   () => import('@/components/planering/LinjeRedList'),
 ];

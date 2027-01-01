@@ -34,7 +34,8 @@ describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — i
   });
 
   it('körvy utanför maskinläge: den gamla väljaren (ObjektValjare) ligger kvar, med samma props', () => {
-    expect(page).toContain("const ObjektValjare = dynamic(() => import('@/app/planering/ObjektValjare'), { ssr: false })");
+    expect(page).toContain("import ObjektValjare from '@/app/planering/ObjektValjare'");   // statisk: /maskin visar den innan maskinläget startat
+    expect(page).not.toContain("const ObjektValjare = dynamic(");
     expect(page).toContain('      <ObjektValjare\n        forareFilter={visaForarlista(isForare, maskinlage) ? { medarbetareId: effectiveMedarbetare?.id ?? \'\' } : undefined}\n        enhetMaskinId={enhetMaskinId}');
     expect(page).not.toContain('onStartObjekt');   // "Starta körning" är borta (4N-0b)
     expect(page).toContain('if (maskinlage) { valjObjektIMaskin(obj); return; }');
