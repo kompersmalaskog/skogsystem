@@ -4,7 +4,7 @@
 // Före: startsidan "/" visade alltid appens meny. En maskindator utan vald maskin (dagens hyttspår har maskin_id null)
 // hamnade i ett läge där ingenting kunde starta, och maskinvalet låg djupt i planering → Inställningar → GPS-källa.
 //
-//   maskin vald på enheten                       → /planering i maskinläge (startsekvensen tar över)
+//   maskin vald på enheten                       → maskinsidan /maskin (startsekvensen tar över; typen heter 'planering' av gammal vana)
 //   serial-GPS (eller sparad GPS-port), ingen maskin → helskärmsfråga "Vilken maskin är det här?"
 //   annars (telefon, vanlig dator)                → appens meny, som idag
 
@@ -62,7 +62,7 @@ export function startbeslutGaller(a: {
 export type VaktSteg = 'inte-aktuellt' | 'avgor' | 'omdirigerar' | 'fraga' | 'fel';
 export type VaktVy = 'inget' | 'svart' | 'svart-med-gran' | 'fraga' | 'fel';
 
-/** Hur länge vi väntar på att /planering ska ta över innan vi säger det som det är. */
+/** Hur länge vi väntar på att maskinsidan (/maskin) ska ta över innan vi säger det som det är. */
 export const OMDIRIGERA_MAX_MS = 8000;
 const SVART_UTAN_INNEHALL_MS = 1000;
 
