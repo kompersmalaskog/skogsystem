@@ -2294,14 +2294,14 @@ describe("ATK-godkännande", () => {
   const valRad = () => ({ id: "k1", medarbetare_id: "m1", period: "2026", val: "kontant", timmar: 40, belopp: 8000, datum_valt: "2026-06-12", status: "bekräftad" });
   it("godkänn skriver och visar GODKÄND", async () => {
     g.__db.atk_val = [valRad()];
-    await monter("flik=lon&underflik=atk");
+    await monter("flik=lon&underflik=atk&period=2026"); // period i adressen: AtkUnderflik läser årtalet vid import (före klocklåset), så året får inte hänga på när testet körs
     await klick("Godkänn");
     expect(g.__db.atk_val[0].status).toBe("godkand");
     expect(text()).toContain("Godkänd");
   });
   it("0 rader träffades → felet står och valet står kvar som VÄNTAR", async () => {
     g.__db.atk_val = [valRad()];
-    await monter("flik=lon&underflik=atk");
+    await monter("flik=lon&underflik=atk&period=2026"); // period i adressen: AtkUnderflik läser årtalet vid import (före klocklåset), så året får inte hänga på när testet körs
     g.__ingaRader = true;
     await klick("Godkänn");
     expect(text()).toContain("Ändringen sparades inte");

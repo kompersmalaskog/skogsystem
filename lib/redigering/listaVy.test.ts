@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { byggLista, matcharSok, type ListGrupp } from './listaVy';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 const g = (nyckel: string, x: Partial<ListGrupp>): ListGrupp => ({
   nyckel, namn: nyckel, vo: nyckel, typ: 'Slutavverkning', bolag: 'Vida', pagaende: false, skordningKlar: true, skordat: 0, skotat: 0, ...x,
@@ -17,7 +20,9 @@ const ALLA = [
 ];
 
 describe('byggLista', () => {
-  const l = byggLista(ALLA, { typ: 'alla', sok: '' });
+  // Byggs i beforeEach (inte vid insamling): kortDatum läser klockan, som lasTid() låser först i beforeEach.
+  let l: ReturnType<typeof byggLista>;
+  beforeEach(() => { l = byggLista(ALLA, { typ: 'alla', sok: '' }); });
 
   it('ett objekt på en plats: Pågår, Skotning kvar, månad, utan datum', () => {
     expect(l.pagar.map(r => r.namn)).toEqual(['Jätsbygd', 'Bjällerhult']);

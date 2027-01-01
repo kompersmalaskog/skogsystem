@@ -28,6 +28,9 @@ vi.mock('@/lib/arbetsmiljo/arshjul', async (orig) => ({
 let mina: any[] | null = [];
 vi.mock('@/lib/arbetsmiljo/lagatBesked', async (orig) => ({ ...(await orig<typeof import('@/lib/arbetsmiljo/lagatBesked')>()), hamtaMinaRapporter: async () => mina }));
 import Arbetsmiljo from './Arbetsmiljo';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 // Reglerna här gäller när arbetsmiljön har börjat (lib/arbetsmiljo/start.ts). Före start: start.test.ts.
 vi.mock('@/lib/arbetsmiljo/start', async (orig) => ({ ...(await orig<typeof import('@/lib/arbetsmiljo/start')>()), arbetsmiljoIgang: () => true }));

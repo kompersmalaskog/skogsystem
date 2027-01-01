@@ -11,6 +11,9 @@ import fixtur from '@/lib/objektoversikt/__fixtures__/jatsbygd_2026.json';
 import { sammanstall, summeraProduktion, type ObjektRad, type Underlag } from '@/lib/objektoversikt/berakna';
 import { byggObjektVy, listPost, type ListPost } from '@/lib/objektoversikt/vy';
 import { skapaObjektPdf } from '@/lib/objektoversikt/pdf';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
