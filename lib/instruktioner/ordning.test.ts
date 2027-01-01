@@ -43,7 +43,7 @@ describe('mot den riktiga larmmotorn: hänsynsyta inne i ytan', () => {
 describe('mot den riktiga larmmotorn: Röd (fara) har ingen Sett — instruktionen väntar tills den passerats', () => {
   const rod = (id: string, avstandM: number | null, extra: Record<string, unknown> = {}) => ({ id, kalla: 'symbol' as const, grupp: 'fara' as const, namn: 'El-ledning', hash: 'h', avstandM, ...extra });
   const hyta = (id: string, avstandM: number | null) => ({ id, kalla: 'yta' as const, grupp: 'natur' as const, namn: 'Hänsyn', hash: 'hy', forbjuden: true, avstandM, inne: true });
-  // Samma uttryck som sidan (app/planering/page.tsx): det stora kortet ELLER en Röd i "+"-raden håller platsen.
+  // Samma uttryck som sidan (components/planering/PlannerKarna.tsx): det stora kortet ELLER en Röd i "+"-raden håller platsen.
   const holler = (r: ReturnType<typeof stegaLarm>) =>
     larmHallerPlatsen({ harKort: !!r.kort, vantarPaSett: !!r.settRad, arFara: r.kort?.grupp === 'fara' || r.fler.some((x) => x.grupp === 'fara') });
   const kor = (objekt: any[], state = TOMT_LARM) => stegaLarm({ objekt, kvitt: new Map(), forareId: 'f', state });

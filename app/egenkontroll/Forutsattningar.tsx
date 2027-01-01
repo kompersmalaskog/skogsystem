@@ -154,7 +154,7 @@ function Innehall({ vader, maskiner, korda = [] }: { vader: VaderSnapshot | null
               <span style={{ color: T.t2 }}> · {bandText(maskiner.skotare_band, maskiner.skotare_band_par)}</span>
               {/* Breddat lastreder och extra vagn visas BARA nar de ar sanna.
                   Ett falskt varde kommer fran samma formularsdefault som
-                  bandfaltet (app/planering/page.tsx) och duger inte som
+                  bandfaltet (components/planering/PlannerKarna.tsx) och duger inte som
                   underlag for att pasta motsatsen. */}
               {maskiner.skotare_lastreder_breddat === true && (
                 <span style={{ color: T.t2 }}> · breddat lastreder</span>

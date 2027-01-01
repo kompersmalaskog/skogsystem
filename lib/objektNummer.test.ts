@@ -162,7 +162,7 @@ describe('hamtaAltNummer — fel är aldrig ett kast', () => {
 });
 
 describe('källvakt: planeringsvyn läser objektets extra nummer', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
+  const page = readFileSync(resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
   it('produktionshögarna läses på vo + extra nummer, inte bara vo', () => {
     expect(page).toContain("const altNr = await hamtaAltNummer(supabase, valtObjekt.id);");
     expect(page).toContain("const hogarIds = hogarObjektIds(vo, altNr);");

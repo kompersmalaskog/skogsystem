@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 // Källkodsvakter för kopplingen mellan planeringssidan och den löpande avstämningen (page.tsx är 23 000 rader och går inte att montera i vitest).
 // Beteendet är bevisat i objektAvstamning.test.ts / objektKandidater.test.ts och i testselens scen-a4 — de här vakterna larmar om kopplingen bryts.
-const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + MASKIN_VY_KALLA;
+const page = readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n') + '\n' + MASKIN_VY_KALLA;
 const start = readFileSync(new URL('./maskindatorStart.ts', import.meta.url), 'utf8');
 
 describe('avstämningen är LÖPANDE — inte en engångsutvärdering', () => {

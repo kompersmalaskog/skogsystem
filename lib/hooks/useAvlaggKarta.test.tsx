@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Skotarlägets avläggs-kartlager (steg 4B, flyttat ordagrant ur app/planering/page.tsx): lagren läggs till/tas bort, källans data följer avläggen och valt avlägg,
+// Skotarlägets avläggs-kartlager (steg 4B, flyttat ordagrant ur components/planering/PlannerKarna.tsx): lagren läggs till/tas bort, källans data följer avläggen och valt avlägg,
 // och ett tryck på ett avlägg öppnar rätt kort. Tillstånd och refar ägs av sidan; testet speglar det med riktiga useState/useRef mot en låtsaskarta.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { KART_SYNK_KALLA } from '../testStod/kartSynkKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const HOOKS = ['useLinjeSynk', 'useBasvagNumrering', 'useZonGransSynk', 'useMarkorSynk', 'usePilSynk', 'useTradKorUppSynk'] as const;
 
 describe('kartsynkens hooks (4F-4)', () => {

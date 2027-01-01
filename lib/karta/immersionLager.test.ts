@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Steg 4E: immersion-setupen (källor och lager som körvyn/planeringen behöver, flyttad ur app/planering/page.tsx) mot en låtsaskarta.
+// Steg 4E: immersion-setupen (källor och lager som körvyn/planeringen behöver, flyttad ur components/planering/PlannerKarna.tsx) mot en låtsaskarta.
 import { describe, expect, it, vi } from 'vitest';
 import { laggTillImmersionLager } from './immersionLager';
 import { KORVY_BAKGRUND } from '../kartBas';

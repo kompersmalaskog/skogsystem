@@ -2,11 +2,11 @@
 # ABAB: kör golden-scenarierna omväxlande mot FÖRE-koden (en git-ref) och EFTER-koden (arbetsträdet), par för par, så att tidsbrus och
 # körarens belastning slår lika åt båda hållen. Jämför sedan med jamfor.mjs.
 # FÖRE ligger i en EGEN git worktree (utdatamappen/fore-worktree) med en egen next dev på port 3124; EFTER är arbetsträdet på 3123 och RÖRS ALDRIG.
-# (Förut byttes app/planering/page.tsx i arbetsträdet mellan FÖRE och EFTER — dog körningen mitt i låg arbetsträdet kvar med FÖRE-filen och
+# (Förut byttes components/planering/PlannerKarna.tsx i arbetsträdet mellan FÖRE och EFTER — dog körningen mitt i låg arbetsträdet kvar med FÖRE-filen och
 # stängde man sessionen blev det en ocommittad ändring. Nu finns inget att återställa: arbetsträdet är aldrig ändrat.)
 #
 #   scripts/golden/abab.sh [--fore origin/main] [--par 2] [--lagen "planering maskin skordare enhetsk enhetsko"]
-#                          [--inmatningar "mus touch"] [--scen start,plus] [--byt "app/planering/page.tsx"] [--ut /tmp/golden-ut/körning]
+#                          [--inmatningar "mus touch"] [--scen start,plus] [--byt "components/planering/PlannerKarna.tsx"] [--ut /tmp/golden-ut/körning]
 #
 # --byt finns kvar för äldre anrop men används inte längre (hela FÖRE-trädet kommer ur git, inte bara de bytta filerna).
 # KÖR INGET ANNAT TUNGT medan det här pågår (tsc, vitest, bygge): två next dev-servrar och en webbläsare tar minne och processor.
@@ -18,7 +18,7 @@
 # aldrig över en omstart. starter.log och kastade.log i utdatamappen säger hur många gånger körningen startats och vilka halva par som kastats.
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-FORE=origin/main; PAR=2; LAGEN="planering maskin skordare enhetsk enhetsko"; INM="mus touch"; SCEN=""; BYT="app/planering/page.tsx"
+FORE=origin/main; PAR=2; LAGEN="planering maskin skordare enhetsk enhetsko"; INM="mus touch"; SCEN=""; BYT="components/planering/PlannerKarna.tsx"
 UT="${GOLDEN_UT:-/tmp/golden-ut}/kornin-$(date +%H%M%S)"
 while [ $# -gt 0 ]; do case "$1" in
   --fore) FORE="$2"; shift 2;; --par) PAR="$2"; shift 2;; --lagen) LAGEN="$2"; shift 2;; --inmatningar) INM="$2"; shift 2;;

@@ -25,7 +25,7 @@ describe('diket i kartstil', () => {
     expect(l.map((x: any) => x.paint['line-color'])).toEqual([DIKE.kant, DIKE.jord, DIKE.fara, DIKE.vatten]);
   });
   it('planeringsvyn ritar diket med dikeLager (ingen egen randning kvar)', () => {
-    const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+    const sida = (fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
     expect(sida).toMatch(/dikeLager\('lines-source', 'line-ditch-base'/);
     expect(sida).not.toMatch(/id: 'ditch'[^}]*striped: true/);
   });

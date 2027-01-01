@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B-3) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B-3) — ordagrant, ingen ändring av innehållet.
 // Markeringarnas kartlager: vad som skickas till källan `markers-source` (ett feature per symbol) och lagrens specar.
 // Sidan äger kartan, effekten och tillståndet; den här filen äger bara FORMEN på det som ritas. Golden-test:
 // `lib/karta/markorLager.golden.test.ts` mot `__fixtures__/markorLager_golden.json` (inspelat ur originalkoden före flytten).

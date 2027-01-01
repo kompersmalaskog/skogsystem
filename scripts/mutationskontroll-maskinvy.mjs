@@ -1,13 +1,13 @@
 // Mutationskontroll för MaskinVy/PlaneringsVy (steg 4N-3b/c: lib/hooks/useMaskinVy.ts, lib/hooks/usePlaneringsVy.ts, components/maskin/MaskinVyDelar.tsx + sidans anrop):
 // varje beteende ska bli RÖTT när EN sak ändras. Motorn: scripts/mutationsmotor.mjs.
 //
-// Kör:  node scripts/mutationskontroll-maskinvy.mjs   (EN tung körning åt gången; rör app/planering/page.tsx — kör aldrig medan en golden-körning pågår)
+// Kör:  node scripts/mutationskontroll-maskinvy.mjs   (EN tung körning åt gången; rör components/planering/PlannerKarna.tsx — kör aldrig medan en golden-körning pågår)
 import { kor } from "./mutationsmotor.mjs";
 
 const H = "lib/hooks/useMaskinVy.ts";
 const P = "lib/hooks/usePlaneringsVy.ts";
 const J = "components/maskin/MaskinVyDelar.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useMaskinVy.test.tsx", "lib/hooks/maskinVy.vakter.test.ts", "components/maskin/MaskinVyDelar.render.test.tsx"];
 
 // Utelämnad med skäl: "Start: testfliken minns startobjekt" (`!arTestflik && kalla === 'fix'` → `kalla === 'fix'`) är en ekvivalent mutant — i testfliken är live-fixen alltid null

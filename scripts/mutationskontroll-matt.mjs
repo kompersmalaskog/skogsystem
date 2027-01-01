@@ -8,7 +8,7 @@ const OBS = "lib/fart/mattObs.ts";
 const VAXER = "lib/fart/mattVaxer.ts";
 const PIP = "lib/minikarta/pipKarta.ts";
 const GPS = "lib/gpsKalla.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/fart/matt.test.ts",

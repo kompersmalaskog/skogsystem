@@ -5,7 +5,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/usePlusMeny.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/usePlusMeny.test.tsx", "lib/hooks/plusMeny.vakter.test.ts", "lib/plusArk.vakter.test.ts", "lib/korvyMeny.test.ts"];
 
 const M = [

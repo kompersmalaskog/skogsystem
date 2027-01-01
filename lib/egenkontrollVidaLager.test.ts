@@ -80,7 +80,7 @@ describe('TACKNING: varje Vida-lager i planeringsvyn finns ocksa i rundvyn', () 
   ]);
 
   it('samma lista, bortsett fran undantagen', () => {
-    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
+    const sida = (readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KARTA_GRUND_KALLA);
     // Blocket som bygger Vidas lager i planeringsvyn: fran traktdelens fyllning till RAA-ytans etikett.
     const start = sida.indexOf("id: 'trakt-gr-fill'");
     const slut = sida.indexOf("id: 'trakt-raa-label'");

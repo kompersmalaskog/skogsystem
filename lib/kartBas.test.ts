@@ -124,7 +124,7 @@ describe('kartan utan valt objekt med Ritad: grunden (bakgrund, terrängskuggnin
 });
 
 describe('page.tsx tar baslagrens paint ur lib/kartBas (ingen egen kopia av siffrorna)', () => {
-  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+  const sida = lasa('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA;
   it('alla fyra baslager i mapStyleConfig använder kartBasPaint', () => {
     for (const [id, nyckel] of [['osm-layer', 'osm'], ['satellite-layer', 'satellite'], ['lm-layer', 'lantmateriet'], ['terrain-layer', 'terrain']]) {
       expect(sida, id).toMatch(new RegExp(`id: '${id}'[^\\n]*paint: kartBasPaint\\('${nyckel}'\\)`));

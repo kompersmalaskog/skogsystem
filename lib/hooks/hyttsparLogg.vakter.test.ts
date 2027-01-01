@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HYTTSPAR_LOGG_KALLA, AVVERKAT_KALLA } from '../testStod/hyttsparLoggKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 3E-4 — hyttspår och areal ligger i hooks', () => {
   it('sidan anropar hookarna och äger refarna (de delas med auto-uppdateringen, ritningen och arealen)', () => {

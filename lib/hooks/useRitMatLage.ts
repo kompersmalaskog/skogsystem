@@ -1,7 +1,7 @@
 'use client';
 
 // Rita/Mät i körvyn och planeringen — figuren (Mät sträcka/yta), mätlagret, klick- och korspekar-effekterna och "ett läge i taget"
-// (flyttat ordagrant ur app/planering/page.tsx, steg 4J — bara flytt). Sidan äger fortfarande tillståndet (figur, measureMode, measureAreaMode,
+// (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4J — bara flytt). Sidan äger fortfarande tillståndet (figur, measureMode, measureAreaMode,
 // measureLocked, measureGeo m.fl.) och skickar in det; mätlagrets ritningseffekt (uppdateraMatlager på measureGeo) ligger kvar i sidan, efter
 // risa-effekterna, så effektordningen är oförändrad. Returnerar det sidan anropar: startaFigur, avslutaFigur, lasMatning, angraMatning,
 // avslutaPagaendeLage och uppdateraMatlager.

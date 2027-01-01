@@ -1,5 +1,5 @@
 // Objekten som prickar på kartan medan objektlistan är öppen (planeringsvyn, telefon och dator). Rena funktioner, ingen karta, ingen DB:
-// vad som ritas, var kameran ska stå, vad ett tryck träffar. Sidan (app/planering/page.tsx) äger MapLibre; listan (ObjektLista) äger datat.
+// vad som ritas, var kameran ska stå, vad ett tryck träffar. Sidan (components/planering/PlannerKarna.tsx) äger MapLibre; listan (ObjektLista) äger datat.
 //
 //   Prickar:  grön = en maskin jobbar där (Skördas, Skotas, Pågår utan fas), grå = ingen maskin jobbar där (Väntar på skotare, Planerade,
 //             Oplanerade). Orange ring = fossil åker eller vattenskydd (traktanalysen). Objektet man står på (Här) får en blå ring utanför.

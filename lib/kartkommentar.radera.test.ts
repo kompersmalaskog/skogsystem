@@ -34,7 +34,7 @@ describe('kommentarerForRadering', () => {
 });
 
 describe('sidan frågar före radering', () => {
-  const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA;
+  const sida = (readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + MARKERING_HANTERING_KALLA;
   it('markörkortets Ta bort, trakt-kortets Radera och översiktens Ta bort går genom frågan', () => {
     expect(sida).toContain('const deleteMarker = (id: string | number) => medKommentarFraga(');
     expect(sida).toContain('const raderaMarkering = (id: string | number) => {');

@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B-4) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B-4) — ordagrant, ingen ändring av innehållet.
 // Kartans grund: alla källor och lager som läggs när kartan är klar (handleMapReady i PlannerPage). Sidan äger kartinstansen, refarna och
 // `setMapLibreReady`; den här funktionen lägger bara källor, lager och bilder. Golden-test: `kartaGrund.golden.test.ts` mot
 // `__fixtures__/kartaGrund_golden.json` (alla anrop mot kartan i ordning, inspelade ur originalkoden före flytten).

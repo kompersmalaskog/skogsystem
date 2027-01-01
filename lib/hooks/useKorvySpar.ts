@@ -1,5 +1,5 @@
 'use client';
-// KÖRSPÅRENS RITNING (steg 4D, flyttat ordagrant ur app/planering/page.tsx — bara flytt, ingen beteendeändring).
+// KÖRSPÅRENS RITNING (steg 4D, flyttat ordagrant ur components/planering/PlannerKarna.tsx — bara flytt, ingen beteendeändring).
 // Tre hooks som anropas där blocken stod i sidan (effektordningen är oförändrad):
 //  • useKorvySparRitning — ritaKorvySpar (körvyns tre källor: egen, historik, andras, ritas av EN funktion) + uppdateraHyttsparLager (högst var 3:e s).
 //  • useKorvySparBas     — redo-effekten (rita när kartan är redo / dagens inladdade punkter kom) och laddningen av tidigare dagars eget spår.

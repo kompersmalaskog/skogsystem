@@ -31,7 +31,7 @@ describe('Spåra en yta med GPS', () => {
     expect(r.ok && r.areaM2).toBe(100);
   });
   it('sidan: Spåra med GPS har listan med ytor och Klar sparar ytan eller området', () => {
-    const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + RITNING_KALLA;
+    const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + RITNING_KALLA;
     expect(page).toMatch(/<YtaSparLista ytor=\{zoneTypes\.filter\(z => z\.id !== 'gallring'\)\}/);
     expect(page).toMatch(/const r = slutGpsRing\(gpsPathRef\.current, scale\)/);
     expect(page).toMatch(/nyGransOmrade\(Date\.now\(\), numreringRef\.current\.nastaGransNr, r\.ring/);

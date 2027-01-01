@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { RIT_MAT_KALLA } from './testStod/ritMatKalla';
 
 const las = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('components/planering/PlannerKarna.tsx');
 
 describe('spärren sitter på kartan och gäller alla ritlägen', () => {
   it('läggs på direkt när kartan är klar — före alla andra click-lyssnare', () => {

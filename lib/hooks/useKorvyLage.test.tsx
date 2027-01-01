@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körvyns läge och roll (steg 4N-2 del 3, flyttat ordagrant ur app/planering/page.tsx): körvyn startas bara via startaKorvy och bara i en maskin (4N-0b),
+// Körvyns läge och roll (steg 4N-2 del 3, flyttat ordagrant ur components/planering/PlannerKarna.tsx): körvyn startas bara via startaKorvy och bara i en maskin (4N-0b),
 // rollen är admins val före tilldelningen, målbildsrollen börjar med enhetens maskin, och återgången efter auto-omladdning väntar tills maskinläget är känt.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

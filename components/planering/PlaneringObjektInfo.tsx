@@ -1,4 +1,4 @@
-// Steg 4M: ⓘ-kortets indata (props-väggen till ObjektInfo) ur app/planering/page.tsx. Bara flytt: funktionen är den gamla IIFE:n ordagrant, sidan äger allt
+// Steg 4M: ⓘ-kortets indata (props-väggen till ObjektInfo) ur components/planering/PlannerKarna.tsx. Bara flytt: funktionen är den gamla IIFE:n ordagrant, sidan äger allt
 // tillstånd och skickar in det i `p` (samma namn som i sidan). Inga hooks här — funktionen anropas i JSX där IIFE:n stod.
 import { ARK_HOJD_ANDEL } from '@/lib/objektKarta'
 import { AVSTAND, FARG } from '@/lib/design/tokens'

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Markerings-, linje- och zonsynken (steg 4F-4, flyttade ordagrant ur app/planering/page.tsx): alla sex hooks mot en fake-karta med källor,
+// Markerings-, linje- och zonsynken (steg 4F-4, flyttade ordagrant ur components/planering/PlannerKarna.tsx): alla sex hooks mot en fake-karta med källor,
 // så att det golden i Chromium inte når (tomma källor utan origo, numreringens regler, GPS-fixar som skriver om markers-/trädkällan) ändå är bevisat.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

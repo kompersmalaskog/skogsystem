@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // frågan kom upp (autoFocus + select) — irriterande, och det vanliga svaret är 1. Klar är vyns enda handling: vit, aldrig blå
 // (blått betyder navigera/avbryt).
 describe('antal-frågan', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8');
+  const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
   const start = sida.indexOf('=== ANTAL-PROMPT');
   const block = sida.slice(start, sida.indexOf('=== GRIND', start));
   it('fältet tar inte fokus och markerar inte siffran av sig själv', () => {

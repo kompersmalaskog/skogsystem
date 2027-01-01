@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Enhetens maskin och maskinfrågans tillstånd (steg 4N-2 del 1, flyttat ordagrant ur app/planering/page.tsx):
+// Enhetens maskin och maskinfrågans tillstånd (steg 4N-2 del 1, flyttat ordagrant ur components/planering/PlannerKarna.tsx):
 // localStorage läses i en effekt (inte i useState-initializern), "läst"-flaggan sätts sist, sessionens "Till appen" och ?valjmaskin=1 läses,
 // och valjEnhetMaskin sparar valet på enheten OCH i state.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

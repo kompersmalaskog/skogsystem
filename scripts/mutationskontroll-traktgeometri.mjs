@@ -5,7 +5,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useTraktGeometri.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useTraktGeometri.test.tsx", "lib/hooks/traktGeometri.vakter.test.ts", "lib/fokusTrakt.vakter.test.ts", "lib/traktTon.test.ts", "lib/kartanTydligare.vakter.test.ts", "lib/raaStil.test.ts"];
 
 const M = [

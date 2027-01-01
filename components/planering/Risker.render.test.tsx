@@ -185,7 +185,7 @@ describe('allvarlig eller mindre allvarlig', () => {
 describe('sidans koppling (källvakt)', () => {
   it('kortet i hytten får bara de allvarliga, och planeraren kan välja allvar', async () => {
     const { readFileSync } = await import('node:fs');
-    const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KORVY_KORT_KALLA;
+    const sida = (readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KORVY_KORT_KALLA;
     expect(sida).toMatch(/risker=\{allvarliga\(riskKortData\.risker\)\}/);
     expect(sida).toMatch(/allvarliga\(forarRiskNu\.risker\)\.length > 0/);
     expect(sida).toMatch(/onAllvarlig: \(n: any, ja: any\) => \{ void klarHook\.spara\(\{ riskbedomning: sattAllvarlig\(/);

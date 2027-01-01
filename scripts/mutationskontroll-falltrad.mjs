@@ -8,7 +8,7 @@ const TRAD = "lib/fallTrad.ts";
 const UPP = "lib/korUpp.ts";
 const TVA = "lib/tvaTryck.ts";
 const SPARR = "lib/ritlageSparr.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const INSTR = "lib/instruktioner/instruktioner.ts";
 
 const TESTER = [

@@ -10,7 +10,7 @@ import { kor } from "./mutationsmotor.mjs";
 const FG = "lib/fastighetsgrans.ts";
 const YE = "lib/ytaEtikett.ts";
 const KP = "lib/klickPrioritet.ts";
-const PG = "app/planering/page.tsx";
+const PG = "components/planering/PlannerKarna.tsx";
 const KA = "lib/fastighetsgransKarta.ts";
 const HK = "lib/hooks/useMapLayers.ts";
 const ML = "lib/mapLayers.ts";

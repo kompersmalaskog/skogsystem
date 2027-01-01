@@ -5,7 +5,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const H = "lib/hooks/useKartSynk.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useKartSynk.test.tsx", "lib/hooks/kartSynk.vakter.test.ts", "lib/gpsRender.vakter.test.ts"];
 
 const M = [

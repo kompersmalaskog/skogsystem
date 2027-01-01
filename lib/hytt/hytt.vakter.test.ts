@@ -9,7 +9,7 @@ import * as path from 'path';
 const las = (f: string) => fs.readFileSync(path.resolve(__dirname, '../..', f), 'utf8');
 /** Källtext utan kommentarer — vakterna ska titta på koden, inte på förklaringarna. */
 const kod = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-const sida = las('app/planering/page.tsx') + '\n' + MASKIN_VY_KALLA;
+const sida = las('components/planering/PlannerKarna.tsx') + '\n' + MASKIN_VY_KALLA;
 const notiser = las('lib/hytt/notiser.ts');
 const visa = las('lib/hytt/notisVisa.ts');
 const sw = las('public/sw.js');

@@ -1,4 +1,4 @@
-// Steg 3D (uppdelningen av app/planering/page.tsx): maskinlådan. Tillstånd och effekter bor i lib/hooks/useMaskinLada, själva lådan i
+// Steg 3D (uppdelningen av components/planering/PlannerKarna.tsx): maskinlådan. Tillstånd och effekter bor i lib/hooks/useMaskinLada, själva lådan i
 // components/maskin/MaskinLada.tsx (ren komponent), "Byt objekt" (tillObjektlistan) och hem-knappen ligger kvar i sidan.
 // Bara flytt — sidan äger tillståndet och minikartan och skickar in dem som props.
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('components/planering/PlannerKarna.tsx');
 const lada = las('components/maskin/MaskinLada.tsx');
 const hook = las('lib/hooks/useMaskinLada.ts');
 

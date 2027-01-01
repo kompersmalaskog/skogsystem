@@ -27,12 +27,17 @@ describe('maskinflöden använder MASKIN_SIDA', () => {
   it('maskinlådan tar emot länkar till båda sidorna (den står på /maskin på maskinen)', () => {
     expect(lasFil('components/startsida/MaskinMeny.tsx')).toMatch(/sokvag !== '\/planering' && sokvag !== '\/maskin'/);
   });
-  it('/planering har en vakt (layout) och /maskin utan ?som= har samma vakt', () => {
-    expect(lasFil('app/planering/layout.tsx')).toMatch(/<SidaVakt sokvag=\{PLANERING_SIDA\}>/);
-    expect(lasFil('app/maskin/page.tsx')).toMatch(/som \? sida : <SidaVakt sokvag=\{MASKIN_SIDA\}>/);
+  it('PlaneringsVy (/planering) har en vakt och MaskinVy (/maskin) utan ?som= har samma vakt', () => {
+    expect(lasFil('components/planering/PlaneringsVy.tsx')).toMatch(/<SidaVakt sokvag=\{PLANERING_SIDA\}>/);
+    expect(lasFil('components/maskin/MaskinVy.tsx')).toMatch(/som \? sida : <SidaVakt sokvag=\{MASKIN_SIDA\}>/);
+  });
+  it('sidorna är bara skal: /planering renderar PlaneringsVy, /maskin renderar MaskinVy, och ingen layout bär vakten', () => {
+    expect(lasFil('app/planering/page.tsx')).toMatch(/<PlaneringsVy \/>/);
+    expect(lasFil('app/maskin/page.tsx')).toMatch(/<MaskinVy \/>/);
+    expect(() => lasFil('app/planering/layout.tsx')).toThrow();
   });
   it('testläget (?som=) monteras direkt, utan vakt', () => {
-    const k = lasFil('app/maskin/page.tsx');
+    const k = lasFil('components/maskin/MaskinVy.tsx');
     expect(k).toMatch(/useForeGps\(\(\) => \{\s*if \(!som\) return;/);
   });
 });

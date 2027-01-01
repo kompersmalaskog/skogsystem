@@ -13,7 +13,7 @@ const NOENTRY = P('-57.2,-225.4 | -57.2,-225.4 | -55.4,-224.4 | -51.7,-222.3 | -
 // Gallring: 4 hörn tryckta, 9 punkter lagrade — varje hörn dubbelt, inga mellanpunkter.
 const GALLRING = P('-133.4,-112.7 | -133.4,-112.7 | -106.9,-90.9 | -106.9,-90.9 | -124.7,-61.4 | -124.7,-60.9 | -155.7,-93.2 | -155.7,-92.7 | -133.4,-112.7');
 
-// DEN GAMLA utjämningen, ordagrant ur app/planering/page.tsx före rättningen (smoothCoords, 2 varv Chaikin).
+// DEN GAMLA utjämningen, ordagrant ur components/planering/PlannerKarna.tsx före rättningen (smoothCoords, 2 varv Chaikin).
 const gammalSmoothCoords = (coords: LngLat[], iterations = 2, closed = true): LngLat[] => {
   if (coords.length < 3) return coords;
   let pts = coords;
@@ -133,7 +133,7 @@ describe('dubbla pekarhändelser', () => {
 });
 
 // Kopplingen i page.tsx (23 000 rader går inte att montera i vitest) — larmar om utjämningen eller dubbelhändelserna kommer tillbaka.
-const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + RITNING_KALLA + '\n' + RIT_PEKARE_KALLA).replace(/\r\n/g, '\n');
+const page = (readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8') + '\n' + RITNING_KALLA + '\n' + RIT_PEKARE_KALLA).replace(/\r\n/g, '\n');
 describe('page.tsx: ingen utjämning av ritade markeringar, inga dubbla pekarhändelser', () => {
   it('smoothCoords / Chaikin finns inte kvar', () => {
     expect(page).not.toMatch(/smoothCoords\(/);

@@ -7,7 +7,7 @@ import { KORVY_KARTLAGER_KALLA } from './testStod/korvyKartlagerKalla';
 import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 // Källvakter: vägvarningen ritas bara ur lib/tmaVagar (en väg en gång per objekt) och "Återställ en del" drar med grannarna.
-const sida = ((fs.readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + MARKERING_HANTERING_KALLA);
+const sida = ((fs.readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + MARKERING_HANTERING_KALLA);
 
 describe('vägvarning och återställning i planeringsvyn', () => {
   it('bandet och symbolen byggs ur samlaVagvarningar → byggVagVy — aldrig ur varje delens egna resultat', () => {

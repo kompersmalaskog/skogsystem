@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useKorvySpar.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useKorvySpar.test.tsx", "lib/hooks/korvySpar.vakter.test.ts", "lib/sparRitning.vakter.test.ts"];
 
 const M = [

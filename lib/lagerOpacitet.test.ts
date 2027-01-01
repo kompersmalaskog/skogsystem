@@ -7,7 +7,7 @@ import { RASTER_STANDARD, VEKTOR_PREFIX, harReglage, laggPaOpacitet, nyttSkalaMi
 import { wmsLayerGroups } from './mapLayers';
 import { KARTBAS_KALLA } from './testStod/kartBasKalla';
 
-const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KARTBAS_KALLA);
+const sida = (fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KARTBAS_KALLA);
 
 /** En minimal kartfejk: lager med typ + paint, getPaintProperty/setPaintProperty som MapLibre. */
 function fejk(lager: Record<string, { type: string; paint: Record<string, any> }>) {

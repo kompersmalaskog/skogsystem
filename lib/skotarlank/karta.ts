@@ -212,7 +212,7 @@ export function lagerSpec() {
   // Skördarens körspår (lib/korsparLager): lila band i meter med mjuk ytterkant, som i maskinernas skotarläge. Den externa skotaren har inget spår hos oss,
   // så ingen vit mittlinje: bara skördarens band.
   const spar = korsparLager('sk', 'skordare', SPAR_KALLA.skordare).filter((l) => !l.filter);
-  // Samma prickar som maskinernas skotarläge (app/planering/page.tsx laggTillHogPrickar): trädslagets färg (gran grön, tall orange, björk vit,
+  // Samma prickar som maskinernas skotarläge (components/planering/PlannerKarna.tsx laggTillHogPrickar): trädslagets färg (gran grön, tall orange, björk vit,
   // blandat/okänt grå), blandad hög halv–halv, mörk kant, större = mer kvar, en rest nästan osynlig.
   const hogar = [{
     id: 'sk-hogar', type: 'circle', source: KALLA.hogar,

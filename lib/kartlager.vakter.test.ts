@@ -10,7 +10,7 @@ import { KARTBAS_STATE_KALLA } from './testStod/kartBasKalla';
 
 const rot = join(__dirname, '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + KARTBAS_STATE_KALLA;
+const page = las('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + KARTBAS_STATE_KALLA;
 
 describe('kartlagret per användare: planeringssidan', () => {
   it('mapType kommer ur useKartlager (konto + enhet, Flygfoto som standard) — inte ett eget useState med Karta som standard', () => {
@@ -121,7 +121,7 @@ describe('kartlagret Mörk: migrationen vidgar kolumnen och RPC:n (Martin 2026-1
 describe('IR som bakgrundsval är borta, men IR-lagret som tänds finns kvar (Martin 2026-11-21)', () => {
   const lasFil = (f: string) => readFileSync(join(rot, f), 'utf8');
   it('ingen bakgrundskod nämner ir-layer, KARTRUTA_MALL_IR eller layer=ir, och den körda IR-migrationen ligger kvar ofarlig', () => {
-    for (const f of ['app/planering/page.tsx', 'lib/kartlager.ts', 'lib/kartBas.ts', 'lib/objektKarta.ts', 'lib/mapLayers.ts', 'lib/kartNedladdning.ts', 'app/api/forarkarta/route.ts']) {
+    for (const f of ['components/planering/PlannerKarna.tsx', 'lib/kartlager.ts', 'lib/kartBas.ts', 'lib/objektKarta.ts', 'lib/mapLayers.ts', 'lib/kartNedladdning.ts', 'app/api/forarkarta/route.ts']) {
       const t = lasFil(f);
       expect(t, f).not.toMatch(/ir-layer|KARTRUTA_MALL_IR|layer=ir\b/);
     }
@@ -134,6 +134,6 @@ describe('IR som bakgrundsval är borta, men IR-lagret som tänds finns kvar (Ma
   it('ritunderlaget Ortofoto IR (lm_ortofoto_ir) finns kvar som lager att tända, via wms-proxy', () => {
     expect(lasFil('lib/mapLayers.ts')).toMatch(/id: 'lm_ortofoto_ir'[^\n]*layers: 'Ortofoto_IR'/);
     expect(lasFil('app/api/wms-proxy/route.ts')).toMatch(/lm_ortofoto_ir:/);
-    expect(lasFil('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA).toMatch(/'lm_ortofoto_ir'/);
+    expect(lasFil('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA).toMatch(/'lm_ortofoto_ir'/);
   });
 });

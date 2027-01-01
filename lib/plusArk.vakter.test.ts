@@ -11,7 +11,7 @@ import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla'
 // page.tsx är 23 000 rader och körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga
 // sidan (testsele, se PR) och reglerna i lib/plusArk.test.ts.
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = (las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + PLUS_MENY_KALLA;
+const page = (las('../components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + PLUS_MENY_KALLA;
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);
   expect(a, `hittar inte "${fran}"`).toBeGreaterThan(-1);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Produktionshögarnas hook (steg 4F-3, flyttad ordagrant ur app/planering/page.tsx): det golden i Chromium inte når — alla grenar i klickhanterarna, GROT-popupen,
+// Produktionshögarnas hook (steg 4F-3, flyttad ordagrant ur components/planering/PlannerKarna.tsx): det golden i Chromium inte når — alla grenar i klickhanterarna, GROT-popupen,
 // pulsringarna, hämtning + klustring (klient och RPC), uttagsavdraget, realtime, kvar att köra, sista uttaget och Ångra.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { MENY_KATEGORIER, menyRubrik } from './menyRubrik';
 import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
-const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA).replace(/\r\n/g, '\n') + '\n' + PLUS_MENY_KALLA;
+const page = (readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA).replace(/\r\n/g, '\n') + '\n' + PLUS_MENY_KALLA;
 const unika = (re: RegExp) => Array.from(new Set(Array.from(page.matchAll(re), (m) => m[1]))).sort();
 
 describe('menyRubrik', () => {

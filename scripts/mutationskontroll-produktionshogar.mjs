@@ -5,7 +5,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useProduktionshogar.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useProduktionshogar.test.tsx", "lib/hooks/produktionshogar.vakter.test.ts", "lib/karta/hogTarta.test.ts", "lib/skotarHogar.test.ts", "lib/korvyMeny.test.ts"];
 
 const M = [

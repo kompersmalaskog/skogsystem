@@ -6,7 +6,7 @@ import path from 'node:path';
 import { KORVY_KAMERA_KALLA } from './testStod/korvyKameraKalla';
 
 const rot = path.resolve(__dirname, '..');
-const sida = fs.readFileSync(path.join(rot, 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KAMERA_KALLA;
+const sida = fs.readFileSync(path.join(rot, 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KORVY_KAMERA_KALLA;
 const takt = fs.readFileSync(path.join(rot, 'lib/gpsTakt.ts'), 'utf8');
 const pip = fs.readFileSync(path.join(rot, 'lib/minikarta/pipKarta.ts'), 'utf8');
 

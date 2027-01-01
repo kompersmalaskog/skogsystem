@@ -36,10 +36,10 @@ const MUTANTER = [
   [V, "rader.push({ nyckel: v.nyckel, agare: v.agare, rubrik: vagRubrik(v), risk: lage, status: u.rad, farg: u.farg });", "if (lage !== 'lag') rader.push({ nyckel: v.nyckel, agare: v.agare, rubrik: vagRubrik(v), risk: lage, status: u.rad, farg: u.farg });", 'lag risk saknar rad i objektinfon'],
   [V, "if (ref) return `Väg ${ref}`;", "if (ref) return ref;", 'rubriken saknar ordet Vag'],
   // Sidan
-  ['app/planering/page.tsx', "const vagarInfo = vagVy.rader.length ? { rader: vagVy.rader, onOppna: (agare: string) => { stang(); setTmaOpen(agare); } } : null;", "const vagarInfo = null;", 'objektinfon far inga rader'],
-  ['app/planering/page.tsx', "onOppna: (agare: string) => { stang(); setTmaOpen(agare); } } : null;", "onOppna: (agare: string) => { stang(); } } : null;", 'trycket pa raden oppnar ingen riskbedomning'],
-  ['app/planering/page.tsx', "...traktdelDelar.filter((d) => !justeradeTraktdelar.has(d.partKey)).map((d) => d.ringLatLon),", "", 'Vidas traktdelar raknas inte som trakt'],
-  ['app/planering/page.tsx', "...(markers as any[]).filter((m: any) => harXY(m) && m.isMarker && !arAlltidPrick(m.type)).map((m: any) => svgToLatLon(m.x, m.y)),", "", 'vara symboler ar inga hinder'],
+  ['components/planering/PlannerKarna.tsx', "const vagarInfo = vagVy.rader.length ? { rader: vagVy.rader, onOppna: (agare: string) => { stang(); setTmaOpen(agare); } } : null;", "const vagarInfo = null;", 'objektinfon far inga rader'],
+  ['components/planering/PlannerKarna.tsx', "onOppna: (agare: string) => { stang(); setTmaOpen(agare); } } : null;", "onOppna: (agare: string) => { stang(); } } : null;", 'trycket pa raden oppnar ingen riskbedomning'],
+  ['components/planering/PlannerKarna.tsx', "...traktdelDelar.filter((d) => !justeradeTraktdelar.has(d.partKey)).map((d) => d.ringLatLon),", "", 'Vidas traktdelar raknas inte som trakt'],
+  ['components/planering/PlannerKarna.tsx', "...(markers as any[]).filter((m: any) => harXY(m) && m.isMarker && !arAlltidPrick(m.type)).map((m: any) => svgToLatLon(m.x, m.y)),", "", 'vara symboler ar inga hinder'],
   // Korten
   ['components/planering/ObjektKort.tsx', "<VagRiskRader vagar={p.vagar} />", "", 'planerarens kort visar inga vagrader'],
   ['components/planering/ObjektKortEnkel.tsx', "<VagRiskRader vagar={p.vagar} />", "", 'maskinens kort visar inga vagrader'],

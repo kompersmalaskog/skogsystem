@@ -5,7 +5,7 @@ import { certTyper } from './certKrav';
 // Martin 2026-11-05 (Bondeskog AU 2026, cert "PEFC"): namnfältet i planeringen sa ingenting om certifieringen.
 describe('namnfältet visar certifieringen', () => {
   it('sidan skriver certTyper i namnfältet, samma tolkning som ⓘ', () => {
-    const sida = readFileSync('app/planering/page.tsx', 'utf8');
+    const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
     expect(sida).toContain('data-testid="objekt-pill-cert"');
     expect(sida).toContain("certTyper(valtObjekt.cert).join(' och ')");
   });

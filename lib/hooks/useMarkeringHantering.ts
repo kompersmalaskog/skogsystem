@@ -1,7 +1,7 @@
 'use client';
 
 // Markeringshantering: ångra, radera (med kommentarsfrågan, Ångra-kvittot och "Kommentarer utan symbol") och placera symbol
-// (flyttat ordagrant ur app/planering/page.tsx, steg 4K-1 — bara flytt). Sidan äger fortfarande tillståndet (markers, history, borttagenKvitto,
+// (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4K-1 — bara flytt). Sidan äger fortfarande tillståndet (markers, history, borttagenKvitto,
 // raderaKommentarFraga m.fl. deklareras i sidan där de alltid stått) och skickar in det. TVÅ hooks, anropade där blocken stod, så att hook-ordningen
 // i sidan är oförändrad:
 //   useMarkeringHantering  (där "=== MARKERING HANTERING ===" stod) = saveToHistory, undo, kommentarsfrågan vid radering, deleteMarker/raderaMarkering/raderaJusterade,

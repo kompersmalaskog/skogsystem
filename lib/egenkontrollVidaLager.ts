@@ -7,7 +7,7 @@
 // den besiktaren ska granska. En egenkontroll mot en karta som döljer hänsynen är ingen egenkontroll.
 //
 // VARFÖR EN EGEN LAGERLISTA OCH INTE EN UTFLYTTNING UR PLANERINGSVYN:
-// Planeringsvyn bygger de här ~25 lagren inline i `app/planering/page.tsx` (rad ~2150–2205). Det RIKTIGA är att flytta ut dem
+// Planeringsvyn bygger de här ~25 lagren inline i `components/planering/PlannerKarna.tsx` (rad ~2150–2205). Det RIKTIGA är att flytta ut dem
 // hit och låta båda vyerna anropa samma funktion. Men ett tjugotal källvakter läser `page.tsx` ordagrant
 // (`fokusTrakt.vakter`, `klickHansyn.vakter`, `kartanTydligare.vakter`, `raaStil` m.fl.), så en utflyttning rör planeringsvyn
 // — den vy Martin kör varje dag — och kan inte göras säkert samma kväll som ett fälttest. Därför ligger lagren här som en

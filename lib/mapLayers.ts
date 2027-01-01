@@ -1,7 +1,7 @@
 /**
  * Delad lager-konfiguration för planering (2D MapLibre) och korvy (3D Cesium).
  *
- * Lyfts ut ur app/planering/page.tsx så att båda vyer kan kalla samma
+ * Lyfts ut ur components/planering/PlannerKarna.tsx så att båda vyer kan kalla samma
  * lista. show3D-property markerar vilka lager som är meningsfulla i
  * 3D-vyn — 3D-lagermenyn filtrerar bort de som har show3D=false.
  *
@@ -44,7 +44,7 @@ export interface LayerDef {
   /**
    * FARDIG MapLibre-tile-mall ({bbox-epsg-3857} fylls av MapLibre).
    *
-   * Flyttad hit ur app/planering/page.tsx (wmsLayerDefs, rad ~1261) sa varje
+   * Flyttad hit ur components/planering/PlannerKarna.tsx (wmsLayerDefs, rad ~1261) sa varje
    * lager beskrivs EN gang. Faltet ar VALFRITT och planeringsvyn laser det
    * inte an - den kor vidare pa sin egen inline-lista tills PR B. Ingen
    * befintlig konsument paverkas.
@@ -151,7 +151,7 @@ export const wmsLayers: LayerDef[] = wmsLayerGroups.flatMap(g => g.layers)
 // ---------------------------------------------------------------------------
 // BAKGRUNDSKARTOR (tillagg, PR A)
 //
-// Flyttade hit ur app/planering/page.tsx (mapStyleConfig, rad ~948) sa att
+// Flyttade hit ur components/planering/PlannerKarna.tsx (mapStyleConfig, rad ~948) sa att
 // egenkontrollens karta kan erbjuda SAMMA fyra bakgrunder som planeringsvyn i
 // stallet for att fa en egen uppsattning som glider isar.
 //

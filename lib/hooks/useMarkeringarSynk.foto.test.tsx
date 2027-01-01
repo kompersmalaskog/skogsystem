@@ -142,7 +142,7 @@ describe('Ångra efter Ta bort ger tillbaka markeringen MED det väntande fotot'
     expect(med).toMatchObject({ id: MID, photoPath: 'markering-foton/o/1.jpg', photoTs: 123 });
     expect(medUppladdatFoto(m, { markerId: '999', sokvag: 'x', skapad: 1 })).toBe(m);   // en annan markerings foto rör den inte
     // …och sidan använder den i sin FOTO_UPPE_EVENT-hanterare
-    const page = (await import('node:fs')).readFileSync((await import('node:path')).resolve(__dirname, '../../app/planering/page.tsx'), 'utf8');
+    const page = (await import('node:fs')).readFileSync((await import('node:path')).resolve(__dirname, '../../components/planering/PlannerKarna.tsx'), 'utf8');
     expect(page).toContain('setBorttagenKvitto((b) => (b ? { ...b, marker: medUppladdatFoto(b.marker, d) } : b))');
     // Ångra efter att fotot kommit upp: markeringen kommer tillbaka med photoPath
     expect(aterstallMarkering([], med)[0]).toMatchObject({ photoPath: 'markering-foton/o/1.jpg' });

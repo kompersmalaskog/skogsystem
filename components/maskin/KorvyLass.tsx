@@ -1,7 +1,7 @@
 'use client';
 
 // Skotarläget: lassrapporteringens UI i körvyn — målbilden vid första lasset, "Nytt avlägg här?", knappen "Lossa", lasskortet, Kvar-arket och Färdigskotad.
-// STEG 3C i uppdelningen av app/planering/page.tsx: ordagrann flytt av JSX-blocket. Komponenten äger inget tillstånd —
+// STEG 3C i uppdelningen av components/planering/PlannerKarna.tsx: ordagrann flytt av JSX-blocket. Komponenten äger inget tillstånd —
 // sidan äger hookarna (useSkotarLass, useInstruktioner, gps) och skickar in dem som props. Visas bara för skotare med vald maskin (skotarLassAktiv).
 
 import { AvlaggForstaLasset } from '@/components/malbild/AvlaggForstaLasset';

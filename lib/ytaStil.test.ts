@@ -49,7 +49,7 @@ describe('ytor man inte får köra in i är snedstreckade i gruppens färg', () 
 });
 
 describe('planeringens kartlager', () => {
-  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;   // markeringarnas lager bor i markorLager (steg 2B-3)
+  const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;   // markeringarnas lager bor i markorLager (steg 2B-3)
   it('egna ytor: snedstrecklager per grupp, ytnamnet ur YTA_ETIKETT, ingen vit streckning på kanten', () => {
     expect(page).toContain("id: `zone-hatch-${grupp}`");
     expect(page).toContain('FORBJUDNA_ZONTYPER(grupp)');

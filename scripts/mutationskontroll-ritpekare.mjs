@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const PEK = "lib/karta/ritPekare.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/karta/ritPekare.test.ts", "lib/karta/ritPekare.vakter.test.ts", "lib/ritaPunkter.test.ts", "lib/ritlageSparr.vakter.test.ts", "lib/karta/ritning.vakter.test.ts"];
 
 // Medvetet UTELÄMNADE (likvärdiga mutanter, bevisade): (1) 'nedtryck/släpp utanför ritläge' — DOM-lyssnarna registreras bara när isDrawingMode är sant, så vakten i hanteraren är ett dubbelt skydd

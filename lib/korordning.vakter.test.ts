@@ -15,7 +15,7 @@ import { SYMBOL_UNDANTAG } from './symbolZoom';
 import { arVagKlar } from './kartKlart';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORORDNING_KARTA_KALLA + '\n' + KART_SYNK_KALLA + '\n' + PLUS_MENY_KALLA;
+const sida = las('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORORDNING_KARTA_KALLA + '\n' + KART_SYNK_KALLA + '\n' + PLUS_MENY_KALLA;
 const mellan = (s: string, a: string, b: string) => { const i = s.indexOf(a); expect(i, a).toBeGreaterThan(-1); const j = s.indexOf(b, i + a.length); expect(j, b).toBeGreaterThan(-1); return s.slice(i, j); };
 
 describe('lagren', () => {

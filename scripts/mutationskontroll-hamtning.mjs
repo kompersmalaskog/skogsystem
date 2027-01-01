@@ -7,7 +7,7 @@ const HOOK = "lib/hooks/useMarkeringarSynk.ts";
 const KON = "lib/markeringSynk.ts";
 const KO = "lib/markeringSynkKo.ts";
 const FORSLAG = "lib/skordarForslag.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/hamtning.test.ts",

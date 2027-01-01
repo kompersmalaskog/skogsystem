@@ -1,6 +1,6 @@
 'use client';
 
-// Maskinlådan över kartan i maskinläge (flyttad ordagrant ur app/planering/page.tsx, steg 3D — bara flytt).
+// Maskinlådan över kartan i maskinläge (flyttad ordagrant ur components/planering/PlannerKarna.tsx, steg 3D — bara flytt).
 // Ren komponent: inget eget tillstånd, inga hooks, ingen databas. Sidan äger tillståndet (lib/hooks/useMaskinLada) och minikartan
 // (useMinikarta) och skickar in dem som props; själva menyn är components/startsida/MaskinMeny.
 

@@ -6,7 +6,7 @@ import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const las = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-const page = ((las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA);
+const page = ((las('../components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA);
 const ko = las('./markeringFotoKo.ts');
 
 describe('fotot sparas lokalt först — aldrig uppladdning vid fotograferingen, aldrig base64', () => {
@@ -58,7 +58,7 @@ describe('kön mot Supabase', () => {
     expect(ko).toContain("nav.locks.request('markering-foto-ko'");
   });
   it('Om trakten (ⓘ-kortet) visar väntande foton: sidan märker markeringen och ger objekt-id, listan skickar `lokal` till bilden', () => {
-    const page = ((las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA);
+    const page = ((las('../components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA);
     expect(page).toContain('fotoVantar: lokalFotoFor(m) != null');
     expect(page).toContain('objektId: String(valtObjekt.id),');
     expect(las('../components/planering/OmTrakten.tsx')).toContain('lokal={m.fotoVantar && objektId ? { objektId, markerId: m.id } : null}');

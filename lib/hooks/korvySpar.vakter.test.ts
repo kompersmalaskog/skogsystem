@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { KORVY_SPAR_KALLA } from '../testStod/korvySparKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 4D — körspårens ritning ligger i hooks', () => {
   it('sidan importerar och anropar de tre hookarna med sina refar', () => {

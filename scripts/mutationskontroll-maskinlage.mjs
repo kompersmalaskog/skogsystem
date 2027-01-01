@@ -1,11 +1,11 @@
 // Mutationskontroll för testläge, maskinläge och enhetens roll (steg 4N-2 del 2: lib/hooks/useMaskinLage.ts + sidans anrop):
 // varje beteende ska bli RÖTT när EN sak ändras. Motorn: scripts/mutationsmotor.mjs.
 //
-// Kör:  node scripts/mutationskontroll-maskinlage.mjs   (EN tung körning åt gången; rör app/planering/page.tsx — kör aldrig medan en golden-körning pågår)
+// Kör:  node scripts/mutationskontroll-maskinlage.mjs   (EN tung körning åt gången; rör components/planering/PlannerKarna.tsx — kör aldrig medan en golden-körning pågår)
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useMaskinLage.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useMaskinLage.test.tsx", "lib/hooks/maskinLage.vakter.test.ts", "lib/maskinStartVakter.test.ts", "lib/glas.vakt.test.ts"];
 
 const M = [

@@ -12,7 +12,7 @@ const KORT = "components/planering/KartKort.tsx";
 const OVERSIKT = "components/planering/TraktOversikt.tsx";
 const INSTR = "lib/instruktioner/instruktioner.ts";
 const TECKEN = "lib/kommentarTecken.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/kartkommentar.viktigt.test.ts",

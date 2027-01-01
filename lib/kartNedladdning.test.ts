@@ -88,7 +88,7 @@ describe('när och hur mycket', () => {
 
 describe('vakter', () => {
   const sw = fs.readFileSync(path.resolve(__dirname, '../public/sw.js'), 'utf8');
-  const sida = (fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+  const sida = (fs.readFileSync(path.resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
   it('service workern läser samma cache som nedladdningen', () => {
     expect(sw).toContain(`const KART_CACHE = '${KART_CACHE}';`);
   });

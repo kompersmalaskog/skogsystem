@@ -184,7 +184,7 @@ describe('småsaker', () => {
 // Själva beteendet bevisas i riktig sida (testselen, PR-texten). Det här fångar bara den uppenbara regressionen: en update med
 // ett helt objekt-literal i saveInfoToDb, eller att laddaren åter sätter jsonb-fält bara `om data.x`.
 describe('planeringsvyns autospar använder dirty-kolumner', () => {
-  const src = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const src = readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const a = src.indexOf('const saveInfoToDb = useCallback(');
   const block = src.slice(a, src.indexOf('saveInfoRef.current = saveInfoToDb;', a));
 

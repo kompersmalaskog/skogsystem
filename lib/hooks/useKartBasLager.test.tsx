@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Kartans bas och lagersynlighet (steg 4F-1, flyttade ordagrant ur app/planering/page.tsx): båda hooks mot en fake-karta, så att det
+// Kartans bas och lagersynlighet (steg 4F-1, flyttade ordagrant ur components/planering/PlannerKarna.tsx): båda hooks mot en fake-karta, så att det
 // som golden i Chromium inte når (aborterad signering, rAF-throttle, skyddslagren i körvyn) ändå är bevisat.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

@@ -6,7 +6,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const LIB = "lib/vagSymbolFarg.ts";
 const KOMP = "components/planering/VagFargForslag.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/vagSymbolFarg.test.ts",

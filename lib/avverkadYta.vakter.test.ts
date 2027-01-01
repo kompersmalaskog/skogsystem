@@ -6,7 +6,7 @@ import { AVVERKAT_KALLA } from './testStod/hyttsparLoggKalla';
 import { Logg, LOGG_MAX, LOGG_NYCKEL } from './minikarta/logg';
 
 const las = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const page = las('app/planering/page.tsx') + '\n' + AVVERKAT_KALLA;   // arealen bor sedan steg 3E-4 i lib/hooks/useAvverkadAreal
+const page = las('components/planering/PlannerKarna.tsx') + '\n' + AVVERKAT_KALLA;   // arealen bor sedan steg 3E-4 i lib/hooks/useAvverkadAreal
 const ram = (start: string, slut: string) => { const a = page.indexOf(start); const b = page.indexOf(slut, a); expect(a).toBeGreaterThan(-1); expect(b).toBeGreaterThan(a); return page.slice(a, b); };
 
 describe('raknaAvverkat räknar inkrementellt', () => {

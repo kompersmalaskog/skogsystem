@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
-const page = readFileSync('app/planering/page.tsx', 'utf8')
+const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8')
 const hook = readFileSync('lib/hooks/useMaskinLada.ts', 'utf8')       // steg 3D: lådans state och effekter
 const lada = readFileSync('components/maskin/MaskinLada.tsx', 'utf8')   // steg 3D: lådans JSX
 const klient = readFileSync('lib/maskinkonto/klient.ts', 'utf8')

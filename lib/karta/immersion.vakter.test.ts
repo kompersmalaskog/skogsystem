@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { IMMERSION_KALLA } from '../testStod/immersionKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 4E — immersion-setupen ligger i lib/karta/immersionLager', () => {
   it('sidan importerar och anropar funktionen i effekten, och ritar om hyttspåret efteråt', () => {

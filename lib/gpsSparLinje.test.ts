@@ -28,7 +28,7 @@ describe('Spåra med GPS', () => {
     expect(avslutaMedPosition(klar, null, 0.5)).toEqual(klar);                           // ingen färsk position: orörd
   });
   it('sidan: startpunkten tas ur GPS:ens position, inte ur prickens x/y, och inget 20-punkters medel finns kvar', () => {
-    const page = readFileSync('app/planering/page.tsx', 'utf8');
+    const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
     expect(page).not.toMatch(/const startX = gpsMapPositionRef\.current\.x/);
     expect(page).not.toMatch(/gpsHistoryRef\.current\.slice\(-19\)/);
     expect(page).toMatch(/const s0 = latLonToSvg\(startFix\.lat, startFix\.lon\)/);

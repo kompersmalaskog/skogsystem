@@ -1,6 +1,6 @@
 /**
  * Delad markör-ikon-källa för planeringsvy (MapLibre symbol-layer) och
- * Cesium 3D Körvy (BillboardGraphics). Lyfts ut från app/planering/page.tsx
+ * Cesium 3D Körvy (BillboardGraphics). Lyfts ut från components/planering/PlannerKarna.tsx
  * så att båda vyer renderar exakt samma SVG-glyphs och severity-färger.
  *
  * Användning:

@@ -9,7 +9,7 @@ import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 // längst ner (vad som pågår) och EN uppsättning knappar (↩ ✓ ×). Inget överst, inga dubbla texter, inga dubbla stäng-knappar.
 // page.tsx körs inte i enhetstester — provet läser källan och låser kopplingarna; beteendet är provat i den riktiga sidan (testsele, se PR).
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = (las('../app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + PLUS_MENY_KALLA;
+const page = (las('../components/planering/PlannerKarna.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + PLUS_MENY_KALLA;
 const ritPekare = las('./karta/ritPekare.ts'); // frihandens och trycksläppets historik flyttades hit (steg 2B-6b)
 const mellan = (src: string, fran: string, till: string): string => {
   const a = src.indexOf(fran), b = src.indexOf(till, a + fran.length);

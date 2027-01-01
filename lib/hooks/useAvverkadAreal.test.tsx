@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Avverkad areal (steg 3E-4, flyttad ordagrant ur app/planering/page.tsx): skördarens spår ur databasen (rådata, inkrementellt) + egna live-punkter när maskinen ÄR skördaren.
+// Avverkad areal (steg 3E-4, flyttad ordagrant ur components/planering/PlannerKarna.tsx): skördarens spår ur databasen (rådata, inkrementellt) + egna live-punkter när maskinen ÄR skördaren.
 // Provar vad som publiceras (avverkat, framsteg), att räkningen inte startar utanför körvyn och att roll/trakt styr vad som räknas.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

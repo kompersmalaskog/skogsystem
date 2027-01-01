@@ -5,7 +5,7 @@
 // gjorde nar de ritades.
 //
 // VARFOR DEN HAR FILEN FINNS: planeringsvyn ritar sina linjer, zoner och pilar
-// INLINE i app/planering/page.tsx (lineTypeDefs i handleMapReady, LEGEND pa
+// INLINE i components/planering/PlannerKarna.tsx (lineTypeDefs i handleMapReady, LEGEND pa
 // modulniva, ritaPilIkon, zonlagren). Inget av det ar exporterat, och att
 // bryta ut det kraver att page.tsx andras. Det ar planeringsvyn forarna
 // anvander varje dag, och den ror vi inte i samma PR som egenkontrollen far
@@ -36,7 +36,7 @@ import { FARG_FARA, FARG_KULTUR, FARG_NATUR, FARG_STENMUR } from './larm/grupper
 import { FORBJUDNA_ZONTYPER, SNEDSTRECK_GRUPPER, snedstreckId } from './ytaStil';
 
 // ---------------------------------------------------------------------------
-// Palett - ordagrant ur LEGEND i app/planering/page.tsx
+// Palett - ordagrant ur LEGEND i components/planering/PlannerKarna.tsx
 // ---------------------------------------------------------------------------
 
 export const LEGEND = {
@@ -581,7 +581,7 @@ export function kraftledningLager(kalla: string, prefix: string, filter: any[] |
 
 /**
  * Pilikonen: skaft + spets, pekar UPP (norr) vid rotation 0. Ordagrant ur
- * ritaPilIkon i app/planering/page.tsx.
+ * ritaPilIkon i components/planering/PlannerKarna.tsx.
  */
 export function ritaPilIkon(farg: string, px = 80): HTMLCanvasElement {
   const c = document.createElement('canvas');

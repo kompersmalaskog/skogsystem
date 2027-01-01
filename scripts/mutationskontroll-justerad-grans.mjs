@@ -6,7 +6,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const MODELL = "lib/justeradGrans.ts";
 const SYNK = "lib/justeradGransSynk.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = ["lib/justeradGrans.test.ts", "lib/justeradGrans.vakter.test.ts"];
 

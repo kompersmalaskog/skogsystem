@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const hook = readFileSync('lib/hooks/useLarmPin.ts', 'utf8');
 const rot = process.cwd();
 

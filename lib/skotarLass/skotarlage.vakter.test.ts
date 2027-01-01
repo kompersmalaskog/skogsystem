@@ -13,7 +13,7 @@ import { MASKIN_LAGE_KALLA } from '@/lib/testStod/maskinLageKalla';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = ((las('app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + MASKIN_LAGE_KALLA + '\n' + MASKIN_VY_KALLA;
+const page = ((las('components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KORVY_LASS_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + MASKIN_LAGE_KALLA + '\n' + MASKIN_VY_KALLA;
 // Migrationen är körd i prod i tio delar (+ sex delar 6a–6f för Färdigskotad med Opti) (Supabase-MCP:n hänger på stora funktionstexter): alla skotar_lass_*-filer i ordning.
 const migrationer = (): string => readdirSync(join(rot, 'supabase/migrations')).filter((f) => /^\d+_skotar_lass_.*\.sql$/.test(f)).sort().map((f) => las(`supabase/migrations/${f}`)).join('\n');
 
@@ -269,7 +269,7 @@ describe('gamla självbekräftade lass (bekraftad_av = auto) — granskningen 20
     expect(granskning).toMatch(/if not ar_admin\(\) then raise exception/);
   });
   it('planerarens granskning är admin-vy: appens förarvyer importerar den inte', () => {
-    for (const f of [...readdirSync(join(rot, 'lib/skotarLass')).filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x)).map((x) => `lib/skotarLass/${x}`), 'lib/hooks/useSkotarLass.ts', 'app/planering/page.tsx']) {
+    for (const f of [...readdirSync(join(rot, 'lib/skotarLass')).filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x)).map((x) => `lib/skotarLass/${x}`), 'lib/hooks/useSkotarLass.ts', 'components/planering/PlannerKarna.tsx']) {
       if (f.endsWith('granskaKopplad.ts')) continue;
       expect(las(f), f).not.toMatch(/granskaKopplad|ObekraftadeLass/);
     }

@@ -79,7 +79,7 @@ describe('kartans kontroller bär .glas', () => {
     });
   }
   it('planeringsvyn: hem, objekt-pill, ⓘ, + och GPS-chippen är glas; stilen renderas och läget sätts', () => {
-    const s = las('app/planering/page.tsx');
+    const s = las('components/planering/PlannerKarna.tsx');
     expect(s).toContain("<GlasStil />");
     expect(s).toMatch(/useGlasLage\(maskinlage\)/);
     expect(s).toMatch(/data-testid="objekt-pill"\s+className="glas"/);
@@ -95,7 +95,7 @@ describe('kartans kontroller bär .glas', () => {
     expect(s).not.toMatch(/border: '1px solid rgba\(255,255,255,0\.08\)', display: 'flex'/);
   });
   it('hookar före tidiga returer: useGlasLage ligger efter maskinlage och före första `return (` i komponenten', () => {
-    const s = las('app/planering/page.tsx');
+    const s = las('components/planering/PlannerKarna.tsx');
     const hook = s.indexOf('useGlasLage(maskinlage)');
     const def = s.indexOf('const { testlage, setTestlage, testlageAktivRef, maskinlage');   // maskinlage kommer ur useMaskinLage (steg 4N-2 del 2)
     expect(def).toBeGreaterThan(0);

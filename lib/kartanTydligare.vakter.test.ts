@@ -9,7 +9,7 @@ import { TRAKT_GEOMETRI_KALLA } from './testStod/traktGeometriKalla';
 import { KARTBAS_STATE_KALLA } from './testStod/kartBasKalla';
 
 const lasa = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + IMMERSION_KALLA + '\n' + TRAKT_GEOMETRI_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + KARTBAS_STATE_KALLA;
+const sida = lasa('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + IMMERSION_KALLA + '\n' + TRAKT_GEOMETRI_KALLA + '\n' + PLUS_MENY_KALLA + '\n' + KARTBAS_STATE_KALLA;
 
 describe('reglagen är inkopplade i planeringssidan (planering OCH körvy/maskinläge — samma Lager-lista)', () => {
   it('sidan hämtar reglagen ur useKartReglage och bakgrundens styrka sätts på alla fyra baslager via kartBasPaint', () => {

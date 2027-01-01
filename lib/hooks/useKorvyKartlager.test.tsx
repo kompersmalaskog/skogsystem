@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körvyns kartlager och synlighet (steg 3E-1, flyttade ordagrant ur app/planering/page.tsx): varje hook mot en fake-karta med lager, så att det
+// Körvyns kartlager och synlighet (steg 3E-1, flyttade ordagrant ur components/planering/PlannerKarna.tsx): varje hook mot en fake-karta med lager, så att det
 // som golden i Chromium inte når (körvyn kan inte stängas i samma karta via UI i maskinläget) ändå är bevisat: synlighet in/ut + restore, whitelist,
 // skyddsdefer 500 ms, planspår, rollfärger, labels, terräng och maxPitch.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

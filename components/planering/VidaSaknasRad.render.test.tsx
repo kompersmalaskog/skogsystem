@@ -111,7 +111,7 @@ describe('tomt svar utan fel: Vida-trakt vs P-VO', () => {
 });
 
 describe('sidan: kopplingen (källvakt)', () => {
-  const sida = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
+  const sida = readFileSync(join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KORVY_KORT_KALLA + '\n' + TRAKT_GEOMETRI_KALLA;
   it('hämtningen går genom lasVidaLager och fel rapporteras — det gamla "error || !fc" som slog ihop fel och saknas är borta', () => {
     expect(sida).toContain('lasVidaLager(');
     expect(sida).toContain('vidaFel.rapportera(svar.status)');

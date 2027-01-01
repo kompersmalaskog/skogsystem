@@ -1,7 +1,7 @@
 'use client';
 
 // Larmplatsens märke på kartan: den röda pricken med vita korset, tryck → popup, och positionerna (alla larmplatser på trakten)
-// (flyttat ordagrant ur app/planering/page.tsx, steg 4N-1 del 3 — bara flytt).
+// (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-1 del 3 — bara flytt).
 // Tre effekter, i samma inbördes ordning som i sidan: (1) skapa bild, källa och lager, (2) tryck på märket, (3) skriv positionerna.
 // Effekt (3) låg i sidan ~340 rader längre ned; de effekter som låg emellan rör aldrig 'larm-pin' (se hooks/larmPin.vakter.test.ts).
 import { useEffect } from 'react';

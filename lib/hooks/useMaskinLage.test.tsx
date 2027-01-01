@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Testläge, maskinläge och enhetens roll (steg 4N-2 del 2, flyttat ordagrant ur app/planering/page.tsx):
+// Testläge, maskinläge och enhetens roll (steg 4N-2 del 2, flyttat ordagrant ur components/planering/PlannerKarna.tsx):
 // maskinläge = serial-GPS ELLER testläge ELLER en vald maskin; testlageAktivRef följer testläget (och kan sättas synkront av sidan);
 // rollen kommer ur registret och bara för en vald maskin; enhetRollRef är alltid aktuell.
 import { afterEach, describe, expect, it } from 'vitest';

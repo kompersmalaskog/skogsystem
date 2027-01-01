@@ -1,6 +1,6 @@
 'use client'
 
-// Vilken maskin ÄR den här enheten, och maskinfrågans tillstånd (flyttat ordagrant ur app/planering/page.tsx, steg 4N-2 del 1 — bara flytt):
+// Vilken maskin ÄR den här enheten, och maskinfrågans tillstånd (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-2 del 1 — bara flytt):
 // enhetens maskin (localStorage per enhet), om den är läst, om "Till appen" tryckts på frågan i den här sessionen, och om felskärmens
 // "Välj maskin" begärts (?valjmaskin=1). Sidan äger resten (testläge, maskinläge, roll) och läser det här som indata.
 

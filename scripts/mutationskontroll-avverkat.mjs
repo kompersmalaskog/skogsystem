@@ -6,7 +6,7 @@ import { kor } from './mutationsmotor.mjs';
 
 const Y = 'lib/avverkadYta.ts';
 const S = 'lib/avverkadSchema.ts';
-const P = 'app/planering/page.tsx';
+const P = 'components/planering/PlannerKarna.tsx';
 const L = 'lib/minikarta/logg.ts';
 
 kor({

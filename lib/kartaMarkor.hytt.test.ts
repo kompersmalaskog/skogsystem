@@ -83,7 +83,7 @@ describe.skipIf(!CHROMIUM)('Markörer på en karta med terräng — ingen GPU-l�
   }, 120000);
 
   it('källvakt: varje HTML-markör i planeringsvyn går genom utanDjupLasning (en ny markör utan den ger samma låsning på H8)', () => {
-    const sida = fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+    const sida = fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8');
     const nya = sida.match(/new (?:MarkerClass|maplibregl\.Marker|mlgl\.Marker)\(/g) ?? [];
     const skyddade = sida.match(/utanDjupLasning\(new (?:MarkerClass|maplibregl\.Marker|mlgl\.Marker)\(/g) ?? [];
     expect(nya.length).toBeGreaterThan(0);

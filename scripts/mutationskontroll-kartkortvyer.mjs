@@ -6,7 +6,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const A = "components/planering/TraktInfoKort.tsx";
 const B = "components/planering/MarkerMenyKort.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["components/planering/TraktInfoKort.render.test.tsx", "components/planering/MarkerMenyKort.render.test.tsx", "components/planering/kartKortVyer.vakter.test.ts",
   "lib/kortDel2.vakter.test.ts", "lib/kartKort.vakter.test.ts", "lib/vidaAvverkas.test.ts", "lib/egenYtaLarm.test.tsx", "lib/korvyText.test.ts", "lib/hornRedigering.test.ts", "lib/kartkommentar.radera.test.ts", "lib/markeringSkydd.vakter.test.ts"];
 

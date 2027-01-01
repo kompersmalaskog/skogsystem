@@ -6,7 +6,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const NY = "components/planering/PlaneringObjektInfo.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = [
   "components/planering/planeringObjektInfo.vakter.test.ts", "lib/objektKort.test.ts", "lib/klarMedTrakten.vakter.test.ts", "lib/objektVal.vakter.test.ts",
   "lib/omTrakten.test.ts", "lib/omTraktenFramhav.test.ts", "components/planering/Risker.render.test.tsx", "lib/infoEnkel.vakter.test.ts", "lib/infoPanel.vakter.test.ts",

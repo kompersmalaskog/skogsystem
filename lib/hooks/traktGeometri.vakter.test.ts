@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { TRAKT_GEOMETRI_KALLA } from '../testStod/traktGeometriKalla';
 import { KARTBAS_STATE_KALLA } from '../testStod/kartBasKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 
 describe('trakt-geometrins hook (4F-2)', () => {
   it('sidan anropar hooken EN gång, efter lagervisningen och före produktionshögarnas hook, och tar emot de fem värdena andra delar läser', () => {

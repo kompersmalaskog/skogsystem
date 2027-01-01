@@ -1,4 +1,4 @@
-// AVVERKAD AREAL (steg 3E-4, ur app/planering/page.tsx — bara flytt, ingen beteendeändring).
+// AVVERKAD AREAL (steg 3E-4, ur components/planering/PlannerKarna.tsx — bara flytt, ingen beteendeändring).
 // Räknas inkrementellt (lib/avverkadYta) ur skördarens spår: databasens alla dagar + de egna live-punkterna när den här maskinen ÄR skördaren.
 // Hooken anropas där blocket stod i sidan; sidan äger hyttspårs-refarna och traktRingar och skickar in dem.
 import { useCallback, useEffect, useRef, useState } from 'react'
