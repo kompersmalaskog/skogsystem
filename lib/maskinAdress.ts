@@ -8,7 +8,7 @@
 //   enhet utan vald maskin, /maskin utan ?som → /planering (telefon, planerare, vanlig dator)
 //   /maskin?som=<maskin>                      → orört (admins testläge, skriver ingenting)
 //
-// Beslutet är rent och testbart. Sidoeffekten (omdirigeringen) ligger i app/planering/layout.tsx och app/maskin/page.tsx.
+// Beslutet är rent och testbart. Sidoeffekten (omdirigeringen) ligger i components/planering/PlaneringsVy.tsx och components/maskin/MaskinVy.tsx.
 
 export const MASKIN_SIDA = '/maskin';
 export const PLANERING_SIDA = '/planering';

@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av ritningen.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av ritningen.
 // Högarnas tårtbild: en cirkel delad per sortiment (eller hela cirkeln i trädslagsfärgen när sortiment saknas), med skugga, 3D-gradient och smal mörk kant.
 import { BJORK_KANT_FARG, HOG_TRADSLAG_FARG, sortimentFarg } from '../tradslag';
 

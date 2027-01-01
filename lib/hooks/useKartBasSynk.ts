@@ -1,6 +1,6 @@
 'use client';
 
-// Kartans bas: kamerasynk, byte av bakgrundskarta och Vidas kartbild (flyttat ordagrant ur app/planering/page.tsx, steg 4F-1 — bara flytt).
+// Kartans bas: kamerasynk, byte av bakgrundskarta och Vidas kartbild (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4F-1 — bara flytt).
 // Tre effekter i samma ordning som i sidan: (1) 'move' → rAF-throttlad omrendering (kartMoveRenderRef avgör om SVG-overlayen behöver följa med),
 // (2) byt bakgrundskarta (osm/satellit/terräng/Lantmäteri), (3) Vidas kartbild som bildkälla. Refen kartMoveRenderRef skapas här (på samma plats i hook-ordningen som förut) och lämnas tillbaka — sidan sätter den vid varje rendering.
 import { useEffect, useRef, useState } from 'react';

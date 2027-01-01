@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Trakt-geometrins hook (steg 4F-2, flyttad ordagrant ur app/planering/page.tsx): det som golden i Chromium inte når — byte av trakt tömmer källan direkt,
+// Trakt-geometrins hook (steg 4F-2, flyttad ordagrant ur components/planering/PlannerKarna.tsx): det som golden i Chromium inte når — byte av trakt tömmer källan direkt,
 // det sparade gäller när servern inte svarar, "saknas" skiljs från "fel", synlighet per lagerknapp, hänsynsytornas stil, nummerserien, nedtoningen och Kör & fara.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

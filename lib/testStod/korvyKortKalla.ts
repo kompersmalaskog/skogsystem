@@ -1,4 +1,4 @@
-// Körvyns kortstapel bor sedan uppdelningen (steg 3A) i components/maskin/KorvyKort.tsx, inte i app/planering/page.tsx.
+// Körvyns kortstapel bor sedan uppdelningen (steg 3A) i components/maskin/KorvyKort.tsx, inte i components/planering/PlannerKarna.tsx.
 // Källvakter som tidigare sökte kortens rader i sidan läser sidan + denna text.
 import fs from 'node:fs';
 import path from 'node:path';

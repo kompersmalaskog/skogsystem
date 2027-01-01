@@ -1,4 +1,4 @@
-// FASTIGHETSGRÄNSENS KARTLAGER — EN källa för sidan (app/planering/page.tsx) och mätningen i riktig Chromium (lib/fastighetsgransKarta.hytt.test.ts).
+// FASTIGHETSGRÄNSENS KARTLAGER — EN källa för sidan (components/planering/PlannerKarna.tsx) och mätningen i riktig Chromium (lib/fastighetsgransKarta.hytt.test.ts).
 // Vad som ritas och varför (Martin 2026-10-22, "Fastighetsgräns supertydlig" + de sex ändringarna efter hans test på Stänkelsmåla 2025):
 //   • Rågången är en VIT linje med mörk kant, bred, så den syns på både flygfoto och vit karta. Ingen röd linje och inga röda gränspinnar: rött betyder fara.
 //   • SAMMA utseende oavsett källa: Vidas fastighetsdata (vektor, nedan) går före; finns den inte ritas Lantmäteriets rasterlager i samma stil (vit kärna, mörk kant,

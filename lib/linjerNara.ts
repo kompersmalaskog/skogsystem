@@ -1,5 +1,5 @@
 // Vilka linjer ligger inom en viss sträcka från maskinen (körvyn: 200 m)? Räknas vid varje GPS-position, men linjernas karta skrivs om bara när SVARET ändras
-// (app/planering/page.tsx, `linjerNaraNyckel`) — förut byggdes och skrevs alla linjer om vid varje position för att kunna uppdatera egenskapen `nearby`.
+// (components/planering/PlannerKarna.tsx, `linjerNaraNyckel`) — förut byggdes och skrevs alla linjer om vid varje position för att kunna uppdatera egenskapen `nearby`.
 export interface LinjeLatLon { id: string; pt: ReadonlyArray<readonly [number, number]> }
 
 /** Avstånd i meter (haversine). */

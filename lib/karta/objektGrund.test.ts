@@ -1,4 +1,4 @@
-// Steg 2B: de sista modulnivåbitarna ur app/planering/page.tsx (typer, maskinhjälpare, sortimentsnamn, objekthämtning).
+// Steg 2B: de sista modulnivåbitarna ur components/planering/PlannerKarna.tsx (typer, maskinhjälpare, sortimentsnamn, objekthämtning).
 // Flyttat ordagrant — här låses beteendet och att sidan inte längre bär egna kopior.
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { ROLL_MASKINTYP, maskinAktiv, maskinKlararTyp, maskinModell } from './ma
 import { kortSortiment } from './sortimentNamn';
 import type { DimMaskin } from './objektTyper';
 
-const page = readFileSync('app/planering/page.tsx', 'utf8');
+const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const m = (over: Partial<DimMaskin> = {}): DimMaskin => ({ maskin_id: 'A1', modell: 'H8E', visningsnamn: null, tillverkare: null, maskin_typ: 'Harvester', klarar_typ: null, extramaskin: null, aktiv_till: null, ...over });
 
 describe('maskinHjalp', () => {

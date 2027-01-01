@@ -89,7 +89,7 @@ describe('koden hör aldrig hemma i A4-rapporten', () => {
 });
 
 describe('sidan', () => {
-  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KORT_KALLA;
+  const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KORVY_KORT_KALLA;
   it('kortet ligger högst upp, under larmkortet när det finns, och ger inget ljud', () => {
     expect(page).toContain('<GrindKortVy');
     expect(page).toMatch(/larm\.kort && !inst\.kort \? 96 : 0/);

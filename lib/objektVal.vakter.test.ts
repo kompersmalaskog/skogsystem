@@ -4,7 +4,7 @@ import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla'
 
 // Källkodsvakter: planeringssidan (22 000 rader) går inte att montera i vitest. Beteendet är bevisat i objektVal.test.ts, usePlaneringsObjekt.test.tsx och
 // ObjektLista.test.tsx; vakterna här larmar om KOPPLINGEN bryts — framför allt att maskinläget, /maskin och körvyn behåller sin gamla väg exakt som före listan.
-const page = (readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA).replace(/\r\n/g, '\n');
+const page = (readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA).replace(/\r\n/g, '\n');
 const lada = readFileSync(new URL('../components/maskin/MaskinLada.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // steg 3D
 
 describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — inte maskinläge, /maskin eller körvy', () => {
@@ -34,7 +34,8 @@ describe('nya objektlistan med ett objekt bakom gäller bara planeringsvyn — i
   });
 
   it('körvy utanför maskinläge: den gamla väljaren (ObjektValjare) ligger kvar, med samma props', () => {
-    expect(page).toContain("import ObjektValjare from './ObjektValjare'");
+    expect(page).toContain("import ObjektValjare from '@/app/planering/ObjektValjare'");   // statisk: /maskin visar den innan maskinläget startat
+    expect(page).not.toContain("const ObjektValjare = dynamic(");
     expect(page).toContain('      <ObjektValjare\n        forareFilter={visaForarlista(isForare, maskinlage) ? { medarbetareId: effectiveMedarbetare?.id ?? \'\' } : undefined}\n        enhetMaskinId={enhetMaskinId}');
     expect(page).not.toContain('onStartObjekt');   // "Starta körning" är borta (4N-0b)
     expect(page).toContain('if (maskinlage) { valjObjektIMaskin(obj); return; }');

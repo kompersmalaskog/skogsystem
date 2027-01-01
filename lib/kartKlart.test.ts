@@ -57,7 +57,7 @@ describe('utseendet', () => {
 });
 
 describe('page.tsx — klart-kopplingen', () => {
-  const sida = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
+  const sida = lasa('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA;
   it('lagren för skotad yta finns, ligger under zonerna och står i körvyns KEEP_PREFIX (prefixet klart-)', () => {
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeGreaterThan(0);
     expect(sida.indexOf("id: KLART_KANT_LAGER")).toBeLessThan(sida.indexOf("id: 'zone-fill', type: 'fill'"));

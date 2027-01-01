@@ -1,4 +1,4 @@
-// Steg 2B-2: högarnas tårtbild (ritaHogTarta) flyttades ordagrant ur app/planering/page.tsx.
+// Steg 2B-2: högarnas tårtbild (ritaHogTarta) flyttades ordagrant ur components/planering/PlannerKarna.tsx.
 // Facit (fixtur) är de canvas-anrop ORIGINALKODEN gjorde för fyra fall (blandat sortiment, tomt sortiment i björkfärg och granfärg, annan storlek).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { ritaHogTarta } from './hogTarta';
 import { HOG_TRADSLAG_FARG } from '../tradslag';
 
 import { PRODUKTIONSHOGAR_KALLA } from '../testStod/produktionshogarKalla';
-const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
+const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + PRODUKTIONSHOGAR_KALLA;
 const FALL = [
   { sv: { 'Gran Timmer: X': 5, 'Gran Massa: Y': 3, 'Björk Massa: Z': 1 }, size: 48, fb: '#6b7c3a' },
   { sv: {}, size: 48, fb: HOG_TRADSLAG_FARG['BJÖRK'] },

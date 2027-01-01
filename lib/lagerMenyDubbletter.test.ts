@@ -31,7 +31,7 @@ describe('Lager-menyn: varje lager står en gång', () => {
 })
 
 describe('sidans koppling', () => {
-  const sida = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA + '\n' + PLUS_MENY_KALLA
+  const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KARTBAS_KALLA + '\n' + PLUS_MENY_KALLA
   it('Overlay-listan har inte kvar wetlands, och menyn byggs med lagerUtanDubbletter', () => {
     expect(sida).not.toMatch(/id: 'wetlands', name:/)
     expect(sida).toMatch(/lagerUtanDubbletter\(grp\.layers, overlayLista\.map/)

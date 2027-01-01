@@ -27,7 +27,7 @@ const STORAGE_KEY = 'mapLayers_v4'
 
 export type MapLayers = Record<string, boolean>
 
-// Samma keys som overlays-defaults i app/planering/page.tsx, men alla false.
+// Samma keys som overlays-defaults i components/planering/PlannerKarna.tsx, men alla false.
 export const DEFAULT_MAP_LAYERS: MapLayers = {
   vidaKartbild: false,
   propertyLines: false,

@@ -1,6 +1,6 @@
 'use client'
 
-// PlaneringsVy — det som bara körs i planeringsläget (steg 4N-3b/c, bara flytt ur app/planering/page.tsx).
+// PlaneringsVy — det som bara körs i planeringsläget (steg 4N-3b/c, bara flytt ur components/planering/PlannerKarna.tsx).
 // Grinden finns i enhetens egen text: `!klarGaller` (klarGaller = planerare + objekt under planering + inte körvy + inte maskinläge) och `testlage`.
 // Ordagrant den gamla effekten; sidan äger tillståndet. Hooken anropas där effekten stod, så ordningen i PlannerPage är oförändrad.
 import { useEffect } from 'react'

@@ -1,4 +1,4 @@
-// KÖRVYNS EGEN ZOOM — vakter mot app/planering/page.tsx (Martin 2026-11-23). Beteendet prövas i korvyZoom.test.ts, useKorvyGrundzoom.test.tsx, CentreraKnapp.test.tsx och
+// KÖRVYNS EGEN ZOOM — vakter mot components/planering/PlannerKarna.tsx (Martin 2026-11-23). Beteendet prövas i korvyZoom.test.ts, useKorvyGrundzoom.test.tsx, CentreraKnapp.test.tsx och
 // korvyZoom.hytt.test.ts (riktig Chromium + touch); här låses INKOPPLINGEN så att ingen nollställning av zoomen smyger tillbaka.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { KORVY_KAMERA_KALLA } from './testStod/korvyKameraKalla';
 import { KORVY_START_KALLA } from './testStod/korvyStartKalla';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = las('../app/planering/page.tsx') + '\n' + KORVY_KAMERA_KALLA + '\n' + KORVY_START_KALLA;
+const page = las('../components/planering/PlannerKarna.tsx') + '\n' + KORVY_KAMERA_KALLA + '\n' + KORVY_START_KALLA;
 const knapp = las('../components/planering/CentreraKnapp.tsx');
 
 describe('ingen nollställning till standardzoomen kvar i körvyn', () => {

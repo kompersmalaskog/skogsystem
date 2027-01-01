@@ -39,7 +39,7 @@ const SPAR: { namn: string; maskin: 'H8' | 'Giant'; linje: number[][] }[] = (() 
 
 const HZ = [{ namn: '8 Hz (Giant)', hz: 8, upprepa: 1 }, { namn: '23 Hz (H8, 3 dubbletter)', hz: 23, upprepa: 3 }] as const;
 
-/** Sidans hyttspår-kedja (app/planering/page.tsx `hyttspar`-effekten): vakten släpper in en punkt ≥ 2 m från förra och ≤ 8 m/s. */
+/** Sidans hyttspår-kedja (components/planering/PlannerKarna.tsx `hyttspar`-effekten): vakten släpper in en punkt ≥ 2 m från förra och ≤ 8 m/s. */
 function hyttspar(strom: StromFix[], medGrind: boolean) {
   let t = nyttTakt(); let last: GpsAccepted | null = null;
   const pts: HyttPunkt[] = []; let behandlade = 0;

@@ -17,7 +17,7 @@ const chromium = () => hittaChromium(KARTA_ARGS);
 const CHROMIUM = chromium();
 const MAPLIBRE = path.join(process.cwd(), 'node_modules/maplibre-gl/dist');
 
-// Samma bredder som planeringsvyns väglager (app/planering/page.tsx, linjetyperna).
+// Samma bredder som planeringsvyns väglager (components/planering/PlannerKarna.tsx, linjetyperna).
 const LW = ['interpolate', ['linear'], ['zoom'], 5, 2, 8, 2, 11, 3, 13, 4, 15, 6, 17, 7];
 const CW = ['interpolate', ['linear'], ['zoom'], 5, 4, 8, 4, 11, 5, 13, 6, 15, 8, 17, 9];
 
@@ -108,7 +108,7 @@ describe.skipIf(!CHROMIUM)('Mätningen har tänder: den FÖRE-rättningen ger fe
 
 // Källvakt: planeringsvyn använder EXAKT de delade specarna (annars mäter testet ovan något sidan inte ritar).
 describe('page.tsx ritar basvägen med de delade specarna', () => {
-  const sida = (fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + IMMERSION_KALLA);
+  const sida = (fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA + '\n' + KORVY_KARTLAGER_KALLA + '\n' + IMMERSION_KALLA);
   it('skenet byggs av basvagSkenLager och läggs UNDER väglagren (beforeId), inte på toppen', () => {
     expect(sida).toMatch(/map\.addLayer\(basvagSkenLager\('lines-source'\),\s*forstaVagLagerId\(/);
     expect(sida).not.toMatch(/'line-color':\s*'#ffd60a'/);

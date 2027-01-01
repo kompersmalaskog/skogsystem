@@ -1,4 +1,4 @@
-// Fällningscirkelns KARTLAGER och paint — EN källa för sidan (app/planering/page.tsx) och för skärmdumpsriggen i PR-texten.
+// Fällningscirkelns KARTLAGER och paint — EN källa för sidan (components/planering/PlannerKarna.tsx) och för skärmdumpsriggen i PR-texten.
 // Reglerna för färg och orsak ligger i lib/larm/fallning; här står bara hur det ritas.
 
 import type { FallningUtfall } from './fallning';

@@ -1,6 +1,6 @@
 'use client';
 
-// Trakt-kortet (Vidas ytor, avlägg, egna områden och rågång): ett KartKort per yta, överlappande ytor staplade. Flyttat ordagrant ur app/planering/page.tsx (steg 4K-2) — ritar bara det sidan skickar in.
+// Trakt-kortet (Vidas ytor, avlägg, egna områden och rågång): ett KartKort per yta, överlappande ytor staplade. Flyttat ordagrant ur components/planering/PlannerKarna.tsx (steg 4K-2) — ritar bara det sidan skickar in.
 import { LarmIkon } from '../../components/SymbolIkon';
 import { MalbildRad } from '../../components/malbild/Malbild';
 import { KartKort, KartKortNederst, KortAtgarder, KortKnapp } from '../../components/planering/KartKort';

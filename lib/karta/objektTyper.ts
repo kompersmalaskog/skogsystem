@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av innehållet.
 export interface ChecklistItem {
   id: string;
   text: string;

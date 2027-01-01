@@ -1,6 +1,6 @@
 'use client';
 
-// Minikartans koppling mot sidan (flyttat ordagrant ur app/planering/page.tsx, steg 3E-3 — bara flytt): maskinens id, gränserna minikartan ritar varning mot, useMinikarta-anropet och
+// Minikartans koppling mot sidan (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 3E-3 — bara flytt): maskinens id, gränserna minikartan ritar varning mot, useMinikarta-anropet och
 // kortPortal (kort ritas i det fönster föraren tittar på). Anropas där blocket stod i sidan.
 import { useMemo } from 'react';
 import { createPortal } from 'react-dom';

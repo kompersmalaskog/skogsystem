@@ -190,7 +190,7 @@ describe('bedomFallning (rena regler)', () => {
   it('kantfall: exakt 30 m räknas', () => expect(bedomFallning([k('a', 'natur', 30)]).grupp).toBe('natur'));
 });
 
-const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_LARMKARTA_KALLA + '\n' + IMMERSION_KALLA;
+const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KORVY_LARMKARTA_KALLA + '\n' + IMMERSION_KALLA;
 describe('fällningscirkeln i sidan', () => {
   it('bara skördaren: hooken är avstängd i skotarläget och effekten ritar inget där', () => {
     expect(page).toContain('aktiv: korvyActive && !skotarKorvy,');

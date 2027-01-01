@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Plus-menyn och lagerpanelen (steg 4L, flyttat ordagrant ur app/planering/page.tsx): trycken på plusraden, dockan, Rita & mät-rutorna och Lager-listan.
+// Plus-menyn och lagerpanelen (steg 4L, flyttat ordagrant ur components/planering/PlannerKarna.tsx): trycken på plusraden, dockan, Rita & mät-rutorna och Lager-listan.
 // Sidan äger tillståndet; testet matar hooken med riktiga useState för plus-tillståndet och räknar sättarna för resten.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

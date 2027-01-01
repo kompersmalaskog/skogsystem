@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// MaskinVyDelar (steg 4N-3b/c, JSX ordagrant ur app/planering/page.tsx) renderade på riktigt: skotarens morgonkort, körvyns prick-kort och GPS-källa-kortet.
+// MaskinVyDelar (steg 4N-3b/c, JSX ordagrant ur components/planering/PlannerKarna.tsx) renderade på riktigt: skotarens morgonkort, körvyns prick-kort och GPS-källa-kortet.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import React, { act } from 'react';

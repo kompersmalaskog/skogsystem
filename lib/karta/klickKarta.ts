@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2A) — ordagrant, ingen ändring av innehållet.
 import { ALLA_KLICK_LAGER, type KlickKategori } from '../klickPrioritet';
 import { vinnandeKategoriNara } from '../klickNara';
 

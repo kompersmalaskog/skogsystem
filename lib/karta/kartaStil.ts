@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B-4) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B-4) — ordagrant, ingen ändring av innehållet.
 // Kartans stil: baskällorna (flygfoto, OSM, topo, Lantmäteriet) och de fyra baslagren. Baslagrens initiala synlighet följer valt kartlager (mapType).
 // Golden-test: `kartaGrund.golden.test.ts` (`kartaStil` per kartlager).
 import { flygfotoMall } from '@/lib/flygfotoRuta'

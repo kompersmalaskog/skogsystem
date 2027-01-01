@@ -6,7 +6,7 @@ import { kor } from "./mutationsmotor.mjs";
 
 const SYNK = "lib/hooks/useKartBasSynk.ts";
 const VIS = "lib/hooks/useKartLagerVisning.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const KARTBAS = "lib/hooks/useKartBas.ts";
 const KLV = "lib/hooks/useKartLagerVal.ts";   // steg 4N-1 del 2: skyddslagren, Klar-symbolerna, dampaPa/hogarPa och lagervisningen
 const TESTER = ["lib/hooks/useKartBasLager.test.tsx", "lib/hooks/kartBas.vakter.test.ts", "lib/hooks/useKartBas.test.tsx", "lib/hooks/kartBasState.vakter.test.ts", "lib/hooks/useKartLagerVal.test.tsx", "lib/hooks/traktGeometri.vakter.test.ts", "lib/skotarHogar.test.ts", "lib/korvySkyddslager.test.ts", "lib/lagerMenyDubbletter.test.ts", "lib/lagerOpacitet.test.ts", "lib/gpsRender.vakter.test.ts"];

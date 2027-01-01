@@ -1,5 +1,5 @@
 // RITVERKTYGENS HÄNDELSEKOPPLING, del 2 (uppdelningen, steg 2B-6b): frihandens pekarhanterare, dubbelklicket, dragPan-/dubbelklickszoom-växlingen och registreringen/städningen på kartan och i dokumentet.
-// Flyttat ordagrant ur app/planering/page.tsx (effekten "MapLibre: Ritverktyg"); beteendet är oförändrat och låst av golden inspelad i riktig Chromium (mus och touch) före flytten.
+// Flyttat ordagrant ur components/planering/PlannerKarna.tsx (effekten "MapLibre: Ritverktyg"); beteendet är oförändrat och låst av golden inspelad i riktig Chromium (mus och touch) före flytten.
 // Sidan äger tillståndet — här finns inget React. Funktionen tar kartan och sidans läge/sättare, registrerar allt och returnerar en städfunktion.
 import { slutaRitning, arEmuleradMus, arDubbeltryck, type TryckPunkt } from '../ritaPunkter';
 import { tillatIRitlage } from '../ritlageSparr';

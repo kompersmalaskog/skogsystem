@@ -203,7 +203,7 @@ describe('brandrisk: bara när någon dag är 3 eller högre', () => {
 });
 
 describe('vakt: sidan matar Vidas hänsynsytor och avlägg som markeringar (samma rad som våra)', () => {
-  const page = (readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
+  const page = (readFileSync(resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + PLANERING_OBJEKTINFO_KALLA);
   it('kalla: vida, samma typ och slag som våra egna; Vidas yta öppnas i ytkortet via vidaOppna', () => {
     expect(page).toContain("slag: 'zon' as const, typ: 'protected', namn: 'Hänsynsyta'");
     expect(page).toContain("slag: 'symbol' as const, typ: 'landing', namn: 'Avlägg'");

@@ -1,5 +1,5 @@
 // Hyttspårets loggning (sparning, dagsbyte, livscykel, ackumulering) och den avverkade arealen bor sedan uppdelningen (steg 3E-4) i
-// lib/hooks/useHyttsparLogg.ts resp. lib/hooks/useAvverkadAreal.ts, inte i app/planering/page.tsx.
+// lib/hooks/useHyttsparLogg.ts resp. lib/hooks/useAvverkadAreal.ts, inte i components/planering/PlannerKarna.tsx.
 // Källvakter som tidigare sökte koden i sidan läser sidan + dessa texter.
 import fs from 'node:fs';
 import path from 'node:path';

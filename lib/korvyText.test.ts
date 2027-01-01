@@ -7,7 +7,7 @@ import { YTA } from './larm/grupper';
 import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 import { KARTLAGERVAL_KALLA } from './testStod/kartBasKalla';
 
-const sida = (readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA + '\n' + KARTLAGERVAL_KALLA + '\n' + MASKIN_VY_KALLA) + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
+const sida = (readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KART_KORT_VYER_KALLA + '\n' + KARTLAGERVAL_KALLA + '\n' + MASKIN_VY_KALLA) + '\n' + readFileSync('lib/karta/markorLager.ts', 'utf8');   // markeringarnas lager och features bor i markorLager (steg 2B-3)
 
 function falskKarta(lager: Record<string, any[] | null>) {
   const filter: Record<string, any> = { ...lager };

@@ -1,4 +1,4 @@
-// MaskinVy-delarna (steg 4N-3b/c) bor i lib/hooks/useMaskinVy.ts (hooks) och components/maskin/MaskinVyDelar.tsx (JSX), inte i app/planering/page.tsx.
+// MaskinVy-delarna (steg 4N-3b/c) bor i lib/hooks/useMaskinVy.ts (hooks) och components/maskin/MaskinVyDelar.tsx (JSX), inte i components/planering/PlannerKarna.tsx.
 // Den enda grindade PlaneringsVy-delen bor i lib/hooks/usePlaneringsVy.ts. Källvakter som tidigare sökte raderna i sidan läser sidan + dessa texter.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,5 +1,5 @@
 // Objektinfon (ⓘ i /planering) som ett kort: allt som kortet, "Om trakten" och "Mer" behöver veta, som rena funktioner utan React och utan
-// kartan. Sidan (app/planering/page.tsx) matar in data och callbacks; komponenterna (components/planering/{ObjektKort,OmTrakten,MerMeny}.tsx)
+// kartan. Sidan (components/planering/PlannerKarna.tsx) matar in data och callbacks; komponenterna (components/planering/{ObjektKort,OmTrakten,MerMeny}.tsx)
 // ritar. Det som avgörs här är det som går att ha fel om: vilka knappar en roll får, vad som visas och vad som döljs, och vilka val "Mer" har.
 
 // ── Kortets rad under namnet: "typ · avtalsform · cert" ──────────────────────────────────────────────────────────────

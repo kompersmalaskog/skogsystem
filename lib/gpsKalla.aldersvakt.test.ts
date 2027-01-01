@@ -147,7 +147,7 @@ describe("formateraFordrojning — texten bredvid 'GPS-data är fördröjd'", ()
 
 // Vakt mot att UI-kopplingen i planeringsvyn försvinner (sidan är 24 000 rader och körs inte i enhetstester)
 describe("planeringsvyn visar fördröjd GPS-data och erbjuder baudrate-val", () => {
-  const src = readFileSync(new URL("../app/planering/page.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n") + "\n" + MASKIN_VY_KALLA;
+  const src = readFileSync(new URL("../components/planering/PlannerKarna.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n") + "\n" + MASKIN_VY_KALLA;
   it("ingen GPS-text på kartytan förutom \"GPS saknas\" (60 s): den gamla bannern \"Ingen GPS-fix\"/\"GPS-data är fördröjd\" efter 5 s finns inte", () => {
     expect(src).not.toContain("Ingen GPS-fix");
     expect(src).not.toMatch(/serialGpsAktiv && !gpsFixFarsk && korvyActive/);

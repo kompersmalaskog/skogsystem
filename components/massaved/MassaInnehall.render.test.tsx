@@ -70,7 +70,7 @@ describe('KorvyObjektPill massa', () => {
     stang();
   });
   it('läsfel i hytten: namnfältet säger "Massa –", aldrig tyst borta', () => {
-    const src = readFileSync(join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+    const src = readFileSync(join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8');
     expect(src).toMatch(/massaLasfel = massaAktiv && !massaLangd\.rader && !!massaLangd\.fel/);
     expect(src).toContain(": massaLasfel ? { etikett: 'Massa', varde: '–'");
   });

@@ -7,7 +7,7 @@ const BUTIK = "lib/gpsLive.ts";
 const HOOKS = "lib/hooks/useGpsLive.ts";
 const LARM = "lib/hooks/useKorvyLarm.ts";
 const FALL = "lib/hooks/useFallning.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/hooks/gpsRender.test.tsx",

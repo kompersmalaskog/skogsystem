@@ -25,7 +25,7 @@ describe('maskinen är en pil', () => {
 })
 
 describe('körvyn ritar EN sak för maskinen', () => {
-  const page = readFileSync('app/planering/page.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + IMMERSION_KALLA
+  const page = readFileSync('components/planering/PlannerKarna.tsx', 'utf8') + '\n' + KORVY_KARTLAGER_KALLA + '\n' + KORVY_LARMKARTA_KALLA + '\n' + IMMERSION_KALLA
   it('pricken, käglan och strecket framåt tänds aldrig', () => {
     expect(page).toContain("const layers = [BASVAG_SKEN_ID, 'maskin-symbol', 'bg-korvy', 'hillshade-korvy'];")
     expect(page).toContain("for (const id of ['gps-cone-fill', 'maskin-halo', 'maskin-ring']) { try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); } catch {} }")

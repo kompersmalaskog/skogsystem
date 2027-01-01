@@ -37,7 +37,7 @@ describe('objektStartKamera — samma nivå som när objektet öppnas från bör
     expect(objektStartKamera(null)).toBeNull();
   });
   it('sidans centrering är DENNA regel (inte en egen kopia)', () => {
-    const page = readFileSync(new URL('../app/planering/page.tsx', import.meta.url), 'utf8');
+    const page = readFileSync(new URL('../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8');
     expect(page).toContain('=> objektStartKamera(obj);');
   });
 });

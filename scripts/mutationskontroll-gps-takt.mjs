@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const TAKT = "lib/gpsTakt.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const PIP = "lib/minikarta/pipKarta.ts";
 
 const TESTER = [

@@ -1,7 +1,7 @@
 // KÖRSPÅR PÅ KARTAN — EN uppsättning lager för de ställen som inte är planeringsvyns egen karta: objektöversikten och skotarlänken (Martin 2026-11-23).
 // Samma utseende som planeringen, maskinläget och skotarläget (lib/sparStil kartSpar): skördaren ett lila band i meter, en vit mittlinje där skotaren kört
 // i skördarens band, och skotarens eget ljusa band där skördaren INTE kört. Linjerna är lib/korspar: en rensad linje per dag. Planeringsvyn bygger
-// sina lager inline (app/planering/page.tsx) med samma kartSpar/MITTLINJE_* — ändras utseendet gör det i lib/sparStil, aldrig här.
+// sina lager inline (components/planering/PlannerKarna.tsx) med samma kartSpar/MITTLINJE_* — ändras utseendet gör det i lib/sparStil, aldrig här.
 import { kartSpar, MITTLINJE_FARG, MITTLINJE_BREDD, MITTLINJE_OPACITET, MITTLINJE_FILTER } from './sparStil';
 import { delaKlart, delaUtanfor, type LinjeFeature, type Koord } from './korsparKlart';
 

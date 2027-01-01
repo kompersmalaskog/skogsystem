@@ -1,6 +1,6 @@
 // Körvyns skyddslager — och förarens rätt att släcka dem (Martin 2026-11-23, Stefan i Giant på ett objekt som är helt vattenskydd).
 //
-// Förut tvingades de sju lagren synliga i körvyn oavsett förarens val (tre ställen i app/planering/page.tsx), men lagerknappen
+// Förut tvingades de sju lagren synliga i körvyn oavsett förarens val (tre ställen i components/planering/PlannerKarna.tsx), men lagerknappen
 // visades ändå — det blå täckte hela kartan och knappen gjorde ingenting. Nu:
 //   1. Första gången en maskin kommer till ett objekt är lagren TÄNDA.
 //   2. Förarens knapp fungerar. Släcker han ett lager på ett objekt förblir det släckt där, också efter omstart och nästa dag,

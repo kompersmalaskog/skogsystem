@@ -13,7 +13,7 @@ const KOMM = "lib/kartkommentar.ts";
 const KORT = "components/planering/LarmKort.tsx";
 const MINI = "components/minikarta/MiniDelar.tsx";
 const BLAD = "components/malbild/Malbild.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const INSTR = "components/planering/InstruktionKort.tsx";
 const MINILARM = "components/minikarta/MiniDelar.tsx";
 

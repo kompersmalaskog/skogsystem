@@ -153,7 +153,7 @@ describe('inga kopior av glyfer, former och färger', () => {
   });
   it('GROT har EN färg, den bruna (#8B5E3C): ingen grot-cirkel eller grot-lista i amber', () => {
     expect(GROT_FARG).toBe('#8B5E3C');
-    const t = lasa('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA;
+    const t = lasa('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA;
     expect(t.match(/#8B5E3C/gi) ?? []).toHaveLength(0);
     const grot = t.slice(t.indexOf("id: 'grot-circle'"), t.indexOf('// === Trakt-geometri (envz'));
     expect(grot).toContain('GROT_FARG');

@@ -1,6 +1,6 @@
 'use client'
 
-// MaskinVy — maskindatorns start- och GPS-delar (steg 4N-3b/c, bara flytt ur app/planering/page.tsx).
+// MaskinVy — maskindatorns start- och GPS-delar (steg 4N-3b/c, bara flytt ur components/planering/PlannerKarna.tsx).
 // Varje del var grindad av maskinläget i sin egen text (maskinlage, enhetMaskinId, testlageAktivRef, instruktionerAktiv, skotarKorvy …) och körs bara i en maskin:
 //  useMaskindatorJa — "Ja" på bekräftelsekortet · useMaskindatorStart — maskindator-starten (position → objekt → körvy) · useMaskindatorAvstamning — löpande avstämning mot riktig fix ·
 //  useIngetObjektFraga — "Inget objekt här — Starta jobb?" · useMaskinVader — vädret i hytten · useMaskinGpsLang — GPS saknas länge (Windows-notis).

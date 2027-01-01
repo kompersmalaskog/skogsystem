@@ -26,12 +26,12 @@ describe('flygfotoMall', () => {
 
 describe('vakter: kartans källa är fortfarande 256 med maxzoom 18, och alla ställen delar mallen', () => {
   it('planeringsvyn och kartan utan objekt: tileSize 256, maxzoom 18, flygfotoMall()', () => {
-    const sida = las('app/planering/page.tsx') + '\n' + KARTA_GRUND_KALLA, tom = las('lib/objektKarta.ts');
+    const sida = las('components/planering/PlannerKarna.tsx') + '\n' + KARTA_GRUND_KALLA, tom = las('lib/objektKarta.ts');
     expect(sida).toMatch(/satellite: \{\s*type: 'raster' as const,\s*tiles: \[flygfotoMall\(\)\][^\n]*\n\s*tileSize: 256,\s*maxzoom: 18,/);
     expect(tom).toMatch(/satellite: \{ type: 'raster' as const, tiles: \[flygfotoMall\(\)\], tileSize: 256, maxzoom: 18,/);
   });
   it('ingen annan fil än mallen skriver flygfotots adress för hand (nedladdningen och kartan måste hålla ihop)', () => {
-    for (const f of ['app/planering/page.tsx', 'lib/objektKarta.ts']) expect(las(f), f).not.toContain("layer=ortofoto&z={z}");
+    for (const f of ['components/planering/PlannerKarna.tsx', 'lib/objektKarta.ts']) expect(las(f), f).not.toContain("layer=ortofoto&z={z}");
   });
 });
 

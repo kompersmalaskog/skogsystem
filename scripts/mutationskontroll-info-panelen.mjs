@@ -14,7 +14,7 @@ const INST = "components/planering/InstruktionKort.tsx";
 const LOGIK = "lib/instruktioner/instruktioner.ts";
 const OKORT = "lib/objektKort.ts";
 const PLUS = "lib/plusArk.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/kommentarPunkter.test.ts",

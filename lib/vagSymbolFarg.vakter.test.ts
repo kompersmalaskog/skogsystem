@@ -10,7 +10,7 @@ import { KART_SYNK_KALLA } from './testStod/kartSynkKalla';
 
 const rot = process.cwd();
 const las = (p: string) => fs.readFileSync(path.join(rot, p), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KART_SYNK_KALLA;
+const sida = las('components/planering/PlannerKarna.tsx') + '\n' + KART_SYNK_KALLA;
 
 describe('sidans koppling', () => {
   it('förslaget räknas bara i planeringsvyn och aldrig utan origo', () => {

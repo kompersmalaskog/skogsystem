@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const hook = readFileSync('lib/hooks/useKorvyLage.ts', 'utf8');
 const rad = (t: string, s: string) => t.indexOf(s);
 const ANROP = 'const { korvyActive, setKorvyActive, korvyForceRoll, setKorvyForceRoll, korvyFarStartaRef, startaKorvy, oppnaKorvyPa, skotarKorvy, malbildRoll, hyttRoll, setKorvyAterstall } = useKorvyLage({ maskinlage, maskinSomParam, minRoll, enhetRoll, setValtObjekt });';

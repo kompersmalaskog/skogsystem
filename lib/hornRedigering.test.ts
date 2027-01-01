@@ -6,7 +6,7 @@ import path from 'node:path';
 import { valjHandtag, narmastaKant, HORN_REGLER } from './hornRedigering';
 import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 
-const sida = ((fs.readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA);
+const sida = ((fs.readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA);
 
 describe('valjHandtag', () => {
   const horn = [{ x: 100, y: 100 }, { x: 160, y: 100 }];

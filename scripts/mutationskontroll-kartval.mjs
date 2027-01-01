@@ -9,7 +9,7 @@ const STIL = "lib/sparStil.ts";
 const LAGE = "lib/korvyKartlage.ts";
 const HAND = "lib/hooks/useHandRotation.ts";
 const MINI = "lib/minikarta/miniStil.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/korsparTjocklek.test.ts",

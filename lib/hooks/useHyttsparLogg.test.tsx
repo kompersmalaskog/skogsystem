@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Hyttspårets loggning (steg 3E-4, flyttad ordagrant ur app/planering/page.tsx): livscykel (resume/ny rad), första punkten, ackumulering, glapp + hopp, dagsbyte och avslut
+// Hyttspårets loggning (steg 3E-4, flyttad ordagrant ur components/planering/PlannerKarna.tsx): livscykel (resume/ny rad), första punkten, ackumulering, glapp + hopp, dagsbyte och avslut
 // mot en fake-databas och en riktig GPS-butik. Det golden i Chromium inte når — varje villkor för vad som SKRIVS mot servern — provas här.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

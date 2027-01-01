@@ -204,7 +204,7 @@ describe('kartan utan objekt är samma karta varje gång (Martin 2026-11-17)', (
 });
 
 describe('sidan: tomläget är kopplat dit det ska', () => {
-  const sida = readFileSync(resolve(__dirname, '../../app/planering/page.tsx'), 'utf8');
+  const sida = readFileSync(resolve(__dirname, '../../components/planering/PlannerKarna.tsx'), 'utf8');
   it('tomläget visar kartan (ObjektKartaTom) när listan ska visas — bara den svarta "Hämtar objekt…"-ytan medan minnet/adressen läses', () => {
     const i = sida.indexOf('// Visa objektväljaren om inget objekt är valt');
     const block = sida.slice(i, i + 2600);

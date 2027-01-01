@@ -1,6 +1,6 @@
 'use client';
 
-// Körvyns larm och maskinpil på kartan (flyttat ordagrant ur app/planering/page.tsx, steg 3E-2 — bara flytt): fällningscirkeln, larmets ringar, pulsen på det stora
+// Körvyns larm och maskinpil på kartan (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 3E-2 — bara flytt): fällningscirkeln, larmets ringar, pulsen på det stora
 // larmets objekt och maskinens punkt/pil (maskin-source). Effekterna sitter på exakt samma plats i sidans hook-ordning som förut (direkt efter
 // useKorvyLagerSynlighet, före useKorvyEtiketter). Inga nya beroenden — beroendelistorna är de gamla; `circlePolygon` och `liveKorvyHeading` är sidans egna stängningar
 // och skickas in (de läses vid varje körning, precis som när effekterna låg i sidan).

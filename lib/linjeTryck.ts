@@ -61,7 +61,7 @@ export function narmasteLinje<T>(p: Pt, kandidater: readonly LinjeKandidat<T>[],
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Vad ett tryck på en linje ÖPPNAR. Sidan (app/planering/page.tsx, linje-trycket) anropar den här och utför åtgärden; reglerna bor här så att varje linjetyp
+// Vad ett tryck på en linje ÖPPNAR. Sidan (components/planering/PlannerKarna.tsx, linje-trycket) anropar den här och utför åtgärden; reglerna bor här så att varje linjetyp
 // kan provas (lib/linjeTryck.test.ts).
 // ---------------------------------------------------------------------------------------------------------------------------------
 

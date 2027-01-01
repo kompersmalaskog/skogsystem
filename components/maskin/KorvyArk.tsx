@@ -1,7 +1,7 @@
 'use client';
 
 // Arken som öppnas från namnfältet i maskinläget: PRODUKTION (namnet i pillen) och MASSAVEDENS LÄNGD ("Massa idag 4,5 m").
-// STEG 3B i uppdelningen av app/planering/page.tsx: ordagrann flytt av de två JSX-blocken. Komponenterna äger inget tillstånd —
+// STEG 3B i uppdelningen av components/planering/PlannerKarna.tsx: ordagrann flytt av de två JSX-blocken. Komponenterna äger inget tillstånd —
 // sidan äger hookarna (useSkotarLass, useProduktionSiffror, useMassaLangd, omradeNu) och skickar in dem som props.
 // DOM-ordningen är densamma som förut: KorvyKortOverst, KorvyProduktionArk, KorvyMassaArk, KorvyKortStapel.
 

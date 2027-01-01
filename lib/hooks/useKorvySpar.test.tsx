@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körspårens ritning (steg 4D, flyttat ordagrant ur app/planering/page.tsx): ritaKorvySpar skriver körvyns tre källor (egen, historik, andras) i de tre lägena,
+// Körspårens ritning (steg 4D, flyttat ordagrant ur components/planering/PlannerKarna.tsx): ritaKorvySpar skriver körvyns tre källor (egen, historik, andras) i de tre lägena,
 // uppdateraHyttsparLager räknar om högst var 3:e sekund, redo-/historik-effekterna ritar när kartan är redo och laddar tidigare dagar, och andras spår laddas/töms med körvyn.
 // Refarna ägs av sidan; testet speglar det med riktiga refs, en lätt karta och en tabellfake för hyttspar.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

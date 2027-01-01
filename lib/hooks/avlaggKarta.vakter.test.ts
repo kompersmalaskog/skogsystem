@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { AVLAGG_KARTA_KALLA } from '../testStod/avlaggKartaKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 4B — avläggens kartlager ligger i en hook', () => {
   it('sidan anropar hooken och äger tillståndet', () => {

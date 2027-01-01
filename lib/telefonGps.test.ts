@@ -215,7 +215,7 @@ describe('osäkerhetscirkeln', () => {
 });
 
 describe('sidans koppling (page.tsx kan inte monteras i test — källvakt)', () => {
-  const page = readFileSync(resolve(__dirname, '../app/planering/page.tsx'), 'utf8');
+  const page = readFileSync(resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8');
   it('osäkerhetscirkeln ritas bara för telefonens GPS (uppmätt noggrannhet), i verkliga meter, orange och tydligare när positionen är grov', () => {
     expect(page).toContain("map.addLayer({ id: 'gps-osakerhet-fyll'");
     expect(page).toContain("gpsKallaTyp === 'geolocation' && nogg != null");

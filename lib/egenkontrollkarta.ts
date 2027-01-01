@@ -294,7 +294,7 @@ export function valdSymbolFilter(id: string): any[] {
 
 /**
  * Linjetypen som INTE tonas ner i kontextlagret: traktgransen. Planeringsvyn
- * tonar aldrig ner den (dimmableLineTypes i app/planering/page.tsx tar bort
+ * tonar aldrig ner den (dimmableLineTypes i components/planering/PlannerKarna.tsx tar bort
  * 'boundary'), och den ska se ut som dar - rod med gul streckning, svart kant,
  * full opacitet och bredd. Nedtonad (40 % opacitet, 0,6 i bredd, utan kant)
  * blev rod + gul till en tunn orange strimma pa kartbilden.

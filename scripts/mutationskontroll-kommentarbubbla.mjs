@@ -8,7 +8,7 @@ const TECKEN = "lib/kommentarTecken.ts";
 const KLICK = "lib/klickPrioritet.ts";
 const MODELL = "lib/kartkommentar.ts";
 const FRAGA = "components/planering/RaderaKommentarFraga.tsx";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = [
   "lib/kommentarTecken.test.ts",

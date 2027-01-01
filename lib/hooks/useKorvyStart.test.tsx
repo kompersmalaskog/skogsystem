@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Körvyns start- och GPS-vakter (steg 4A, flyttat ordagrant ur app/planering/page.tsx): skärmen hålls vaken, "GPS saknas" loggas (saknas / fix-tillbaka) och kollas var 5:e sekund,
+// Körvyns start- och GPS-vakter (steg 4A, flyttat ordagrant ur components/planering/PlannerKarna.tsx): skärmen hålls vaken, "GPS saknas" loggas (saknas / fix-tillbaka) och kollas var 5:e sekund,
 // och maskindatorns startsekvens (svart → översikt → EN flyTo → landat) med sina sidoeffekter. Tillstånd och refar ägs av sidan; testet speglar det med riktiga useState/useRef.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';

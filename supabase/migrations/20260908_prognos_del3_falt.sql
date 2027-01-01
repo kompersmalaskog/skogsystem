@@ -9,7 +9,7 @@
 --
 -- basvag_timmar = ENGÅNGSTID för basvägsanläggning. Läggs på skotarens tidsförslag SEPARAT (aldrig i
 -- den volymberoende ha/timme-modellen) och dras bort igen innan ett avslutat objekt används som
--- historik-underlag — se lib/prognos-forslag.ts + app/planering/page.tsx historik-effekten.
+-- historik-underlag — se lib/prognos-forslag.ts + components/planering/PlannerKarna.tsx historik-effekten.
 
 alter table objekt add column if not exists skotningsavstand text;    -- 'kort' | 'medel' | 'langt'
 alter table objekt add column if not exists basvag_kravs     boolean not null default false;

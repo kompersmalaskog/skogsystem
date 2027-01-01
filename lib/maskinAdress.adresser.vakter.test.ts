@@ -22,7 +22,7 @@ const GRANSKAT: Record<string, { antal: number; hur: Hur; varfor: string }> = {
   'app/oversikt/GrotObjektArk.tsx': { antal: 1, hur: 'vakt', varfor: 'Översikten öppnar trakten (?valt=)' },
   'app/oversikt/MinPlan.tsx': { antal: 1, hur: 'vakt', varfor: 'förarens plan i Översikten öppnar trakten (?objekt=&fran=oversikt&plan=)' },
   'app/oversikt/page.tsx': { antal: 1, hur: 'vakt', varfor: 'Översikten öppnar trakten (?valt=)' },
-  'app/planering/page.tsx': { antal: 2, hur: 'vakt', varfor: 'testlägets Avsluta och "Välj maskin" (enhetens maskin är släppt först)' },
+  'components/planering/PlannerKarna.tsx': { antal: 2, hur: 'vakt', varfor: 'testlägets Avsluta och "Välj maskin" (enhetens maskin är släppt först)' },
   'app/starta-jobb/page.tsx': { antal: 2, hur: 'vakt', varfor: 'Starta jobb: "Planera på kartan" och efter skapat jobb' },
   'lib/besok/ejsett.ts': { antal: 1, hur: 'planerare', varfor: 'push till admin: maskinen har inte sett besöket' },
   'lib/besok/paminnelse.ts': { antal: 1, hur: 'planerare', varfor: 'push till admin: skicka besökslänken' },

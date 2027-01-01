@@ -13,7 +13,7 @@ const KLICK = "lib/karta/klickKarta.ts";
 const LIN = "lib/karta/linjer.ts";
 const EXT = "lib/karta/extern.ts";
 const MARK = "lib/karta/markorLager.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const GRUND = "lib/karta/kartaGrund.ts";
 const STIL = "lib/karta/kartaStil.ts";
 

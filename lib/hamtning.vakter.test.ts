@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { KORVY_KORT_KALLA } from '@/lib/testStod/korvyKortKalla';
 
 const las = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
-const sida = las('app/planering/page.tsx') + '\n' + KORVY_KORT_KALLA;
+const sida = las('components/planering/PlannerKarna.tsx') + '\n' + KORVY_KORT_KALLA;
 const hook = las('lib/hooks/useMarkeringarSynk.ts');
 const ko = las('lib/markeringSynkKo.ts');
 const kon = las('lib/markeringSynk.ts');

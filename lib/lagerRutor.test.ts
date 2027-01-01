@@ -7,7 +7,7 @@ import * as vm from 'vm';
 import { lagerMaxZoom, LAGER_CACHE, LAGER_STANDARD_TAK } from './lagerRutor';
 
 const SW = fs.readFileSync(path.resolve(__dirname, '../public/sw.js'), 'utf8');
-const SIDA = (fs.readFileSync(path.resolve(__dirname, '../app/planering/page.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
+const SIDA = (fs.readFileSync(path.resolve(__dirname, '../components/planering/PlannerKarna.tsx'), 'utf8') + '\n' + KARTA_GRUND_KALLA);
 const ORIGIN = 'https://app.exempel.se';
 const FUKT = `${ORIGIN}/api/wms-proxy?layer=sks_markfuktighet&bbox=1,2,3,4&width=256&height=256`;
 const NB = `${ORIGIN}/api/wms-proxy?layer=nyckelbiotoper&bbox=1,2,3,4&width=256&height=256`;

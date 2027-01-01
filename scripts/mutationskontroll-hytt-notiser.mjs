@@ -18,7 +18,7 @@ const MASK = "lib/besok/maskinerPaBesok.ts";
 const STAT = "lib/besok/status.ts";
 const SERV = "lib/besok/server.ts";
 const KONST = "lib/besok/konstanter.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const FLUSH = "app/api/notis/flush/route.ts";
 const KORT = "components/planering/HyttNotiserKort.tsx";
 

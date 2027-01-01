@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { KARTBAS_STATE_KALLA, KARTBAS_SYNK_KALLA } from '../testStod/kartBasKalla';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const rot = process.cwd();
 
 /** Importerade namn → fil (bara lokala moduler), ur sidans importrader. */

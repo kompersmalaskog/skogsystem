@@ -81,7 +81,7 @@ describe('kartans skapande (components/MapLibreMap, orörd): alternativ, kamera,
 });
 
 describe('källvakter: sidan har inga egna kopior', () => {
-  const page = readFileSync(path.join(process.cwd(), 'app/planering/page.tsx'), 'utf8');
+  const page = readFileSync(path.join(process.cwd(), 'components/planering/PlannerKarna.tsx'), 'utf8');
   it('sidan anropar grunden och stilen i lib/karta', () => {
     expect(page).toContain('laggTillKartaGrund(map, mapType);');
     expect(page + '\n' + KARTBAS_STATE_KALLA).toContain('useRef(byggKartaStil(mapType))');

@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const RIT = "lib/karta/ritning.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const PEKARE = "lib/karta/ritPekare.ts"; // frihandens pekare flyttades hit i steg 2B-6b
 
 const TESTER = ["lib/karta/ritning.golden.test.tsx", "lib/karta/ritning.vakter.test.ts", "lib/gpsSparYta.test.ts", "lib/basvag.test.ts"];

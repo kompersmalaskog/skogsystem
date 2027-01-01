@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const LIB = "lib/karta/immersionLager.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/karta/immersionLager.test.ts", "lib/karta/immersion.vakter.test.ts", "lib/maskinPil.test.ts", "lib/korvyKartval.vakter.test.ts", "lib/sparRitning.vakter.test.ts", "lib/larm/fallning.test.ts"];
 
 const M = [

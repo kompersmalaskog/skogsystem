@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const KLICK = "lib/karta/ritKlick.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 
 const TESTER = ["lib/karta/ritKlick.test.ts", "lib/karta/ritKlick.vakter.test.ts"];
 

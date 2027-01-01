@@ -1,7 +1,7 @@
 'use client';
 
 // Kartans lager i körvyn och planeringen, samlade: förarens val av skyddslager och av klara symboler, och kartans lagersynlighet
-// (flyttat ordagrant ur app/planering/page.tsx, steg 4N-1 del 2 — bara flytt).
+// (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-1 del 2 — bara flytt).
 // Anropen ligger i SAMMA ordning som i sidan: skyddslagren, Klar-symbolerna, dampaPa/hogarPa (inga hooks), lagersynligheten.
 // Ingen effekt byter plats — de tre hooksen stod redan efter varandra. Det som kommer in är sådant sidan äger (maskin, objekt, körvy, karta).
 import { useKorvySkyddslager } from './useKorvySkyddslager';

@@ -4,7 +4,7 @@
 import { kor } from "./mutationsmotor.mjs";
 
 const HOOK = "lib/hooks/useRitMatLage.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const TESTER = ["lib/hooks/useRitMatLage.test.tsx", "lib/hooks/ritMatLage.vakter.test.ts", "lib/enRad.vakter.test.ts", "lib/korvyMeny.test.ts", "lib/plusArk.vakter.test.ts", "lib/ritlageSparr.vakter.test.ts", "lib/linjeRedigering.vakter.test.ts"];
 
 const M = [

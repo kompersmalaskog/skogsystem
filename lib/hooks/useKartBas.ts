@@ -1,7 +1,7 @@
 'use client';
 
 // Kartans bas: kartans läge, bakgrundskartan, överlägg och reglage, MapLibre-tillstånd och Vidas geometri-tillstånd
-// (flyttat ordagrant ur app/planering/page.tsx, steg 4N-1 del 1 — bara flytt).
+// (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4N-1 del 1 — bara flytt).
 // Samlar det som BÅDE planeringsvyn och maskinvyn behöver och som ligger först i sidan: state, refar och memos för kartan, plus
 // (1) brandriskens SMHI-läsning och (2) de tre effekterna i useKartBasSynk (kamerasynk, byte av bakgrund, Vidas kartbild).
 // Hooken anropas på samma plats som blocket stod; useKartBasSynk-effekterna flyttade hit från senare i sidan (se PR-texten för beviset).

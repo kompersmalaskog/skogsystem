@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MARKERING_HANTERING_KALLA } from '../testStod/markeringHanteringKalla';
 
-const page = readFileSync(new URL('../../app/planering/page.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = readFileSync(new URL('../../components/planering/PlannerKarna.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('steg 4K-1 — markeringshantering och symbolplacering ligger i hooks', () => {
   it('sidan importerar och anropar båda hookarna', () => {

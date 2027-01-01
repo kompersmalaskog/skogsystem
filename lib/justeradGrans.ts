@@ -6,7 +6,7 @@
 // vyn byter sedan ut precis de Vida-delar som har en kopia. Markörerna är fortfarande sanningen; tabellen är bara deras lng/lat-avtryck, härlett ur markörerna VARJE gång
 // (aldrig tillagt för hand), så den kan inte glida: ändras kopiorna ändras signaturen, raderas de töms tabellen.
 //
-// Ren logik (ingen React, ingen databas) — kopplingen sitter i app/planering/page.tsx och lib/justeradGransSynk.ts. Testas i lib/justeradGrans.test.ts.
+// Ren logik (ingen React, ingen databas) — kopplingen sitter i components/planering/PlannerKarna.tsx och lib/justeradGransSynk.ts. Testas i lib/justeradGrans.test.ts.
 
 export type LngLat = [number, number];
 export interface JusteradDel { partKey: string; ring: LngLat[] }

@@ -38,7 +38,7 @@ const los = (spec, franDir) => {
   return null;
 };
 
-const sida = fs.readFileSync(path.join(ROT, 'app/planering/page.tsx'), 'utf8');
+const sida = fs.readFileSync(path.join(ROT, 'components/planering/PlannerKarna.tsx'), 'utf8');
 const specs = [...sida.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
 const unika = (fil) => {
   const k = innehall.get(fil) || '';
@@ -55,7 +55,7 @@ const unika = (fil) => {
 
 const rapport = { P: [], M: [] };
 for (const spec of new Set(specs)) {
-  const k = klassaModul(spec);
+  const k = klassaModul(spec.replace(/^@\/app\/planering\//, './'));   // kärnan bor i components/ sedan 4N-3d: samma moduler, annan importsökväg
   if (!k) continue;
   const fil = los(spec, path.join(ROT, 'app/planering'));
   if (!fil) continue;

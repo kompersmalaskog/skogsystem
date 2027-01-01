@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
 const ROT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-const FIL = path.join(ROT, 'app/planering/page.tsx');
+const FIL = path.join(ROT, 'components/planering/PlannerKarna.tsx');
 
 import { MASKIN_MONSTER, PLAN_MONSTER, klassaModul } from './monster.mjs';
 
@@ -180,7 +180,7 @@ const antalNamn = { state: 0, ref: 0 };
 for (const e of enheter) { if (e.typ === 'state') antalNamn.state++; if (e.typ === 'ref') antalNamn.ref++; }
 
 const ut = {
-  fil: 'app/planering/page.tsx',
+  fil: 'components/planering/PlannerKarna.tsx',
   rader: kalla.split('\n').length,
   komponent: { start: rad(fn), slut: slutRad(fn) },
   jsxStart: enheter.filter((e) => e.typ === 'jsx').map((e) => e.start)[0] ?? null,

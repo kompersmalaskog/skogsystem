@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const hooks = readFileSync('lib/hooks/useMaskinVy.ts', 'utf8');
 const jsx = readFileSync('components/maskin/MaskinVyDelar.tsx', 'utf8');
 const plan = readFileSync('lib/hooks/usePlaneringsVy.ts', 'utf8');

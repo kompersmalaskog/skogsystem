@@ -1,4 +1,4 @@
-// Flyttad ur app/planering/page.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av innehållet.
+// Flyttad ur components/planering/PlannerKarna.tsx (uppdelningen, steg 2B) — ordagrant, ingen ändring av innehållet.
 // Kort sortimentsnamn för skotningspanelen: "Björk Massa: BjörkmavFall_V3" → "Björk massa".
 // Strippar apt-namnet (efter ':') och gemenar sortimentstypen — ren härledning ur befintlig
 // sträng, ingen ny mappning. (Övr_löv/Unclassified härleds som de är.)

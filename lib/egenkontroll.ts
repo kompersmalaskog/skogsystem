@@ -19,7 +19,7 @@
 //    besvaras aven om planen andras under tiden.
 //
 // Rader skapas EN gang har. Darefter bara UPDATE, aldrig upsert - samma monster
-// som updateMarkerDataInDb i app/planering/page.tsx. En UPDATE mot ett borttaget
+// som updateMarkerDataInDb i components/planering/PlannerKarna.tsx. En UPDATE mot ett borttaget
 // id traffar 0 rader och kan omojligt aterskapa nagot.
 //
 // ETT UNDANTAG: OBSERVATIONERNA (se skapaObservation). De finns inte pa forhand -

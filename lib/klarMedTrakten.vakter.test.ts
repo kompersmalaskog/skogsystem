@@ -1,4 +1,4 @@
-// Källvakter för "Klar med trakten?": sidan (app/planering/page.tsx) går inte att montera i vitest, så kopplingarna som kortet vilar på låses här.
+// Källvakter för "Klar med trakten?": sidan (components/planering/PlannerKarna.tsx) går inte att montera i vitest, så kopplingarna som kortet vilar på låses här.
 import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, it, expect } from 'vitest';
 import { KARTA_GRUND_KALLA } from './testStod/kartaGrundKalla';
@@ -9,7 +9,7 @@ import { KART_KORT_VYER_KALLA } from './testStod/kartKortVyerKalla';
 import { PLANERING_OBJEKTINFO_KALLA } from './testStod/planeringObjektInfoKalla';
 
 const las = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const page = ((las('../app/planering/page.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA + '\n' + MASKIN_VY_KALLA;
+const page = ((las('../components/planering/PlannerKarna.tsx') + '\n' + PLANERING_OBJEKTINFO_KALLA) + '\n' + KART_KORT_VYER_KALLA) + '\n' + KARTA_GRUND_KALLA + '\n' + MARKERING_HANTERING_KALLA + '\n' + MASKIN_VY_KALLA;
 const kort = las('../components/planering/KlarMedTrakten.tsx');
 const steg = las('../components/planering/KlarSteg.tsx');
 const se = las('../components/planering/KlarSe.tsx');

@@ -1,7 +1,7 @@
 'use client';
 
 // Produktionshögar: klick/multi-select, GROT-popup, pulsringar, hämtning + klustring av detalj_stam (hogar-source / grot-source), uttag-realtime (skotning_uttag),
-// "Kvar att köra" och "Ångra senaste uttag" (flyttat ordagrant ur app/planering/page.tsx, steg 4F-3 — bara flytt). Den första effekten bär också symbol-/pil-klicken
+// "Kvar att köra" och "Ångra senaste uttag" (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 4F-3 — bara flytt). Den första effekten bär också symbol-/pil-klicken
 // (markers-hit, arrows-hit, fällträd, kör upp) eftersom de registreras i SAMMA effekt som högklicken — klickordningen på kartan får inte ändras. Effekterna ligger
 // i samma ordning som i sidan. Tillstånden (valdHog, selectedHogarIdx, sistaUttag, skotningReload, hogarReload …) och refarna ägs fortfarande av sidan (andra delar läser
 // dem) och skickas in; hooken returnerar `angraSenasteUttag`.

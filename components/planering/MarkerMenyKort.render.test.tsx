@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Markeringsmenyn (steg 4K-2: flyttad ur app/planering/page.tsx): kortet för en egen symbol, linje, zon eller pil. Komponenten äger inget tillstånd — allt kommer som props
+// Markeringsmenyn (steg 4K-2: flyttad ur components/planering/PlannerKarna.tsx): kortet för en egen symbol, linje, zon eller pil. Komponenten äger inget tillstånd — allt kommer som props
 // från sidan. Här prövas att den ritar rätt kort för rätt markering, och att knapparna anropar sidans funktioner (inte något eget).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRoot } from 'react-dom/client';

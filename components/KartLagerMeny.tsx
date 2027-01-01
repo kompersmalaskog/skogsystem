@@ -2,7 +2,7 @@
 
 // Kart- och lagermenyn. DELAD komponent.
 //
-// JSX:EN AR ORDAGRANT FLYTTAD ur app/planering/page.tsx. Den ar KOPIERAD, inte
+// JSX:EN AR ORDAGRANT FLYTTAD ur components/planering/PlannerKarna.tsx. Den ar KOPIERAD, inte
 // omskriven: varje rad ar identisk sa nar som pa sex planeringsspecifika
 // sektioner som fatt en grind runt sig, och en rad dar z-index blivit en
 // parameter (se zIndex nedan).

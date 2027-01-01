@@ -39,7 +39,7 @@ describe('en sanning för traktgränsen — vakter', () => {
   });
 
   it('planeringsvyn skickar den justerade gränsen bara som riktig admin, utanför testläge/maskinläge, aldrig medan hörn redigeras och bara när markörer, Vidas delar och origo hör till objektet', () => {
-    const k = las('app/planering/page.tsx');
+    const k = las('components/planering/PlannerKarna.tsx');
     const a = k.indexOf('synkaJusteradGrans(supabase');
     expect(a).toBeGreaterThan(0);
     const block = k.slice(k.lastIndexOf('useEffect(() => {', a), a + 400);
@@ -52,7 +52,7 @@ describe('en sanning för traktgränsen — vakter', () => {
   });
 
   it('inga tillfälliga riggkrokar kvar', () => {
-    expect(las('app/planering/page.tsx')).not.toMatch(/TEMP-RIGG/);
+    expect(las('components/planering/PlannerKarna.tsx')).not.toMatch(/TEMP-RIGG/);
   });
 
   it('migrationen: vyn byter ut Vida-delar på nyckeln <TRDEL_ID|TRDEL_NR_K>:<delindex>, RPC:n är bara för admin och stängd för anon, tabellen har ingen skrivpolicy', () => {

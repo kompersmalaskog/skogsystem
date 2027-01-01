@@ -1,6 +1,6 @@
 // AVVERKAD YTA, INKREMENTELLT (2026-12-03). Ersätter att räkna om hela rastret för alla dagars spår vid varje anrop.
 //
-// BAKGRUND. `raknaAvverkat` (app/planering/page.tsx) kördes var 30:e sekund och gjorde 1 + (antal områden) + (antal dagar) FULLA rastreringar av skördarens
+// BAKGRUND. `raknaAvverkat` (components/planering/PlannerKarna.tsx) kördes var 30:e sekund och gjorde 1 + (antal områden) + (antal dagar) FULLA rastreringar av skördarens
 // alla spår: en för hela trakten, en per område och en per dag (tempot, "kumulativt över alla dagar"). H8-mätningen 2026-12-03 (fart_logg minikarta:minut) visade
 // 7,6–7,9 s PER ANROP och ~22 s låst per minut — på Santhe med ca 9 000 historiska punkter, 11 områden och 20 dagar blir det ca 30 rastreringar à 250 ms.
 // Rastret ändras ALDRIG bakåt (spåret bara växer), så det räcker att lägga till det nya.

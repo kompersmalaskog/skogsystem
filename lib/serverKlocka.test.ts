@@ -113,7 +113,7 @@ describe("startaKlockSynk: vid start och var 10:e minut", () => {
 
 describe("kopplingen: hyttspårets tid, drivern och rutten", () => {
   const las = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-  const page = las("../app/planering/page.tsx");
+  const page = las("../components/planering/PlannerKarna.tsx");
   const kalla = las("./gpsKalla.ts");
 
   it("hyttspårspunktens tid kommer ur serverNu() — inte Date.now() (alla led går via cand.ts)", () => {

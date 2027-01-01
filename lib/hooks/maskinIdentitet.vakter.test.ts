@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const sida = readFileSync('app/planering/page.tsx', 'utf8');
+const sida = readFileSync('components/planering/PlannerKarna.tsx', 'utf8');
 const enhet = readFileSync('lib/hooks/useEnhetMaskin.ts', 'utf8');
 const som = readFileSync('lib/hooks/useMaskinSom.ts', 'utf8');
 const rad = (t: string, s: string) => t.indexOf(s);

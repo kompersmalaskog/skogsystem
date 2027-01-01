@@ -1,7 +1,7 @@
 // Geo-mätning i riktiga meter/hektar (WGS84-sfär), inte skärmpixlar — se minnet "Mätverktyget geo". EN källa för
 // planeringsvyns mätverktyg OCH körvyns "Mät sträcka / Mät yta / Mät genom att köra", så att båda ger samma tal för samma punkter.
 //
-// Formlerna är flyttade oförändrade ur app/planering/page.tsx (metersBetween / pathMeters / ringAreaM2 / formatLength / formatArea).
+// Formlerna är flyttade oförändrade ur components/planering/PlannerKarna.tsx (metersBetween / pathMeters / ringAreaM2 / formatLength / formatArea).
 // geoMat.test.ts låser dem mot kända mått (100×100 m ≈ 1 ha, 1×1 km ≈ 100 ha) så en senare ändring inte kan smyga sig in.
 
 export type LngLat = [number, number];

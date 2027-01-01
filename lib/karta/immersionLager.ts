@@ -1,4 +1,4 @@
-// Körvyns/planeringens engångsadditioner av källor och lager på kartan (flyttad ordagrant ur app/planering/page.tsx, steg 4E, 2026-12).
+// Körvyns/planeringens engångsadditioner av källor och lager på kartan (flyttad ordagrant ur components/planering/PlannerKarna.tsx, steg 4E, 2026-12).
 // Anropas EN gång när kartan är redo (effekten i sidan har `[mapLibreReady]`); alla `addSource`/`addLayer` är idempotenta (`getSource`/`getLayer`-vakter), så ett omkörande är ofarligt.
 // Inget här läser sidans tillstånd — bara kartan. Lagrens ordning sätts av lib/lagerOrdning, inte här.
 import { BASVAG_SKEN_ID, basvagSkenLager, forstaVagLagerId } from '../kartstil';

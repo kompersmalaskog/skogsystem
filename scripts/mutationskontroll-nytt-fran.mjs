@@ -7,7 +7,7 @@ const MODELL = "lib/nyttFranPlaneraren.ts";
 const HOOK = "lib/hooks/useNyttFranPlaneraren.ts";
 const SYNK = "lib/hooks/useMarkeringarSynk.ts";
 const KOMM = "lib/hooks/useKartkommentarer.ts";
-const SIDA = "app/planering/page.tsx";
+const SIDA = "components/planering/PlannerKarna.tsx";
 const RAD = "components/planering/NyttFranRad.tsx";
 
 const TESTER = [

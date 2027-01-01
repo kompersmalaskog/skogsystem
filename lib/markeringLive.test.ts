@@ -31,7 +31,7 @@ describe('farskhetGransMin', () => {
 
 describe('sidan lyssnar på nya och ändrade markeringar', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const page: string = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app', 'planering', 'page.tsx'), 'utf8')
+  const page: string = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'components', 'planering', 'PlannerKarna.tsx'), 'utf8')
   it('INSERT och UPDATE på objektets rader, utöver DELETE', () => {
     expect(page).toContain("{ event: 'INSERT', schema: 'public', table: 'planering_markeringar', filter }, nyEllerAndrad)")
     expect(page).toContain("{ event: 'UPDATE', schema: 'public', table: 'planering_markeringar', filter }, nyEllerAndrad)")

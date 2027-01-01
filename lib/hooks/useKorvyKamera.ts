@@ -1,6 +1,6 @@
 'use client';
 
-// Körvyns kamera och följ (flyttat ordagrant ur app/planering/page.tsx, steg 3E-3 — bara flytt): kamerans uppsättning när körvyn öppnas/stängs, närhetskön, följet per GPS-fix,
+// Körvyns kamera och följ (flyttat ordagrant ur components/planering/PlannerKarna.tsx, steg 3E-3 — bara flytt): kamerans uppsättning när körvyn öppnas/stängs, närhetskön, följet per GPS-fix,
 // "kameran landar rätt", markhöjden, pausen vid drag/nyp/hjul, kompassen (kartan vriden för hand), Centrera och håll in Centrera → Spara den här zoomen, samt
 // aterFoljKarta (minikartans "tillbaka till följ"). Hooken anropas där den första effekten stod i sidan — effekternas ordning styr (kön före följet, följet före "landar rätt").
 // Inga nya beroenden: beroendelistorna är de gamla. Tillståndet korvyFollowPaused ägs fortfarande av sidan (startsekvensen och fler läser det).

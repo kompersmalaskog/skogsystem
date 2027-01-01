@@ -6,7 +6,7 @@ import { KART_KORT_VYER_KALLA } from '../testStod/kartKortVyerKalla';
 
 const rot = join(__dirname, '..', '..');
 const las = (rel: string) => readFileSync(join(rot, rel), 'utf8');
-const page = (las('app/planering/page.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + las('lib/hooks/useMarkeringHantering.ts');   // placera/ångra/radera bor i hooken sedan steg 4K-1
+const page = (las('components/planering/PlannerKarna.tsx') + '\n' + KART_KORT_VYER_KALLA) + '\n' + las('lib/hooks/useMarkeringHantering.ts');   // placera/ångra/radera bor i hooken sedan steg 4K-1
 const filerIn = (rel: string) => readdirSync(join(rot, rel)).filter((f) => /\.tsx?$/.test(f)).map((f) => `${rel}/${f}`);
 const GRUND = [...filerIn('lib/karta'), ...filerIn('components/karta')].filter((f) => !/\.test\./.test(f));
 
