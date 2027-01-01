@@ -13,6 +13,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 import FordelningPage from './page';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 

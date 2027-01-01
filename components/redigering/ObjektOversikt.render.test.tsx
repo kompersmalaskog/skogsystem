@@ -7,6 +7,9 @@ import { act, useState } from 'react';
 import ObjektOversikt, { type ObjektOversiktProps } from './ObjektOversikt';
 import ObjektLista from './ObjektLista';
 import type { ListGrupp } from '@/lib/redigering/listaVy';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 

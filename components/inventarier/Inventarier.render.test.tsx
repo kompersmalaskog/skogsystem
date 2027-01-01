@@ -28,6 +28,9 @@ vi.mock('@/lib/CurrentMedarbetareContext', () => ({
 
 import InventarierStart from './InventarierStart';
 import PlatsSida from './PlatsSida';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 let container: HTMLDivElement;
 let root: Root;
