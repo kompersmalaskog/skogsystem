@@ -357,7 +357,7 @@ Körningen och den statiska klassningen säger olika, eller bara en av dem pekar
 - **Körs i båda grupperna** (767 enheter, 5784 rader).
 - **Ingen körning bevisar något** (467 enheter, 3967 rader): allt som golden inte kör — riktig GPS, Picture-in-Picture, kort som bara visas ibland, ritlägen som inte provats — räknas som gemensamt.
 
-Hela listan finns i tabellfilen (`--tsv`).
+Hela listan tas fram med `lage-analys.mjs --tsv <fil>` (ligger inte i repot).
 
 | typ | PLANERING | MASKIN | KARNA-bada | KARNA-ej-bevisat | KARNA-beslut | OKLART-planering | OKLART-maskin |
 |---|---:|---:|---:|---:|---:|---:|---:|
