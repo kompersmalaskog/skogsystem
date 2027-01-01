@@ -1,16 +1,17 @@
 // Steg 3C (uppdelningen av app/planering/page.tsx): skotarlägets lass-UI bor i components/maskin/KorvyLass.tsx.
 // Bara flytt — sidan äger allt tillstånd (useSkotarLass, useInstruktioner, gps, skotarKvarOppet/skotarFardigOppet) och skickar in det; komponenten har inget eget.
+import { MASKIN_VY_KALLA } from '@/lib/testStod/maskinVyKalla';
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const las = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-const sida = las('app/planering/page.tsx');
+const sida = las('app/planering/page.tsx') + '\n' + MASKIN_VY_KALLA;
 const lass = las('components/maskin/KorvyLass.tsx');
 
 describe('KorvyLass — bara flytt', () => {
   it('sidan monterar lass-UI:t mellan morgonkortet och larmraderna, där blocket alltid legat i DOM', () => {
-    const morgon = sida.indexOf('<MorgonKortVy');
+    const morgon = sida.indexOf('<SkotarMorgonKort');
     const lassPos = sida.indexOf('<KorvyLass');
     const overst = sida.indexOf('<KorvyKortOverst');
     expect(morgon).toBeGreaterThan(0);

@@ -16,7 +16,7 @@ describe('körvyns läge — anropet i sidan', () => {
   it('anropet står efter maskinläget och maskinSom, och före alla som öppnar eller läser körvyn', () => {
     const a = rad(sida, 'useKorvyLage({');
     for (const s of ['useMaskinLage({', 'useMaskinSom({', 'const minRoll:']) expect(rad(sida, s), s).toBeLessThan(a);
-    for (const s of ['oppnaKorvyPa(objektRad', 'setKorvyActive(false)', 'useGpsVakter({', 'useKorvyStart({', 'useKorvyKamera({', 'useKorvyLagerSynlighet(', 'useAndrasSpar({', 'if (pendingRestore.korvyActive) setKorvyAterstall(']) expect(rad(sida, s), s).toBeGreaterThan(a);
+    for (const s of ['useMaskindatorStart({', 'setKorvyActive(false)', 'useGpsVakter({', 'useKorvyStart({', 'useKorvyKamera({', 'useKorvyLagerSynlighet(', 'useAndrasSpar({', 'if (pendingRestore.korvyActive) setKorvyAterstall(']) expect(rad(sida, s), s).toBeGreaterThan(a);
   });
 });
 
