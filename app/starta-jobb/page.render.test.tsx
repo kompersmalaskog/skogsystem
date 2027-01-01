@@ -54,6 +54,9 @@ vi.mock('@/lib/gpsKalla', () => ({ hamtaEnGpsFix: () => Promise.resolve(null) })
 vi.mock('@/lib/CurrentMedarbetareContext', () => ({ useCurrentMedarbetare: () => ({ medarbetare: { id: 'm1', namn: 'Martin', roll: h.roll, maskin_id: null, partner_user_id: null }, loading: false }) }));
 
 import StartaJobbPage from './page';
+import { lasTid } from '@/lib/testStod/lasTid';
+// Testdatan är från hösten 2026: klockan låses så att testet inte beror på vilket år det körs (appen visar året först när det inte är innevarande).
+lasTid();
 
 function prod() {
   h.data = {
