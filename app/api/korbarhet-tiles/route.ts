@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
+import { felInfo, loggaSksFel } from '@/lib/skogsstyrelsen/fel';
 
 const MARKFUKT_SERVICE =
   'https://geodata.skogsstyrelsen.se/arcgis/rest/services/Publikt/Markfuktighet_SLU_2_0/ImageServer';
@@ -22,6 +23,7 @@ async function fetchPng(
 ): Promise<Buffer> {
   console.log(`[korbarhet-tiles] Fetching ${label}: ${url}`);
 
+  const start = Date.now();
   const res = await fetch(url, { headers });
   const contentType = res.headers.get('content-type') ?? '';
 
@@ -34,6 +36,7 @@ async function fetchPng(
     console.error(
       `[korbarhet-tiles] ${label} HTTP error ${res.status}: ${body.slice(0, 500)}`,
     );
+    await loggaSksFel({ kalla: 'korbarhet-tiles', vy: '/api/korbarhet-tiles', url, ms: Date.now() - start, status: res.status, text: `${label}: ${body}` });
     throw new Error(`${label} returned HTTP ${res.status}`);
   }
 
@@ -118,6 +121,7 @@ export async function GET(req: NextRequest) {
   console.log(`[korbarhet-tiles] Markfuktighet URL: ${fuktUrl}`);
   console.log(`[korbarhet-tiles] Lutning URL:       ${lutUrl}`);
 
+  const startAlla = Date.now();
   try {
     const [fuktBuf, lutBuf] = await Promise.all([
       fetchPng(fuktUrl, 'Markfuktighet', authHeaders),
@@ -208,6 +212,9 @@ export async function GET(req: NextRequest) {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[korbarhet-tiles] ERROR: ${message}`);
-    return NextResponse.json({ error: message }, { status: 502 });
+    // Fel från själva anslutningen (fetch kastade) har en orsak; HTTP-fel är redan loggade i fetchPng med sin status.
+    const { orsak, vard } = felInfo(err, MARKFUKT_SERVICE);
+    if (!message.includes('returned')) await loggaSksFel({ kalla: 'korbarhet-tiles', vy: '/api/korbarhet-tiles', url: MARKFUKT_SERVICE, ms: Date.now() - startAlla, orsak, text: message });
+    return NextResponse.json({ error: message, orsak, vard }, { status: 502 });
   }
 }

@@ -4,6 +4,7 @@
 
 import { fromArrayBuffer } from 'geotiff';
 import { tolkaFuktBand } from '@/lib/ritadKarta/mark';
+import { felInfo, loggaSksFel, medOrsak } from '@/lib/skogsstyrelsen/fel';
 import { packaLaser, packaLutning, type Plan, type Rutnat } from './rutnat';
 
 const BAS = 'https://geodata.skogsstyrelsen.se/arcgis/rest/services/Publikt';
@@ -46,12 +47,17 @@ export async function hamtaUtsnitt(p: Plan): Promise<HamtaSvar> {
   const auth = { Authorization: 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64'), 'User-Agent': UA };
   const n = p.u.bredd * p.u.hojd;
 
+  const start = Date.now();
   const [laser, lut, fukt] = await Promise.allSettled([
     exportTiff(SGD, p, auth, { pixelType: 'F32', bandIds: '0,1,2,3,7', noData: String(NODATA), noDataInterpretation: 'esriNoDataMatchAny' }),
     exportTiff(LUTNING, p, auth, { renderingRule: NONE_RULE }),
     exportTiff(MARKFUKT, p, auth, { renderingRule: NONE_RULE }),
   ]);
-  if (laser.status === 'rejected') throw new Error(`laserdata: ${String((laser.reason as Error)?.message ?? laser.reason)}`);
+  // Bara loggning: orsaken (t.ex. UND_ERR_CONNECT_TIMEOUT) läggs efter meddelandet och en rad skrivs i fart_logg.
+  for (const [kalla, r, url] of [['skogsdata-laser', laser, SGD], ['skogsdata-lutning', lut, LUTNING], ['skogsdata-fukt', fukt, MARKFUKT]] as const) {
+    if (r.status === 'rejected') await loggaSksFel({ kalla, vy: 'cron/skogsdata', url, ms: Date.now() - start, orsak: felInfo(r.reason, url).orsak, text: String((r.reason as Error)?.message ?? r.reason) });
+  }
+  if (laser.status === 'rejected') throw new Error(`laserdata: ${medOrsak(laser.reason)}`);
   const b = laser.value.band;
   if (b.length < 5) throw new Error('laserdata: för få band');
   const nat = packaLaser(p, { volym: b[0], hojd: b[1], grundyta: b[2], diameter: b[3], dag: b[4] }, laser.value.nodata ?? NODATA);
@@ -59,9 +65,9 @@ export async function hamtaUtsnitt(p: Plan): Promise<HamtaSvar> {
   const fel: string[] = [];
   if (lut.status === 'fulfilled') {
     try { nat.lutning = packaLutning(lut.value.band[0], n); } catch (e) { fel.push(`lutning: ${(e as Error).message}`); }
-  } else fel.push(`lutning: ${String((lut.reason as Error)?.message ?? lut.reason).slice(0, 100)}`);
+  } else fel.push(`lutning: ${medOrsak(lut.reason).slice(0, 100)}`);
   if (fukt.status === 'fulfilled') {
     try { nat.fukt = tolkaFuktBand(fukt.value.band).koder; } catch (e) { fel.push(`markfuktighet: ${(e as Error).message.slice(0, 100)}`); }
-  } else fel.push(`markfuktighet: ${String((fukt.reason as Error)?.message ?? fukt.reason).slice(0, 100)}`);
+  } else fel.push(`markfuktighet: ${medOrsak(fukt.reason).slice(0, 100)}`);
   return { nat, fel };
 }

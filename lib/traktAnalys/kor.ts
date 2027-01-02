@@ -5,6 +5,7 @@
 
 import booleanIntersects from '@turf/boolean-intersects';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
+import { felInfo, loggaSksFel, medOrsak } from '@/lib/skogsstyrelsen/fel';
 import { polygon as turfPolygon, point as turfPoint, multiPolygon as turfMultiPolygon } from '@turf/helpers';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -214,12 +215,21 @@ async function queryArcGIS(
     `&f=json` +
     `&resultRecordCount=${maxFeatures}`;
 
-  const resp = await fetch(queryUrl, {
-    headers: sksAuthHeaders(),
-    signal: AbortSignal.timeout(15000),
-  });
+  // Bara loggning: vid ett anslutningsfel läggs orsaken (t.ex. UND_ERR_CONNECT_TIMEOUT) efter meddelandet, och en rad skrivs i fart_logg.
+  const start = Date.now();
+  let resp: Response;
+  try {
+    resp = await fetch(queryUrl, {
+      headers: sksAuthHeaders(),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    await loggaSksFel({ kalla: 'traktanalys', vy: 'traktanalys', url: serviceUrl, ms: Date.now() - start, orsak: felInfo(e, serviceUrl).orsak, text: e instanceof Error ? e.message : String(e) });
+    throw new Error(medOrsak(e), { cause: e });
+  }
 
   if (!resp.ok) {
+    await loggaSksFel({ kalla: 'traktanalys', vy: 'traktanalys', url: serviceUrl, ms: Date.now() - start, status: resp.status });
     throw new Error(`ArcGIS ${resp.status}: ${serviceUrl}`);
   }
 

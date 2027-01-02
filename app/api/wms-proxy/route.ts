@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { felInfo, loggaSksFel, vardUr } from '@/lib/skogsstyrelsen/fel';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -208,6 +209,7 @@ export async function GET(req: NextRequest) {
   // lärdom som roadcheck-proxyn: "misslyckas snabbt" slår "häng för evigt".)
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 11000);
+  const startGet = Date.now();
   try {
     const headers: Record<string, string> = { 'User-Agent': UA };
     if (authType === 'sks') Object.assign(headers, sksAuthHeaders());
@@ -217,6 +219,7 @@ export async function GET(req: NextRequest) {
       const text = await resp.text().catch(() => '');
       console.error(`[wms-proxy GET] Upstream ${resp.status}: ${url.substring(0, 200)}`);
       console.error(`[wms-proxy GET] Response: ${text.substring(0, 300)}`);
+      if (vardUr(url)?.endsWith('skogsstyrelsen.se')) await loggaSksFel({ kalla: 'wms-proxy-get', vy: '/api/wms-proxy', url, ms: Date.now() - startGet, status: resp.status, text: layer ?? text });
       return new NextResponse(`Upstream ${resp.status}`, { status: resp.status });
     }
 
@@ -231,8 +234,10 @@ export async function GET(req: NextRequest) {
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Proxy failed';
-    console.error(`[wms-proxy GET] ERROR: ${msg}`);
-    return NextResponse.json({ error: msg }, { status: 502 });
+    const { orsak, vard } = felInfo(e, url);
+    console.error(`[wms-proxy GET] ERROR: ${msg} orsak=${orsak} vard=${vard}`);
+    await loggaSksFel({ kalla: 'wms-proxy-get', vy: '/api/wms-proxy', url, ms: Date.now() - startGet, orsak, text: layer ?? msg });
+    return NextResponse.json({ error: msg, orsak, vard }, { status: 502 });
   } finally {
     clearTimeout(timeoutId);
   }
@@ -261,11 +266,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid or disallowed url' }, { status: 403 });
   }
 
+  let startPost = Date.now();
   try {
     const hdrs = sksAuthHeaders();
     hdrs['Content-Type'] = 'application/x-www-form-urlencoded';
 
     console.log(`[wms-proxy POST] ${targetUrl} body_length=${formBody.length}`);
+    startPost = Date.now();
 
     const resp = await fetch(targetUrl, {
       method: 'POST',
@@ -276,6 +283,7 @@ export async function POST(req: NextRequest) {
     if (!resp.ok) {
       const text = await resp.text().catch(() => '');
       console.error(`[wms-proxy POST] Upstream ${resp.status}: ${text.slice(0, 300)}`);
+      await loggaSksFel({ kalla: 'wms-proxy-post', vy: '/api/wms-proxy', url: targetUrl, ms: Date.now() - startPost, status: resp.status, text });
       return new NextResponse(`Upstream ${resp.status}`, { status: resp.status });
     }
 
@@ -288,7 +296,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Proxy POST failed';
-    console.error(`[wms-proxy POST] ERROR: ${msg}`);
-    return NextResponse.json({ error: msg }, { status: 502 });
+    const { orsak, vard } = felInfo(e, targetUrl);
+    console.error(`[wms-proxy POST] ERROR: ${msg} orsak=${orsak} vard=${vard}`);
+    await loggaSksFel({ kalla: 'wms-proxy-post', vy: '/api/wms-proxy', url: targetUrl, ms: Date.now() - startPost, orsak, text: msg });
+    return NextResponse.json({ error: msg, orsak, vard }, { status: 502 });
   }
 }
