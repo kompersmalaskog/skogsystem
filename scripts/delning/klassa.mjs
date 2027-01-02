@@ -190,7 +190,9 @@ const ut = {
   antal: tabell,
   antalSatser: antalNamn,
   moduler: Object.fromEntries([...importer].map(([n, s]) => [n, klassaModul(s) || '-'])),
-  lista: enheter.map((e) => ({ start: e.start, slutrad: e.slutrad, typ: e.typ, hook: e.hook, namn: e.namn.slice(0, 6), direkt: e.direkt, klass: e.klass })),
+  // 4N-3a: beroenden och importerade moduler per enhet (index = plats i listan), så lage-analys.mjs kan följa läsare och modulernas körning.
+  lista: enheter.map((e) => ({ start: e.start, slutrad: e.slutrad, typ: e.typ, hook: e.hook, namn: e.namn.slice(0, 6), direkt: e.direkt, klass: e.klass,
+    anv: [...e.anvander], las: [...e.lasare], imp: [...new Set([...e.id].filter((i) => importer.has(i)).map((i) => importer.get(i)))] })),
 };
 
 const args = process.argv.slice(2);

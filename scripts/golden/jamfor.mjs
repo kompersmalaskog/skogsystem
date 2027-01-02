@@ -40,7 +40,7 @@ const katalog = process.argv[2];
 const tyst = process.argv.includes('--tyst');
 if (!katalog) { console.error('användning: jamfor.mjs <katalog>'); process.exit(2); }
 
-const GPS_LAGEN = new Set(['enhetsk', 'enhetsko']);
+const GPS_LAGEN = new Set(['enhetsk', 'enhetsko', 'planeringgps']);
 const POSITIONSKALLOR = new Set(['gps-position', 'maskin-source', 'gps-radie-source', 'markers-source', 'kommentar-fri-source', 'skotar-hogomrade-source']);
 // GPS-lägen: om skotarlägets nedre kort (målbild vid första lasset / Lossa-knappen / larmplatskontrollen) finns i en bild beror på vilken fix som hunnit landa i avläggets zon — samma kod ger båda utfallen
 const GPS_TIDSKORT = /^(avlagg-forsta-lasset|larm-malbild|skotar-nedre-rad|lossa-knapp|larm-kontroll)/;

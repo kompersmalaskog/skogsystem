@@ -22,6 +22,7 @@ export const LAGEN = {
   skordare: { url: '/maskin?som=PONS20SDJAA270231', ls: {}, gps: false }, // testläget som Giant (skördaren som är tilldelad Brokamåla)
   enhetsk: { url: `/planering?objekt=${OBJEKT_ID}`, ls: { enhet_maskin_id: 'PONS20SDJAA270231' }, gps: true }, // riktig geolocation, skördare (Giant)
   enhetsko: { url: `/planering?objekt=${OBJEKT_ID}`, ls: { enhet_maskin_id: 'A130743' }, gps: true }, // riktig geolocation, skotare
+  planeringgps: { url: `/planering?objekt=${OBJEKT_ID}`, ls: {}, gps: true }, // /planering utan vald maskin MED riktig geolocation (förare på telefon, planerare ute på trakten) — 4N-3a omkörning
   valjmaskin: { url: '/planering?valjmaskin=1', ls: {}, gps: false }, // enhet utan vald maskin, felskärmens "Välj maskin": frågan "Vilken maskin är det här?" (scenariot uppstart)
 };
 export const INMATNINGAR = {
@@ -79,13 +80,14 @@ export async function starta({ lage, inmatning, start = { lat: 56.30138, lng: 14
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) h.nav.push({ t: Date.now(), url: f.url().replace(BAS, '') }); });
   page.on('crash', () => { h.krasch = true; });
   if (process.env.GOLDEN_DIAG) await diagStart(h);
+  if (process.env.GOLDEN_TACKNING) await (await import('./tackning.mjs')).tackStart(h, process.env.GOLDEN_TACKNING); // 4N-3a: V8-täckning per modul (bara rigg)
   page.on('console', (m) => { if (process.env.GOLDEN_KONSOLVARN && m.type() === 'warning' && /\[egenkontroll\]/.test(m.text())) { const rad = `${new Date().toISOString()} ${lage}/${inmatning} ${m.text().slice(0, 300)}`; console.error('      KONSOLVARN ' + rad); if (process.env.GOLDEN_KONSOLVARN.includes('/')) { try { fs.appendFileSync(process.env.GOLDEN_KONSOLVARN, rad + '\n'); } catch { /* */ } } } if (/Maximum update depth|Too many re-renders/i.test(m.text())) h.slinga = (h.slinga || 0) + 1; if (m.type() === 'error') { h.konsol.push(m.text().slice(0, 140)); if (h.konsol.length > 6) h.konsol.shift(); } });
   await page.goto(BAS + L.url, { waitUntil: 'domcontentloaded', timeout: T(180000) });
   await vantaKarta(h);
   return h;
 }
 
-export async function stang(h) { try { await h.browser.close(); } catch { /* */ } }
+export async function stang(h) { try { await h.tackning?.stopp(); } catch { /* */ } try { await h.browser.close(); } catch { /* */ } }
 
 /** Tidslinje (utreder om något blir känt/synligt en rendering senare i en variant): en lugn provtagning var 50 ms av några väljare — när de FÖRST syns och varje
  *  gång de byter — plus första svarstid per tabell i /rest/v1 (resource timing) och namngivna markeringar från scenarierna (window.__tl.mark).
