@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { avgorAppStart, harSerialGps, startbeslutGaller, vaktVy, OMDIRIGERA_MAX_MS, type VaktSteg } from './appStart';
 
 describe('avgorAppStart — startsidans beslut', () => {
-  it('maskin vald → /planering i maskinläge', () => {
+  it('maskin vald → maskinsidan (beslutet "planering"; AppStartVakt går till /maskin)', () => {
     expect(avgorAppStart({ enhetMaskinId: 'A130743', serialGps: true })).toEqual({ typ: 'planering' });
     // maskinen är vald även om serial-GPS:en tappats (flaggan rensad) — enheten ÄR en maskindator
     expect(avgorAppStart({ enhetMaskinId: 'A130743', serialGps: false })).toEqual({ typ: 'planering' });

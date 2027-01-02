@@ -2,7 +2,7 @@
 
 // Startvakten: vad gör appen när den öppnas på en maskindator? (Beslutet är rent och testat i lib/appStart.)
 //
-//   maskin vald                         → /planering i maskinläge (startsekvensen tar över)
+//   maskin vald                         → /maskin (startsekvensen tar över)
 //   serial-GPS men ingen maskin vald    → helskärmsfråga "Vilken maskin är det här?" — valet sparas, sedan som ovan
 //   annars                              → appens meny / översikten, som idag
 //
@@ -122,7 +122,7 @@ export default function AppStartVakt() {
       />
     );
   }
-  // 'fel': /planering tog inte över i tid
+  // 'fel': maskinsidan (/maskin) tog inte över i tid
   return (
     <MaskinFelSkarm
       zIndex={9500}
