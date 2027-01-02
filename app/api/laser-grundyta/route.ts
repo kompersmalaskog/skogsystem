@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { fromArrayBuffer } from 'geotiff';
 import { tillSweref, utsnitt, slaUpp, RUTA_M } from '@/lib/laserGrundytaRutnat';
 import { dagNummer, rimligRuta } from '@/lib/laserKvar';
+import { felInfo, loggaSksFel } from '@/lib/skogsstyrelsen/fel';
 
 // Grundyta och skanningsdag ur Skogsstyrelsens Skogliga grunddata för punkter i en gallrad trakt.
 // In:  { punkter: [lng, lat][] }   (provpunkter var 10:e meter, lib/laserKvar.ts provpunkter)
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
 
   const styr = new AbortController();
   const timer = setTimeout(() => styr.abort(), TIDSGRANS_MS);
+  const start = Date.now();
   let buf: ArrayBuffer;
   try {
     const resp = await fetch(`${SGD}?${params}`, {
@@ -73,12 +75,15 @@ export async function POST(req: NextRequest) {
     if (!resp.ok || !typ.includes('tif')) {
       const text = (await resp.text().catch(() => '')).slice(0, 300);
       console.error(`[laser-grundyta] Skogsstyrelsen ${resp.status} ${typ}: ${text}`);
+      await loggaSksFel({ kalla: 'laser-grundyta', vy: '/api/laser-grundyta', url: SGD, ms: Date.now() - start, status: resp.status, text: text || typ });
       return fel(502, 'Skogsstyrelsen svarade inte med laserdata.');
     }
     buf = await resp.arrayBuffer();
   } catch (e) {
     console.error('[laser-grundyta] hämtning:', e instanceof Error ? e.message : e);
-    return fel(504, 'Skogsstyrelsen svarade inte i tid.');
+    const { orsak, vard } = felInfo(e, SGD);
+    await loggaSksFel({ kalla: 'laser-grundyta', vy: '/api/laser-grundyta', url: SGD, ms: Date.now() - start, orsak, text: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json({ error: 'Skogsstyrelsen svarade inte i tid.', orsak, vard }, { status: 504 });
   } finally {
     clearTimeout(timer);
   }

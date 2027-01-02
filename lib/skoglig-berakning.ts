@@ -126,7 +126,10 @@ async function fetchStats(service: string, geometry: string, proxyUrl: string, r
   if (!resp.ok) {
     const text = await resp.text().catch(() => '');
     console.error(`[skoglig] fetchStats error: ${resp.status} ${text.slice(0, 300)}`);
-    throw new Error(`API ${resp.status}`);
+    // Proxyn svarar { error, orsak, vard } när anslutningen till Skogsstyrelsen själv föll (t.ex. UND_ERR_CONNECT_TIMEOUT) — visa det.
+    let orsak = '';
+    try { const o = JSON.parse(text) as { orsak?: unknown; vard?: unknown }; if (typeof o.orsak === 'string') orsak = ` (${o.orsak}${typeof o.vard === 'string' ? ` · ${o.vard}` : ''})`; } catch { /* inte JSON */ }
+    throw new Error(`API ${resp.status}${orsak}`);
   }
 
   const data = await resp.json();

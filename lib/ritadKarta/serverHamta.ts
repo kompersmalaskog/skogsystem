@@ -8,6 +8,7 @@ import { adminSupabase } from '@/lib/auth/admin';
 import { utsnittForRingar, rimligHojdDm, RUTA_M } from './skog';
 import { LUTNING_SAKNAS, MARK_RUTA_M, markUtsnitt, tillBase64, tolkaFuktBand } from './mark';
 import { VAG_MAX_LANKAR, nvdbTillVagar, vagBox } from './vagar';
+import { felInfo, loggaSksFel, medOrsak } from '@/lib/skogsstyrelsen/fel';
 import { DIKE_MARGINAL_M, DIKE_MAX, raderTillDiken, rutaArgument } from './diken';
 
 export type RitadSvar = { status: number; body: unknown; headers?: Record<string, string> };
@@ -58,6 +59,7 @@ export async function hamtaLaser(ringar: Ringar): Promise<RitadSvar> {
 
   const styr = new AbortController();
   const timer = setTimeout(() => styr.abort(), LASER_TIDSGRANS_MS);
+  const start = Date.now();
   let buf: ArrayBuffer;
   try {
     const resp = await fetch(`${SGD}?${params}`, {
@@ -66,13 +68,17 @@ export async function hamtaLaser(ringar: Ringar): Promise<RitadSvar> {
     });
     const typ = resp.headers.get('content-type') ?? '';
     if (!resp.ok || !typ.includes('tif')) {
-      console.error(`[ritad-karta] Skogsstyrelsen ${resp.status} ${typ}: ${(await resp.text().catch(() => '')).slice(0, 300)}`);
+      const text = (await resp.text().catch(() => '')).slice(0, 300);
+      console.error(`[ritad-karta] Skogsstyrelsen ${resp.status} ${typ}: ${text}`);
+      await loggaSksFel({ kalla: 'ritad-laser', vy: '/api/ritad-karta/laser', url: SGD, ms: Date.now() - start, status: resp.status, text: text || typ });
       return fel(502, 'Skogsstyrelsen svarade inte med laserdata.');
     }
     buf = await resp.arrayBuffer();
   } catch (e) {
     console.error('[ritad-karta] hämtning:', e instanceof Error ? e.message : e);
-    return fel(504, 'Skogsstyrelsen svarade inte i tid.');
+    const { orsak, vard } = felInfo(e, SGD);
+    await loggaSksFel({ kalla: 'ritad-laser', vy: '/api/ritad-karta/laser', url: SGD, ms: Date.now() - start, orsak, text: e instanceof Error ? e.message : String(e) });
+    return { status: 504, body: { error: 'Skogsstyrelsen svarade inte i tid.', orsak, vard } };
   } finally {
     clearTimeout(timer);
   }
@@ -185,12 +191,17 @@ export async function hamtaMark(ringar: Ringar): Promise<RitadSvar> {
   const n = m.bredd * m.hojd;
   const problem: string[] = [];
 
+  const startMark = Date.now();
   const [fuktSvar, lutSvar, skuggSvar] = await Promise.allSettled([fukt(u, auth), exportBand(LUTNING, u, auth), skugga(u)]);
 
   let fuktKoder = new Uint8Array(n);
   let fuktFel: string | null = null;
   if (fuktSvar.status === 'fulfilled') { fuktKoder = fuktSvar.value.koder as typeof fuktKoder; console.log('[ritad-karta/mark] markfuktighet:', fuktSvar.value.fordelning); }
-  else { console.error('[ritad-karta/mark] markfuktighet:', fuktSvar.reason); problem.push('markfuktighet'); fuktFel = String((fuktSvar.reason as any)?.message ?? fuktSvar.reason).slice(0, 120); }
+  else {
+    console.error('[ritad-karta/mark] markfuktighet:', fuktSvar.reason); problem.push('markfuktighet');
+    fuktFel = medOrsak(fuktSvar.reason).slice(0, 120);
+    await loggaSksFel({ kalla: 'ritad-mark-fukt', vy: '/api/ritad-karta/mark', url: MARKFUKT, ms: Date.now() - startMark, orsak: felInfo(fuktSvar.reason, MARKFUKT).orsak, text: String((fuktSvar.reason as any)?.message ?? fuktSvar.reason) });
+  }
 
   const lutning = new Uint8Array(n).fill(LUTNING_SAKNAS);
   if (lutSvar.status === 'fulfilled') {
@@ -199,6 +210,7 @@ export async function hamtaMark(ringar: Ringar): Promise<RitadSvar> {
   } else {
     console.error('[ritad-karta/mark] lutning:', lutSvar.reason);
     problem.push('lutning');
+    await loggaSksFel({ kalla: 'ritad-mark-lutning', vy: '/api/ritad-karta/mark', url: LUTNING, ms: Date.now() - startMark, orsak: felInfo(lutSvar.reason, LUTNING).orsak, text: String((lutSvar.reason as any)?.message ?? lutSvar.reason) });
   }
 
   let skuggaUrl: string | null = null;
